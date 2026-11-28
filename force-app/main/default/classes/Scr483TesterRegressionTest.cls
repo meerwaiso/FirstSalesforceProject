@@ -521,20 +521,25 @@ public class Scr483TesterRegressionTest {
 
   // =====================================================================
   // NOT COVERED — the second instrument the Architect named (comment 23906):
-  // the REAL delay to the next cron tick (0 < delay <= 1 h). It cannot be
-  // measured in Test-Org with any API available here, and that was measured,
-  // not assumed (2026-11-28):
-  //   * the org's schedule LIST is unreadable: `SELECT ... FROM Schedule` and
-  //     `sf sobject describe -s Schedule` answer INVALID_TYPE / NOT_FOUND.
-  //   * cron introspection is absent from this org's Apex: anonymous probes
-  //     (scripts/apex-probe.sh) for CronUtil.currentAsString(), CronUtil.current(),
-  //     Scheduler.currentAsString(), Scheduler.current() and CronUtil.isValidCron()
-  //     all fail with "Variable does not exist: CronUtil/Scheduler".
-  // What stays visible here instead is the DevOps duty named in
-  // SalesDepartureHandoverScheduler.cls line 28 (System.schedule of the
-  // hourly cadence on deploy in Test-Org and on release in Prod-Org). The
-  // two-tick method above proves the guard across two executions; it does NOT
-  // prove the cadence, and the coverage table says that instead of dressing
-  // the gap up as a pass.
+  // the REAL delay to the next cron tick (0 < delay <= 1 h). Measured in Test-Org
+  // on 2026-11-28, this cannot be asserted here, and the reason is an org
+  // measurement, not an assumption:
+  //   * the org's registered crons ARE readable from Apex SOQL:
+  //     `[SELECT Id, CronExpression FROM CronTrigger]` answers 5 rows —
+  //     '0 25 10 ? * 1,2,3,4,5,6,7', '0 0 3 * * ?', '0 0 6 * * ?',
+  //     '0 15 * * * ?', '0 0 4 * * ?'. SCRUM-483's cadence '0 5 * * * ?'
+  //     (SalesDepartureHandoverScheduler.cls line 28) is NOT among them, so
+  //     the schedule has never been registered in Test-Org: the feature cannot
+  //     have run hourly there, and any delay assertion would be vacuous.
+  //   * the org exposes no next-run column on CronTrigger: 'No such column
+  //     NextRunTime' (measured), and there is no writable CronExpression
+  //     ('Field is not writeable: CronTrigger.CronExpression'), so the delay
+  //     of a cadence that is not registered cannot be observed at all.
+  // Consequence for the chain: registering the schedule is the DevOps org step
+  // from design §"Org-Setup steps (not deployable artifacts — @devops-agent)",
+  // step 1 (`System.schedule('SCRUM-483 Departure Handover','0 5 * * * ?', new
+  // SalesDepartureHandoverScheduler())` in Test-Org on deploy, Prod-Org on
+  // release). Once that entry exists, THIS row becomes measurable; until then
+  // it is an open item for @devops-agent, never dressed up as a pass.
   // =====================================================================
 }

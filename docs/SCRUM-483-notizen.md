@@ -4,15 +4,15 @@ Verdacht nach jeder Verdichtung: diese Datei zuerst. Alle Org-Befehl are listed 
 
 ## Org facts (Test-Org, commands below)
 
-| Fact | Value |
-|---|---|
-| Users | 8, **all `IsActive=true`**, **`ManagerId` NULL on all 8** |
-| Accounts | 268 owned (Meerwais 12, Automated Process 1, devops-agent 255) |
-| Opportunities | 157 owned (Meerwais 33, devops-agent 124); **89 open, 68 closed**; Meerwais: 18 closed / 15 open |
-| Locked Accounts | 4, **0 with `Open_Opportunity_Count__c > 0`** |
-| `DiscountApprovalManager__c` | 2 rows, Meerwais↔devops-agent circular |
-| `SalesUser` object | **does not exist** (no Sales Books in this org) |
-| User ids | Meerwais `005WU000017tBhRYAU`, devops-agent `005WU000017tEKLYA2`, Automated Process `005WU000017tBpWYAU` |
+| Fact                         | Value                                                                                                    |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Users                        | 8, **all `IsActive=true`**, **`ManagerId` NULL on all 8**                                                |
+| Accounts                     | 268 owned (Meerwais 12, Automated Process 1, devops-agent 255)                                           |
+| Opportunities                | 157 owned (Meerwais 33, devops-agent 124); **89 open, 68 closed**; Meerwais: 18 closed / 15 open         |
+| Locked Accounts              | 4, **0 with `Open_Opportunity_Count__c > 0`**                                                            |
+| `DiscountApprovalManager__c` | 2 rows, Meerwais↔devops-agent circular                                                                   |
+| `SalesUser` object           | **does not exist** (no Sales Books in this org)                                                          |
+| User ids                     | Meerwais `005WU000017tBhRYAU`, devops-agent `005WU000017tEKLYA2`, Automated Process `005WU000017tBpWYAU` |
 
 ## Commands that produced them (rerun only if a fact must be current again)
 
@@ -84,7 +84,7 @@ sf data query --target-org Test-Org -q "SELECT Id,Name FROM SalesUser"        # 
   provenance fields (`Handed_Over_From__c`, `Handover_Run__c`, `Handed_Over_On__c`) — real-session
   read-back.
 - Tests: `--test-level RunSpecifiedTests --tests SalesDepartureHandoverTest --tests
-  SalesDepartureHandoverFlsTest` -> numTestsRun 6, numFailures 0 (twice). Coverage percentage was
+SalesDepartureHandoverFlsTest` -> numTestsRun 6, numFailures 0 (twice). Coverage percentage was
   NOT measurable: `--coverage-formatters text|json` wrote empty files, `--code-coverage` is not a
   flag of `sf project deploy start` (measured: "Nonexistent flag").
 - Platform facts measured today (each cost a fixture iteration):
@@ -109,3 +109,17 @@ sf data query --target-org Test-Org -q "SELECT Id,Name FROM SalesUser"        # 
   an open Opportunity, so the locked-record fixture does not exist either. Stated in the test class
   header instead of faking a refusal; the code path is reviewed by the Architect, CI (System
   Administrator) is where it can be exercised.
+
+## Tester-Agent measurements 2026-11-28 (verified, command named)
+
+- Budget: `sf data query -o Test-Org -q "SELECT COUNT() FROM ApexTestQueueItem WHERE CreatedDate > <now-24h>"` -> 154 of 1110 used.
+- Scoped deploy `sf project deploy start -o Test-Org --json --source-dir <cls> --source-dir <cls> --test-level RunSpecifiedTests --tests A,B` -> 2 components, success true, `numTestsRun 0`. The test verdict for my classes comes from stage 3 of `scripts/apex-gate.sh`, not from a deploy.
+- A package-wide deploy (611 components) reports success:false with `numFailures 0` — the cause is in `result.codeCoverageWarnings` ("Test coverage … is 0%, at least 75 % required" for unrelated classes). Read that key before blaming the tests.
+- Gate stages need the test classes on the branch: stage 1 builds the delta from `git diff --diff-filter=AMR origin/master...HEAD`; stage 2 printed "STALE … not in Test-Org" until the two classes were deployed.
+- `WITH USER_MODE` goes AFTER the `WHERE` clause — apex-prettier rejects the reverse ("Unexpected token 'WHERE'..").
+- `SELECT COUNT(Id) cnt …][0].get('cnt')` raises `InvalidOperationException` on EmailMessage/FeedItem/`SalesDepartureHandover__c` here -> plain list query + `.size()`.
+- FLS read of `SalesHandoverFallback__c` by a user without `SCRUM483_Fallback_Config` (System.runAs, WITH USER_MODE) raises `System.QueryException: sObject type 'SalesHandoverFallback__c' is not supported` — not an empty list. Assertion shape: try { assertEquals(0, seen.size()) } catch (QueryException) { raised = true }; assertEquals(true, raised).
+- Idempotency of the hourly cron: `findDeactivatedOwners` (SalesDepartureHandoverService.cls:154) takes candidates from **record owners** (Account + open Opportunity). A Done-tier person owns nothing after run 1 -> a second `execute` cannot exercise `alreadyLogged` for them (probe cannot fail). The guard is only reachable for a person who still owns records: the Tier 1 Blocked case (no mapping row, no fallback). There the row is written synchronously in `execute` (`logRow`, not the Queueable job), so two `execute(null)` calls in one Test block are the two cron ticks.
+- Two `Test.startTest()` in one method -> `System.FinalException: Testing already started`.
+- `SalesDepartureHandover__c` fields (branch `objects/*/fields`): `From_User__c, To_User__c, Target_Rule__c, Status__c (Done|Blocked|Failed), Deactivation_Evidence__c, Info__c, Accounts_Handed_Over__c, Open_Opportunities_Handed_Over__c, Closed_Opportunities_Kept__c, Handover_Run__c, Handed_Over_At__c`. `Reason_Text__c`, `Handover_Mode__c`, `Deactivation_*_At__c` do not exist.
+- Design: docs/SCRUM-483-design.md:131 "(1 row per person × run)" vs :247 "a second run touches 0 rows" — the code decides: one row per candidate run, guarded by `alreadyLogged`.
