@@ -333,8 +333,9 @@ public class SalesDepartureHandoverFlsTest {
         User privileged = mkRunner('full');
 
         // ---- the fixture: a Customer carrying provenance, owned by both users.
+        List<Account> owned;
         System.runAs(privileged) {
-            List<Account> owned = seedAccounts(unprivileged.Id);
+            owned = seedAccounts(unprivileged.Id);
             for (Account a : owned) {
                 a.Handed_Over_From__c = privileged.Id;
                 a.Handed_Over_On__c = DateTime.now();
