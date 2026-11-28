@@ -91,7 +91,6 @@ public class SalesDepartureHandoverTest {
             'SCRUM467_TestObjectAccess',
             'SCRUM453_ContactLeft_System',
             'SCRUM453_ContactLeft_Read',
-            'SCRUM333_VIP_Customer'
         }) {
             PermissionSet ps = [SELECT Id FROM PermissionSet WHERE Name = :psName LIMIT 1];
             System.assert(ps != null, 'precondition: Permission Set ' + psName + ' is deployed');
@@ -336,16 +335,16 @@ public class SalesDepartureHandoverTest {
             fixtureCustomer = departedAccounts[0];
         }
 
-        // The Contact and the Case in a runAs of their own: the runAs opens a savepoint,
-        // so these setup inserts are in a transaction of their own - the outer one holds
-        // only the User inserts, and the Account/Opportunity seeds above are committed
-        // separately (measured: 'User, original object: Contact' when both shared one
-        // The runner bundle now carries SCRUM453_ContactLeft_System/_Read and SCRUM333_VIP_Customer,
-        // without the last one CasePriorityTrigger line 112-115 (SELECT ... FROM Account WHERE VIP_Customer__c
-        // = true) fails under runAs with 'Variable does not exist: tmpVar1' (measured).
-        // without them the org's ContactLeftGuardTrigger recompute fails under runAs
-        // ('No such column Contacts_Without_Mark__c on entity Account', measured).
-        System.runAs(runner) {
+        // The Contact and the Case in a runAs of the RUNNING user (UserInfo): the runAs
+        // opens a savepoint, so these inserts are a transaction of their own - the outer
+        // one holds only the User inserts (measured: 'User, original object: Contact' when
+        // the Contact shared the outer transaction). As the running user the seeding also
+        // sees every field the org's triggers read on insert (CasePriorityTrigger lines 112-115
+        // filter Account.VIP_Customer__c; ContactLeftGuardTrigger recomputes
+        // Account.Contacts_Without_Mark__c). A fixture object that only has to exist and
+        // stay untouched (AC6) needs no Permission Set of its own for that.
+        User adminUser = new User(Id = UserInfo.getUserId());
+        System.runAs(adminUser) {
             seedContactAndCase(fixtureCustomer.Id, departing.Id);
         }
 
