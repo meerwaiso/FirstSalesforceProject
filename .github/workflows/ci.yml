@@ -236,20 +236,18 @@ jobs:
           BASIS: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || (github.event_name == 'workflow_dispatch' && 'origin/master' || 'HEAD~1') }}
         run: python3 scripts/fls-gate.py --base "$BASIS" --org Test-Org
 
-      # Gate 1 — Apex tests must pass ON THIS BRANCH'S CODE.
+      # Gate 1 — Apex tests must pass, on THIS BRANCH'S CODE, at runtime.
       #
-      # Until 28.11.2026 this was `sf apex run test` against Test-Org, i.e. against
-      # whatever an agent had last deployed there, plus an advisory full validate.
-      # SCRUM-483: three rework rounds were rejected on MIXED_DML failures of test
-      # classes the CI had never seen in their reworked form; the same head, checked
-      # through this gate, passes 9/9 and shows the real blocker instead (a class at
-      # 50.6 % coverage, which a Prod deploy refuses).
-      #
-      # scripts/apex-gate.sh validates the branch's force-app/ delta check-only with
-      # the ticket's tests (scope step above): nothing is saved in Test-Org, and the
-      # Prod rule applies — every Apex class/trigger in the delta needs 75 % coverage.
-      # Agents run the same script before a handoff.
-      - name: Apex tests on the branch's code (check-only delta validate)
+      # scripts/apex-gate.sh runs three stages (details in the script header):
+      #   1 check-only validate of the branch's force-app/ delta — compiles it and
+      #     applies the Prod rule (75 % coverage per class/trigger in the delta);
+      #   2 Test-Org must hold exactly the branch's Apex, else stage 3 is refused;
+      #   3 `sf apex run test` — the runtime verdict.
+      # Measured on SCRUM-483 (27./28.11.2026): stage 3 alone tested stale code for
+      # three rework rounds; stage 1 alone reported 9/9 green for tests that fail
+      # 8/9 with MIXED_DML_OPERATION in a normal run. Agents run the same script
+      # before a handoff, after deploying the branch to Test-Org.
+      - name: Apex gate (validate branch delta, Test-Org in sync, run tests)
         if: steps.guard.outputs.has_auth == 'true' && steps.scope.outputs.level != 'NoTests'
         env:
           STUFE: ${{ steps.scope.outputs.level }}
