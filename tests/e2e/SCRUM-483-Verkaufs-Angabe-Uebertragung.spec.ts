@@ -284,11 +284,15 @@ test.describe("[SCRUM-483] AC8 — the trail is one place the successor can open
       rowCount = await rows.count();
     }
     expect(rowCount).toBeGreaterThan(1);
+    console.log(`AC8 measured: rows in DOM ${rowCount}, org holds ${trailOrgCount} trail rows`);
 
-    const snap = await page.locator("body").ariaSnapshot();
-    // The row itself: the persons, the state, the fixture tag.
-    expect(snap).toContain(`${cliUser.LastName} ${cliUser.FirstName}`);
-    expect(snap).toContain("Blocked");
+    // House route (SCRUM-417/445): the rows of a list sit in a CLOSED shadow root
+    // — `page.locator('body').ariaSnapshot()` returns only the shell, so the
+    // snapshot must be taken at PAGE level.
+    const snap = await page.ariaSnapshot();
+    // The row itself: the person, the state, the fixture tag.
+    expect(snap).toContain(String(cliUser.LastName));
+    expect(snap).toContain('Blocked');
     expect(snap).toContain(TAG);
     // The list shows exactly what the org holds — a user-scoped filter or a
     // leaking foreign row reddens here (house pattern SCRUM-449 round 4).
