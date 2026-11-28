@@ -335,11 +335,16 @@ public class SalesDepartureHandoverTest {
             fixtureCustomer = departedAccounts[0];
         }
 
-        // The Contact and the Case in System context: the org's SCRUM-453 trigger recomputes
-        // Account aggregates on Contact insert and needs FLS the bundle does not carry (measured:
-        // 'No such column Contacts_Without_Mark__c' under System.runAs). In this transaction only
-        // setup DML happens (the Users above, the Contact, the Case), so no MIXED_DML.
-        seedContactAndCase(fixtureCustomer.Id, departing.Id);
+        // The Contact and the Case in a runAs of their own: the runAs opens a savepoint,
+        // so these setup inserts are in a transaction of their own - the outer one holds
+        // only the User inserts, and the Account/Opportunity seeds above are committed
+        // separately (measured: 'User, original object: Contact' when both shared one
+        // transaction). The runner bundle now carries SCRUM453_ContactLeft_System/_Read,
+        // without them the org's ContactLeftGuardTrigger recompute fails under runAs
+        // ('No such column Contacts_Without_Mark__c on entity Account', measured).
+        System.runAs(runner) {
+            seedContactAndCase(fixtureCustomer.Id, departing.Id);
+        }
 
 
         Map<Id, String> customerBefore = snapshotCustomers(departing.Id);
