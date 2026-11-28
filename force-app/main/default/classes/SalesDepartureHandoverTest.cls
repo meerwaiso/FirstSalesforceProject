@@ -318,17 +318,17 @@ public class SalesDepartureHandoverTest {
 
         // ---- ALL business DML of the FIXTURE inside one runAs of the SAME user.
         System.runAs(runner) {
+            // Every non-User insert of the fixture runs inside the runAs: the runAs opens
+            // a savepoint, so the setup objects (Contact, Case, the mapping row) never
+            // follow the PermissionSetAssignment grants in one transaction (measured:
+            // '... setup object ... : Contact, original object: PermissionSetAssignment').
+            // The runner carries SCRUM467_TestObjectAccess for the SCRUM-453 recompute.
             departedAccounts = seedAccounts(departing.Id, 'dep');
-                addMappingRow(departing.Id, manager.Id);
+            addMappingRow(departing.Id, manager.Id);
             seedOpportunities(departedAccounts[0].Id, departing.Id, OPEN_OPPS, CLOSED_OPPS);
+            Account fixtureCustomer = departedAccounts[0];
+            seedContactAndCase(fixtureCustomer.Id, departing.Id);
         }
-
-        // Outside the runAs: the org's Contact trigger (SCRUM-453) recomputes the
-        // Account aggregates after insert, which needs FLS the SCRUM-483 bundle
-        // does not carry — measured as CANNOT_INSERT_UPDATE_ACTIVATE_ENTITY under
-        // System.runAs, so the Contact and the Case are seeded in System context.
-        Account fixtureCustomer = departedAccounts[0];
-        seedContactAndCase(fixtureCustomer.Id, departing.Id);
 
         Map<Id, String> customerBefore = snapshotCustomers(departing.Id);
         Map<Id, String> dealBefore = snapshotDeals(departing.Id);
@@ -567,7 +567,9 @@ public class SalesDepartureHandoverTest {
             new SalesDepartureHandoverJob(second.Id, hopTwoTarget,
                                          SalesDepartureHandoverService.targetRule(),
                                          'IsActive_false');
-        hopTwo.execute(null);
+        System.runAs(runner) {
+            hopTwo.execute(null);
+        }
 
         System.runAs(runner) {
             List<SalesDepartureHandover__c> hops = [
@@ -924,6 +926,83 @@ public class SalesDepartureHandoverTest {
                 System.assertNotEquals(null, a.Handed_Over_On__c,
                     'AC1: the provenance says when');
             }
+        }
+    }
+
+    /* =====================================================================
+     * AC1 / AC5 over the Batch class's chunk helpers and its guards: the
+     * Opportunity chunks and the explicit ADR-4 tier-2 revert are measured
+     * here as well (Prod rule: 75 % of SalesDepartureHandoverBatch, and
+     * those paths were never loaded before).
+     * ===================================================================== */
+    @isTest
+    static void batchChunkHelpers_moveOpenDealsAndRevertThem() {
+        User departing = mkUser('bto');
+        User manager = mkUser('btm2');
+        User runner = mkRunner('btr2');
+
+        System.runAs(runner) {
+            List<Account> seeds = seedAccounts(departing.Id, 'bto');
+            seedOpportunities(seeds[0].Id, departing.Id, OPEN_OPPS, CLOSED_OPPS);
+            Id rowId = SalesDepartureHandoverService.logRow(
+                departing.Id, manager.Id, 'Manager', 'IsActive_false',
+                SalesDepartureHandoverService.ST_DONE, null, null);
+
+            List<Id> openIds = new List<Id>();
+            for (Opportunity deal : [SELECT Id, OwnerId FROM Opportunity
+                                     WHERE OwnerId = :departing.Id AND IsClosed = false]) {
+                openIds.add(deal.Id);
+            }
+            System.assertEquals(OPEN_OPPS, openIds.size(),
+                'fixture: only the open deals are candidates');
+
+            Integer movedOpp = SalesDepartureHandoverBatch.moveOpenOpportunitiesChunk(
+                openIds, departing.Id, manager.Id, rowId);
+            System.assertEquals(OPEN_OPPS, movedOpp,
+                'Batch path: the open-deal chunk saved every open deal');
+            System.assertEquals(OPEN_OPPS, countOpenOppsOwned(manager.Id),
+                'AC1: the open deals reached the manager');
+            System.assertEquals(0, countOpenOppsOwned(departing.Id),
+                'AC1: no open deal stays with the departure');
+
+            List<Account> mine = [SELECT Id FROM Account WHERE OwnerId = :departing.Id];
+            List<Id> mineIds = new List<Id>();
+            for (Account a : mine) {
+                mineIds.add(a.Id);
+            }
+            Integer movedAcc = SalesDepartureHandoverBatch.moveAccountsChunk(
+                mineIds, departing.Id, manager.Id, rowId);
+            System.assertEquals(ACCOUNTS, movedAcc, 'Batch path: the Account chunk saved 4');
+
+            // ADR-4 tier 2: the explicit revert of what a caught save wrote.
+            Integer backAcc = SalesDepartureHandoverBatch.revertAccountsChunk(
+                mineIds, departing.Id);
+            System.assertEquals(ACCOUNTS, backAcc,
+                'ADR-4 tier 2: the revert saved every Account back');
+            Integer backOpp = SalesDepartureHandoverBatch.revertOpenOpportunitiesChunk(
+                openIds, departing.Id);
+            System.assertEquals(OPEN_OPPS, backOpp,
+                'ADR-4 tier 2: the revert saved every open deal back');
+            List<Account> back = [SELECT Id, OwnerId, Handed_Over_From__c,
+                                  Handed_Over_On__c, Handover_Run__c
+                                  FROM Account WHERE OwnerId = :departing.Id];
+            System.assertEquals(ACCOUNTS, back.size(),
+                'ADR-4 tier 2: every Account is at the departed person again');
+            for (Account a : back) {
+                System.assertEquals(null, a.Handed_Over_From__c,
+                    'AC6: the revert clears the provenance, nothing else');
+            }
+
+            // The guards: an empty chunk moves nothing and saves nothing.
+            List<Id> none = new List<Id>();
+            System.assertEquals(0, SalesDepartureHandoverBatch.moveAccountsChunk(
+                none, departing.Id, manager.Id, rowId), 'guard: empty Account chunk');
+            System.assertEquals(0, SalesDepartureHandoverBatch.moveOpenOpportunitiesChunk(
+                none, departing.Id, manager.Id, rowId), 'guard: empty deal chunk');
+            System.assertEquals(0, SalesDepartureHandoverBatch.revertAccountsChunk(
+                none, departing.Id), 'guard: empty Account revert');
+            System.assertEquals(0, SalesDepartureHandoverBatch.revertOpenOpportunitiesChunk(
+                none, departing.Id), 'guard: empty deal revert');
         }
     }
 }
