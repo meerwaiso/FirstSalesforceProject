@@ -91,6 +91,7 @@ public class SalesDepartureHandoverTest {
             'SCRUM467_TestObjectAccess',
             'SCRUM453_ContactLeft_System',
             'SCRUM453_ContactLeft_Read'
+            'SCRUM333_VIP_Customer',
         }) {
             PermissionSet ps = [SELECT Id FROM PermissionSet WHERE Name = :psName LIMIT 1];
             System.assert(ps != null, 'precondition: Permission Set ' + psName + ' is deployed');
@@ -339,7 +340,9 @@ public class SalesDepartureHandoverTest {
         // so these setup inserts are in a transaction of their own - the outer one holds
         // only the User inserts, and the Account/Opportunity seeds above are committed
         // separately (measured: 'User, original object: Contact' when both shared one
-        // transaction). The runner bundle now carries SCRUM453_ContactLeft_System/_Read,
+        // The runner bundle now carries SCRUM453_ContactLeft_System/_Read and SCRUM333_VIP_Customer,
+        // without the last one CasePriorityTrigger line 112-115 (SELECT ... FROM Account WHERE VIP_Customer__c
+        // = true) fails under runAs with 'Variable does not exist: tmpVar1' (measured).
         // without them the org's ContactLeftGuardTrigger recompute fails under runAs
         // ('No such column Contacts_Without_Mark__c on entity Account', measured).
         System.runAs(runner) {
