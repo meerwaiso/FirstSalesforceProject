@@ -142,16 +142,25 @@ public class Scr483TesterFallbackFlsTest {
         SalesHandoverFallback__c.Fallback_User__c.getDescribe().isUpdateable(),
         'AC3 negative: without the Fallback PS the fallback person is not writable'
       );
-      List<SalesHandoverFallback__c> seen = [
-        SELECT Id, Fallback_User__c
-        FROM SalesHandoverFallback__c
-        WITH USER_MODE
-      ];
+      boolean raised = false;
+      try {
+        List<SalesHandoverFallback__c> seen = [
+          SELECT Id, Fallback_User__c
+          FROM SalesHandoverFallback__c
+          WITH USER_MODE
+        ];
+        System.assertEquals(
+          0,
+          seen.size(),
+          'AC3 negative: a user without the PS sees no fallback row'
+        );
+      } catch (QueryException e) {
+        raised = true;
+      }
       System.assertEquals(
-        0,
-        seen.size(),
-        'AC3 negative: the fallback row is not even readable WITH USER_MODE ' +
-        'for a user without the PS'
+        true,
+        raised,
+        'AC3 negative: the read is REFUSED outright (QueryException), not just filtered'
       );
     }
 
