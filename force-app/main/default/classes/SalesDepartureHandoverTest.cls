@@ -353,8 +353,14 @@ public class SalesDepartureHandoverTest {
         // a record for an already inactive owner (measured INACTIVE_OWNER_OR_USER),
         // so the switch-off runs after the seeds and before the handover.
         Test.startTest();
-        departing.IsActive = false;
-        update departing;
+        System.runAs(departing) {
+            // The switch-off in its own transaction: it is setup DML (User) and the
+            // Contact seeding above was non-setup in this transaction (measured:
+            // 'User, original object: Contact'). A runAs of the switched-off user
+            // itself opens the savepoint and keeps the access to the owner.
+            departing.IsActive = false;
+            update departing;
+        }
         new SalesDepartureHandoverScheduler().execute(null);
         Test.stopTest();
 
