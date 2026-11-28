@@ -90,8 +90,8 @@ public class SalesDepartureHandoverTest {
             'SCRUM483_Fallback_Config',
             'SCRUM467_TestObjectAccess',
             'SCRUM453_ContactLeft_System',
-            'SCRUM453_ContactLeft_Read'
-            'SCRUM333_VIP_Customer',
+            'SCRUM453_ContactLeft_Read',
+            'SCRUM333_VIP_Customer'
         }) {
             PermissionSet ps = [SELECT Id FROM PermissionSet WHERE Name = :psName LIMIT 1];
             System.assert(ps != null, 'precondition: Permission Set ' + psName + ' is deployed');
