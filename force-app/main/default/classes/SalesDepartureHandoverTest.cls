@@ -82,8 +82,7 @@ public class SalesDepartureHandoverTest {
      * READ of the fields the AC6 snapshot compares - a fixture grant, never a
      * widening of a released PS.
      */
-    private static User mkRunner(String tag) {
-        User u = mkUser(tag);
+    private static void grantBundle(User u) {
         for (String psName : new String[] {
             'SCRUM483_Handover_System',
             'SCRUM483_Handover_Keep',
@@ -95,7 +94,13 @@ public class SalesDepartureHandoverTest {
             System.assert(ps != null, 'precondition: Permission Set ' + psName + ' is deployed');
             insert new PermissionSetAssignment(AssigneeId = u.Id, PermissionSetId = ps.Id);
         }
+    }
+
+    private static User mkRunner(String tag) {
+        User u = mkUser(tag);
+        grantBundle(u);
         return u;
+    }
     }
 
     // MIXED_DML (measured 2026-11-27, gate scope): DiscountApprovalManager__c is
@@ -307,7 +312,7 @@ public class SalesDepartureHandoverTest {
         User manager = mkUser('mgr');
         // SETUP FIRST (house rule, measured in the gate scope): the mapping row is
         // setup DML and must precede the PermissionSetAssignment grants inside mkRunner.
-        User runner = mkRunner('run');
+        User runner = mkUser('run');
         // The Accounts of the departed person are handed to the phase after the
         // runAs block: Apex keeps block locals, and both the Contact seeding and
         // the switch-off have to run outside System.runAs (measured:
@@ -319,17 +324,23 @@ public class SalesDepartureHandoverTest {
         // ---- ALL business DML of the FIXTURE inside one runAs of the SAME user.
         Account fixtureCustomer;
         System.runAs(runner) {
+            grantBundle(runner);
             // Every non-User insert of the fixture runs inside the runAs: the runAs opens
             // a savepoint, so the setup objects (Contact, Case, the mapping row) never
             // follow the PermissionSetAssignment grants in one transaction (measured:
             // '... setup object ... : Contact, original object: PermissionSetAssignment').
-            // The runner carries SCRUM467_TestObjectAccess for the SCRUM-453 recompute.
             departedAccounts = seedAccounts(departing.Id, 'dep');
             addMappingRow(departing.Id, manager.Id);
             seedOpportunities(departedAccounts[0].Id, departing.Id, OPEN_OPPS, CLOSED_OPPS);
             fixtureCustomer = departedAccounts[0];
-            seedContactAndCase(fixtureCustomer.Id, departing.Id);
         }
+
+        // The Contact and the Case in System context: the org's SCRUM-453 trigger recomputes
+        // Account aggregates on Contact insert and needs FLS the bundle does not carry (measured:
+        // 'No such column Contacts_Without_Mark__c' under System.runAs). In this transaction only
+        // setup DML happens (the Users above, the Contact, the Case), so no MIXED_DML.
+        seedContactAndCase(fixtureCustomer.Id, departing.Id);
+
 
         Map<Id, String> customerBefore = snapshotCustomers(departing.Id);
         Map<Id, String> dealBefore = snapshotDeals(departing.Id);
