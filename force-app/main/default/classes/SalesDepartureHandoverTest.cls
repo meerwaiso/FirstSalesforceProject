@@ -307,7 +307,6 @@ public class SalesDepartureHandoverTest {
         User manager = mkUser('mgr');
         // SETUP FIRST (house rule, measured in the gate scope): the mapping row is
         // setup DML and must precede the PermissionSetAssignment grants inside mkRunner.
-        addMappingRow(departing.Id, manager.Id);
         User runner = mkRunner('run');
         // The Accounts of the departed person are handed to the phase after the
         // runAs block: Apex keeps block locals, and both the Contact seeding and
@@ -320,6 +319,7 @@ public class SalesDepartureHandoverTest {
         // ---- ALL business DML of the FIXTURE inside one runAs of the SAME user.
         System.runAs(runner) {
             departedAccounts = seedAccounts(departing.Id, 'dep');
+                addMappingRow(departing.Id, manager.Id);
             seedOpportunities(departedAccounts[0].Id, departing.Id, OPEN_OPPS, CLOSED_OPPS);
         }
 
@@ -516,12 +516,12 @@ public class SalesDepartureHandoverTest {
         User third = mkUser('c3');
         // Both rows exist in the org before either hop runs; the second row is the
         // state the second hop reads, and setup DML has to precede the grants.
-        addMappingRow(first.Id, second.Id);
-        addMappingRow(second.Id, third.Id);
         User runner = mkRunner('chn');
         System.runAs(runner) {
             List<Account> seeds = seedAccounts(first.Id, 'c1');
             seedOpportunities(seeds[0].Id, first.Id, OPEN_OPPS, CLOSED_OPPS);
+                addMappingRow(second.Id, third.Id);
+                addMappingRow(first.Id, second.Id);
         }
 
         // AC11: the IT action, in System context and in its own transaction —
@@ -623,14 +623,14 @@ public class SalesDepartureHandoverTest {
         User pairA = mkUser('pa');
         User pairB = mkUser('pb');
         User fallback = mkUser('fb2');
-        addMappingRow(pairA.Id, pairB.Id);
-        addMappingRow(pairB.Id, pairA.Id);
-        addFallbackRow(fallback.Id);
         User runner = mkRunner('run2');
         System.runAs(runner) {
             List<Account> aRecs = seedAccounts(pairA.Id, 'pa');
             List<Account> bRecs = seedAccounts(pairB.Id, 'pb');
             seedOpportunities(aRecs[0].Id, pairA.Id, 1, 0);
+                addFallbackRow(fallback.Id);
+                addMappingRow(pairB.Id, pairA.Id);
+                addMappingRow(pairA.Id, pairB.Id);
             seedOpportunities(bRecs[0].Id, pairB.Id, 1, 0);
             // AC11: the IT action runs AFTER the fixture exists — Apex
             // refuses to create a record for an already inactive owner
@@ -698,7 +698,6 @@ public class SalesDepartureHandoverTest {
         // ---- SETUP DML first, System context (house rule 3).
         User departing = mkUser('cmpd');
         User manager = mkUser('cmpm');
-            addMappingRow(departing.Id, manager.Id);
         User runner = mkRunner('cmp');
         // the two locals the phase after the runAs still needs: Apex keeps
         // block locals, and the IT action runs outside the block.
@@ -708,6 +707,7 @@ public class SalesDepartureHandoverTest {
         // ---- the fixture: mapping row + Customers while the person is active.
         System.runAs(runner) {
             List<Account> seeds = seedAccounts(departing.Id, 'cmp');
+                addMappingRow(departing.Id, manager.Id);
             for (Account s : seeds) {
                 accountIds.add(s.Id);
             }
@@ -792,10 +792,10 @@ public class SalesDepartureHandoverTest {
         User mapped = mkUser('mp');
         User forgotten = mkUser('fg');
         User ownerless = mkUser('own');
-        addMappingRow(mapped.Id, null);
         User runner = mkRunner('run3');
         System.runAs(runner) {
             // AC4: the row EXISTS, the manager column is empty.
+                addMappingRow(mapped.Id, null);
             // AC12: `forgotten` has NO row at all - an entry mistake.
             List<Account> mappedAccounts = seedAccounts(mapped.Id, 'mp');
             seedOpportunities(mappedAccounts[0].Id, mapped.Id, 2, 1);
@@ -869,6 +869,61 @@ public class SalesDepartureHandoverTest {
                 'AC4/AC12: the two alarms are distinguishable, not one generic text');
             System.assertEquals(0, countRowsFor(ownerless.Id),
                 'AC10: a deactivated person owning nothing causes no row at all');
+        }
+    }
+
+    /* =====================================================================
+     * AC1 over the Batchable path: the Batch class measured on the path that
+     * runs it (Prod coverage rule; house pattern
+     * SCRUM388AccountReactivationTest.driveBatchAcrossChunks — start/execute/
+     * finish are driven directly, chunks of 2 so execute runs more than once).
+     * ===================================================================== */
+    @isTest
+    static void batchableFallbackPath_movesEveryCustomerInChunks() {
+        User departing = mkUser('bat');
+        User manager = mkUser('btm');
+        User runner = mkRunner('btr');
+
+        System.runAs(runner) {
+            List<Account> seeds = seedAccounts(departing.Id, 'bat');
+            Id rowId = SalesDepartureHandoverService.logRow(
+                departing.Id, manager.Id, 'Manager', 'IsActive_false',
+                SalesDepartureHandoverService.ST_DONE, null, null);
+
+            SalesDepartureHandoverBatch batch =
+                new SalesDepartureHandoverBatch(departing.Id, manager.Id, rowId);
+            batch.start(null);
+            List<Account> scope = [SELECT Id, OwnerId FROM Account
+                                   WHERE OwnerId = :departing.Id];
+            Integer chunkSize = 2;
+            for (Integer startIdx = 0; startIdx < scope.size(); startIdx += chunkSize) {
+                Integer endIdx = (startIdx + chunkSize > scope.size())
+                        ? scope.size() : (startIdx + chunkSize);
+                List<Account> chunk = new List<Account>();
+                for (Integer j = startIdx; j < endIdx; j++) {
+                    chunk.add(scope[j]);
+                }
+                batch.execute(null, chunk);
+            }
+            batch.finish(null);
+
+            System.assertEquals(ACCOUNTS, batch.getMovedAccounts(),
+                'Batch path: every Customer moved through start/execute/finish');
+            System.assertEquals(ACCOUNTS, countAccountsOwned(manager.Id),
+                'AC1: all Customers reached the manager over the Batch path');
+            System.assertEquals(0, countAccountsOwned(departing.Id),
+                'AC1: nothing of the departure stays after the Batch path');
+            List<Account> moved = [SELECT Id, OwnerId, Handed_Over_From__c,
+                                   Handed_Over_On__c, Handover_Run__c
+                                   FROM Account WHERE OwnerId = :manager.Id];
+            System.assertEquals(ACCOUNTS, moved.size(),
+                'Batch path: the move really happened on the records');
+            for (Account a : moved) {
+                System.assertEquals(departing.Id, a.Handed_Over_From__c,
+                    'AC1: the provenance names the departed person');
+                System.assertNotEquals(null, a.Handed_Over_On__c,
+                    'AC1: the provenance says when');
+            }
         }
     }
 }

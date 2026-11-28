@@ -82,14 +82,13 @@ public class SalesDepartureHandoverFlsTest {
         return u;
     }
 
-    // MIXED_DML: the mapping object is a setup object; the insert opens its own
-    // runAs region (the house's savepoint boundary, pattern SCRUM-410/418) so it
-    // never shares a transaction with PermissionSetAssignment or with the
-    // Account/Opportunity business DML.
-    // MIXED_DML (measured 2026-11-27, gate scope): DiscountApprovalManager__c is
-    // a SETUP object, PermissionSetAssignment and Account are not - a setup insert
-    // may not follow a non-setup operation in one transaction, so the mapping rows
-    // are inserted before the grants and before any Account DML.
+    // MIXED_DML (measured 2026-11-28, gate scope): the org names the OFFENDING
+    // operation and the object seen before it - '... : PermissionSetAssignment,
+    // original object: DiscountApprovalManager__c' - so PermissionSetAssignment
+    // (and User) are the setup DML, DiscountApprovalManager__c and the custom
+    // rows are NOT. Fixture rule: every User and PermissionSetAssignment insert
+    // comes first in System context; every non-setup insert runs inside
+    // System.runAs of a holder of the bundle.
     private static void addMappingRow(Id repId, Id managerId) {
         DiscountApprovalManager__c row = new DiscountApprovalManager__c();
         row.Rep__c = repId;
@@ -169,17 +168,16 @@ public class SalesDepartureHandoverFlsTest {
         // answers MIXED_DML_OPERATION when a User insert follows an Account insert
         // in one transaction).
         User salesPerson = mkUser('sales');
-
+        User runner = mkRunner('sys');
+        salesPerson.IsActive = false;
+        update salesPerson;
         List<Account> systemOwned = new List<Account>();
         Account sysCust = new Account(Name = 'SCRUM483F owned by system user', OwnerId = ap.Id);
         systemOwned.add(sysCust);
-        addMappingRow(salesPerson.Id, salesPerson.Id);
-        // MIXED_DML (measured, gate scope): the User and the mapping row are setup
-        // DML, the Account insert is not - so all of the setup work comes first, the
-        // Customer insert afterwards.
-        salesPerson.IsActive = false;
-        update salesPerson;
-        insert systemOwned;
+        System.runAs(runner) {
+            addMappingRow(salesPerson.Id, salesPerson.Id);
+            insert systemOwned;
+        }
         Integer custBefore = countAccountsOwned(ap.Id);
         System.assertEquals(1, custBefore,
             'fixture: the Customer owned by the system user is visible to the runner');
@@ -262,10 +260,14 @@ public class SalesDepartureHandoverFlsTest {
     static void staleFallbackRow_resolvesBlocked_andNothingHalfMoves() {
         User departing = mkUser('departed');
         User brokenTarget = mkUser('stale');
-addMappingRow(departing.Id, departing.Id);
-addMappingRow(brokenTarget.Id, brokenTarget.Id);
-        List<Account> mine = seedAccounts(departing.Id);
-        seedOpportunities(mine[0].Id, departing.Id, 2, 0);
+        User runner = mkRunner('runner');
+        System.runAs(runner) {
+            addMappingRow(departing.Id, departing.Id);
+            addMappingRow(brokenTarget.Id, brokenTarget.Id);
+            addFallbackRow(brokenTarget.Id);
+            List<Account> mine = seedAccounts(departing.Id);
+            seedOpportunities(mine[0].Id, departing.Id, 2, 0);
+        }
 
         // The records exist BEFORE IT switches anyone off: a Customer cannot even be
         // created with an inactive owner (measured 2026-11-27, INACTIVE_OWNER_OR_USER).
@@ -278,8 +280,6 @@ addMappingRow(brokenTarget.Id, brokenTarget.Id);
         update brokenTarget;
         departing.IsActive = false;
         update departing;
-addFallbackRow(brokenTarget.Id);
-        User runner = mkRunner('runner');
         System.runAs(runner) {
             new SalesDepartureHandoverScheduler().execute(null);
         }
@@ -333,12 +333,14 @@ addFallbackRow(brokenTarget.Id);
         User privileged = mkRunner('full');
 
         // ---- the fixture: a Customer carrying provenance, owned by both users.
-        List<Account> owned = seedAccounts(unprivileged.Id);
-        for (Account a : owned) {
-            a.Handed_Over_From__c = privileged.Id;
-            a.Handed_Over_On__c = DateTime.now();
+        System.runAs(privileged) {
+            List<Account> owned = seedAccounts(unprivileged.Id);
+            for (Account a : owned) {
+                a.Handed_Over_From__c = privileged.Id;
+                a.Handed_Over_On__c = DateTime.now();
+            }
+            update owned;
         }
-        update owned;
 
         // ---- the same field, described by both users, and a read attempt.
         Test.startTest();
@@ -395,12 +397,16 @@ addFallbackRow(brokenTarget.Id);
         User departed = mkUser('depw');
         User manager = mkUser('mgrw');
 
-        // ---- the fixture while the person is still active.
-addMappingRow(departed.Id, manager.Id);
+        // ---- the fixture while the person is still active. The driver's grant is
+        // setup DML, so it comes before every non-setup insert.
         insert new PermissionSetAssignment(AssigneeId = trailWriter.Id,
                                            PermissionSetId = logPs.Id);
-        List<Account> mine = seedAccounts(departed.Id);
-        seedOpportunities(mine[0].Id, departed.Id, 2, 0);
+        User fixtures = mkRunner('fixw');
+        System.runAs(fixtures) {
+            addMappingRow(departed.Id, manager.Id);
+            List<Account> mine = seedAccounts(departed.Id);
+            seedOpportunities(mine[0].Id, departed.Id, 2, 0);
+        }
 
         // AC11: the IT action first (setup DML before the run's business DML),
         // then the handover driven by the driver that owns nothing of it.
