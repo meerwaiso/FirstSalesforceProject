@@ -518,4 +518,23 @@ public class Scr483TesterRegressionTest {
       'AC4/idempotency: all 2 open deals of the unmapped person still belong to them'
     );
   }
+
+  // =====================================================================
+  // NOT COVERED — the second instrument the Architect named (comment 23906):
+  // the REAL delay to the next cron tick (0 < delay <= 1 h). It cannot be
+  // measured in Test-Org with any API available here, and that was measured,
+  // not assumed (2026-11-28):
+  //   * the org's schedule LIST is unreadable: `SELECT ... FROM Schedule` and
+  //     `sf sobject describe -s Schedule` answer INVALID_TYPE / NOT_FOUND.
+  //   * cron introspection is absent from this org's Apex: anonymous probes
+  //     (scripts/apex-probe.sh) for CronUtil.currentAsString(), CronUtil.current(),
+  //     Scheduler.currentAsString(), Scheduler.current() and CronUtil.isValidCron()
+  //     all fail with "Variable does not exist: CronUtil/Scheduler".
+  // What stays visible here instead is the DevOps duty named in
+  // SalesDepartureHandoverScheduler.cls line 28 (System.schedule of the
+  // hourly cadence on deploy in Test-Org and on release in Prod-Org). The
+  // two-tick method above proves the guard across two executions; it does NOT
+  // prove the cadence, and the coverage table says that instead of dressing
+  // the gap up as a pass.
+  // =====================================================================
 }
