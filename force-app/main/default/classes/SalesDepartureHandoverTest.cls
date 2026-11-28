@@ -101,13 +101,11 @@ public class SalesDepartureHandoverTest {
         grantBundle(u);
         return u;
     }
-    }
 
-    // MIXED_DML (measured 2026-11-27, gate scope): DiscountApprovalManager__c is
-    // a SETUP object, PermissionSetAssignment and Account are not. A setup insert
-    // may not follow a non-setup operation in one transaction, so every mapping
-    // insert has to come before the PermissionSetAssignment grants and before any
-    // Account/Opportunity DML.
+// Fixture rule (measured 2026-11-28 in the CI scope): User and PermissionSetAssignment
+// are setup DML; DiscountApprovalManager__c rows, Account, Opportunity, Contact and Case
+// are not. A setup insert may not follow a non-setup insert in one transaction, so the
+// grants come first and every non-setup insert runs inside a System.runAs savepoint.
     private static void addMappingRow(Id repId, Id managerId) {
         DiscountApprovalManager__c row = new DiscountApprovalManager__c();
         row.Rep__c = repId;
