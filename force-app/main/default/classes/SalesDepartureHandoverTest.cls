@@ -317,6 +317,7 @@ public class SalesDepartureHandoverTest {
         List<Account> departedAccounts = new List<Account>();
 
         // ---- ALL business DML of the FIXTURE inside one runAs of the SAME user.
+        Account fixtureCustomer;
         System.runAs(runner) {
             // Every non-User insert of the fixture runs inside the runAs: the runAs opens
             // a savepoint, so the setup objects (Contact, Case, the mapping row) never
@@ -326,7 +327,7 @@ public class SalesDepartureHandoverTest {
             departedAccounts = seedAccounts(departing.Id, 'dep');
             addMappingRow(departing.Id, manager.Id);
             seedOpportunities(departedAccounts[0].Id, departing.Id, OPEN_OPPS, CLOSED_OPPS);
-            Account fixtureCustomer = departedAccounts[0];
+            fixtureCustomer = departedAccounts[0];
             seedContactAndCase(fixtureCustomer.Id, departing.Id);
         }
 
