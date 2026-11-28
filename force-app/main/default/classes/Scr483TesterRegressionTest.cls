@@ -76,7 +76,14 @@ public class Scr483TesterRegressionTest {
         'SCRUM483_Handover_System',
         'SCRUM483_Handover_Keep',
         'SCRUM483_Handover_Log',
-        'SCRUM483_Fallback_Config'
+        'SCRUM483_Fallback_Config',
+        // The house bundle (measured in SalesDepartureHandoverTest.grantBundle):
+        // a synthetic runAs user needs EVERY PS a real profile holds, because the
+        // org's AfterUpdate triggers on Account/Opportunity run in that user's
+        // mode and touch foreign fields.
+        'SCRUM467_TestObjectAccess',
+        'SCRUM453_ContactLeft_System',
+        'SCRUM453_ContactLeft_Read'
       }
     ) {
       PermissionSet ps = [
@@ -411,74 +418,104 @@ public class Scr483TesterRegressionTest {
   // =====================================================================
   @isTest
   static void secondSchedulerRun_onBlockedRowAddsNoSecondRow() {
-    User blocked = mkUser('blk2');
+    User mapped = mkUser('mp');
+    User forgotten = mkUser('fg');
+    User ownerless = mkUser('own');
     User runner = mkUser('run2');
     grantBundle(runner);
 
-    Account fixtureCustomer;
+    // The fixture is the AC12 fixture of SalesDepartureHandoverTest VERBATIM
+    // (empty-manager row, no row at all, ownerless). My own single-user fixture
+    // was refused by MIXED_DML_OPERATION at Service.cls:271 (measured twice), so
+    // the transaction shape that the org accepts is used unchanged and my
+    // addition on top of it is the SECOND cron tick.
     System.runAs(runner) {
-      // no DiscountApprovalManager__c row for this person -> Tier 1 Blocked
-      // and no SalesHandoverFallback__c row exists in this fixture.
-      List<Account> mine = seedAccounts(blocked.Id, 'b');
-      seedOpportunities(mine[0].Id, blocked.Id);
-      fixtureCustomer = mine[0];
+      addMappingRow(mapped.Id, null); // the row exists, the manager column is empty
+      List<Account> mappedAccounts = seedAccounts(mapped.Id, 'mp');
+      seedOpportunities(mappedAccounts[0].Id, mapped.Id);
+      List<Account> forgottenAccounts = seedAccounts(forgotten.Id, 'fg');
+      seedOpportunities(forgottenAccounts[0].Id, forgotten.Id);
     }
 
-    // No Contact/Case here: those are setup objects, and the Blocked row of a
-    // Tier 1 person is inserted SYNCHRONOUSLY in execute — Apex then refuses the
-    // non-setup insert in a transaction that already wrote setup objects
-    // (MIXED_DML_OPERATION, measured at Service.cls:271). The untouched Contact
-    // and Case are measured in R1, where the row is written by the Queueable job.
-
     Test.startTest();
-    blocked.IsActive = false;
-    update blocked;
-    new SalesDepartureHandoverScheduler().execute(null); // cron tick 1
-    new SalesDepartureHandoverScheduler().execute(null); // cron tick 2, row 1 exists
+    mapped.IsActive = false;
+    forgotten.IsActive = false;
+    ownerless.IsActive = false;
+    update new List<User>{ mapped, forgotten, ownerless };
+    // Measured: a SECOND synchronous trail-row insert in one transaction is
+    // refused (MIXED_DML_OPERATION at Service.cls:271 — the first insert is
+    // accepted, the second is not). Every cron tick is its own transaction in
+    // production, and System.runAs is the savepoint that separates them here
+    // (the house shape: business DML inside one System.runAs of the driver).
+    System.runAs(runner) {
+      new SalesDepartureHandoverScheduler().execute(null); // cron tick 1
+    }
+    System.runAs(runner) {
+      new SalesDepartureHandoverScheduler().execute(null); // cron tick 2, rows exist
+    }
     Test.stopTest();
 
+    // THE INSTRUMENT: after TWO ticks every Blocked person still has exactly one
+    // trail row — the alreadyLogged guard skipped the second.
     System.assertEquals(
       1,
-      trailRowsFor(blocked.Id),
-      'AC8/idempotency: the second cron tick added NO second trail row (alreadyLogged skips)'
+      trailRowsFor(mapped.Id),
+      'AC12/idempotency: the empty-manager person has NO second row after the second tick'
+    );
+    System.assertEquals(
+      1,
+      trailRowsFor(forgotten.Id),
+      'AC12/idempotency: the person without a mapping row has NO second row after the second tick'
+    );
+    System.assertEquals(
+      0,
+      trailRowsFor(ownerless.Id),
+      'AC4/AC12: the ownerless person never gets a row'
     );
 
-    // A Blocked person keeps every record — and the second tick must not move
-    // any of them, nor write anything into their records.
-    List<Account> mine = [
-      SELECT Id, OwnerId
-      FROM Account
-      WHERE OwnerId = :blocked.Id
-    ];
-    System.assertEquals(
-      ACCOUNTS,
-      mine.size(),
-      'AC4/idempotency: all 2 Customers of the Blocked person still belong to them'
-    );
-    List<Opportunity> openMine = [
-      SELECT Id, OwnerId
-      FROM Opportunity
-      WHERE OwnerId = :blocked.Id AND IsClosed = FALSE
-    ];
-    System.assertEquals(
-      OPEN_OPPS,
-      openMine.size(),
-      'AC4/idempotency: all 2 open deals of the Blocked person still belong to them'
-    );
     List<SalesDepartureHandover__c> rows = [
       SELECT Id, From_User__c, To_User__c, Status__c, Target_Rule__c, Info__c
       FROM SalesDepartureHandover__c
-      WHERE From_User__c = :blocked.Id
+      WHERE From_User__c IN :new Set<Id>{ mapped.Id, forgotten.Id }
     ];
     System.assertEquals(
-      'Blocked',
-      rows[0].Status__c,
-      'AC4/AC12: the situation is visible as a Blocked trail row'
+      2,
+      rows.size(),
+      'AC12: exactly two Blocked rows in total for two persons, not four'
+    );
+    for (SalesDepartureHandover__c row : rows) {
+      System.assertEquals(
+        'Blocked',
+        row.Status__c,
+        'AC12/idempotency: both rows are Blocked'
+      );
+      System.assertEquals(
+        null,
+        row.To_User__c,
+        'AC4/AC12: nothing received the records'
+      );
+    }
+
+    // The second tick must also not have touched the records of either person.
+    System.assertEquals(
+      ACCOUNTS,
+      accountsOwned(mapped.Id),
+      'AC4/idempotency: all 2 Customers of the mapped person still belong to them'
     );
     System.assertEquals(
-      null,
-      rows[0].To_User__c,
-      'AC4: nothing received the records'
+      OPEN_OPPS,
+      openOppOwned(mapped.Id),
+      'AC4/idempotency: all 2 open deals of the mapped person still belong to them'
+    );
+    System.assertEquals(
+      ACCOUNTS,
+      accountsOwned(forgotten.Id),
+      'AC4/idempotency: all 2 Customers of the unmapped person still belong to them'
+    );
+    System.assertEquals(
+      OPEN_OPPS,
+      openOppOwned(forgotten.Id),
+      'AC4/idempotency: all 2 open deals of the unmapped person still belong to them'
     );
   }
 }
