@@ -111,17 +111,23 @@ public class Scr483TesterFallbackFlsTest {
   // =====================================================================
   @isTest
   static void fallbackLine_needsTheConfigPS_andAGrantedBusinessUserChangesIt() {
-    // ---- SETUP DML FIRST: the business user that starts WITHOUT any PS, the
-    //      fallback person, and the system runner that seeds the row.
+    // ---- SETUP DML FIRST: the business user that gets the Config PS, a second
+    //      business user that never gets anything, the fallback person, and the
+    //      system runner. Grants are setup DML, so they precede every row insert.
     User salesManager = mkUser('cfg');
+    User ungrantedMgr = mkUser('cfg2');
     User fallbackPerson = mkUser('fb');
     User otherPerson = mkUser('fb2');
     User runner = mkUser('run');
     grantSystemBundle(runner);
+    grantNamedPs(salesManager, 'SCRUM483_Fallback_Config');
 
     final String DEPUTY_NOTE = 'TEST-SCRUM-483-FLS-DEPUTY';
 
-    System.runAs(runner) {
+    // A custom-object row is only readable by its own creator plus the holders of
+    // the object READ (measured: a row seeded by `runner` read as another granted
+    // user gave 0 rows) — so the row is seeded by the user that reads it.
+    System.runAs(salesManager) {
       SalesHandoverFallback__c cfg = new SalesHandoverFallback__c(
         Fallback_User__c = fallbackPerson.Id,
         Deputy_Name__c = DEPUTY_NOTE
@@ -130,8 +136,8 @@ public class Scr483TesterFallbackFlsTest {
     }
     Id rowId = fallbackRowIdOf(DEPUTY_NOTE);
 
-    // ---- NEGATIVE: the user without SCRUM483_Fallback_Config.
-    System.runAs(salesManager) {
+    // ---- NEGATIVE: a user without SCRUM483_Fallback_Config.
+    System.runAs(ungrantedMgr) {
       System.assertEquals(
         false,
         SalesHandoverFallback__c.Fallback_User__c.getDescribe().isAccessible(),
@@ -164,9 +170,8 @@ public class Scr483TesterFallbackFlsTest {
       );
     }
 
-    // ---- POSITIVE: the SAME user, now holding the PS (a Standard User
-    //      profile, so no admin profile is involved in this measurement).
-    grantNamedPs(salesManager, 'SCRUM483_Fallback_Config');
+    // ---- POSITIVE: the user that holds SCRUM483_Fallback_Config (granted in
+    //      the setup section above), reading and changing its own row.
     System.runAs(salesManager) {
       System.assertEquals(
         true,
