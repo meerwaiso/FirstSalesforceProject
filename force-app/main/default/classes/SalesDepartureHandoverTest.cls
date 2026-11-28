@@ -88,7 +88,9 @@ public class SalesDepartureHandoverTest {
             'SCRUM483_Handover_Keep',
             'SCRUM483_Handover_Log',
             'SCRUM483_Fallback_Config',
-            'SCRUM467_TestObjectAccess'
+            'SCRUM467_TestObjectAccess',
+            'SCRUM453_ContactLeft_System',
+            'SCRUM453_ContactLeft_Read'
         }) {
             PermissionSet ps = [SELECT Id FROM PermissionSet WHERE Name = :psName LIMIT 1];
             System.assert(ps != null, 'precondition: Permission Set ' + psName + ' is deployed');
@@ -353,14 +355,8 @@ public class SalesDepartureHandoverTest {
         // a record for an already inactive owner (measured INACTIVE_OWNER_OR_USER),
         // so the switch-off runs after the seeds and before the handover.
         Test.startTest();
-        System.runAs(departing) {
-            // The switch-off in its own transaction: it is setup DML (User) and the
-            // Contact seeding above was non-setup in this transaction (measured:
-            // 'User, original object: Contact'). A runAs of the switched-off user
-            // itself opens the savepoint and keeps the access to the owner.
-            departing.IsActive = false;
-            update departing;
-        }
+        departing.IsActive = false;
+        update departing;
         new SalesDepartureHandoverScheduler().execute(null);
         Test.stopTest();
 
