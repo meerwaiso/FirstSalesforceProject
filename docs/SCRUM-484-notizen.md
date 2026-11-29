@@ -97,3 +97,26 @@ Branch feature/SCRUM-483-departure-handover (PR #206), head 83746f2; gate green 
   `My_Handovers` columns (branch, retrieved bare form): From_User__c, To_User__c, Handed_Over_At__c,
   Accounts_Handed_Over__c, Open_Opportunities_Handed_Over__c, Closed_Opportunities_Kept__c, Target_Rule__c,
   Status__c, Info__c — 9 columns, no sort element (the developer's `newest first` gap).
+
+## Round 2 outcome (2026-11-29, spec head 4f5c3e0, run 11:04) - 1 passed / 1 failed
+
+- smoke green first: 2 passed (17.3 s), session OK.
+- AC8 now PASSES on `/lightning/o/SalesDepartureHandover__c/list?filterName=My_Handovers` (1.4 m).
+  Header row (row-locator aria_snapshot): Lauf-Nr./"Gibt ab"/"Uebernimmt"/"Uebergab at"/
+  "Customers uebergeben"/"Open Opportunities uebergeben"/"Closed Opportunities kept"/"Target-Rule"/
+  "Status"/"Note"/Action; data row: devops-agent links x2, 3, 2, 1, Fallback, Blocked,
+  TEST-SCRUM483-E2E trail. rowCount 2 == trailOrgCount 1 + 1.
+- AC8's DEFAULT view is a separate finding: `?filterName=Recent` ignores the ListView; its header is
+  `Row Number | Lauf-Nr. | Action` and its only data row carries the `HANDOVER-0019` link alone.
+  So the office reaches the German overview only by the named filter.
+- AC3 read-half VERIFIED in the UI: the Details tab now shows
+  `Note` = textbox "TEST-SCRUM483-E2E config row" and `Fallback-person User` = combobox "devops-agent".
+  AC3 enter-half NOT VERIFIED: the combobox is `<input readonly role="combobox" aria-haspopup="listbox"
+  aria-expanded="false" placeholder="Search People..." data-value="devops-agent">`; `locator.fill()`
+  is refused ("element is not editable", 56 retries), and after `click()` + `keyboard.type("Osmani Meerwais")`
+  the failure-time page snapshot still shows `combobox "Fallback-person": devops-agent` with only
+  `button "Clear Fallback-person Selection"` and no offered option, so `getByRole('option', /Osmani/i)`
+  found nothing (15000 ms). Panel IS in edit mode (`button "Cancel"`, `button "Save"` present).
+  Second correction attempt reached on this artifact -> stopped running, measured the DOM instead.
+- Org after the run: `SELECT COUNT() FROM SalesDepartureHandover__c` 0, `SalesHandoverFallback__c` 0
+  (the spec's afterAll swept the TEST-SCRUM483-E2E namespace).
