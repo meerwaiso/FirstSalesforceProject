@@ -49,7 +49,10 @@ Was in der Prod-Org angekommen ist — neueste Auslieferung oben.
   the report folder "Sales" — newest day first, with a total row. Opening it needs no
   bookmark: Reports → Sales is reachable in the product.
 - The same records as a list: "My handovers" on the takeover object, columns whom it
-  moved from, to whom, and at when.
+  moved from, to whom, and at when. The tab on the takeover object is the direct way to
+  it: open it once, then pin the list in the Lightning menu "Pin list". The pin belongs
+  to the person who looks at it, so every one of them pins once, and from then on that
+  tab opens "My handovers" by default — no search, no bookmark.
 - The takeover rows themselves: the tab "Uebergabes" on the takeover object, and the
   page "Austritt-Uebergabe Layout"; the fallback page is "Handover-Fallback-Responsibility Layout".
 - On the moved records: three new boxes, readable by the sales people and by the person
@@ -64,6 +67,9 @@ Was in der Prod-Org angekommen ist — neueste Auslieferung oben.
 - Closed deals, contacts, cases and every other record: untouched, byte for byte.
 - The overview is empty after the release. The takeover rows only exist once somebody
   really leaves; an empty overview is the correct state, not a fault.
+- The start page stayed as it is. Which list opens on the takeover object is a personal
+  setting: everyone pins "My handovers" once for themselves, and the release decided
+  nothing about the start page for the whole team.
 - Which people in production may read the new boxes is an assignment that was made at
   the release, not something an automated test decides on.
 
