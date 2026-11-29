@@ -29,3 +29,28 @@ Verified facts — each with the command that produced it.
 Deploy: `sf project deploy start -x manifest/scr484-ui.xml --test-level NoTestRun --target-org Test-Org` —
 Created My_Handovers (ListView), both Layouts, the formel field; Changed SCRUM483_Handover_Log.
 Branch feature/SCRUM-483-departure-handover (PR #206), head 83746f2; gate green 11/11, org coverage 67 %.
+
+## Tester re-check 2026-11-29 (AC3/AC8 against head 423e48b) - still red, both causes measured
+
+- Apex gate on this head: green, 15 tests, Pass Rate 100 percent, Test Run Id 707WU00001XGmn4
+  (bash scripts/apex-gate.sh --base origin/master --tests SalesDepartureHandoverTest,SalesDepartureHandoverFlsTest,Scr483TesterRegressionTest,Scr483TesterFallbackFlsTest).
+- SELECT COUNT() FROM SalesDepartureHandover__c -> totalSize 0 after that run (the e2e afterAll sweeps
+  TEST-SCRUM483-E2E rows; the object holds no rows outside fixtures).
+- AC3 "the session user reads the row, enters the successor, saves, and the value persists after reload":
+  still fails at record-page.ts expectFieldVisible, getByText('Fallback-person') not found (15000 ms).
+  aria snapshot of the SAME page: the Details tab holds ONLY Fallback-Nr. FALLBACK-0010, Owner, Created By,
+  Last Modified By, and the section heading reads "Handover-Fallback-Responsibility" -> the record page
+  renders the object's PRE-EXISTING layout.
+- Cause measured: SELECT Id, Name, TableEnumOrId FROM Layout WHERE TableEnumOrId IN
+  ('01IWU00000CUFQw2AP','01IWU00000CUFQv2AP') -> 4 rows, TWO layouts per custom object:
+  Handover-Fallback-Responsibility Layout 00hWU00000b8scEYAQ (old, the one rendered) + Fallback Person Layout
+  00hWU00000bA0UUYA0 (new, ignored); Austritt-Uebergabe Layout 00hWU00000b8scDYAQ (old) + Handover Trail Layout
+  00hWU00000bA0UTYA0 (new). A second layout per custom object does not change the record page.
+- AC8 "the tab opens for the session user and the row shows German labels and the real persons": fails at spec
+  :294 expect(snap).toContain('devops-agent'). Assertions BEFORE it pass: nav label Austritt-Uebergaben visible,
+  getByRole('row') count > 1 (rowCount == trailOrgCount + 1 == 2) -> the row renders; the page-level ariaSnapshot()
+  returns the shell without the row text. Not filed as a product defect: the row is in the accessible tree,
+  the assertion route is wrong.
+- Unverified, stated as such: the German column labels inside My_Handovers were never read from a rendered page.
+  Field labels from the branch's field-meta: From_User__c=Gibt ab, To_User__c=Uebernimmt,
+  Handed_Over_At__c=Uebergab at, Accounts_Handed_Over__c=Customers uebergeben, Status__c=Status.
