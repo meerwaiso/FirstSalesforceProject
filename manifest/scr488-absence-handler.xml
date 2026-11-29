@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetadataPackage>
+  <ApexTest class="SCRUM488AbsenceFixtureTest"/>
+  <ApexCode class="AbsenceSyncHandler"/>
+  <ApexTrigger name="AbsenceSyncTrigger"/>
+</MetadataPackage>
