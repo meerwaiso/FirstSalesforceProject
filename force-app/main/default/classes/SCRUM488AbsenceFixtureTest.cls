@@ -323,6 +323,52 @@ public class SCRUM488AbsenceFixtureTest {
         }
     }
 
+    @isTest
+    static void nested_helper_frames() {
+        // Probe 8, the last structural difference: in SCRUM-487 the inserts live
+        // two helper frames deep (acNN -> setupConfig -> mkAbsence), and the runAs
+        // block is opened in the innermost helper, not in the test method. If the
+        // frame depth is what breaks the handler's bind slot, this throws tmpVar1.
+        Profile p = [SELECT Id FROM Profile WHERE Name = 'Standard User' LIMIT 1];
+        String stamp = String.valueOf(DateTime.now().getTime());
+        User first = mkProbeUser(p.Id, 'I' + stamp);
+        User second = mkProbeUser(p.Id, 'J' + stamp);
+        giveAbsenceGrants(first.Id);
+        giveAbsenceGrants(second.Id);
+
+        seedAbsenceFrame(first.Id, second.Id);
+
+        List<Id> ids = new List<Id>{ firstProbeIds[0], firstProbeIds[1] };
+        List<Absence__c> both = [SELECT Id FROM Absence__c WHERE Id IN :ids];
+        System.assertEquals(2, both.size(), 'probe 8: both rows are in the org');
+        delete both;
+    }
+
+    private static Id[] firstProbeIds = new Id[2];
+
+    private static void seedAbsenceFrame(Id firstId, Id secondId) {
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            Absence__c seed = new Absence__c(
+                Absent_User__c = firstId,
+                Deputy__c = secondId,
+                Start__c = Date.today().addDays(-3),
+                End__c = Date.today().addDays(9)
+            );
+            insert seed;
+
+            Absence__c row = new Absence__c(
+                Absent_User__c = secondId,
+                Deputy__c = firstId,
+                Start__c = Date.today().addDays(-1),
+                End__c = Date.today().addDays(5)
+            );
+            insert row;
+
+            firstProbeIds[0] = seed.Id;
+            firstProbeIds[1] = row.Id;
+        }
+    }
+
     private static Id lookupPs(String psName) {
         List<PermissionSet> found =
             [SELECT Id FROM PermissionSet WHERE Name = :psName LIMIT 1];
