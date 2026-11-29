@@ -351,12 +351,27 @@ test.describe("[SCRUM-483] AC3 — the Fallback-Config row in the record UI", ()
     await page.waitForTimeout(800);
     await page.keyboard.type(pickerQuery, { delay: 60 });
     await page.waitForTimeout(1500);
-    const option = page.getByRole("option", {
-      name: new RegExp(otherPersonName, "i")
-    });
-    await expect(option).toBeVisible({ timeout: 15000 });
+    // MEASURED 2026-11-29 with this probe: the click opens
+    // `<input role=combobox aria-haspopup=listbox placeholder="Search People…">`
+    // into a listbox whose candidates are light-DOM `[role=option]` elements
+    // carrying the CANDIDATE'S USER ID in `data-value` (the offered option here
+    // held 005WU000017tBhRYAU); their visible text lives in shadow DOM, so
+    // `getByRole('option', { name: /Meerwais Osmani/i })` finds nothing (the
+    // locator that failed this round). Select by the org's User Id — a wrong
+    // or empty pick then reddens the data-value check below.
+    const option = page.locator(
+      `[role="option"][data-value="${otherUser.Id}"]`
+    );
+    await expect(
+      option,
+      `the Lookup picker offered no option for ${otherPersonName} (${otherUser.Id}) — probe the picker before changing the locator`
+    ).toBeVisible({ timeout: 15000 });
     await option.click();
     await page.waitForTimeout(1000);
+    expect(
+      await input.getAttribute("data-value"),
+      `picking the option left the picker on ${await input.getAttribute("data-value")}, not on ${otherUser.Id}`
+    ).toBe(otherUser.Id);
     await saveInlineEdit(page);
     await page.waitForTimeout(3000);
 
@@ -543,6 +558,9 @@ test.describe("[SCRUM-483] AC8 — the trail is one place the successor can open
             dateTokens.push(m);
         }
       const groups = distinctInOrder(dateTokens);
+      console.log(
+        `AC8 Report ${REPORT_NAME}: Total Records ${total}, org rows ${mine.length}, day groups in DOM order ${groups}, days held by org ${expectedDays}, rows read ${rows.length}`
+      );
       expect(
         groups.length,
         `AC8 Report shows ${groups.length} day groups (${groups}), the org holds ${expectedDays.length} (${expectedDays})`
