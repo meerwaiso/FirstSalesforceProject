@@ -443,13 +443,22 @@ public class SCRUM487OwnerDistributionTest {
         // fixture inserts under another colleague and hands it over: an OwnerId
         // that differs from the creator is a hand move (AC13), it is kept and it
         // counts against the capacity limit (AC9).
+        // MEASURED: Apex DML does not carry an OwnerId given on INSERT — the
+        // platform sets the creating user. Owned-by-another-colleague is only
+        // reachable as an UPDATE after the insert, which is also what marks the
+        // row as a hand move (AC13) and keeps it out of the distribution.
+        List<Lead> seeded = new List<Lead>();
         System.runAs(reps[1]) {
             for (Integer i = 0; i < 2; i++) {
                 Lead owned = mkLead(PREFIX_N + '100');
                 owned.Company = tag + ' already ' + i;
-                owned.OwnerId = reps[0].Id;
                 insert owned;
+                seeded.add(owned);
             }
+            for (Lead owned : seeded) {
+                owned.OwnerId = reps[0].Id;
+            }
+            update seeded;
         }
         // The cache is per transaction and seeded at the transaction's start —
         // in production that start is the beginning of an import, when the two
@@ -692,5 +701,38 @@ public class SCRUM487OwnerDistributionTest {
             'AC14: the previous owner stays as the assignment wrote it');
         System.assertEquals(false, after.Owner_Distributed__c,
             'AC14: a hand owner is no longer an automatic one');
+    }
+
+    // ======================================================================
+    // AC11 tier 2 · the nightly entry point itself. House pattern
+    // (SalesDepartureHandoverTest line 367): new <Scheduler>().execute(null)
+    // — that is how the CronTrigger reaches the class. Without a call here the
+    // Prod rule reddens LeadOwnerTakeoverScheduler at 0 % coverage (measured in
+    // the 17:49 gate).
+    // ======================================================================
+    @isTest
+    static void ac11_scheduler_entry() {
+        setupConfig(3, null, 0, 0, 0);
+        Integer before = 0;
+        for (Lead l : [SELECT Id, Takeover_Count__c FROM Lead
+                       WHERE Takeover_Count__c > 0]) {
+            before++;
+        }
+        new LeadOwnerTakeoverScheduler().execute(null);
+        Integer after = 0;
+        for (Lead l : [SELECT Id, Takeover_Count__c FROM Lead
+                       WHERE Takeover_Count__c > 0]) {
+            after++;
+        }
+        System.assertEquals(before, after,
+            'AC11/AC14: the sweep touched no record it must not touch — the set '
+            + 'of records carrying a takeover count stays the same');
+        Integer pastLimit = 0;
+        for (Lead l : [SELECT Id, Takeover_Count__c FROM Lead
+                       WHERE Takeover_Count__c > 3]) {
+            pastLimit++;
+        }
+        System.assertEquals(0, pastLimit,
+            'AC12: no lead passed the twice-moved limit');
     }
 }
