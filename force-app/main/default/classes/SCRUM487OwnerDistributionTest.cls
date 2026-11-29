@@ -301,7 +301,7 @@ public class SCRUM487OwnerDistributionTest {
         // object, so its row may not be created after the PermissionSetAssignment
         // grants in System context — it needs a savepoint (house ordering, SCRUM-483).
         System.runAs(reps[0]) {
-            mkRosterRow(south, regionSId, 1, null);
+            mkRosterRow(south, regionSId, 1);
         }
         insertLeads(1, PREFIX_N + '100');
         System.runAs(reps[0]) {
