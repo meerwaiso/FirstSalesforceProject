@@ -137,12 +137,12 @@ public class SCRUM487OwnerBulkTest {
         Integer min = null;
         Integer max = null;
         for (Lead l : got) {
+            System.assertEquals('Region', l.Owner_Distribution__c,
+                'AC4: provenance of an untouched region lead (diagnostic: shows the actual reason)');
             System.assertEquals(true, l.OwnerId != null,
                 'AC3: every lead got an owner');
             System.assertEquals(true, l.Owner_Distributed__c,
                 'AC4: automatic, no hand work');
-            System.assertEquals('Region', l.Owner_Distribution__c,
-                'AC4: nobody had to be skipped in this fixture');
             Integer held = perRep.containsKey(l.OwnerId)
                 ? perRep.get(l.OwnerId) : 0;
             perRep.put(l.OwnerId, held + 1);
