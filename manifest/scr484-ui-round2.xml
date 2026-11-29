@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <!-- SCRUM-484 round 2: the record pages the UI actually renders are the ones
+         the org already had (Handover-Fallback-Responsibility / Austritt-Uebergabe);
+         they got the fields merged in. The two layouts this branch had created
+         alongside are deleted from the org by sf project delete source (see Jira). -->
+    <types>
+        <members>SalesDepartureHandover__c-Austritt-Uebergabe Layout</members>
+        <members>SalesHandoverFallback__c-Handover-Fallback-Responsibility Layout</members>
+        <name>Layout</name>
+    </types>
+    <version>67.0</version>
+</Package>
