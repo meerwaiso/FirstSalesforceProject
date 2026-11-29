@@ -145,9 +145,9 @@ public class SCRUM488AbsenceFixtureTest {
             }
         }
 
-        delete first;
-        delete second;
-    }
+        // Users cannot be deleted (measured: 'DML operation Delete not allowed
+        // on User'), so the probe rows stay, tagged 'SCRUM-488 probe' like the
+        // house's SCRUM-487 fixtures leave their test Users.
 
     private static User mkProbeUser(Id profileId, String name) {
         User u = new User(
