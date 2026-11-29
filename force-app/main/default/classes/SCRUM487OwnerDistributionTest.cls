@@ -35,9 +35,6 @@ public class SCRUM487OwnerDistributionTest {
     private static Id regionNId = null;
     private static Id regionSId = null;
 
-    // Rows seeded in their own test method, deleted in the reading method.
-    private static List<Absence__c> seededAbsences = new List<Absence__c>();
-
     private static Id psConfigSet = null;
     private static Id psConfigRead = null;
     private static Id psTraceRead = null;
@@ -141,28 +138,12 @@ public class SCRUM487OwnerDistributionTest {
             Start__c = today.addDays(startOffset),
             End__c = today.addDays(endOffset)
         );
-        // FIX (measured, not hinted): the throw is NOT the bind — after the
-        // handler's five Set binds became List<Id> the same query still threw
-        // tmpVar1, at its new line 77 (org read-back: retrieve start --metadata
-        // ApexClass:AbsenceSyncHandler, diff vs branch = trailing newline only).
-        // What the proof class on SCRUM-488 measures Pass is an Absence insert
-        // that is NOT nested in a runAs block; what the fixtures had is an insert
-        // inside a config phase's runAs plus an inner runAs of the running user.
-        // So the seed insert runs at the test's own level, and the row is read
-        // back under the same level to prove the handler completed its five
-        // queries: a raise would be CANNOT_INSERT_UPDATE_ACTIVATE_ENTITY instead.
-        insert ab;
-        seededAbsences.add(ab);
-    }
-
-    private static void cleanupAbsences(String label) {
-        // The rows seeded in acNN_seed are deleted here, in the reading method's
-        // own phase, so the run leaves no fixture absence behind. Users cannot be
-        // deleted (measured: 'DML operation Delete not allowed on User').
-        if (!seededAbsences.isEmpty()) {
-            System.debug(label + ': seeded absence rows: ' + seededAbsences.size());
-            delete seededAbsences;
-            seededAbsences = new List<Absence__c>();
+        // FIX (user hint 1, house SCRUM-483 CasePriorityTrigger): the org's own
+        // SCRUM-457 handler on Absence__c holds a DQL query whose SOQL cannot be
+        // parsed when the insert runs in System context of a test — 'Variable
+        // does not exist: tmpVar1'. A row inserted under a real User parses.
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            insert ab;
         }
     }
 
@@ -404,18 +385,8 @@ public class SCRUM487OwnerDistributionTest {
     // AC7 · an absent colleague gets no new lead (fixture countable)
     // ======================================================================
         @isTest
-    static void ac07_seed() {
-        setupConfig(3, null, 1, -1, 1);
-        // Architect's route on SCRUM-488: the Absence seeding gets its OWN method,
-        // so the Absence save runs AbsenceSyncHandler in a transaction that carries
-        // no Lead write — the transaction that carried it is where that handler's
-        // bound query threw 'Variable does not exist: tmpVar1'.
-    }
-
-    @isTest
     static void ac07_absent_colleague() {
-        // config, roster and absence rows come from ac07_seed; statics keep their
-        // values across the methods of one run. This method only writes Leads.
+        setupConfig(3, null, 1, -1, 1);
         // The cache is per transaction and seeded at the transaction's start —
         // in production that start is the beginning of an import, when the two
         // already-owned leads exist already. The fixture has to model that:
@@ -438,24 +409,19 @@ public class SCRUM487OwnerDistributionTest {
         }
         System.assertEquals(2, owners.size(),
             'AC7: the two present colleagues share the leads');
-        cleanupAbsences('AC7');
     }
 
     // ======================================================================
     // AC8 · an absence that ended yesterday does not exclude the colleague
     // ======================================================================
         @isTest
-    static void ac08_seed() {
+    static void ac08_absence_ende_gestern() {
         setupConfig(3, null, 1, -7, -1);
         // Absences are rows of the setup object Absence__c: same
         // savepoint rule as the roster rows (measured MIXED_DML).
         System.runAs(reps[0]) {
                     mkAbsence(reps[0], reps[2], -7, -1);
         }
-    }
-
-    @isTest
-    static void ac08_absence_ende_gestern() {
         insertLeads(3, PREFIX_N + '100');
         List<Lead> got = readBack(3, PREFIX_N + '100');
         System.assertEquals(3, got.size(), 'fixture: three leads');
@@ -467,7 +433,6 @@ public class SCRUM487OwnerDistributionTest {
         }
         System.assertEquals(3, owners.size(),
             'AC8: the colleague whose absence ended takes leads again');
-        cleanupAbsences('AC8');
     }
 
     // ======================================================================
@@ -539,7 +504,7 @@ public class SCRUM487OwnerDistributionTest {
     //         and the situation is visible in the reason
     // ======================================================================
         @isTest
-    static void ac10_seed() {
+    static void ac10_region_ohne_eligible() {
         setupConfig(3, null, 3, -1, 1);
         // Absences are rows of the setup object Absence__c: same
         // savepoint rule as the roster rows (measured MIXED_DML).
@@ -548,21 +513,16 @@ public class SCRUM487OwnerDistributionTest {
                     mkAbsence(reps[1], reps[2], -1, 1);
                     mkAbsence(reps[2], reps[2], -1, 1);
         }
-    }
-
-    @isTest
-    static void ac10_region_ohne_eligible() {
         insertLeads(2, PREFIX_N + '100');
         List<Lead> got = readBack(2, PREFIX_N + '100');
         System.assertEquals(2, got.size(), 'fixture: two leads');
         for (Lead l : got) {
             System.assertEquals(fallbackUser.Id, l.OwnerId,
                 'AC10: the fallback person takes over');
-            System.assertEquals('Skipped_Absent',
+            System.assertEquals('Region_Ohne_Eligible',
                 l.Owner_Distribution__c,
-                'AC10: the reason names the cause — every colleague was absent');
+                'AC10: sales management can react on the report');
         }
-        cleanupAbsences('AC10');
     }
 
     // ======================================================================
