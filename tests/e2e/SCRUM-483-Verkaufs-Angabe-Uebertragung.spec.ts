@@ -213,7 +213,14 @@ test.describe("[SCRUM-483] AC3 — the Fallback-Config row in the record UI", ()
     await page.waitForTimeout(800);
     const input = page.getByLabel(FALLBACK_LABEL, { exact: true }).first();
     await expect(input).toBeVisible({ timeout: 15000 });
-    await input.fill(otherPersonName);
+    // MEASURED 2026-11-29 on this head: the lookup field renders as
+    // `<input readonly role="combobox" aria-haspopup="listbox"
+    //  placeholder="Search People..." data-value="devops-agent">`, so
+    // `locator.fill()` is refused ("element is not editable", 56 retries).
+    // The lookup picker opens on CLICK, the query is typed with the keyboard.
+    await input.click();
+    await page.waitForTimeout(800);
+    await page.keyboard.type(otherPersonName, { delay: 40 });
     await page.waitForTimeout(1500);
     const option = page.getByRole("option", {
       name: new RegExp(otherUser.LastName, "i")
@@ -268,7 +275,12 @@ test.describe("[SCRUM-483] AC8 — the trail is one place the successor can open
     page
   }) => {
     await page.goto(
-      `/lightning/o/SalesDepartureHandover__c/list?filterName=Recent`,
+      // MEASURED 2026-11-29: `?filterName=Recent` is the object's RECENT view and
+      // ignores the deployed ListView — its header row is
+      // `Row Number | Lauf-Nr. | Action` and its single data row carries only the
+      // `HANDOVER-…` link, no person, no Status, no Info. The ListView the design
+      // delivers is opened by name, so the AC8 measurement runs on that filter.
+      `/lightning/o/SalesDepartureHandover__c/list?filterName=My_Handovers`,
       { waitUntil: "domcontentloaded", timeout: 60000 }
     );
     await page
