@@ -20,8 +20,24 @@ public without sharing class LeadOwnerDistributionHandler {
         List<Lead> fresh = new List<Lead>();
         for (SObject so : newLeads) {
             Lead l = (Lead) so;
-            if (l == null || l.Id == null || l.OwnerId != null) {
-                // AC1/AC2: a lead that already has an owner keeps it.
+            if (l == null || l.Id == null) {
+                continue;
+            }
+            // MEASURED (probe): an inserted Lead already carries OwnerId = the
+            // creating user before any trigger runs (sf apex run: OWNER_NULL=false
+            // with REASON=null on 3/3 probe leads). So "already owned" cannot be
+            // decided from OwnerId alone: an owner EQUAL to CreatedById is the
+            // platform default and the lead still has to be distributed (PO:
+            // every new lead is given to a salesperson when it comes in, also
+            // when a colleague types it in). An owner that differs from
+            // CreatedById was put there deliberately by that colleague — a hand
+            // move, kept and marked (AC12/AC13 provenance).
+            Boolean handPicked = (l.OwnerId != null && l.CreatedById != null
+                && l.OwnerId != l.CreatedById);
+            if (handPicked) {
+                l.Owner_Distribution__c =
+                    LeadOwnerDistributionConfig.REASON_HAND;
+                l.Owner_Change_On__c = Datetime.now();
                 continue;
             }
             fresh.add(l);
