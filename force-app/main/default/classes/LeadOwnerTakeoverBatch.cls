@@ -57,14 +57,14 @@ public without sharing class LeadOwnerTakeoverBatch
         String openIn = '(\''
             + LeadOwnerDistributionConfig.OPEN_STATUSES[0] + '\', \''
             + LeadOwnerDistributionConfig.OPEN_STATUSES[1] + '\')';
-        return 'SELECT Id, OwnerId, CreatedDate, LastAttemptDate, Status,'
+        return 'SELECT Id, OwnerId, CreatedDate, Last_Attempt_Date__c, Status,'
             + ' PostalCode, Owner_Distributed__c, Owner_Distribution__c,'
             + ' Takeover_Count__c, Owner_Prev__c, Owner_Change_On__c'
             + ' FROM Lead'
             + ' WHERE CreatedDate >= ' + sinceLit
             + ' AND Owner_Distributed__c = true'
             + ' AND Status IN ' + openIn
-            + ' AND LastAttemptDate = NULL'
+            + ' AND Last_Attempt_Date__c = NULL'
             + ' AND OwnerId != NULL'
             + ' ORDER BY Id';
     }

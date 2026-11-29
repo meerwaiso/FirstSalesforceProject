@@ -15,6 +15,7 @@
  * @author developer-agent
  * @date 2026-11-29
  */
+@isTest
 public class SCRUM487OwnerDistributionFlsTest {
     private static String tag = null;
     private static User restricted = null;
@@ -23,17 +24,19 @@ public class SCRUM487OwnerDistributionFlsTest {
     private static Id regionId = null;
 
     private static User mkTestUser(String n) {
-        Account acc = new Account(Name = 'TEST-SCRUM-487-F ' + n);
-        insert acc;
+        String clean = n.replaceAll('[^A-Za-z0-9]', '');
         Profile p = [SELECT Id FROM Profile WHERE Name = 'Standard User' LIMIT 1];
+        String stamp = String.valueOf(DateTime.now().getTime());
         User u = new User(
-            AccountId = acc.Id,
-            Username = 'TEST-SCRUM-487-FU' + n,
-            Email = 'dev-null@nowhere',
-            Name = 'TEST-SCRUM-487 Fls ' + n,
-            IsActive = true,
             ProfileId = p.Id,
-            Role = 'Programmer'
+            LastName = 'SCRUM-487 ' + n,
+            Alias = ('s487' + n).left(8),
+            Email = 'scr487_' + clean + '_' + stamp + '@example.invalid',
+            Username = 'scr487_' + clean + '_' + stamp + '@example.invalid',
+            EmailEncodingKey = 'UTF-8',
+            LanguageLocaleKey = 'en_US',
+            LocaleSidKey = 'en_US',
+            TimeZoneSidKey = 'Europe/Berlin'
         );
         insert u;
         return u;
@@ -46,7 +49,7 @@ public class SCRUM487OwnerDistributionFlsTest {
             !found.isEmpty(),
             'precondition: Permission Set ' + psName + ' is deployed'
         );
-        return found[0];
+        return found[0].Id;
     }
 
     private static void assignPs(Id psId, Id userId) {
@@ -73,6 +76,18 @@ public class SCRUM487OwnerDistributionFlsTest {
         regionRep = mkTestUser(tag + '-R');
         fallbackUser = mkTestUser(tag + '-F');
 
+        // grants: the sales users hold the bundle, the restricted user holds none
+        assignPs(configSet, regionRep.Id);
+        assignPs(configRead, regionRep.Id);
+        assignPs(traceRead, regionRep.Id);
+        assignPs(traceSystem, regionRep.Id);
+        assignPs(configSet, fallbackUser.Id);
+        assignPs(configRead, fallbackUser.Id);
+        assignPs(traceRead, fallbackUser.Id);
+        assignPs(traceSystem, fallbackUser.Id);
+
+        // Non-setup DML (the CMOM config rows) inside a savepoint.
+        System.runAs(regionRep) {
         SalesRegionAssignment__c r = new SalesRegionAssignment__c(
             Region_Name__c = 'TEST-SCRUM-487-F',
             Postal_Areas__c = '94'
@@ -90,12 +105,13 @@ public class SCRUM487OwnerDistributionFlsTest {
             Fallback_User__c = fallbackUser.Id
         );
         insert fb;
+        }
     }
 
     private static Lead mkLead(String postal) {
         return new Lead(
             Company = 'TEST-SCRUM-487 Fls ' + postal,
-            Name = tag + ' fls',
+                LastName = 'TEST-SCRUM-487',
             PostalCode = postal,
             Status = 'Open - Not Contacted'
         );

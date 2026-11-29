@@ -1,36 +1,39 @@
 /**
  * [SCRUM-487] AC3/AC4 · an import of several thousand leads must not fail and
- * must stay balanced (bulk).
+ * must stay balanced (bulkCount).
  *
- * WHY 2000 REAL RECORDS: M15 — no test may fake a bulk insert (no loop of
+ * WHY 2000 REAL RECORDS: M15 — no test may fake a bulkCount insert (no loop of
  * single inserts, no hand-fed chunk). One insert statement of N records is what
  * a data import is: the trigger fires per chunk of 200 and the per-record cost
  * decides whether the import survives.
  *
- * The fixture count is injectable so the Tester can push it beyond the bulk
+ * The fixture count is injectable so the Tester can push it beyond the bulkCount
  * threshold without editing the class.
  *
  * @author developer-agent
  * @date 2026-11-29
  */
+@isTest
 public class SCRUM487OwnerBulkTest {
-    private static Integer bulk = 2000;
+    private static Integer bulkCount = 2000;
     private static String tag = null;
     private static List<User> reps = null;
     private static User fallbackUser = null;
 
     private static User mkTestUser(String n) {
-        Account acc = new Account(Name = 'TEST-SCRUM-487-B ' + n);
-        insert acc;
+        String clean = n.replaceAll('[^A-Za-z0-9]', '');
         Profile p = [SELECT Id FROM Profile WHERE Name = 'Standard User' LIMIT 1];
+        String stamp = String.valueOf(DateTime.now().getTime());
         User u = new User(
-            AccountId = acc.Id,
-            Username = 'TEST-SCRUM-487-BU' + n,
-            Email = 'dev-null@nowhere',
-            Name = 'TEST-SCRUM-487 Bulk ' + n,
-            IsActive = true,
             ProfileId = p.Id,
-            Role = 'Programmer'
+            LastName = 'SCRUM-487 ' + n,
+            Alias = ('s487' + n).left(8),
+            Email = 'scr487_' + clean + '_' + stamp + '@example.invalid',
+            Username = 'scr487_' + clean + '_' + stamp + '@example.invalid',
+            EmailEncodingKey = 'UTF-8',
+            LanguageLocaleKey = 'en_US',
+            LocaleSidKey = 'en_US',
+            TimeZoneSidKey = 'Europe/Berlin'
         );
         insert u;
         return u;
@@ -43,7 +46,7 @@ public class SCRUM487OwnerBulkTest {
             !found.isEmpty(),
             'precondition: Permission Set ' + psName + ' is deployed'
         );
-        return found[0];
+        return found[0].Id;
     }
 
     private static void assignPs(Id psId, Id userId) {
@@ -78,6 +81,10 @@ public class SCRUM487OwnerBulkTest {
         assignPs(traceSystem, fallbackUser.Id);
 
 
+        // House ordering (measured, SCRUM-483): User + PermissionSetAssignment are
+        // setup DML; the CMOM config rows are not. Non-setup DML therefore runs
+        // inside a System.runAs savepoint, never after the grants in System context.
+        System.runAs(reps[0]) {
         SalesRegionAssignment__c r = new SalesRegionAssignment__c(
             Region_Name__c = 'TEST-SCRUM-487-B',
             Postal_Areas__c = '94'
@@ -94,16 +101,17 @@ public class SCRUM487OwnerBulkTest {
             Fallback_User__c = fallbackUser.Id
         );
         insert fb;
+        }
     }
 
         @isTest
     static void ac03_bulk_import_never_fails() {
         setup(3);
         List<SObject> records = new List<SObject>();
-        for (Integer i = 0; i < bulk; i++) {
+        for (Integer i = 0; i < bulkCount; i++) {
             Lead l = new Lead(
                 Company = 'TEST-SCRUM-487 Bulk ' + i,
-                Name = tag + ' bulk',
+                LastName = 'TEST-SCRUM-487',
                 PostalCode = '94' + (1000 + i),
                 Status = 'Open - Not Contacted'
             );
@@ -116,14 +124,14 @@ public class SCRUM487OwnerBulkTest {
             insert records;
         }
 
-        String likeTag = '%' + tag + ' bulk%';
+        String likeTag = '%' + tag + ' bulkCount%';
         List<Lead> got = [
             SELECT Id, OwnerId, Owner_Distribution__c, Owner_Region__c,
                    Owner_Distributed__c
             FROM Lead
             WHERE Name LIKE :likeTag
         ];
-        System.assertEquals(bulk, got.size(),
+        System.assertEquals(bulkCount, got.size(),
             'AC3: every imported record is still there');
         Map<Id, Integer> perRep = new Map<Id, Integer>();
         Integer min = null;
@@ -155,12 +163,12 @@ public class SCRUM487OwnerBulkTest {
         @isTest
     static void ac04_multi_chunk_balance() {
         setup(3);
-        bulk = 450;
+        bulkCount = 450;
         List<SObject> records = new List<SObject>();
-        for (Integer i = 0; i < bulk; i++) {
+        for (Integer i = 0; i < bulkCount; i++) {
             records.add(new Lead(
                 Company = 'TEST-SCRUM-487 Chunk ' + i,
-                Name = tag + ' chunk',
+                LastName = 'TEST-SCRUM-487',
                 PostalCode = '94' + (2000 + i),
                 Status = 'Open - Not Contacted'
             ));

@@ -18,6 +18,7 @@
  * @author developer-agent
  * @date 2026-11-29
  */
+@isTest
 public class SCRUM487OwnerDistributionTest {
     private static String tag = null;
 
@@ -44,23 +45,25 @@ public class SCRUM487OwnerDistributionTest {
     // ----------------------------------------------------------------------
 
     private static User mkTestUser(String n) {
-        Account acc = new Account(Name = 'TEST-SCRUM-487-A ' + n);
-        insert acc;
+        String clean = n.replaceAll('[^A-Za-z0-9]', '');
         Profile p = [SELECT Id FROM Profile WHERE Name = 'Standard User' LIMIT 1];
+        String stamp = String.valueOf(DateTime.now().getTime());
         User u = new User(
-            AccountId = acc.Id,
-            Username = 'TEST-SCRUM-487-U' + n,
-            Email = 'dev-null@nowhere',
-            Name = 'TEST-SCRUM-487 Person ' + n,
-            IsActive = true,
             ProfileId = p.Id,
-            Role = 'Programmer'
+            LastName = 'SCRUM-487 ' + n,
+            Alias = ('s487' + n).left(8),
+            Email = 'scr487_' + clean + '_' + stamp + '@example.invalid',
+            Username = 'scr487_' + clean + '_' + stamp + '@example.invalid',
+            EmailEncodingKey = 'UTF-8',
+            LanguageLocaleKey = 'en_US',
+            LocaleSidKey = 'en_US',
+            TimeZoneSidKey = 'Europe/Berlin'
         );
         insert u;
         return u;
     }
 
-    private static PermissionSet lookupPs(String psName) {
+    private static Id lookupPs(String psName) {
         List<PermissionSet> found =
             [SELECT Id FROM PermissionSet WHERE Name = :psName LIMIT 1];
         System.assert(
@@ -68,7 +71,7 @@ public class SCRUM487OwnerDistributionTest {
             'precondition: Permission Set ' + psName
                 + ' is deployed in Test-Org (phase 3 of the deploy)'
         );
-        return found[0];
+        return found[0].Id;
     }
 
     private static void assignPs(Id psId, Id userId) {
@@ -102,13 +105,13 @@ public class SCRUM487OwnerDistributionTest {
     }
 
     private static void mkRosterRow(User u, Id regionId, Integer seq,
-                                    Integer limit) {
+                                    Integer capLimit) {
         DiscountApprovalManager__c row = new DiscountApprovalManager__c();
         row.Rep__c = u.Id;
         row.Region__c = regionId;
         row.Rotation_Seq__c = seq;
-        if (limit != null) {
-            row.Open_Lead_Limit__c = limit;
+        if (capLimit != null) {
+            row.Open_Lead_Limit__c = capLimit;
         }
         insert row;
     }
@@ -130,11 +133,11 @@ public class SCRUM487OwnerDistributionTest {
         insert ab;
     }
 
-    private static void mkHoliday(Date start, Date end) {
+    private static void mkHoliday(Date start, Date endIdx) {
         SalesPublicHoliday__c h = new SalesPublicHoliday__c(
             Holiday_Name__c = 'TEST-SCRUM-487-H',
             Holiday_Start__c = start,
-            Holiday_End__c = end
+            Holiday_End__c = endIdx
         );
         insert h;
     }
@@ -156,13 +159,16 @@ public class SCRUM487OwnerDistributionTest {
 
         // the user that runs the business writes needs the same grants
 
+        // Non-setup DML inside a savepoint (house ordering, see above).
+        System.runAs(reps[0]) {
         mkRegion(REGION_NAME, PREFIX_N);
         mkRegion(OTHER_REGION, PREFIX_S);
         for (Integer i = 0; i < repCount; i++) {
-            Integer limit = (i == 0) ? limitOnFirst : null;
-            mkRosterRow(reps[i], regionNId, i + 1, limit);
+            Integer capLimit = (i == 0) ? limitOnFirst : null;
+            mkRosterRow(reps[i], regionNId, i + 1, capLimit);
         }
         mkFallback(fallbackUser);
+        }
     }
 
     // ---- business writes ----------------------------------------------------
@@ -171,7 +177,7 @@ public class SCRUM487OwnerDistributionTest {
     private static Lead mkLead(String postal) {
         Lead l = new Lead(
             Company = 'TEST-SCRUM-487',
-            Name = tag + ' lead',
+                LastName = 'TEST-SCRUM-487',
             Status = 'Open - Not Contacted'
         );
         if (postal != null) {
@@ -195,7 +201,7 @@ public class SCRUM487OwnerDistributionTest {
         return [
             SELECT Id, OwnerId, Owner_Distribution__c, Owner_Region__c,
                    Owner_Distributed__c, Owner_Prev__c, Takeover_Count__c,
-                   CreatedDate, LastAttemptDate, PostalCode, Status
+                   CreatedDate, Last_Attempt_Date__c, PostalCode, Status
             FROM Lead
             WHERE Name LIKE :likeTag
         ];
@@ -212,7 +218,7 @@ public class SCRUM487OwnerDistributionTest {
                 WHERE Region__c = :regionId
             ]) {
             if (row.Rep__c != null) {
-                ids.add(row.Rep__c.Id);
+                ids.add(row.Rep__c);
             }
         }
         return ids;
@@ -369,7 +375,7 @@ public class SCRUM487OwnerDistributionTest {
     }
 
     // ======================================================================
-    // AC9 · the open-lead limit: a full colleague is skipped until below it
+    // AC9 · the open-lead capLimit: a full colleague is skipped until below it
     // ======================================================================
         @isTest
     static void ac09_capacity() {
@@ -430,6 +436,7 @@ public class SCRUM487OwnerDistributionTest {
         // the handover: another colleague takes it
         System.runAs(reps[1]) {
             Lead handover = new Lead(Id = auto.Id);
+                LastName = 'TEST-SCRUM-487',
             handover.OwnerId = reps[1].Id;
             Update handover;
         }
@@ -523,6 +530,7 @@ public class SCRUM487OwnerDistributionTest {
         Id before = auto.OwnerId;
         System.runAs(reps[1]) {
             Lead cleared = new Lead(Id = auto.Id);
+                LastName = 'TEST-SCRUM-487',
             cleared.OwnerId = null;
             Update cleared;
         }
