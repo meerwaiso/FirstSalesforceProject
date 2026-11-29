@@ -446,7 +446,7 @@ public class SCRUM487OwnerDistributionTest {
         System.runAs(reps[1]) {
             Lead handover = new Lead(Id = auto.Id);
             handover.OwnerId = reps[1].Id;
-            updateStrict(handover);
+            Update handover;
         }
         Lead after = readBack(1, PREFIX_N + '100')[0];
         System.assertEquals(reps[1].Id, after.OwnerId,
@@ -540,7 +540,7 @@ public class SCRUM487OwnerDistributionTest {
         System.runAs(reps[1]) {
             Lead cleared = new Lead(Id = auto.Id);
             cleared.OwnerId = null;
-            updateStrict(cleared);
+            Update cleared;
         }
         Lead after = readBack(1, PREFIX_N + '100')[0];
         System.assertEquals('Region', after.Owner_Distribution__c,
