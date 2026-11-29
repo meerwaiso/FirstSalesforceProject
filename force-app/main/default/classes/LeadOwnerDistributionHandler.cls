@@ -20,18 +20,19 @@ public without sharing class LeadOwnerDistributionHandler {
         List<Lead> fresh = new List<Lead>();
         for (SObject so : newLeads) {
             Lead l = (Lead) so;
-            if (l == null || l.Id == null) {
+            if (l == null) {
                 continue;
             }
-            // MEASURED (probe): an inserted Lead already carries OwnerId = the
-            // creating user before any trigger runs (sf apex run: OWNER_NULL=false
-            // with REASON=null on 3/3 probe leads). So "already owned" cannot be
-            // decided from OwnerId alone: an owner EQUAL to CreatedById is the
-            // platform default and the lead still has to be distributed (PO:
-            // every new lead is given to a salesperson when it comes in, also
-            // when a colleague types it in). An owner that differs from
-            // CreatedById was put there deliberately by that colleague — a hand
-            // move, kept and marked (AC12/AC13 provenance).
+            // MEASURED (probe): inside beforeInsert the record has NO Id yet
+            // (a null Id passed the old guard and silently skipped all 3 probe
+            // leads: TRIGGER fired new=3, REASON=null). Never test l.Id here.
+            // An inserted Lead also already carries OwnerId = the creating
+            // user, so "already owned" cannot be decided from OwnerId alone:
+            // an owner EQUAL to CreatedById is the platform default and the
+            // lead still has to be distributed (PO: every new lead is given to
+            // a salesperson when it comes in, also when a colleague types it
+            // in). An owner that differs from CreatedById was put there
+            // deliberately by that colleague — a hand move, kept and marked.
             Boolean handPicked = (l.OwnerId != null && l.CreatedById != null
                 && l.OwnerId != l.CreatedById);
             if (handPicked) {
