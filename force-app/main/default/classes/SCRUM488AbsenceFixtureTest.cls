@@ -148,6 +148,81 @@ public class SCRUM488AbsenceFixtureTest {
         // Users cannot be deleted (measured: 'DML operation Delete not allowed
         // on User'), so the probe rows stay, tagged 'SCRUM-488 probe' like the
         // house's SCRUM-487 fixtures leave their test Users.
+    }
+
+    @isTest
+    static void run_as_created_user_only() {
+        // Probe 4: only the outer wrapper — a User the test created, no inner
+        // runAs of the running user.
+        Profile p = [SELECT Id FROM Profile WHERE Name = 'Standard User' LIMIT 1];
+        String stamp = String.valueOf(DateTime.now().getTime());
+        User first = mkProbeUser(p.Id, 'C' + stamp);
+        User second = mkProbeUser(p.Id, 'D' + stamp);
+
+        System.runAs(first) {
+            Absence__c seed = new Absence__c(
+                Absent_User__c = first.Id,
+                Deputy__c = second.Id,
+                Start__c = Date.today().addDays(-3),
+                End__c = Date.today().addDays(9)
+            );
+            insert seed;
+
+            Absence__c row = new Absence__c(
+                Absent_User__c = second.Id,
+                Deputy__c = first.Id,
+                Start__c = Date.today().addDays(-1),
+                End__c = Date.today().addDays(5)
+            );
+            insert row;
+
+            List<Id> ids = new List<Id>{ seed.Id, row.Id };
+            List<Absence__c> both = [SELECT Id, Absent_User__c FROM Absence__c
+                                     WHERE Id IN :ids];
+            System.assertEquals(2, both.size(),
+                                'SCRUM-488: outer wrapper alone still saves');
+
+            delete row;
+            delete seed;
+        }
+    }
+
+    @isTest
+    static void run_as_running_user_with_created_records() {
+        // Probe 5: only the inner wrapper, but the records it touches belong to
+        // Users the test created — the shape probe 2 lacked.
+        Profile p = [SELECT Id FROM Profile WHERE Name = 'Standard User' LIMIT 1];
+        String stamp = String.valueOf(DateTime.now().getTime());
+        User first = mkProbeUser(p.Id, 'E' + stamp);
+        User second = mkProbeUser(p.Id, 'F' + stamp);
+
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            Absence__c seed = new Absence__c(
+                Absent_User__c = first.Id,
+                Deputy__c = second.Id,
+                Start__c = Date.today().addDays(-3),
+                End__c = Date.today().addDays(9)
+            );
+            insert seed;
+
+            Absence__c row = new Absence__c(
+                Absent_User__c = second.Id,
+                Deputy__c = first.Id,
+                Start__c = Date.today().addDays(-1),
+                End__c = Date.today().addDays(5)
+            );
+            insert row;
+
+            List<Id> ids = new List<Id>{ seed.Id, row.Id };
+            List<Absence__c> both = [SELECT Id, Absent_User__c FROM Absence__c
+                                     WHERE Id IN :ids];
+            System.assertEquals(2, both.size(),
+                                'SCRUM-488: inner wrapper with created Users still saves');
+
+            delete row;
+            delete seed;
+        }
+    }
 
     private static User mkProbeUser(Id profileId, String name) {
         User u = new User(
