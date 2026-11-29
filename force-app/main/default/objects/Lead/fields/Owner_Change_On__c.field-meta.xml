@@ -3,5 +3,5 @@
     <fullName>Owner_Change_On__c</fullName>
     <label>Owner set on</label>
     <description>SCRUM-487: timestamp of the current owner (AC15 trace). System-written, never hand-editable.</description>
-    <type>Datetime</type>
+    <type>DateTime</type>
 </CustomField>
