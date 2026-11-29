@@ -349,8 +349,15 @@ test.describe("[SCRUM-483] AC3 — the Fallback-Config row in the record UI", ()
     // The lookup picker opens on CLICK, the query is typed with the keyboard.
     await input.click();
     await page.waitForTimeout(800);
+    // The field already holds the seeded person, and typing into a
+    // valued combobox replaces the text WITHOUT opening the picker
+    // (probe-ac3-picker2.mjs this round: click + type -> options=0, data-value
+    // stays "devops-agent"; click + Backspace + type -> options=2 with the
+    // candidate's User Id in data-value). Clear the current value first.
+    await page.keyboard.press("Backspace");
+    await page.waitForTimeout(600);
     await page.keyboard.type(pickerQuery, { delay: 60 });
-    await page.waitForTimeout(1500);
+    await page.waitForTimeout(1800);
     // MEASURED 2026-11-29 with probe scripts/probe-ac3-picker.mjs: after the
     // click + typed query the picker opens a listbox ("Search Results") whose
     // candidates are role=option elements carrying the candidate's USER ID in
