@@ -278,6 +278,51 @@ public class SCRUM488AbsenceFixtureTest {
         delete h;
     }
 
+    @isTest
+    static void foreign_dml_inside_the_same_run_as() {
+        // Probe 7, the last structural difference left: the SCRUM-487 config
+        // phase does DML on OTHER objects inside the same System.runAs block that
+        // then inserts the Absence. Probe 6 had the foreign insert outside any
+        // runAs; probe 4 had the Absence alone inside one.
+        Profile p = [SELECT Id FROM Profile WHERE Name = 'Standard User' LIMIT 1];
+        String stamp = String.valueOf(DateTime.now().getTime());
+        User first = mkProbeUser(p.Id, 'G' + stamp);
+        User second = mkProbeUser(p.Id, 'H' + stamp);
+        giveAbsenceGrants(first.Id);
+        giveAbsenceGrants(second.Id);
+
+        System.runAs(first) {
+            Account acct = new Account(Name = 'SCRUM-488 probe account');
+            insert acct;
+
+            Absence__c seed = new Absence__c(
+                Absent_User__c = first.Id,
+                Deputy__c = second.Id,
+                Start__c = Date.today().addDays(-3),
+                End__c = Date.today().addDays(9)
+            );
+            insert seed;
+
+            Absence__c row = new Absence__c(
+                Absent_User__c = second.Id,
+                Deputy__c = first.Id,
+                Start__c = Date.today().addDays(-1),
+                End__c = Date.today().addDays(5)
+            );
+            insert row;
+
+            List<Id> ids = new List<Id>{ seed.Id, row.Id };
+            List<Absence__c> both = [SELECT Id, Absent_User__c FROM Absence__c
+                                     WHERE Id IN :ids];
+            System.assertEquals(2, both.size(),
+                                'SCRUM-488: foreign DML inside the block still saves');
+
+            delete row;
+            delete seed;
+            delete acct;
+        }
+    }
+
     private static Id lookupPs(String psName) {
         List<PermissionSet> found =
             [SELECT Id FROM PermissionSet WHERE Name = :psName LIMIT 1];
