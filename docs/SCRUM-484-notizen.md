@@ -137,3 +137,22 @@ Branch feature/SCRUM-483-departure-handover (PR #206), head 83746f2; gate green 
 - Apex untouched this round; the Tester's gate on head 9d4182d (15 tests, Pass Rate 100 %, Run Id
   707WU00001XGmn4) still describes the branch: no production component was changed after 423e48b except
   the two merged layouts (de56d69) and docs.
+
+## Round 4 (Developer, 2026-11-29 ~11:55 - the Report + the User grant)
+
+- A Report on a CUSTOM object needs a custom ReportType (house `reportTypes/SCRUM417_OpportunityHistory.reportType-meta.xml`).
+  Deployed pair: `reportTypes/SCRUM483_Meine_Uebergabes.reportType-meta.xml` (baseObject `SalesDepartureHandover__c`)
+  + `reports/Sales/SCRUM483_Meine_Uebergabes.report-meta.xml`, manifest `manifest/scr484-ui-round4.xml`
+  -> validate `Successfully validated` (0AfWU00000dV5kv0AC after two rejected reportType probes), deploy 1 Changed + 2 Created.
+- reportType tokens measured against the validator: bare `SalesDepartureHandover__c` and `SalesDepartureHandover__cList`
+  -> `invalid report type`; `CustomEntity$SalesDepartureHandover__c` resolves but the deploy answers `Report is Obsolete`;
+  the created type `SCRUM483_Meine_Uebergabes__c` validates. The org names the type WITHOUT `__c`
+  (retrieve `ReportType:SCRUM483_Meine_Uebergabes` works, `...__c` answers `cannot be found`), while the Report file keeps `__c`.
+- The org DROPS `<object>User</object>` from a PermissionSet: repo carries the entry in `SCRUM483_Fallback_Config`
+  (deploy job 0AfWU00000dV5xp0AC, `Changed`, 0 component errors) and in `SCRUM483_Handover_System`, but the retrieved
+  org files list only Account / Opportunity / SalesDepartureHandover__c / SalesHandoverFallback__c. So the Architect's
+  User grant is a NO-OP in this org; picker candidate visibility is not FLS-governed there. Two artefacts, same shape.
+- The org adds `<params><name>co</name><value>1</value></params>` to a new Report; the repo now carries the retrieved
+  (org-normalised) Report file (commit a909766), same house pattern as `Offene_Werte_Verlauf`.
+- APEX GATE green on head a909766: 11/11, Outcome Passed, Pass Rate 100 % (Apex classes untouched since 423e48b).
+- Trail rows in Test-Org after the Tester's afterAll sweep: `SELECT ... FROM SalesDepartureHandover__c` -> 0 records.
