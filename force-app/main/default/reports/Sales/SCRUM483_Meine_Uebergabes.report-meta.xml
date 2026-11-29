@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- SCRUM-484 / SCRUM-483 ADR-7 §7b: AC8's "newest first" half. A List View has no sort element in this org,
-     so the ordering is a Report. Shape copied from the house custom-object report
-     reports/Sales/Offene_Werte_Verlauf.report-meta.xml (Object$Field__c tokens, groupingsDown, scope). -->
+<!-- SCRUM-484 ADR-7 7b: newest-first overview for the receiving person.
+     Repo file taken from the Retrieve (the org adds the co param itself); a Report on a
+     custom object needs a ReportType whose baseObject is that object (measured: the
+     CustomEntity$ form deploys as "Report is Obsolete"). -->
 <Report xmlns="http://soap.sforce.com/2006/04/metadata">
     <columns>
         <field>SalesDepartureHandover__c$From_User__c.Name</field>
@@ -45,6 +46,10 @@
         <sortOrder>Desc</sortOrder>
     </groupingsDown>
     <name>SCRUM483_Meine_Uebergabes</name>
+    <params>
+        <name>co</name>
+        <value>1</value>
+    </params>
     <reportType>SCRUM483_Meine_Uebergabes__c</reportType>
     <scope>organization</scope>
     <showDetails>true</showDetails>
