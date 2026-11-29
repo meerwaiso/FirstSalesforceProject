@@ -120,3 +120,20 @@ Branch feature/SCRUM-483-departure-handover (PR #206), head 83746f2; gate green 
   Second correction attempt reached on this artifact -> stopped running, measured the DOM instead.
 - Org after the run: `SELECT COUNT() FROM SalesDepartureHandover__c` 0, `SalesHandoverFallback__c` 0
   (the spec's afterAll swept the TEST-SCRUM483-E2E namespace).
+
+## Round 3 (Developer, 2026-11-29 11:20 - measured, nothing deployed)
+
+- The object nav CANNOT be pointed at a named list view by metadata. `CustomTab` has no `listName`
+  element: `sf project deploy validate -x manifest/probe.xml --test-level RunRelevantTests --target-org Test-Org`
+  answers `Error parsing file: Element {...}listName invalid at this location in type CustomTab` at line 5 (and at
+  line 6 when moved after `<motif>`) — job 0AfWU00000dV4SH0A0. The org's own tab metadata for both handover objects
+  (retrieved with `--metadata "CustomTab:SalesDepartureHandover__c"`, same for `CustomerTransfer__c`) holds only
+  `customObject` and `motif`. So `?filterName=<ListView name>` is a navigation route, not a nav default.
+- Active `User` records in Test-Org (measured: `SELECT Id, Name, Username FROM User WHERE IsActive = true` -> 8 rows):
+  the human is `Meerwais Osmani` 005WU000017tBhRYAU, the agent user is `devops-agent` 005WU000017tEKLYA2.
+  No active User Name STARTS with "Osmani" — the Lookup picker offered no option when the Tester typed
+  `Osmani`, which is consistent with a name-prefix search (the prefix behaviour itself is UNVERIFIED,
+  the Name list is the measured part).
+- Apex untouched this round; the Tester's gate on head 9d4182d (15 tests, Pass Rate 100 %, Run Id
+  707WU00001XGmn4) still describes the branch: no production component was changed after 423e48b except
+  the two merged layouts (de56d69) and docs.
