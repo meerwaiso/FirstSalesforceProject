@@ -1,0 +1,13 @@
+# Known red tests in Prod-Org — read by the Prod-Org Drift Gate (.github/workflows/ci.yml).
+#
+# A test listed here that fails in the Prod validation is reported as a warning with its
+# ticket instead of turning every pull request red. Any test NOT listed still fails the
+# gate. An entry is a deliberate, reviewed decision: add it in its own PR, name the ticket
+# that fixes the test, and delete the line in that ticket's PR. The gate says when a listed
+# test passes again, so stale entries are visible.
+#
+# Why: SCRUM-424's ac7 went red in Prod-Org on Sunday 29.11.2026 (a date-dependent
+# assertion) and blocked the unrelated PRs #213 and #211 until SCRUM-490 lands.
+#
+# Format, one per line:  <TestClass>.<method>  <ticket>  <reason>
+SCRUM424FirstResponseTest.ac7_wochenende_arbeitsminuten  SCRUM-490  date-dependent assertion, red on weekend days
