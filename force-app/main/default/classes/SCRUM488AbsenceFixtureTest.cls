@@ -17,44 +17,32 @@
  *
  * @see SCRUM-488
  */
+@isTest
 public class SCRUM488AbsenceFixtureTest {
     @isTest
-    private static void insert_absence_through_the_trigger() {
-        // A manager who really owns Accounts, so Q5 has something to write.
-        User manager = null;
-        User deputy = null;
-        for (User u : [
-                SELECT Id, Name FROM User
-                WHERE IsActive = true AND Name <> 'Unlimited-Complexity-User'
-        ]) {
-            Integer owned = 0;
-            for (Account a : [SELECT Id FROM Account WHERE OwnerId = :u.Id]) {
-                owned++;
-                if (owned > 0) {
-                    break;
-                }
-            }
-            if (owned > 0 && manager == null) {
-                manager = u;
-                continue;
-            }
-            if (manager != null && deputy == null && u.Id != manager.Id) {
-                deputy = u;
-                break;
-            }
-        }
-        System.assertNotEquals(null, manager, 'fixture: need a User who owns an Account');
-        System.assertNotEquals(null, deputy, 'fixture: need a second User as the deputy');
-        Id accountId = null;
-        for (Account a : [SELECT Id FROM Account WHERE OwnerId = :manager.Id]) {
-            accountId = a.Id;
-            break;
-        }
+    static void insert_absence_through_the_trigger() {
+        // The manager is whoever really owns an Account, so Q5 has a record to
+        // write and the fixture invents no User. Read directly: picking the
+        // owner by scanning Users with a per-user query returned nothing inside
+        // a test class (measured: the loop ran, owned stayed 0), while the same
+        // query from anonymous Apex found 13 Accounts for the same User.
+        List<Account> anchors = [SELECT Id, OwnerId FROM Account LIMIT 1];
+        System.assertEquals(1, anchors.size(), 'fixture: Test-Org holds Accounts');
+        Account anchor = anchors[0];
+        Id managerId = anchor.OwnerId;
+        System.assertNotEquals(null, managerId, 'fixture: the Account has an owner');
+
+        // A second User for the deputy — never the manager.
+        List<User> others = [
+            SELECT Id FROM User WHERE IsActive = true AND Id != :managerId LIMIT 1
+        ];
+        System.assertEquals(1, others.size(), 'fixture: a second active User exists');
+        Id deputyId = others[0].Id;
 
         // THE INSERT: the statement that made the handler throw.
         Absence__c row = new Absence__c(
-            Absent_User__c = manager.Id,
-            Deputy__c = deputy.Id,
+            Absent_User__c = managerId,
+            Deputy__c = deputyId,
             Start__c = Date.today().addDays(-1),
             End__c = Date.today().addDays(5)
         );
@@ -62,15 +50,15 @@ public class SCRUM488AbsenceFixtureTest {
 
         // The handler ran to its last query: the manager's Account now carries
         // the window (Q5 wrote it; a throw in Q1 would have stopped earlier).
-        Account a = [SELECT Id, Absence_Start__c, Absence_End__c, Absence_Deputy__c
-                     FROM Account WHERE Id = :accountId];
+        Account after = [SELECT Id, OwnerId, Absence_Start__c, Absence_End__c, Absence_Deputy__c
+                         FROM Account WHERE Id = :anchor.Id];
         System.assertEquals(Date.today().addDays(-1),
-                            a.Absence_Start__c,
+                            after.Absence_Start__c,
                             'SCRUM-488: the handler reached Q5, the window is on the Account');
-        System.assertEquals(manager.Id, a.OwnerId, 'fixture: same manager');
+        System.assertEquals(managerId, after.OwnerId, 'fixture: same owner before and after');
 
-        Absence__c back = [SELECT Id, Absent_User__c FROM Absence__c
-                           WHERE Absent_User__c = :manager.Id AND Id = :row.Id];
+        List<Absence__c> back = [SELECT Id, Absent_User__c FROM Absence__c
+                                 WHERE Absent_User__c = :managerId AND Id = :row.Id];
         System.assertEquals(1, back.size(), 'SCRUM-488: the row committed');
 
         // Clean up: the org keeps its Absence__c count.
