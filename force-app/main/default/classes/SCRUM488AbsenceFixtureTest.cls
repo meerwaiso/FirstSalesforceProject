@@ -349,6 +349,27 @@ public class SCRUM488AbsenceFixtureTest {
         }
     }
 
+    // Probe 9/10 (29.11, after SCRUM-487 gate 8): the split fixtures still throw
+    // at syncFor line 77 with the Absence save in a method of its own, while the
+    // trigger-driven saves above save. The handler is therefore asked DIRECTLY,
+    // with no DML in the transaction at all — user mode (probe 9) and System
+    // context (probe 10). Whichever throws names the context as the cause.
+    @isTest
+    static void direct_sync_for_in_user_mode() {
+        List<User> users = [SELECT Id FROM User WHERE IsActive = true LIMIT 2];
+        System.assertEquals(2, users.size(), 'fixture: two active Users');
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            AbsenceSyncHandler.syncFor(new Set<Id>{ users[0].Id });
+        }
+    }
+
+    @isTest
+    static void direct_sync_for_in_system_context() {
+        List<User> users = [SELECT Id FROM User WHERE IsActive = true LIMIT 2];
+        System.assertEquals(2, users.size(), 'fixture: two active Users');
+        AbsenceSyncHandler.syncFor(new Set<Id>{ users[0].Id });
+    }
+
     private static Id[] firstProbeIds = new Id[2];
 
     private static void seedAbsenceFrame(Id firstId, Id secondId) {
