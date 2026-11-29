@@ -45,7 +45,7 @@
         <sortOrder>Desc</sortOrder>
     </groupingsDown>
     <name>SCRUM483_Meine_Uebergabes</name>
-    <reportType>SalesDepartureHandover__c</reportType>
+    <reportType>SCRUM483_Meine_Uebergabes__c</reportType>
     <scope>organization</scope>
     <showDetails>true</showDetails>
     <showGrandTotal>true</showGrandTotal>

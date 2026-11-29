@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-484 ADR-7 §7b: custom report type for the newest-first overview.
+     Shape copied from the house reportTypes/SCRUM417_OpportunityHistory.reportType-meta.xml:
+     a Report on a custom object needs a ReportType whose baseObject is that object;
+     the built-in CustomEntity$ form validates as "Report is Obsolete" here (measured). -->
+<ReportType xmlns="http://soap.sforce.com/2006/04/metadata">
+    <baseObject>SalesDepartureHandover__c</baseObject>
+    <category>other</category>
+    <deployed>true</deployed>
+    <description>SCRUM-483 AC8: handover rows of the viewing person, newest first — basis for the report SCRUM483_Meine_Uebergabes.</description>
+    <label>Uebertritte von mir</label>
+    <sections>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Name</field>
+            <table>SalesDepartureHandover__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>From_User__c.Name</field>
+            <table>SalesDepartureHandover__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>To_User__c.Name</field>
+            <table>SalesDepartureHandover__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Handed_Over_At__c</field>
+            <table>SalesDepartureHandover__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Status__c</field>
+            <table>SalesDepartureHandover__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Accounts_Handed_Over__c</field>
+            <table>SalesDepartureHandover__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Open_Opportunities_Handed_Over__c</field>
+            <table>SalesDepartureHandover__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Closed_Opportunities_Kept__c</field>
+            <table>SalesDepartureHandover__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Target_Rule__c</field>
+            <table>SalesDepartureHandover__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Info__c</field>
+            <table>SalesDepartureHandover__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Ist_Meine_Uebertragung__c</field>
+            <table>SalesDepartureHandover__c</table>
+        </columns>
+        <masterLabel>Uebertritte von mir</masterLabel>
+    </sections>
+</ReportType>
