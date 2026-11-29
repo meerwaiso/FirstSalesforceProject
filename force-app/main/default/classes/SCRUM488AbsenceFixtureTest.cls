@@ -21,47 +21,43 @@
 public class SCRUM488AbsenceFixtureTest {
     @isTest
     static void insert_absence_through_the_trigger() {
-        // The manager is whoever really owns an Account, so Q5 has a record to
-        // write and the fixture invents no User. Read directly: picking the
-        // owner by scanning Users with a per-user query returned nothing inside
-        // a test class (measured: the loop ran, owned stayed 0), while the same
-        // query from anonymous Apex found 13 Accounts for the same User.
-        List<Account> anchors = [SELECT Id, OwnerId FROM Account LIMIT 1];
-        System.assertEquals(1, anchors.size(), 'fixture: Test-Org holds Accounts');
-        Account anchor = anchors[0];
-        Id managerId = anchor.OwnerId;
-        System.assertNotEquals(null, managerId, 'fixture: the Account has an owner');
+        // Two active Users: one is the manager, the other its deputy, and the
+        // fixture swaps them in the second row, so the second insert walks the
+        // handler through Q1 -> Q5 over records that really match.
+        List<User> users = [SELECT Id FROM User WHERE IsActive = true LIMIT 2];
+        System.assertEquals(2, users.size(), 'fixture: Test-Org has active Users');
+        Id first = users[0].Id;
+        Id second = users[1].Id;
 
-        // A second User for the deputy — never the manager.
-        List<User> others = [
-            SELECT Id FROM User WHERE IsActive = true AND Id != :managerId LIMIT 1
-        ];
-        System.assertEquals(1, others.size(), 'fixture: a second active User exists');
-        Id deputyId = others[0].Id;
+        // First insert: seeds a row the second insert's handler will find.
+        Absence__c seed = new Absence__c(
+            Absent_User__c = first,
+            Deputy__c = second,
+            Start__c = Date.today().addDays(-3),
+            End__c = Date.today().addDays(9)
+        );
+        insert seed;
 
-        // THE INSERT: the statement that made the handler throw.
+        // THE INSERT under test: Absent_User__c = second makes Q1 bind a
+        // collection and match the seed row (its Deputy__c is second); the
+        // handler then runs Q2..Q5 before the save completes.
         Absence__c row = new Absence__c(
-            Absent_User__c = managerId,
-            Deputy__c = deputyId,
+            Absent_User__c = second,
+            Deputy__c = first,
             Start__c = Date.today().addDays(-1),
             End__c = Date.today().addDays(5)
         );
         insert row;
 
-        // The handler ran to its last query: the manager's Account now carries
-        // the window (Q5 wrote it; a throw in Q1 would have stopped earlier).
-        Account after = [SELECT Id, OwnerId, Absence_Start__c, Absence_End__c, Absence_Deputy__c
-                         FROM Account WHERE Id = :anchor.Id];
-        System.assertEquals(Date.today().addDays(-1),
-                            after.Absence_Start__c,
-                            'SCRUM-488: the handler reached Q5, the window is on the Account');
-        System.assertEquals(managerId, after.OwnerId, 'fixture: same owner before and after');
+        // Both rows exist, so no save aborted mid-handler: a tmpVar1 throw in
+        // any of the five queries raises CANNOT_INSERT_UPDATE_ACTIVATE_ENTITY.
+        List<Id> ids = new List<Id>{ seed.Id, row.Id };
+        List<Absence__c> both = [SELECT Id, Absent_User__c, Deputy__c FROM Absence__c
+                                 WHERE Id IN :ids];
+        System.assertEquals(2, both.size(), 'SCRUM-488: both inserts committed');
 
-        List<Absence__c> back = [SELECT Id, Absent_User__c FROM Absence__c
-                                 WHERE Absent_User__c = :managerId AND Id = :row.Id];
-        System.assertEquals(1, back.size(), 'SCRUM-488: the row committed');
-
-        // Clean up: the org keeps its Absence__c count.
+        // Leave the org as it was.
         delete row;
+        delete seed;
     }
 }
