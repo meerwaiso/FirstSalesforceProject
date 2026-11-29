@@ -76,3 +76,21 @@ Read this first after any compaction. Every value below was read back by the nam
   the queue object is not queryable this way. Budget evidence stays with the
   deploy report (house skill `salesforce-deploy-diagnostics`).
 
+
+
+## Befunde 29.11. after the second gate run (apex-gate-487b)
+
+- `AbsenceSyncHandler.syncFor:71` raises `System.QueryException: Variable does not exist: tmpVar1`
+  for an Absence__c insert from a test class. Owner: SCRUM-457's handler, live on Absence__c
+  (exactly 1 trigger). Reproduced in stage 1 (check-only, branch code) and stage 3 (deployed,
+  runtime). `System.runAs(new User(Id = UserInfo.getUserId()))` around the insert does NOT avoid
+  it (deployed in commit 58a42a8, stage 3 still threw). Consequence: AC7/AC8 are not demonstrable
+  with an Apex fixture while that handler is broken.
+- Apex INSERT does not carry an OwnerId: the platform sets the creating user. A lead owned by
+  another colleague is reachable only via UPDATE after the insert - which fires markHandMove
+  (AC13) and keeps it out of the distribution. This was the cause of ac09's red.
+- Coverage: `new <Scheduler>().execute(null)` (house SalesDepartureHandoverTest line 367) is how
+  a test reaches a Schedulable; the CronTrigger calls it the same way. Without such a call the
+  Prod 75 % rule reddens the class at 0 %.
+- Stage 2 compares the branch's Apex bodies against Test-Org: a class edited after the deploy
+  makes the gate STALE. Deploy the class before the next gate run, never during one.
