@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <!-- SCRUM-484 round 4: User grant (picker candidates) + newest-first Report.
+         ReportType deploys before the Report that references it. -->
+    <types>
+        <members>SCRUM483_Fallback_Config</members>
+        <name>PermissionSet</name>
+    </types>
+    <types>
+        <members>SCRUM483_Meine_Uebergabes</members>
+        <name>ReportType</name>
+    </types>
+    <types>
+        <members>Sales/SCRUM483_Meine_Uebergabes</members>
+        <name>Report</name>
+    </types>
+    <version>67.0</version>
+</Package>
