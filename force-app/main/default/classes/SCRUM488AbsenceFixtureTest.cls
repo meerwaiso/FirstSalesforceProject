@@ -103,4 +103,65 @@ public class SCRUM488AbsenceFixtureTest {
             delete seed;
         }
     }
+
+    @isTest
+    static void nested_run_as_after_setup_dml() {
+        // The SCRUM-487 shape: Users the test creates, an Absence insert under
+        // System.runAs(createdUser) that sits inside a config phase, and an
+        // inner runAs of the running user. If the throw is about the context
+        // rather than the query, this method reproduces it standalone - which
+        // also makes it a second, independent route to the failure.
+        Profile p = [SELECT Id FROM Profile WHERE Name = 'Standard User' LIMIT 1];
+        String stamp = String.valueOf(DateTime.now().getTime());
+        User first = mkProbeUser(p.Id, 'A' + stamp);
+        User second = mkProbeUser(p.Id, 'B' + stamp);
+
+        System.runAs(first) {
+            System.runAs(new User(Id = UserInfo.getUserId())) {
+                Absence__c seed = new Absence__c(
+                    Absent_User__c = first.Id,
+                    Deputy__c = second.Id,
+                    Start__c = Date.today().addDays(-3),
+                    End__c = Date.today().addDays(9)
+                );
+                insert seed;
+
+                Absence__c row = new Absence__c(
+                    Absent_User__c = second.Id,
+                    Deputy__c = first.Id,
+                    Start__c = Date.today().addDays(-1),
+                    End__c = Date.today().addDays(5)
+                );
+                insert row;
+
+                List<Id> ids = new List<Id>{ seed.Id, row.Id };
+                List<Absence__c> both = [SELECT Id, Absent_User__c FROM Absence__c
+                                         WHERE Id IN :ids];
+                System.assertEquals(2, both.size(),
+                                    'SCRUM-488: the nested context still saves');
+
+                delete row;
+                delete seed;
+            }
+        }
+
+        delete first;
+        delete second;
+    }
+
+    private static User mkProbeUser(Id profileId, String name) {
+        User u = new User(
+            ProfileId = profileId,
+            LastName = 'SCRUM-488 probe ' + name,
+            Alias = ('s488' + name).left(8),
+            Email = 'scr488probe' + name + '@example.invalid',
+            Username = 'scr488probe' + name + '@example.invalid',
+            EmailEncodingKey = 'UTF-8',
+            LanguageLocaleKey = 'en_US',
+            LocaleSidKey = 'en_US',
+            TimeZoneSidKey = 'Europe/Berlin'
+        );
+        insert u;
+        return u;
+    }
 }
