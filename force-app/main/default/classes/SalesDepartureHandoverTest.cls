@@ -809,6 +809,7 @@ public class SalesDepartureHandoverTest {
         }
     }
 
+    @isTest
     static void noManagerNoFallback_and_missingMappingRow_stayBlockedAndVisible() {
         User mapped = mkUser('mp');
         User forgotten = mkUser('fg');
@@ -838,7 +839,15 @@ public class SalesDepartureHandoverTest {
         forgotten.IsActive = false;
         ownerless.IsActive = false;
         update new List<User>{ mapped, forgotten, ownerless };
-        new SalesDepartureHandoverScheduler().execute(null);
+        // MIXED_DML_OPERATION (measured 2026-11-29, run 707WU00001XI2BG):
+        // `SalesDepartureHandover__c, original object: PermissionSetAssignment`
+        // at Service.logRow 271 <- Scheduler.execute 67 <- here 842. The trail-row
+        // inserts are business DML, so they run in the runner's context (house rule:
+        // setup DML first in System context, all business DML inside one System.runAs
+        // of the same user), not in System context after the User update.
+        System.runAs(runner) {
+            new SalesDepartureHandoverScheduler().execute(null);
+        }
         Test.stopTest();
 
         System.runAs(runner) {
