@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-457 Prod release, phase 1+2 metadata ONLY (pre-deploy validate against Prod-Org).
+     ApexClass/ApexTrigger are deliberately NOT here: a check-only validate always runs
+     tests and a NEW class answers "Test coverage of selected Apex Class is 0%, at least
+     75% required" — it can never pass pre-deploy (house lesson, SCRUM-468 release 2026-11-22).
+     The Apex part travels in scr457-prod-release.xml with --test-level NoTestRun and is
+     proven by a separate "sf apex run test -o Prod-Org" run.
+     Source = origin/feature/scr457-absence head 6f0a867 (the released SCRUM-457 unit). -->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>Absence__c</members>
+        <name>CustomObject</name>
+    </types>
+    <types>
+        <members>Absence__c.Absent_User__c</members>
+        <members>Absence__c.Deputy__c</members>
+        <members>Absence__c.Start__c</members>
+        <members>Absence__c.End__c</members>
+        <members>Account.Absence_Start__c</members>
+        <members>Account.Absence_End__c</members>
+        <members>Account.Absence_Deputy__c</members>
+        <members>Account.Absence_In_Window__c</members>
+        <members>Account.Absence_Ohne_Deputy__c</members>
+        <members>Account.Absence_Anzeige__c</members>
+        <members>Account.Absence_Deputy_Start__c</members>
+        <members>Account.Absence_Deputy_End__c</members>
+        <name>CustomField</name>
+    </types>
+    <types>
+        <members>SCRUM457_AbsenceRead</members>
+        <members>SCRUM457_AbsenceWrite</members>
+        <members>SCRUM457_Absence_Teamleitung</members>
+        <name>PermissionSet</name>
+    </types>
+    <types>
+        <members>Account-Account Layout</members>
+        <name>Layout</name>
+    </types>
+    <types>
+        <members>Sales/Fehlzeiten_nach_Kunde</members>
+        <name>Report</name>
+    </types>
+    <version>67.0</version>
+</Package>
