@@ -156,3 +156,19 @@ Branch feature/SCRUM-483-departure-handover (PR #206), head 83746f2; gate green 
   (org-normalised) Report file (commit a909766), same house pattern as `Offene_Werte_Verlauf`.
 - APEX GATE green on head a909766: 11/11, Outcome Passed, Pass Rate 100 % (Apex classes untouched since 423e48b).
 - Trail rows in Test-Org after the Tester's afterAll sweep: `SELECT ... FROM SalesDepartureHandover__c` -> 0 records.
+
+## Round 5 (Developer, 2026-11-29 ~12:55 - SCRUM-485: the AC4 method never ran)
+
+- The class declared 12 test methods, `scripts/apex-gate.sh` ran 11: `noManagerNoFallback_and_missingMappingRow_stayBlockedAndVisible`
+  had no `@isTest` (the annotation above the T3 banner belongs to `moveRefused_...`). RunSpecifiedTests answered
+  `Method ... does not exist in the apex class 01pWU00000Tpn9GYAR` - a skipped method is silent in the summary.
+- With `@isTest` added, the targeted run failed (measured, Test Run Id 707WU00001XI2BG, Fail 6907 ms):
+  `MIXED_DML_OPERATION ... SalesDepartureHandover__c, original object: PermissionSetAssignment` at
+  `SalesDepartureHandoverService.logRow:271` <- `SalesDepartureHandoverScheduler.execute:67` <- test line 842.
+  So the offending DML is inside the CALLED class: moving the `update new List<User>{...}` was neither needed
+  nor possible (INACTIVE_OWNER_OR_USER / INSUFFICIENT_ACCESS_ON_CROSS_REFERENCE_ENTITY), the FIX is to move the
+  CALL: `System.runAs(runner) { new SalesDepartureHandoverScheduler().execute(null); }` inside the same Test region.
+- Targeted re-run after the move: Pass 7247 ms. Full delta gate on head 6b797af:
+  `Succeeded - tests 12/12, 0 failed, 0 component error(s)`, `Tests Ran 12, Pass Rate 100 %`, APEX GATE: green.
+- AC4/AC10/AC12 assertions now execute (the AC10 "owns nothing -> no row" half and the AC12 mapping-missing half are
+  asserted in this method, so all three ACs get a verdict for the first time).
