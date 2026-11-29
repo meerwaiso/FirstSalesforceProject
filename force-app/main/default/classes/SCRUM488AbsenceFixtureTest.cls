@@ -117,6 +117,8 @@ public class SCRUM488AbsenceFixtureTest {
         User second = mkProbeUser(p.Id, 'B' + stamp);
 
         System.runAs(first) {
+            giveAbsenceGrants(first.Id);
+            giveAbsenceGrants(second.Id);
             System.runAs(new User(Id = UserInfo.getUserId())) {
                 Absence__c seed = new Absence__c(
                     Absent_User__c = first.Id,
@@ -158,6 +160,9 @@ public class SCRUM488AbsenceFixtureTest {
         String stamp = String.valueOf(DateTime.now().getTime());
         User first = mkProbeUser(p.Id, 'C' + stamp);
         User second = mkProbeUser(p.Id, 'D' + stamp);
+
+        giveAbsenceGrants(first.Id);
+        giveAbsenceGrants(second.Id);
 
         System.runAs(first) {
             Absence__c seed = new Absence__c(
@@ -222,6 +227,29 @@ public class SCRUM488AbsenceFixtureTest {
             delete row;
             delete seed;
         }
+    }
+
+    private static Id lookupPs(String psName) {
+        List<PermissionSet> found =
+            [SELECT Id FROM PermissionSet WHERE Name = :psName LIMIT 1];
+        System.assert(
+            !found.isEmpty(), 'precondition: Permission Set ' + psName + ' is live'
+        );
+        return found[0].Id;
+    }
+
+    private static void giveAbsenceGrants(Id userId) {
+        // The created Users need what a standing user has on Absence__c, or the
+        // probe fails with 'Access to entity Absence__c denied' instead of
+        // testing the bind (measured in probe 3 and 4).
+        insert new PermissionSetAssignment(
+            AssigneeId = userId,
+            PermissionSetId = lookupPs('SCRUM457_AbsenceRead')
+        );
+        insert new PermissionSetAssignment(
+            AssigneeId = userId,
+            PermissionSetId = lookupPs('SCRUM457_AbsenceWrite')
+        );
     }
 
     private static User mkProbeUser(Id profileId, String name) {
