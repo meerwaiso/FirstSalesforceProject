@@ -26,15 +26,12 @@
         <object>SalesHandoverFallback__c</object>
         <viewAllRecords>false</viewAllRecords>
     </objectPermissions>
-    <objectPermissions>
-        <allowCreate>false</allowCreate>
-        <allowDelete>false</allowDelete>
-        <allowEdit>false</allowEdit>
-        <allowRead>true</allowRead>
-        <modifyAllRecords>false</modifyAllRecords>
-        <object>User</object>
-        <viewAllRecords>false</viewAllRecords>
-    </objectPermissions>
+    <!-- NO objectPermissions entry for User: measured 2026-11-29 — deploy job 0AfWU00000dV5xp0AC answered
+         "Changed" with 0 component errors, and the retrieved PS lists only SalesHandoverFallback__c. Test-Org
+         drops the entry, so it is a no-op there; User record visibility is not Permission-Set-governed in this
+         org, and neither is the Lookup picker's candidate list. AC3's "editable by sales management" is carried
+         by the field grant above (Fallback_User__c read=true edit=true, PS assigned to both test users).
+         Repo state must equal org state: an entry the org never stores reads later as a grant that does not exist. -->
     <tabSettings>
         <tab>SalesHandoverFallback__c</tab>
         <visibility>Visible</visibility>

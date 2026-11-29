@@ -131,15 +131,10 @@
         <object>Opportunity</object>
         <viewAllRecords>false</viewAllRecords>
     </objectPermissions>
-    <objectPermissions>
-        <allowCreate>false</allowCreate>
-        <allowDelete>false</allowDelete>
-        <allowEdit>false</allowEdit>
-        <allowRead>true</allowRead>
-        <modifyAllRecords>false</modifyAllRecords>
-        <object>User</object>
-        <viewAllRecords>false</viewAllRecords>
-    </objectPermissions>
+    <!-- NO objectPermissions entry for User: measured 2026-11-29 — Test-Org drops the entry from this PS as well
+         (retrieved PS lists Account / Opportunity / SalesDepartureHandover__c only). User visibility is not
+         Permission-Set-governed here, so the entry grants nothing; kept out of the record so the record cannot
+         be read later as a grant the org never stored. -->
     <objectPermissions>
         <allowCreate>true</allowCreate>
         <allowDelete>false</allowDelete>
