@@ -46,8 +46,14 @@ import {
  */
 
 const TAG = "TEST-SCRUM483-E2E";
-const FALLBACK_LABEL = "Fallback-person"; // label read back from the org (Fallback_User__c.field-meta.xml)
-const NOTE_LABEL = "Note"; // label read back from the org (Deputy_Name__c.field-meta.xml)
+const FALLBACK_LABEL = "Fallback-person"; // org label, read back with `sf sobject describe -s SalesHandoverFallback__c -o Test-Org`
+const NOTE_LABEL = "Note"; // org label of Deputy_Name__c, same read-back
+// The Report of AC8's ordering half and the formula field its filter runs on —
+// both read off the branch (reports/Sales/SCRUM483_Meine_Uebergabes.report-meta.xml
+// <name> + <filter>, objects/SalesDepartureHandover__c/fields/
+// Ist_Meine_Uebertragung__c.field-meta.xml <fullName>).
+const REPORT_NAME = "SCRUM483_Meine_Uebergabes";
+const MINE_FORMULA = "Ist_Meine_Uebertragung__c";
 const TRAIL_TAB_LABEL = "Austritt-Uebergeben"; // the design's words: 'The tab "Austritt-Uebergeben"'
 
 function shell(cmd: string): string {
@@ -76,8 +82,87 @@ function createRec(object: string, values: string): string {
   return String(id);
 }
 
+const SEED_NOW = new Date();
+function isoDayAt(offset: number): string {
+  const d = new Date(
+    SEED_NOW.getFullYear(),
+    SEED_NOW.getMonth(),
+    SEED_NOW.getDate() + offset
+  );
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(
+    d.getDate()
+  ).padStart(2, "0")}T10:00:00.000Z`;
+}
+// German date rendering helpers + the Report frame helpers are the house shape
+// already proven in tests/e2e/SCRUM-467-offer-validity.spec.ts (AC9/AC10): the
+// Report renders inside a cross-doc frame (lightningReportApp) as a real <table>,
+// those tables have NO <tbody>, and the group cell carries the date PLUS drill-down
+// text, so the date tokens are read out of EVERY cell in DOM order.
+function isoToDe(v: any): string {
+  const m = String(v ?? "").match(/(\d{4})-(\d{2})-(\d{2})/);
+  return m ? `${m[3]}.${m[2]}.${m[1]}` : "";
+}
+function dateKeyOfDe(s: string): number {
+  const m = s.match(/(\d{2})\.(\d{2})\.(\d{4})/);
+  return m ? Number(m[3]) * 10000 + Number(m[2]) * 100 + Number(m[1]) : -1;
+}
+function distinctInOrder(arr: string[]): string[] {
+  const out: string[] = [];
+  for (const v of arr) if (v !== "" && !out.includes(v)) out.push(v);
+  return out;
+}
+async function openReportFrame(page: any, reportName: string): Promise<any> {
+  const recs = soql(`SELECT Id, Name FROM Report WHERE Name='${reportName}'`);
+  expect(
+    recs.length,
+    `Report ${reportName} not deployed in Test-Org (measured via the Report table)`
+  ).toBe(1);
+  await page.goto(`/lightning/r/Report/${recs[0].Id}/view`, {
+    waitUntil: "domcontentloaded",
+    timeout: 60000
+  });
+  let frame: any = null;
+  const deadline = Date.now() + 60000;
+  while (!frame) {
+    frame = page.frames().find((fr: any) => fr.url().includes("lightningReportApp"));
+    if (!frame) {
+      if (Date.now() > deadline)
+        throw new Error("Report-Frame (lightningReportApp) not found");
+      await page.waitForTimeout(1000);
+    }
+  }
+  await frame.waitForLoadState("domcontentloaded").catch(() => {});
+  await frame.waitForSelector("table", { state: "attached", timeout: 90000 });
+  await page.waitForTimeout(1500);
+  return frame;
+}
+async function reportTotalRecords(frame: any): Promise<number> {
+  const text: string = await frame.locator("body").innerText().catch(() => "");
+  const m = text.match(/Total Records\s*(\d+)/);
+  if (!m)
+    throw new Error(
+      `"Total Records N" not in the report frame: ${text.slice(0, 500)}`
+    );
+  return parseInt(m[1], 10);
+}
+async function reportDataRows(frame: any): Promise<string[][]> {
+  return await frame.evaluate(() => {
+    const out: string[][] = [];
+    document.querySelectorAll("table").forEach((t) => {
+      t.querySelectorAll("tr").forEach((tr) => {
+        const cells: string[] = [];
+        tr.querySelectorAll("th,td").forEach((c) =>
+          cells.push((c.textContent || "").replace(/\s+/g, " ").trim())
+        );
+        if (cells.length > 0) out.push(cells);
+      });
+    });
+    return out;
+  });
+}
+
 // Persons are read from the org, never hardcoded: dev orgs get recreated.
-const users = soql("SELECT Id, Username, FirstName, LastName FROM User");
+const users = soql("SELECT Id, Username, Name, FirstName, LastName FROM User");
 if (users.length < 2) {
   throw new Error(
     `SCRUM-483 E2E needs two real Users in Test-Org, found ${users.length}`
@@ -90,13 +175,28 @@ const cliUserJson = JSON.parse(
 const cliUsername =
   cliUserJson.result?.user?.username ?? cliUserJson.result?.username;
 const cliUser = users.find((u: any) => u.Username === cliUsername);
-const otherUser = users.find((u: any) => u.Id !== cliUser?.Id);
-if (!cliUser || !otherUser) {
+if (!cliUser) {
   throw new Error(
     `SCRUM-483 E2E cannot resolve the session user "${cliUsername}" among the org's Users`
   );
 }
-const otherPersonName = `${otherUser.LastName} ${otherUser.FirstName}`;
+// The Lookup picker offers candidates by the PREFIX of the User's NAME
+// (Developer read-back 2026-11-29, `SELECT Id, Name, Username FROM User
+// WHERE IsActive = true` -> 8 rows): besides the session user only
+// `Meerwais Osmani` 005WU000017tBhRYAU can ever be offered. Choosing an
+// arbitrary other User is what made the previous round search `/Osmani/i`
+// — a string NO candidate starts with, so that round proved nothing.
+const pickerCandidates = users.filter(
+  (u: any) =>
+    u.Id !== cliUser.Id && String(u.Name ?? "").startsWith("Meer")
+);
+expect(
+  pickerCandidates.length,
+  `AC3 needs a picker candidate whose Name starts with "Meer" besides the session user; found ${pickerCandidates.length} among ${users.length} Users`
+).toBeGreaterThan(0);
+const otherUser = pickerCandidates[0];
+const pickerQuery = "Meer"; // a prefix the picker can actually resolve
+const otherPersonName = String(otherUser.Name);
 
 let fallbackId = "";
 let fallbackNoteBefore = "";
@@ -104,6 +204,7 @@ let fallbackUserBefore = "";
 let fallbackModifiedBefore = "";
 let trailId = "";
 let trailOrgCount = 0;
+let trailDates: string[] = [];
 
 test.beforeAll(() => {
   // Sweep the namespace first: a stale TEST row would make the count
@@ -144,19 +245,47 @@ test.beforeAll(() => {
   // persons are ACTIVE: the nightly scheduler only picks owners whose User
   // record is inactive or gone, so this pair can never be read as a handover
   // candidate by the real job.
-  trailId = createRec(
-    "SalesDepartureHandover__c",
-    `Target_Rule__c=Fallback From_User__c=${cliUser.Id} To_User__c=${cliUser.Id} Status__c=Blocked ` +
-      `Info__c='${TAG} trail' Accounts_Handed_Over__c=3 Open_Opportunities_Handed_Over__c=2 Closed_Opportunities_Kept__c=1`
-  );
+  // TWO trail rows on TWO different days: AC8's ordering half ("newest entry
+  // first", PO wording 2026-11-29 in SCRUM-483 comment 23921) is unmeasurable
+  // on one row, and the Architect's read-back said the object holds 0 records
+  // after the sweep (`SELECT COUNT() FROM SalesDepartureHandover__c` -> 0).
+  // The dates are computed from the run time (house rule: never seed absolute
+  // dates a derived flag or a constant count depends on), and read back below.
+  const trailSpecs = [
+    { info: `${TAG} trail old`, dayOffset: -2, accounts: 1, open: 0, kept: 4 },
+    { info: `${TAG} trail new`, dayOffset: 0, accounts: 3, open: 2, kept: 1 }
+  ];
+  const trailIdsAll: string[] = [];
+  for (const s of trailSpecs) {
+    trailIdsAll.push(
+      createRec(
+        "SalesDepartureHandover__c",
+        `Target_Rule__c=Fallback From_User__c=${cliUser.Id} To_User__c=${cliUser.Id} ` +
+          `Status__c=Blocked Info__c='${s.info}' ` +
+          `Handed_Over_At__c=${isoDayAt(s.dayOffset)} ` +
+          `Accounts_Handed_Over__c=${s.accounts} ` +
+          `Open_Opportunities_Handed_Over__c=${s.open} Closed_Opportunities_Kept__c=${s.kept}`
+      )
+    );
+  }
+  trailId = trailIdsAll[1];
   const trail = soql(
-    `SELECT Id, Info__c FROM SalesDepartureHandover__c WHERE Info__c = '${TAG} trail'`
+    `SELECT Id, Info__c, Handed_Over_At__c FROM SalesDepartureHandover__c WHERE Info__c LIKE '${TAG} trail%'`
   );
-  if (trail.length !== 1)
+  if (trail.length !== 2)
     throw new Error(
-      `SCRUM-483 seed: the trail row read back as ${trail.length} rows (need exactly 1)`
+      `SCRUM-483 seed: the trail rows read back as ${trail.length} (need exactly 2)`
+    );
+  trailDates = distinctInOrder(trail.map((r: any) => isoToDe(r.Handed_Over_At__c)));
+  if (trailDates.length !== 2)
+    throw new Error(
+      `SCRUM-483 seed: the two trail rows must sit on different days, got days ${trailDates}`
     );
   trailOrgCount = soql(`SELECT Id FROM SalesDepartureHandover__c`).length;
+  if (trailOrgCount < 2)
+    throw new Error(
+      `SCRUM-483 seed: the object holds ${trailOrgCount} rows, AC8 needs >= 2 seeded rows`
+    );
 });
 
 test.afterAll(() => {
@@ -220,14 +349,58 @@ test.describe("[SCRUM-483] AC3 — the Fallback-Config row in the record UI", ()
     // The lookup picker opens on CLICK, the query is typed with the keyboard.
     await input.click();
     await page.waitForTimeout(800);
-    await page.keyboard.type(otherPersonName, { delay: 40 });
-    await page.waitForTimeout(1500);
-    const option = page.getByRole("option", {
-      name: new RegExp(otherUser.LastName, "i")
-    });
-    await expect(option).toBeVisible({ timeout: 15000 });
+    // The field already holds the seeded person, and typing into a
+    // valued combobox replaces the text WITHOUT opening the picker
+    // (probe-ac3-picker2.mjs this round: click + type -> options=0, data-value
+    // stays "devops-agent"; click + Backspace + type -> options=2 with the
+    // candidate's User Id in data-value). Clear the current value first.
+    await page.keyboard.press("Backspace");
+    await page.waitForTimeout(600);
+    await page.keyboard.type(pickerQuery, { delay: 60 });
+    await page.waitForTimeout(1800);
+    // MEASURED 2026-11-29 with probe scripts/probe-ac3-picker.mjs: after the
+    // click + typed query the picker opens a listbox ("Search Results") whose
+    // candidates are role=option elements carrying the candidate's USER ID in
+    // `data-value` (the offered option here held 005WU000017tBhRYAU); the first
+    // option is the "Search Show more results" affordance, never a person.
+    // A CSS locator on the attribute found nothing this round, so the options
+    // are read through the role (as the probe did) and selected by data-value.
+    console.log(
+      `AC3 combobox at picker time: ${JSON.stringify(
+        await input.evaluate((e) => ({
+          tag: e.tagName,
+          role: e.getAttribute("role"),
+          dv: e.getAttribute("data-value"),
+          popup: e.getAttribute("aria-haspopup")
+        }))
+      )}`
+    );
+    const opts = page.getByRole("option");
+    const optCount = await opts.count();
+    const optVals: string[] = [];
+    if (optCount > 0)
+      optVals.push(
+        ...(await opts.evaluateAll(
+          (els) => els.map((e) => e.getAttribute("data-value") ?? "?")
+        ))
+      );
+    console.log(`AC3 picker: options ${optCount}, data-values ${JSON.stringify(optVals)}`);
+    const pickIdx = optVals.indexOf(otherUser.Id);
+    expect(
+      optCount,
+      `AC3: the Lookup picker offered ${optCount} options after querying "${pickerQuery}" for ${otherPersonName} (${otherUser.Id}) — an empty picker means the candidate is not offerable, see the measurement above`
+    ).toBeGreaterThan(0);
+    expect(
+      pickIdx,
+      `AC3: the picker offered ${optCount} options with data-values ${JSON.stringify(optVals)}; none is the candidate ${otherUser.Id} (${otherPersonName})`
+    ).toBeGreaterThan(-1);
+    const option = opts.nth(pickIdx);
     await option.click();
     await page.waitForTimeout(1000);
+    expect(
+      await input.getAttribute("data-value"),
+      `picking the option left the picker on ${await input.getAttribute("data-value")} — expected the candidate ${otherPersonName} (a leftover "${pickerQuery}" or the seeded person means no candidate was picked)`
+    ).toBe(otherPersonName);
     await saveInlineEdit(page);
     await page.waitForTimeout(3000);
 
@@ -239,9 +412,14 @@ test.describe("[SCRUM-483] AC3 — the Fallback-Config row in the record UI", ()
       `/lightning/r/SalesHandoverFallback__c/${fallbackId}/view`
     );
     const snap = await page.locator("body").ariaSnapshot();
-    expect(snap).toContain(
-      `${FALLBACK_LABEL} ${otherPersonName}`.replace(/\s+/g, " ")
-    );
+    expect(
+      snap,
+      `post-reload snapshot lost the field ${FALLBACK_LABEL}`
+    ).toContain(FALLBACK_LABEL);
+    expect(
+      snap,
+      `post-reload snapshot does not show the stored successor ${otherPersonName}`
+    ).toContain(otherPersonName);
 
     // And the org agrees. A value that only looks saved in the DOM but never
     // reaches the record would fail here.
@@ -259,10 +437,18 @@ test.describe("[SCRUM-483] AC3 — the Fallback-Config row in the record UI", ()
 
     // The person the org now holds is the person the UI showed: read the name
     // back from the record, so a picker that offers a look-alike cannot pass.
-    const persons = soql("SELECT Id, FirstName, LastName FROM User");
-    const stored = persons.find((u: any) => u.Id === after[0].Fallback_User__c);
-    expect(stored).toBeTruthy();
-    expect(`${stored.LastName} ${stored.FirstName}`).toBe(otherPersonName);
+    const persons = soql("SELECT Id, Name FROM User");
+    const stored = persons.find(
+      (u: any) => u.Id === after[0].Fallback_User__c
+    );
+    expect(
+      stored,
+      `AC3: Fallback_User__c now points to ${after[0].Fallback_User__c}, which is no User of this org`
+    ).toBeTruthy();
+    expect(
+      String(stored.Name),
+      `AC3: the saved Lookup must be the picker option ${otherPersonName}`
+    ).toBe(otherPersonName);
     expect(page.getByText(NOTE_LABEL, { exact: false }).first()).toBeVisible({
       timeout: 10000
     });
@@ -339,10 +525,94 @@ test.describe("[SCRUM-483] AC8 — the trail is one place the successor can open
     expect(header).toContain('Uebernimmt');
     // The row itself: the person, the state, the fixture tag.
     expect(dataRows).toContain(String(cliUser.LastName));
-    expect(dataRows).toContain('Blocked');
+    expect(dataRows).toContain("Blocked");
     expect(dataRows).toContain(TAG);
+    // AC8 row 1 of 2 (the PO's split, 2026-11-29 comment 23921): BOTH seeded
+    // rows must be on the list page, each with its own tag and its own day.
+    for (const suffix of ["trail old", "trail new"])
+      expect(
+        dataRows,
+        `AC8 list page must show the seeded row ${suffix}; the page has ${rowCount - 1} data rows`
+      ).toContain(suffix);
+    for (const d of trailDates)
+      expect(
+        dataRows,
+        `AC8 list page lost the handover day ${d} of the seeded rows (days seeded: ${trailDates})`
+      ).toContain(d);
     // The list shows exactly what the org holds — a user-scoped filter or a
     // leaking foreign row reddens here (house pattern SCRUM-449 round 4).
     expect(rowCount).toBe(trailOrgCount + 1);
   });
+
+  // AC8 row 2 of 2 — the ordering half. The mechanism is the Report the
+  // Architect's ADR-7 §7b names (a List View has no sort element here, and the
+  // house pattern Ueberfaellige_Chancen has none either):
+  // reports/Sales/SCRUM483_Meine_Uebergabes.report-meta.xml groups Down by
+  // Handed_Over_At__c with dateGranularity Day and sortOrder Desc, filtered on
+  // the formula field Ist_Meine_Uebertragung__c (formula `To_User__r.Id =
+  // $User.Id`, read off the branch).
+  test(
+    "AC8 row 2 of 2: the Report lists my handovers newest first",
+    async ({ page }) => {
+      const mine = soql(
+        `SELECT Id, Info__c, Handed_Over_At__c FROM SalesDepartureHandover__c WHERE ${MINE_FORMULA} = true`
+      );
+      expect(
+        mine.length,
+        `AC8 ordering needs >= 2 trail rows owned by the session user (${MINE_FORMULA} = true); the org holds ${mine.length}`
+      ).toBeGreaterThanOrEqual(2);
+      const expectedDays = distinctInOrder(
+        mine.map((r: any) => isoToDe(r.Handed_Over_At__c))
+      );
+      expect(
+        expectedDays.length,
+        `AC8 ordering needs the owned rows on >= 2 different days, got ${expectedDays}`
+      ).toBeGreaterThanOrEqual(2);
+      const newestFirst = expectedDays
+        .slice()
+        .sort((a, b) => dateKeyOfDe(b) - dateKeyOfDe(a));
+
+      const frame = await openReportFrame(page, REPORT_NAME);
+      const total = await reportTotalRecords(frame);
+      expect(
+        total,
+        `AC8 Report ${REPORT_NAME} reports ${total} records, the org holds ${mine.length} rows with ${MINE_FORMULA} = true`
+      ).toBe(mine.length);
+
+      const rows = await reportDataRows(frame);
+      const dateTokens: string[] = [];
+      for (const r of rows)
+        for (const cell of r) {
+          for (const m of cell.match(/(\d{2}\.\d{2}\.\d{4})/g) ?? [])
+            dateTokens.push(m);
+        }
+      const groups = distinctInOrder(dateTokens);
+      console.log(
+        `AC8 Report ${REPORT_NAME}: Total Records ${total}, org rows ${mine.length}, day groups in DOM order ${groups}, days held by org ${expectedDays}, rows read ${rows.length}`
+      );
+      expect(
+        groups.length,
+        `AC8 Report shows ${groups.length} day groups (${groups}), the org holds ${expectedDays.length} (${expectedDays})`
+      ).toBe(expectedDays.length);
+      for (const d of expectedDays)
+        expect(
+          groups,
+          `AC8 Report is missing the handover day ${d} the org holds`
+        ).toContain(d);
+      expect(
+        groups[0],
+        `AC8 "the newest entry is shown first": the Report's first day group is ${groups[0]}, the newest day the org holds is ${newestFirst[0]}`
+      ).toBe(newestFirst[0]);
+      expect(
+        groups.join(" > "),
+        `AC8 Report day order ${groups} vs newest-first ${newestFirst}`
+      ).toBe(newestFirst.join(" > "));
+      const reportText = rows.map((r) => r.join(" | ")).join("\n");
+      for (const suffix of ["trail old", "trail new"])
+        expect(
+          reportText,
+          `AC8 Report data rows are missing the seeded row ${suffix}`
+        ).toContain(suffix);
+    }
+  );
 });
