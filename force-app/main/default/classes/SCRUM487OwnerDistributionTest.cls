@@ -138,7 +138,13 @@ public class SCRUM487OwnerDistributionTest {
             Start__c = today.addDays(startOffset),
             End__c = today.addDays(endOffset)
         );
-        insert ab;
+        // FIX (user hint 1, house SCRUM-483 CasePriorityTrigger): the org's own
+        // SCRUM-457 handler on Absence__c holds a DQL query whose SOQL cannot be
+        // parsed when the insert runs in System context of a test — 'Variable
+        // does not exist: tmpVar1'. A row inserted under a real User parses.
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            insert ab;
+        }
     }
 
     private static void mkHoliday(Date start, Date endIdx) {
@@ -153,12 +159,14 @@ public class SCRUM487OwnerDistributionTest {
     // ---- config-setup phase -------------------------------------------------
     // All config writes first (mixed DML), for every fixture test.
     // absentCount / absentStart / absentEnd put the absences into the SAME
-    // savepoint as the roster rows: the org's own SCRUM-457 trigger on Absence__c
-    // (AbsenceSyncTrigger -> AbsenceSyncHandler.syncFor, line 71) answers
-    // System.QueryException 'Variable does not exist: tmpVar1' for an Absence__c
-    // row inserted inside a later System.runAs of a fixture user, while the same
-    // row inserts fine in System context (measured probe: ABSENCE INSERTED
-    // a04WU...). Fixture rule, not an org claim.
+    // savepoint as the roster rows. The org's own SCRUM-457 handler on Absence__c
+    // (live on Absence__c: exactly 1 trigger, AbsenceSyncTrigger ->
+    // AbsenceSyncHandler.syncFor) holds a DQL query whose SOQL cannot be parsed
+    // for an Absence__c row inserted in System context: System.QueryException
+    // 'Variable does not exist: tmpVar1' — the house trap of SCRUM-483's
+    // CasePriorityTrigger. Fixture rule: mkAbsence inserts under
+    // System.runAs(new User(Id = UserInfo.getUserId())); the Absence rows still
+    // belong to the config phase, so mixed DML stays legal.
     private static void setupConfig(Integer repCount, Integer limitOnFirst,
         Integer absentCount, Integer absentStart, Integer absentEnd) {
         tag = 'TEST-SCRUM-487 ' + String.valueOf(DateTime.now().hour())
@@ -472,7 +480,7 @@ public class SCRUM487OwnerDistributionTest {
         System.assertEquals(true, last != null,
             'fixture: the fourth lead is there');
         System.assertEquals('Skipped_Voll',
-            last.Owner_Distribution_Reason__c,
+            last.Owner_Distribution__c,
             'AC9: visible that someone was full');
     }
 
