@@ -351,21 +351,43 @@ test.describe("[SCRUM-483] AC3 — the Fallback-Config row in the record UI", ()
     await page.waitForTimeout(800);
     await page.keyboard.type(pickerQuery, { delay: 60 });
     await page.waitForTimeout(1500);
-    // MEASURED 2026-11-29 with this probe: the click opens
-    // `<input role=combobox aria-haspopup=listbox placeholder="Search People…">`
-    // into a listbox whose candidates are light-DOM `[role=option]` elements
-    // carrying the CANDIDATE'S USER ID in `data-value` (the offered option here
-    // held 005WU000017tBhRYAU); their visible text lives in shadow DOM, so
-    // `getByRole('option', { name: /Meerwais Osmani/i })` finds nothing (the
-    // locator that failed this round). Select by the org's User Id — a wrong
-    // or empty pick then reddens the data-value check below.
-    const option = page.locator(
-      `[role="option"][data-value="${otherUser.Id}"]`
+    // MEASURED 2026-11-29 with probe scripts/probe-ac3-picker.mjs: after the
+    // click + typed query the picker opens a listbox ("Search Results") whose
+    // candidates are role=option elements carrying the candidate's USER ID in
+    // `data-value` (the offered option here held 005WU000017tBhRYAU); the first
+    // option is the "Search Show more results" affordance, never a person.
+    // A CSS locator on the attribute found nothing this round, so the options
+    // are read through the role (as the probe did) and selected by data-value.
+    console.log(
+      `AC3 combobox at picker time: ${JSON.stringify(
+        await input.evaluate((e) => ({
+          tag: e.tagName,
+          role: e.getAttribute("role"),
+          dv: e.getAttribute("data-value"),
+          popup: e.getAttribute("aria-haspopup")
+        }))
+      )}`
     );
-    await expect(
-      option,
-      `the Lookup picker offered no option for ${otherPersonName} (${otherUser.Id}) — probe the picker before changing the locator`
-    ).toBeVisible({ timeout: 15000 });
+    const opts = page.getByRole("option");
+    const optCount = await opts.count();
+    const optVals: string[] = [];
+    if (optCount > 0)
+      optVals.push(
+        ...(await opts.evaluateAll(
+          (els) => els.map((e) => e.getAttribute("data-value") ?? "?")
+        ))
+      );
+    console.log(`AC3 picker: options ${optCount}, data-values ${JSON.stringify(optVals)}`);
+    const pickIdx = optVals.indexOf(otherUser.Id);
+    expect(
+      optCount,
+      `AC3: the Lookup picker offered ${optCount} options after querying "${pickerQuery}" for ${otherPersonName} (${otherUser.Id}) — an empty picker means the candidate is not offerable, see the measurement above`
+    ).toBeGreaterThan(0);
+    expect(
+      pickIdx,
+      `AC3: the picker offered ${optCount} options with data-values ${JSON.stringify(optVals)}; none is the candidate ${otherUser.Id} (${otherPersonName})`
+    ).toBeGreaterThan(-1);
+    const option = opts.nth(pickIdx);
     await option.click();
     await page.waitForTimeout(1000);
     expect(
