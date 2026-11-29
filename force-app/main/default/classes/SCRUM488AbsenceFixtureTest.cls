@@ -116,9 +116,13 @@ public class SCRUM488AbsenceFixtureTest {
         User first = mkProbeUser(p.Id, 'A' + stamp);
         User second = mkProbeUser(p.Id, 'B' + stamp);
 
+        // A PSA may not be inserted inside a runAs (measured: probe 3 threw
+        // 'DML operation INSERT not allowed on PermissionSetAssignment' at the
+        // call inside the block, probe 5 passed with the same call outside it).
+        giveAbsenceGrants(first.Id);
+        giveAbsenceGrants(second.Id);
+
         System.runAs(first) {
-            giveAbsenceGrants(first.Id);
-            giveAbsenceGrants(second.Id);
             System.runAs(new User(Id = UserInfo.getUserId())) {
                 Absence__c seed = new Absence__c(
                     Absent_User__c = first.Id,
