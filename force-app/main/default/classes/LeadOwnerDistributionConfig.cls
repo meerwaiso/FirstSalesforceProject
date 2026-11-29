@@ -119,13 +119,13 @@ public without sharing class LeadOwnerDistributionConfig {
 
     // Werktage in the OPEN interval (from, to] — same convention as the house
     // CaseReminderService.workingDaysBetween, verified against 2026-01-05..12.
-    public static Integer workingDaysBetween(Date from, Date to) {
-        if (from == null || to == null || to <= from) {
+    public static Integer workingDaysBetween(Date fromExcl, Date toIncl) {
+        if (fromExcl == null || toIncl == null || toIncl <= fromExcl) {
             return 0;
         }
         Integer count = 0;
-        Date d = from.addDays(1);
-        while (d <= to) {
+        Date d = fromExcl.addDays(1);
+        while (d <= toIncl) {
             if (isWorkingDay(d) && !isHoliday(d)) {
                 count++;
             }
@@ -182,37 +182,35 @@ public without sharing class LeadOwnerDistributionConfig {
                     [SELECT Id, Rep__c, Region__c, Rotation_Seq__c,
                             Open_Lead_Limit__c
                      FROM DiscountApprovalManager__c]) {
-                if (row.Rep__c == null || row.Rep__c.Id == null) {
+                if (row.Rep__c == null) {
                     continue;
                 }
-                Id userId = row.Rep__c.Id;
+                Id userId = row.Rep__c;
                 rosterRowByUser.put(userId, row);
-                if (row.Region__c != null && row.Region__c.Id != null) {
-                    if (!memberRowsByRegionId.containsKey(row.Region__c.Id)) {
-                        memberRowsByRegionId.put(row.Region__c.Id,
+                if (row.Region__c != null) {
+                    if (!memberRowsByRegionId.containsKey(row.Region__c)) {
+                        memberRowsByRegionId.put(row.Region__c,
                             new List<DiscountApprovalManager__c>());
                     }
-                    memberRowsByRegionId.get(row.Region__c.Id).add(row);
+                    memberRowsByRegionId.get(row.Region__c).add(row);
                 }
             }
             for (Absence__c ab :
                     [SELECT Id, Absent_User__c, Start__c, End__c
                      FROM Absence__c]) {
-                if (ab.Absent_User__c == null
-                    || ab.Absent_User__c.Id == null) {
+                if (ab.Absent_User__c == null) {
                     continue;
                 }
-                if (!absencesByUser.containsKey(ab.Absent_User__c.Id)) {
-                    absencesByUser.put(ab.Absent_User__c.Id,
+                if (!absencesByUser.containsKey(ab.Absent_User__c)) {
+                    absencesByUser.put(ab.Absent_User__c,
                         new List<Absence__c>());
                 }
-                absencesByUser.get(ab.Absent_User__c.Id).add(ab);
+                absencesByUser.get(ab.Absent_User__c).add(ab);
             }
             for (SalesLeadFallback__c fb :
                     [SELECT Id, Fallback_User__c FROM SalesLeadFallback__c]) {
-                if (fb.Fallback_User__c != null
-                    && fb.Fallback_User__c.Id != null) {
-                    fallbackUserId = fb.Fallback_User__c.Id;
+                if (fb.Fallback_User__c != null) {
+                    fallbackUserId = fb.Fallback_User__c;
                     break;
                 }
             }

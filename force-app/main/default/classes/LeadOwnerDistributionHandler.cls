@@ -55,11 +55,10 @@ public without sharing class LeadOwnerDistributionHandler {
 
                 for (DiscountApprovalManager__c row :
                         LeadOwnerDistributionService.membersOfRegion(region)) {
-                    if (row == null || row.Rep__c == null
-                        || row.Rep__c.Id == null) {
+                    if (row == null || row.Rep__c == null) {
                         continue;
                     }
-                    Id candidate = row.Rep__c.Id;
+                    Id candidate = row.Rep__c;
                     if (LeadOwnerDistributionService.absentOn(candidate, today)) {
                         skippedAbsent = true;
                         continue;
@@ -91,8 +90,7 @@ public without sharing class LeadOwnerDistributionHandler {
                 } else {
                     chosen = LeadOwnerDistributionConfig.fallbackUserId;
                     reason = (chosen != null)
-                        ? LeadOwnerDistributionConfig
-                            .REASON_REGION_OHNE_ELIGIBLE
+                        ? LeadOwnerDistributionConfig.REASON_REGION_OHNE_ELIGIBLE
                         : LeadOwnerDistributionConfig.REASON_CONFIG_ZUGANG;
                 }
 

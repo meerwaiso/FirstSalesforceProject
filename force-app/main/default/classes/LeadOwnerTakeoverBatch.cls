@@ -28,6 +28,8 @@ public without sharing class LeadOwnerTakeoverBatch
     private Integer rowsWritten = 0;
     @testVisible
     private Integer terminalSkips = 0;
+    @testVisible
+    private Integer failedChunks = 0;
 
     public LeadOwnerTakeoverBatch() {
         this(DEFAULT_BATCH_SIZE, Date.today());
@@ -101,7 +103,7 @@ public without sharing class LeadOwnerTakeoverBatch
                 if (created == null) {
                     continue;
                 }
-                if (LeadOwnerDistributionService.workingDaysBetween(
+                if (LeadOwnerDistributionConfig.workingDaysBetween(
                         created, today)
                         < LeadOwnerDistributionConfig.TAKEOVER_WORKING_DAYS) {
                     continue;
@@ -123,11 +125,10 @@ public without sharing class LeadOwnerTakeoverBatch
                 for (DiscountApprovalManager__c row :
                         LeadOwnerDistributionService.membersOfRegion(region)) {
                     if (row == null || row.Rep__c == null
-                        || row.Rep__c.Id == null
-                        || row.Rep__c.Id == currentOwner) {
+                        || row.Rep__c == currentOwner) {
                         continue;
                     }
-                    Id candidate = row.Rep__c.Id;
+                    Id candidate = row.Rep__c;
                     if (LeadOwnerDistributionService.absentOn(candidate, today)) {
                         continue;
                     }
@@ -146,8 +147,7 @@ public without sharing class LeadOwnerTakeoverBatch
                 if (terminal) {
                     // AC12: after the second move the fallback person holds it.
                     chosen = LeadOwnerDistributionConfig.fallbackUserId;
-                    reason = LeadOwnerDistributionConfig
-                        .REASON_TAKEOVER_LIMIT;
+                    reason = LeadOwnerDistributionConfig.REASON_TAKEOVER_LIMIT;
                 } else {
                     chosen = eligible.isEmpty()
                         ? LeadOwnerDistributionConfig.fallbackUserId
@@ -180,10 +180,16 @@ public without sharing class LeadOwnerTakeoverBatch
                 LeadOwnerDistributionService.automaticMoveInProgress = true;
                 try {
                     // D-7: a chunked update, never one DML call for the sweep.
-                    // D-4: updateStrict — record-level errors must not be
-                    // skipped silently, or the takeover marker would be lost.
-                    Database.updateStrict(toWrite);
+                    // D-4: a PLAIN Update statement — it throws on a record-level
+                    // error instead of swallowing it, and the catch below counts the
+                    // chunk as failed (measured: this release has neither
+                    // Database.SaveResult nor Database.UpdateResult).
+                    Update toWrite;
                     rowsWritten += toWrite.size();
+                } catch (Exception writeError) {
+                    failedChunks++;
+                    System.debug('SCRUM-487 takeover write failed: '
+                        + writeError.getMessage());
                 } finally {
                     LeadOwnerDistributionService.automaticMoveInProgress = false;
                 }
@@ -198,6 +204,8 @@ public without sharing class LeadOwnerTakeoverBatch
 
     public void finish(Database.BatchableContext ctx) {
         System.debug('SCRUM-487 takeover: seen=' + leadsSeen
-            + ' written=' + rowsWritten + ' terminalSkips=' + terminalSkips);
+            + ' written=' + rowsWritten
+            + ' terminalSkips=' + terminalSkips
+            + ' failedChunks=' + failedChunks);
     }
 }
