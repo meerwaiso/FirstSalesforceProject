@@ -439,3 +439,43 @@ SCRUM-414 overdue fields, and the derived Account set on the Customer side.
 against the `Handover_Run__c` stamp of the trail row; `0 < delay ≤ 1 h`. The
 direct `execute(null)` call in a test has delay ≈ 0 and is **not** that
 measurement; the org-side comparison is.
+
+## ADR-7 (2026-11-29, Architect) · UI surfacing — the two open design calls
+
+### 7a · The object nav cannot default to a List View — measured, not inferred
+`CustomTab` metadata for a **custom object** accepts exactly `customObject` (xsd:boolean),
+`motif`, `fullName`/`label`. Two dry-run validations against Test-Org (`sf project deploy start --source-dir <probe> --dry-run`):
+- `<customObject>SalesDepartureHandover__c</customObject>` → `'SalesDepartureHandover__c' is not valid for type xsd:boolean`
+- `<contentSubtype>listView</contentSubtype><name>My_Handovers</name>` → `Element {...contentSubtype} invalid at this location in type CustomTab`
+With the Developer's rejection of `<listName>` that closes the element set: **no metadata route** makes the object tab
+`Austritt-Uebergaben` open a List View. The List View is rendered at
+`/lightning/o/SalesDepartureHandover__c/list?filterName=My_Handovers` — that URL is the AC8 artefact, and AC8's
+"one place" is satisfied there (German labels + real persons measured green by the Tester on 2026-11-29).
+
+### 7b · Newest-first = a Report; the List View keeps the row
+List View metadata has no sort element in this org (measured; the master pattern `Ueberfaellige_Chancen.listView-meta.xml`
+has none either). "newest first" therefore belongs to a **Report** whose shape is already proven deployable here
+(`force-app/main/default/reports/Sales/Hoeh_Risk_Chancen.report-meta.xml` on master: nested `<columns><field>TOKEN</field></columns>`,
+`groupingsDown` with `dateGranularity` + `sortOrder`, `timeFrameFilter`).
+Artefact for the Developer: `force-app/main/default/reports/Sales/SCRUM483_Meine_Uebergabes.report-meta.xml`
+— `reportType = SalesDepartureHandover__c`, `scope = organization`, filter `Ist_Meine_Uebertragung__c = 1`
+(the formula field already on the branch), `groupingsDown { field = Handed_Over_At__c, dateGranularity = Day, sortOrder = Desc }`.
+Metadata, not an LWC; the `Sales` ReportFolder is on master already.
+
+### 7c · AC3 change-half keeps the Lookup; the PS must make the picker candidates visible
+`Fallback_User__c` (Lookup → `User`) is the value `SalesDepartureHandoverService.resolveTarget` resolves;
+`Deputy_Name__c` (Text) is a display label the logic never reads. Editing `Deputy_Name__c` instead would keep AC3
+green while the feature stays broken — the test would measure a field the feature ignores. **The Lookup stays.**
+FLS duty: as deployed, `SCRUM483_Fallback_Config` carries `objectPermissions` only for `SalesHandoverFallback__c` —
+**no entry for `User`**, no `userSpecifiedAccess` (measured by parsing all four PS files). A Lookup picker only offers
+records the editing user can see, so a non-admin sales-management person needs an explicit grant, never a Profile edit:
+`<objectPermissions><allowRead>true</allowRead><allowEdit>false</allowEdit><allowCreate>false</allowCreate><allowDelete>false</allowDelete><modifyAllRecords>false</modifyAllRecords><viewAllRecords>false</viewAllRecords><object>User</object></objectPermissions>`.
+An empty picker without that grant is expected behaviour, not a product defect — the Tester's assertion must be paired with it.
+
+### 7d · Tester route for the enter-half (falsifiable as written)
+Measured candidate list (`SELECT Name, Username FROM User WHERE IsActive = true` → 8 rows): the only Names a picker
+can offer are `Meerwais Osmani` and `devops-agent`; org-default users are not offered. `getByRole('option', /Osmani/i)`
+searches a string the picker cannot produce (matching is on the **prefix** of Name). Drive: search `Meer` (or `devops`),
+assert an `option` appears, select, save, reload, assert `Fallback_User__c` changed. If no option appears even after 7c's
+grant, AC3's change-half is proven through the `record-ui` PATCH on `Fallback_User__c` with a real User Id plus the FLS
+read-back (`read=true edit=true`, PS assigned) — and `Deputy_Name__c` remains display-only in every case.
