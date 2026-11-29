@@ -43,6 +43,9 @@ public without sharing class LeadOwnerDistributionHandler {
             }
             fresh.add(l);
         }
+        // DIAGNOSTIC (probe): shows how far the insert half gets
+        System.debug('SCRUM-487 HANDLER fresh=' + fresh.size()
+            + ' of ' + newLeads.size());
         if (fresh.isEmpty()) {
             return;
         }
@@ -50,6 +53,13 @@ public without sharing class LeadOwnerDistributionHandler {
             LeadOwnerDistributionConfig.loadOnce();
             LeadOwnerDistributionConfig.seedCounts();
 
+            System.debug('SCRUM-487 HANDLER loaded='
+                + LeadOwnerDistributionConfig.loaded
+                + ' loadFailed=' + LeadOwnerDistributionConfig.loadFailed
+                + ' roster=' + LeadOwnerDistributionConfig.rosterRowByUser.size()
+                + ' regions=' + LeadOwnerDistributionConfig.regionByIdByName.size()
+                + ' fallback=' + LeadOwnerDistributionConfig.fallbackUserId
+                + ' counts=' + LeadOwnerDistributionConfig.openCounts.size());
             if (LeadOwnerDistributionConfig.loadFailed) {
                 markConfigFailure(fresh);
                 return;

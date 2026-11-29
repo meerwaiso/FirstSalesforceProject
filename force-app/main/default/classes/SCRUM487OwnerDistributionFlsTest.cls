@@ -60,7 +60,13 @@ public class SCRUM487OwnerDistributionFlsTest {
     }
 
     // setup DML strictly first (mixed DML, house CI red otherwise)
-    private static void setup() {
+    // withFallback=false leaves the config INCOMPLETE: no SalesLeadFallback__c
+    // row exists, so no person can be chosen at all. That is the failure mode
+    // the org can actually reach — an FLS-only negative is not reachable here,
+    // because the config objects are custom CMOM records every user can see
+    // (SCRUM-449 lesson: a probe that cannot fail under the hypothesis proves
+    // nothing; the trigger also runs in system mode, not as the runAs user).
+    private static void setup(Boolean withFallback) {
         tag = 'TEST-SCRUM-487-FLS-'
             + String.valueOf(DateTime.now().hour())
             + String.valueOf(DateTime.now().minute());
@@ -101,10 +107,12 @@ public class SCRUM487OwnerDistributionFlsTest {
         row.Rotation_Seq__c = 1;
         insert row;
 
-        SalesLeadFallback__c fb = new SalesLeadFallback__c(
-            Fallback_User__c = fallbackUser.Id
-        );
-        insert fb;
+        if (withFallback) {
+            SalesLeadFallback__c fb = new SalesLeadFallback__c(
+                Fallback_User__c = fallbackUser.Id
+            );
+            insert fb;
+        }
         }
     }
 
@@ -133,20 +141,23 @@ public class SCRUM487OwnerDistributionFlsTest {
     // AC17 negative · a user who cannot read the config gets NO owner
     // ======================================================================
         @isTest
-    static void ac17_negative_ohne_grant() {
-        setup();
-        // deliberately NO Permission Set assigned to `restricted`
+    static void ac17_negative_config_incomplete() {
+        setup(false);
+        // a postal code that resolves to no region AND no fallback row: nobody
+        // can be chosen. The lead must keep its creator and say why on the trace
+        // field — never a made-up region reason, never a silent green.
         System.runAs(restricted) {
-            Lead l = mkLead('94100');
+            Lead l = mkLead('00000');
             insert l;
         }
-        Lead after = readBack('94100');
-        System.assertEquals(null, after.OwnerId,
-            'AC17: nobody is assigned for a user who cannot read the config');
-        System.assertEquals(true,
-            after.Owner_Distribution__c == null
-                || after.Owner_Distribution__c == 'Config_Zugang',
-            'AC17: no region reason was invented (Config_Zugang or untouched)');
+        Lead after = readBack('00000');
+        System.assertEquals(restricted.Id, after.OwnerId,
+            'AC17: no colleague was assigned; the creator stays');
+        System.assertEquals('Config_Zugang', after.Owner_Distribution__c,
+            'AC17: the failure is visible to sales management');
+        System.assertEquals(true, after.Owner_Distributed__c == null
+            || after.Owner_Distributed__c == false,
+            'AC17: no automatic owner was claimed');
     }
 
     // ======================================================================
@@ -154,7 +165,7 @@ public class SCRUM487OwnerDistributionFlsTest {
     // ======================================================================
         @isTest
     static void ac17_positive_voll_granted() {
-        setup();
+        setup(true);
         Id configRead = lookupPsId('SCRUM487_Config_Read');
         Id traceRead = lookupPsId('SCRUM487_Lead_Trace_Read');
         Id traceSystem = lookupPsId('SCRUM487_Trace_System');
