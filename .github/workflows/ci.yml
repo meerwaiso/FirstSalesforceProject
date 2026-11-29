@@ -488,6 +488,38 @@ jobs:
               for name, typ, meldung in testfehler:
                   gruppen.setdefault(ursache(meldung), []).append((name, typ, meldung))
               erwartet = gruppen.pop(NEUES_FELD, [])
+              # Known red tests (ci/prod-known-test-failures.txt): a reviewed list, each
+              # entry with the ticket that fixes it. Listed failures are a warning; any
+              # other failure keeps the gate red. A date-dependent legacy test must not
+              # block every unrelated PR (SCRUM-490, 29.11.2026), but only by an explicit
+              # entry, never by guessing which failures "belong" to a PR.
+              bekannt_liste = {}
+              liste_pfad = pathlib.Path("ci/prod-known-test-failures.txt")
+              if liste_pfad.is_file():
+                  for zeile in liste_pfad.read_text(encoding="utf-8").splitlines():
+                      teile = zeile.split(None, 2)
+                      if teile and not zeile.lstrip().startswith("#") and len(teile) >= 2:
+                          bekannt_liste[teile[0]] = (teile[1], teile[2] if len(teile) > 2 else "")
+              bekannt = []
+              for grund in list(gruppen):
+                  bleibt = []
+                  for eintrag in gruppen[grund]:
+                      (bekannt if eintrag[0] in bekannt_liste else bleibt).append(eintrag)
+                  if bleibt:
+                      gruppen[grund] = bleibt
+                  else:
+                      del gruppen[grund]
+              if bekannt:
+                  print(f"::warning title=Known red tests in Prod-Org::{len(bekannt)} listed failure(s) "
+                        f"in ci/prod-known-test-failures.txt — reported, not gated.")
+                  for name, typ, meldung in bekannt:
+                      ticket, warum = bekannt_liste[name]
+                      print(f"    {name}  [{ticket}: {warum}]  {typ}: {meldung[:120]}")
+              rot = {n for n, _, _ in testfehler}
+              for name, (ticket, _) in bekannt_liste.items():
+                  if name not in rot:
+                      print(f"::notice title=Known red test passes::{name} ({ticket}) did not fail in this run "
+                            f"— if it stays green, remove it from ci/prod-known-test-failures.txt.")
               echt = sum(len(v) for v in gruppen.values())
               if erwartet:
                   print(f"::warning title=Prod test phase::{len(erwartet)} test(s) cannot see new fields yet "
