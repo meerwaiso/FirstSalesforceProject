@@ -16,16 +16,10 @@
  * @date 2026-11-29
  */
 public class SCRUM487OwnerDistributionFlsTest {
-
-    @Testable
     private static String tag = null;
-    @Testable
     private static User restricted = null;
-    @Testable
     private static User regionRep = null;
-    @Testable
     private static User fallbackUser = null;
-    @Testable
     private static Id regionId = null;
 
     private static User mkTestUser(String n) {
@@ -74,11 +68,6 @@ public class SCRUM487OwnerDistributionFlsTest {
 
         // the config records are created by the test-running user, so that user
         // needs the write grants (assigned to the CLI target user by the PS step)
-        Id runner = System.user();
-        assignPs(configSet, runner);
-        assignPs(configRead, runner);
-        assignPs(traceRead, runner);
-        assignPs(traceSystem, runner);
 
         restricted = mkTestUser(tag + '-X');
         regionRep = mkTestUser(tag + '-R');
@@ -105,7 +94,7 @@ public class SCRUM487OwnerDistributionFlsTest {
 
     private static Lead mkLead(String postal) {
         return new Lead(
-            CompanyName = 'TEST-SCRUM-487 Fls ' + postal,
+            Company = 'TEST-SCRUM-487 Fls ' + postal,
             Name = tag + ' fls',
             PostalCode = postal,
             Status = 'Open - Not Contacted'
@@ -127,8 +116,7 @@ public class SCRUM487OwnerDistributionFlsTest {
     // ======================================================================
     // AC17 negative · a user who cannot read the config gets NO owner
     // ======================================================================
-    @Testable
-    @isTest
+        @isTest
     static void ac17_negative_ohne_grant() {
         setup();
         // deliberately NO Permission Set assigned to `restricted`
@@ -148,8 +136,7 @@ public class SCRUM487OwnerDistributionFlsTest {
     // ======================================================================
     // AC17 positive · the same user, same fixture, with the grants
     // ======================================================================
-    @Testable
-    @isTest
+        @isTest
     static void ac17_positive_voll_granted() {
         setup();
         Id configRead = lookupPsId('SCRUM487_Config_Read');

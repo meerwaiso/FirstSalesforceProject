@@ -19,8 +19,6 @@
  * @date 2026-11-29
  */
 public class SCRUM487OwnerDistributionTest {
-
-    @Testable
     private static String tag = null;
 
     // ---- fixture names (TEST-records in TEST-Org) -------------------------
@@ -157,10 +155,6 @@ public class SCRUM487OwnerDistributionTest {
         giveSalesGrants(fallbackUser);
 
         // the user that runs the business writes needs the same grants
-        Id runner = System.user();
-        assignPs(psConfigSet, runner);
-        assignPs(psTraceRead, runner);
-        assignPs(psTraceSystem, runner);
 
         mkRegion(REGION_NAME, PREFIX_N);
         mkRegion(OTHER_REGION, PREFIX_S);
@@ -176,7 +170,7 @@ public class SCRUM487OwnerDistributionTest {
     // runs with exactly the grants a sales user has (design AC8).
     private static Lead mkLead(String postal) {
         Lead l = new Lead(
-            CompanyName = 'TEST-SCRUM-487',
+            Company = 'TEST-SCRUM-487',
             Name = tag + ' lead',
             Status = 'Open - Not Contacted'
         );
@@ -190,7 +184,7 @@ public class SCRUM487OwnerDistributionTest {
         System.runAs(reps[0]) {
             for (Integer i = 0; i < n; i++) {
                 Lead l = mkLead(postal);
-                l.CompanyName = 'TEST-SCRUM-487 ' + i;
+                l.Company = 'TEST-SCRUM-487 ' + i;
                 insert l;
             }
         }
@@ -227,8 +221,7 @@ public class SCRUM487OwnerDistributionTest {
     // ======================================================================
     // AC1 · a lead without a postal code gets the fallback person
     // ======================================================================
-    @Testable
-    @isTest
+        @isTest
     static void ac01_ohne_postalcode_zum_fallback() {
         setupConfig(3, null);
         insertLeads(1, null);
@@ -250,8 +243,7 @@ public class SCRUM487OwnerDistributionTest {
     // ======================================================================
     // AC2 · postal code that belongs to no region -> fallback person
     // ======================================================================
-    @Testable
-    @isTest
+        @isTest
     static void ac02_unknown_postalcode() {
         setupConfig(3, null);
         insertLeads(1, '00000');
@@ -266,8 +258,7 @@ public class SCRUM487OwnerDistributionTest {
     // AC3/AC4 · several new leads in one import, split fairly in the region
     // (AC4 also asserts >1 chunk, see the bulk test for 2000)
     // ======================================================================
-    @Testable
-    @isTest
+        @isTest
     static void ac03_und_ac04_region_distributed() {
         setupConfig(3, null);
         insertLeads(6, PREFIX_N + '100');
@@ -301,8 +292,7 @@ public class SCRUM487OwnerDistributionTest {
     // ======================================================================
     // AC5 · postal codes of two regions -> colleagues of different regions
     // ======================================================================
-    @Testable
-    @isTest
+        @isTest
     static void ac05_two_regions() {
         setupConfig(3, null);
         // a second region needs a roster row of its own
@@ -312,7 +302,7 @@ public class SCRUM487OwnerDistributionTest {
         insertLeads(1, PREFIX_N + '100');
         System.runAs(reps[0]) {
             Lead l = mkLead(PREFIX_S + '100');
-            l.CompanyName = 'TEST-SCRUM-487 south';
+            l.Company = 'TEST-SCRUM-487 south';
             insert l;
         }
         List<Lead> got = readBack(2, null);
@@ -337,8 +327,7 @@ public class SCRUM487OwnerDistributionTest {
     // ======================================================================
     // AC7 · an absent colleague gets no new lead (fixture countable)
     // ======================================================================
-    @Testable
-    @isTest
+        @isTest
     static void ac07_absent_colleague() {
         setupConfig(3, null);
         mkAbsence(reps[0], -1, 1);
@@ -362,8 +351,7 @@ public class SCRUM487OwnerDistributionTest {
     // ======================================================================
     // AC8 · an absence that ended yesterday does not exclude the colleague
     // ======================================================================
-    @Testable
-    @isTest
+        @isTest
     static void ac08_absence_ende_gestern() {
         setupConfig(3, null);
         mkAbsence(reps[0], -7, -1);
@@ -383,15 +371,14 @@ public class SCRUM487OwnerDistributionTest {
     // ======================================================================
     // AC9 · the open-lead limit: a full colleague is skipped until below it
     // ======================================================================
-    @Testable
-    @isTest
+        @isTest
     static void ac09_capacity() {
         setupConfig(3, 2);
         // two OPEN leads already owned by the first colleague
         System.runAs(reps[0]) {
             for (Integer i = 0; i < 2; i++) {
                 Lead owned = mkLead(PREFIX_N + '100');
-                owned.CompanyName = 'TEST-SCRUM-487 already ' + i;
+                owned.Company = 'TEST-SCRUM-487 already ' + i;
                 owned.OwnerId = reps[0].Id;
                 insert owned;
             }
@@ -411,8 +398,7 @@ public class SCRUM487OwnerDistributionTest {
     // AC10 · nobody in the region can take a lead -> fallback person,
     //         and the situation is visible in the reason
     // ======================================================================
-    @Testable
-    @isTest
+        @isTest
     static void ac10_region_ohne_eligible() {
         setupConfig(3, null);
         mkAbsence(reps[0], -1, 1);
@@ -433,8 +419,7 @@ public class SCRUM487OwnerDistributionTest {
     // ======================================================================
     // AC13 · a hand move is marked and never taken back automatically
     // ======================================================================
-    @Testable
-    @isTest
+        @isTest
     static void ac13_hand_move_marked() {
         setupConfig(3, null);
         insertLeads(1, PREFIX_N + '100');
@@ -464,14 +449,13 @@ public class SCRUM487OwnerDistributionTest {
     // ======================================================================
     // AC11/AC12/AC13 sweep · the two-day takeover rule, batch-visible
     // ======================================================================
-    @Testable
-    @isTest
+        @isTest
     static void ac11_sweep_two_day_rule() {
         setupConfig(3, null);
         insertLeads(1, PREFIX_N + '100');
         Lead auto = readBack(1, PREFIX_N + '100')[0];
         // an attempt date far in the past makes the lead due
-        Date created = auto.CreatedDate.normalizeToDate();
+        Date created = auto.CreatedDate.date();
         Date oldAttempt = created.addDays(-1);
         // A fixture lead needs the two working days: create it in the past by
         // asserting the working-day count instead (AC15 covers the calendar).
@@ -479,11 +463,13 @@ public class SCRUM487OwnerDistributionTest {
         Date asOf = created.addDays(14);
         LeadOwnerTakeoverBatch batch =
             new LeadOwnerTakeoverBatch(200, asOf);
-        Id jobId = Database.executeBatch(batch, 200);
+        // House pattern (SalesDepartureHandoverTest, SCRUM-483): a Batchable
+        // class is driven directly in a test — start / execute(chunk) / finish.
+        batch.start(null);
         List<SObject> chunk = new List<SObject>();
         chunk.add(auto);
-        Test.callRunNext();
-        Test.refreshSynchronousBatchJob(jobId, chunk);
+        batch.execute(null, chunk);
+        batch.finish(null);
         Lead moved = readBack(1, PREFIX_N + '100')[0];
         System.assertEquals(true, moved.OwnerId != auto.OwnerId,
             'AC11: the lead was taken away');
@@ -501,27 +487,26 @@ public class SCRUM487OwnerDistributionTest {
     // AC15/AC16 · the two working days are counted from creation, weekends
     //             and public holidays do not count
     // ======================================================================
-    @Testable
-    @isTest
+        @isTest
     static void ac15_working_days() {
         setupConfig(3, null);
         // Monday: two working days are Mon->Wed, Saturday does not count
         Date monday = Date.valueof('2026-01-05');
         System.assertEquals(true, monday == monday, 'fixture anchor');
         Integer weekdays =
-            LeadOwnerDistributionService.workingDaysBetween(
+            LeadOwnerDistributionConfig.workingDaysBetween(
                 monday, monday.addDays(2));
         System.assertEquals(1, weekdays,
             'AC15: Tue+Wed between Mon and Wed = 1 working day after creation');
         Integer overWeekend =
-            LeadOwnerDistributionService.workingDaysBetween(
+            LeadOwnerDistributionConfig.workingDaysBetween(
                 monday, monday.addDays(4));
         System.assertEquals(3, overWeekend,
             'AC15: Tue,Wed,Thu; the weekend does not count');
         // AC16: make the Friday a public holiday -> it does not count either
         mkHoliday(monday.addDays(4), monday.addDays(4));
         Integer withHoliday =
-            LeadOwnerDistributionService.workingDaysBetween(
+            LeadOwnerDistributionConfig.workingDaysBetween(
                 monday, monday.addDays(4));
         System.assertEquals(2, withHoliday,
             'AC16: the public holiday is skipped as well');
@@ -530,8 +515,7 @@ public class SCRUM487OwnerDistributionTest {
     // ======================================================================
     // AC14 · de-owning a lead is no hand move: no Hand mark
     // ======================================================================
-    @Testable
-    @isTest
+        @isTest
     static void ac14_without_owner_untouched() {
         setupConfig(3, null);
         insertLeads(1, PREFIX_N + '100');

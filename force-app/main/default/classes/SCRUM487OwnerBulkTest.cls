@@ -14,14 +14,9 @@
  * @date 2026-11-29
  */
 public class SCRUM487OwnerBulkTest {
-
-    @Testable
     private static Integer bulk = 2000;
-    @Testable
     private static String tag = null;
-    @Testable
     private static List<User> reps = null;
-    @Testable
     private static User fallbackUser = null;
 
     private static User mkTestUser(String n) {
@@ -82,10 +77,6 @@ public class SCRUM487OwnerBulkTest {
         assignPs(traceRead, fallbackUser.Id);
         assignPs(traceSystem, fallbackUser.Id);
 
-        Id runner = System.user();
-        assignPs(configSet, runner);
-        assignPs(traceRead, runner);
-        assignPs(traceSystem, runner);
 
         SalesRegionAssignment__c r = new SalesRegionAssignment__c(
             Region_Name__c = 'TEST-SCRUM-487-B',
@@ -105,14 +96,13 @@ public class SCRUM487OwnerBulkTest {
         insert fb;
     }
 
-    @Testable
-    @isTest
+        @isTest
     static void ac03_bulk_import_never_fails() {
         setup(3);
         List<SObject> records = new List<SObject>();
         for (Integer i = 0; i < bulk; i++) {
             Lead l = new Lead(
-                CompanyName = 'TEST-SCRUM-487 Bulk ' + i,
+                Company = 'TEST-SCRUM-487 Bulk ' + i,
                 Name = tag + ' bulk',
                 PostalCode = '94' + (1000 + i),
                 Status = 'Open - Not Contacted'
@@ -162,15 +152,14 @@ public class SCRUM487OwnerBulkTest {
 
     // AC4 measure: a size beyond the trigger chunk size (200) proves more than
     // one chunk ran and still stayed balanced.
-    @Testable
-    @isTest
+        @isTest
     static void ac04_multi_chunk_balance() {
         setup(3);
         bulk = 450;
         List<SObject> records = new List<SObject>();
         for (Integer i = 0; i < bulk; i++) {
             records.add(new Lead(
-                CompanyName = 'TEST-SCRUM-487 Chunk ' + i,
+                Company = 'TEST-SCRUM-487 Chunk ' + i,
                 Name = tag + ' chunk',
                 PostalCode = '94' + (2000 + i),
                 Status = 'Open - Not Contacted'
