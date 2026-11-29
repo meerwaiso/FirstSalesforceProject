@@ -54,3 +54,19 @@ Branch feature/SCRUM-483-departure-handover (PR #206), head 83746f2; gate green 
 - Unverified, stated as such: the German column labels inside My_Handovers were never read from a rendered page.
   Field labels from the branch's field-meta: From_User__c=Gibt ab, To_User__c=Uebernimmt,
   Handed_Over_At__c=Uebergab at, Accounts_Handed_Over__c=Customers uebergeben, Status__c=Status.
+
+## Round 2 (2026-11-29, after the Tester measured the record page)
+
+- A custom object created in the org ALREADY has a default layout. Deploying a new `Layout` for that object
+  adds a SECOND layout; the record page renders the pre-existing one, the new one is ignored.
+  Measured: `SELECT Id,Name,TableEnumOrId FROM Layout WHERE TableEnumOrId IN ('01IWU00000CUFQw2AP','01IWU00000CUFQv2AP')`
+  returned 4 rows before, 2 after (one per object).
+- For a CUSTOM object `Layout.TableEnumOrId` holds the 15-char object Id, never the API name — so
+  `TableEnumOrId = '<ObjektaName>__c'` answers 0 even when the layout exists.
+- Fix route that worked: retrieve the rendered layouts, merge the items into them (house ADR-7: the repo file
+  comes from Retrieve), deploy via manifest, and delete the duplicates with
+  `sf project delete source -m "Layout:<Name>" -r --target-org Test-Org` (the `-t` flag fails:
+  `NonSourceTrackedOrgError - This org does not have source tracking`).
+- Layout section style `TwoColumnsTopToBottom` takes exactly two `<layoutColumns>`; a third block is rejected
+  (OwnerId moved into column 2 instead).
+- Head de56d69; gate green 11/11 again (Apex untouched).
