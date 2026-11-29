@@ -167,6 +167,11 @@ public class SCRUM487OwnerDistributionTest {
     // CasePriorityTrigger. Fixture rule: mkAbsence inserts under
     // System.runAs(new User(Id = UserInfo.getUserId())); the Absence rows still
     // belong to the config phase, so mixed DML stays legal.
+    // capacity limit for the colleagues AFTER the first one; ac09 needs all of
+    // them limited so the region really runs out. Reset at the end of ac09: a
+    // static keeps its value across test methods of one run.
+    private static Integer otherLimit = null;
+
     private static void setupConfig(Integer repCount, Integer limitOnFirst,
         Integer absentCount, Integer absentStart, Integer absentEnd) {
         tag = 'TEST-SCRUM-487 ' + String.valueOf(DateTime.now().hour())
@@ -192,7 +197,7 @@ public class SCRUM487OwnerDistributionTest {
         mkRegion(REGION_NAME, PREFIX_N);
         mkRegion(OTHER_REGION, PREFIX_S);
         for (Integer i = 0; i < repCount; i++) {
-            Integer capLimit = (i == 0) ? limitOnFirst : null;
+            Integer capLimit = (i == 0) ? limitOnFirst : otherLimit;
             mkRosterRow(reps[i], regionNId, i + 1, capLimit);
         }
         mkFallback(fallbackUser);
@@ -435,6 +440,7 @@ public class SCRUM487OwnerDistributionTest {
     // ======================================================================
         @isTest
     static void ac09_capacity() {
+        otherLimit = 1;
         setupConfig(3, 2, 0, 0, 0);
         // two OPEN leads already owned by the first colleague
         // A lead the first colleague already holds has to be OWNED by him when
@@ -481,8 +487,7 @@ public class SCRUM487OwnerDistributionTest {
             }
             System.assertEquals(true, reps[0].Id != l.OwnerId,
                 'AC9: the full colleague takes no new lead');
-            if ('full ' + PREFIX_N + 'lead 4'
-                == String.valueOf(l.Company)) {
+            if (tag + ' R3' == String.valueOf(l.Company)) {
                 last = l;
             }
         }
@@ -491,6 +496,7 @@ public class SCRUM487OwnerDistributionTest {
         System.assertEquals('Skipped_Voll',
             last.Owner_Distribution__c,
             'AC9: visible that someone was full');
+        otherLimit = null;
     }
 
     // ======================================================================
