@@ -187,4 +187,64 @@ public class SCRUM487OwnerDistributionFlsTest {
         System.assertEquals(true, after.Owner_Distributed__c,
             'AC17 positive: an automatic owner');
     }
+
+    // ======================================================================
+    // AC17 negative tier 1 / the FLS half: a user that holds NONE of the four
+    // Permission Sets does not SEE the trace fields and the fallback person.
+    // Measured route (Architect, 29.11.): 'Sales User' as a profile is not a
+    // Permission Set (SELECT Name FROM PermissionSet WHERE Name='Sales User'
+    // -> 0 rows), and the fixture's '-X' user holds no PS at all. The probe is
+    // getDescribe under that user — falsifiable in both directions (the house
+    // trap: System.assert(false) in a try/catch proves nothing, SCRUM-430/470).
+    // ======================================================================
+    @isTest
+    static void ac17_negative_fl_described() {
+        setup(true);
+        Test.startTest();
+        Boolean readRefused = false;
+        System.runAs(restricted) {
+            System.assertEquals(false,
+                Lead.Owner_Distribution__c.getDescribe().isAccessible(),
+                'AC17 FLS negative: the trace reason is invisible without the PS');
+            System.assertEquals(false,
+                Lead.Owner_Distributed__c.getDescribe().isAccessible(),
+                'AC17 FLS negative: the automatic-owner flag is invisible');
+            System.assertEquals(false,
+                Lead.Takeover_Count__c.getDescribe().isAccessible(),
+                'AC17 FLS negative: the takeover counter is invisible');
+            System.assertEquals(false,
+                Lead.Takeover_Count__c.getDescribe().isUpdateable(),
+                'AC17 FLS negative: the counter is not writable by this user');
+            System.assertEquals(false,
+                SalesLeadFallback__c.Fallback_User__c.getDescribe().isAccessible(),
+                'AC17 FLS negative: the fallback person is invisible');
+        String likeAll = '%' + tag + ' fls%';
+        try {
+            List<Lead> seen = [
+                SELECT Id, Owner_Distribution__c FROM Lead
+                WHERE Company LIKE :likeAll
+                WITH USER_MODE
+            ];
+                System.assertEquals(0, seen.size(),
+                    'AC17 FLS negative: a read of the invisible field returned rows');
+            } catch (QueryException readErr) {
+                readRefused = true;
+                System.assert(String.valueOf(readErr.getMessage())
+                    .contains('Owner_Distribution__c'),
+                    'AC17 FLS negative: the refusal names the field (so it is a '
+                    + 'permission, not a missing field)');
+            }
+        }
+        System.assertEquals(true, readRefused,
+            'AC17 FLS negative: the SOQL read of the invisible field throws');
+        System.runAs(regionRep) {
+            System.assertEquals(true,
+                Lead.Owner_Distribution__c.getDescribe().isAccessible(),
+                'AC17 FLS: the same field IS visible to the holder of the bundle');
+            System.assertEquals(true,
+                SalesLeadFallback__c.Fallback_User__c.getDescribe().isAccessible(),
+                'AC17 FLS: the fallback person is visible to the holder');
+        }
+        Test.stopTest();
+    }
 }
