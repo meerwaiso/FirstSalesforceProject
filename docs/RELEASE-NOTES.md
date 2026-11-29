@@ -16,6 +16,76 @@ Was in der Prod-Org angekommen ist — neueste Auslieferung oben.
 
 <!-- Neue Eintraege hier oben einfueegen, direkt unter dieser Zeile. -->
 
+## 29.11.2026 — A salesperson who leaves hands their customers and open deals over to their manager (SCRUM-483)
+
+**What changes for you**
+
+- When IT switches off a person who works in sales, that person's customers and their
+  not-yet-finished deals are reassigned to the person's manager. Deals that are already
+  Closed Won or Closed Lost keep the person who worked on them — they belong to that
+  person's results.
+- A salesperson without a manager gets the one fallback person for the whole sales team
+  instead. Sales management chooses and changes that person on a page of their own; IT
+  is not involved and does not get asked. In production this fallback is now entered:
+  FALLBACK-0000 "Fallback_Sales_Management" points at `Meerwais Osmani`.
+- Who counts as one of the sales people, and who their manager is, lives in one table
+  you fill yourself (the same table that drives the discount approvals). On the release
+  day that table holds no sales people in production — so a departure moves nothing
+  until the sales people and their managers are entered there. That table, not the
+  switch-off, decides what the sweep recognises.
+- Every takeover is recorded twice: on the moved customer and deal (by whom, on when,
+  which takeover run), and in one takeover row that says how many customers moved, how
+  many deals moved, how many stayed where they were, and — when nothing moved — why.
+- A whole team switched off at once is handled in one sweep. A takeover that goes wrong
+  never blocks the switch-off: the person stays deactivated and the reason is shown in
+  that row, not hidden in a log.
+- Only the system does this; a sales person cannot call the takeover. Nothing else
+  happens: no emails, no changes to amounts, stages or dates; contacts, cases and
+  everything else stay as they are.
+
+**Where you see it**
+
+- One overview for the person who received records: the report "Uebertritte von mir" in
+  the report folder "Sales" — newest day first, with a total row. Opening it needs no
+  bookmark: Reports → Sales is reachable in the product.
+- The same records as a list: "My handovers" on the takeover object, columns whom it
+  moved from, to whom, and at when.
+- The takeover rows themselves: the tab "Uebergabes" on the takeover object, and the
+  page "Austritt-Uebergabe Layout"; the fallback page is "Handover-Fallback-Responsibility Layout".
+- On the moved records: three new boxes, readable by the sales people and by the person
+  who runs the sweep, none of them writable by hand.
+
+**Deliberately not in here**
+
+- The sweep runs once an hour (next run 13:05 UTC on the release day), so the records
+  move within the hour after the switch-off — not at the very moment IT switches the
+  person off. If the moment itself is needed, the detection has to be reopened; a
+  shorter interval does not get you there.
+- Closed deals, contacts, cases and every other record: untouched, byte for byte.
+- The overview is empty after the release. The takeover rows only exist once somebody
+  really leaves; an empty overview is the correct state, not a fault.
+- Which people in production may read the new boxes is an assignment that was made at
+  the release, not something an automated test decides on.
+
+**Evidence**
+
+- Validation before the org was touched: job 0Afg500000HG7i6CAD, green, 16 of 16 tests.
+- Deploy to production: job 0Afg500000HG246CAD, 42 of 42 components, 0 errors.
+- Read back in production after the deploy: 9 classes live, 4 permission sets live and
+  assigned to 2 users each (8 assignment rows, `devops-agent@cline.de` and
+  `meerwais.osmani.3ecaf61ebe28@agentforce.com`), both record pages, the list "My handovers",
+  the report and its "Uebertritte von mir", and the six new boxes readable on customer and deal.
+- The hourly sweep scheduled in production: "SCRUM-483 Departure Handover", `0 5 * * * ?`,
+  next fire 2026-11-29T13:05Z, TimesTriggered 0 — the slot was checked against the 8
+  schedules that exist in production, none of them uses it.
+- Apex verdict in production: run 707g5000017Tdek — 16 of 16 methods, 0 failures, 0 skipped
+  (SalesDepartureHandoverTest 7, SalesDepartureHandoverFlsTest 5, the two tester classes 2 + 2).
+- Fallback person entered in production: FALLBACK-0000, id a0Ag5000005XV29EAG.
+- Release tag release/2026-11-29-SCRUM-483, pushed on this release (the commit sha and the
+  tag read-back are in the SCRUM-483 ticket comment).
+- The table that recognises the sales people holds 0 rows in production, 2 in the test org
+  — counted on the release day, not assumed.
+
 ## 26.11.2026 — The checks for the days-in-current-stage counter judge only their own work (SCRUM-482)
 
 **What changes for you**
