@@ -45,28 +45,33 @@ public without sharing class LeadOwnerTakeoverBatch
      * the region table and the absences are Apex data (M7: Lead has neither a
      * region nor an Absence object to filter on).
      */
-    public static final String CANDIDATE_QUERY =
-        'SELECT Id, OwnerId, CreatedDate, LastAttemptDate, Status,'
-        + ' PostalCode, Owner_Distributed__c, Owner_Distribution__c,'
-        + ' Takeover_Count__c, Owner_Prev__c, Owner_Change_On__c'
-        + ' FROM Lead'
-        + ' WHERE CreatedDate >= :from'
-        + ' AND Owner_Distributed__c = true'
-        + ' AND Status IN :openStatuses'
-        + ' AND LastAttemptDate = NULL'
-        + ' ORDER BY Id';
-
-    @Testable
-    public QueryLocator start(SalesforceBatchJob sbj) {
-        Date from = asOf.addDays(
+    // The house builds the locator SQL by concatenation (SalesDepartureHandoverBatch
+    // SCRUM-483): a bind for a Date would compare a midnight Date against CreatedDate
+    // and drop the same-day records (memory: boundary = next-day start, strict <).
+    private String candidateQuery() {
+        Date since = asOf.addDays(
             -LeadOwnerDistributionConfig.LOOKBACK_CALENDAR_DAYS);
-        List<String> openStatuses =
-            LeadOwnerDistributionConfig.OPEN_STATUSES;
-        return QueryLocator.create(sbj, CANDIDATE_QUERY);
+        String sinceLit = String.valueOf(since) + 'T00:00:00Z';
+        String openIn = '(\''
+            + LeadOwnerDistributionConfig.OPEN_STATUSES[0] + '\', \''
+            + LeadOwnerDistributionConfig.OPEN_STATUSES[1] + '\')';
+        return 'SELECT Id, OwnerId, CreatedDate, LastAttemptDate, Status,'
+            + ' PostalCode, Owner_Distributed__c, Owner_Distribution__c,'
+            + ' Takeover_Count__c, Owner_Prev__c, Owner_Change_On__c'
+            + ' FROM Lead'
+            + ' WHERE CreatedDate >= ' + sinceLit
+            + ' AND Owner_Distributed__c = true'
+            + ' AND Status IN ' + openIn
+            + ' AND LastAttemptDate = NULL'
+            + ' AND OwnerId != NULL'
+            + ' ORDER BY Id';
     }
 
-    @Testable
-    public void process(List<SObject> records, SalesforceBatchJob sbj) {
+    public Database.QueryLocator start(Database.BatchableContext ctx) {
+        return Database.getQueryLocator(candidateQuery());
+    }
+
+    public void execute(Database.BatchableContext ctx, List<Lead> records) {
         Date today = asOf;
         try {
             LeadOwnerDistributionConfig.loadOnce();
@@ -90,8 +95,9 @@ public without sharing class LeadOwnerTakeoverBatch
                 }
 
                 // AC15: two working days from CREATED, not from the last move.
+                // Datetime.date() is the Date part (there is no normalizeToDate).
                 Date created = (c.CreatedDate == null)
-                    ? null : c.CreatedDate.normalizeToDate();
+                    ? null : c.CreatedDate.date();
                 if (created == null) {
                     continue;
                 }
@@ -176,7 +182,7 @@ public without sharing class LeadOwnerTakeoverBatch
                     // D-7: a chunked update, never one DML call for the sweep.
                     // D-4: updateStrict — record-level errors must not be
                     // skipped silently, or the takeover marker would be lost.
-                    updateStrict(toWrite);
+                    Database.updateStrict(toWrite);
                     rowsWritten += toWrite.size();
                 } finally {
                     LeadOwnerDistributionService.automaticMoveInProgress = false;
@@ -190,8 +196,7 @@ public without sharing class LeadOwnerTakeoverBatch
         }
     }
 
-    @Testable
-    public void finish(SalesforceBatchJob sbj) {
+    public void finish(Database.BatchableContext ctx) {
         System.debug('SCRUM-487 takeover: seen=' + leadsSeen
             + ' written=' + rowsWritten + ' terminalSkips=' + terminalSkips);
     }

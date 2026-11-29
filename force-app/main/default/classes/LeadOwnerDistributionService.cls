@@ -103,15 +103,15 @@ public without sharing class LeadOwnerDistributionService {
      * is rejected on Lead (M7).
      */
     public static Boolean atCapacity(Id userId) {
-        Integer limit = capacityLimitOf(userId);
-        if (limit == null) {
+        Integer capLimit = capacityLimitOf(userId);
+        if (capLimit == null) {
             return false;
         }
         Integer held = 0;
         if (LeadOwnerDistributionConfig.openCounts.containsKey(userId)) {
             held = LeadOwnerDistributionConfig.openCounts.get(userId);
         }
-        return held >= limit;
+        return held >= capLimit;
     }
 
     /** AC6/AC9 · the least-loaded eligible colleague; Rotation_Seq__c breaks ties. */
