@@ -70,3 +70,30 @@ Branch feature/SCRUM-483-departure-handover (PR #206), head 83746f2; gate green 
 - Layout section style `TwoColumnsTopToBottom` takes exactly two `<layoutColumns>`; a third block is rejected
   (OwnerId moved into column 2 instead).
 - Head de56d69; gate green 11/11 again (Apex untouched).
+
+## Round 2 (2026-11-29, head de56d69 -> b5c1c05 -> spec head fc85e4e) - the layout fix changes both measurements
+
+- Org now has ONE layout per object: `sf data query -o Test-Org -t --json -q
+  "SELECT Id,Name,TableEnumOrId FROM Layout WHERE TableEnumOrId IN ('01IWU00000CUFQw2AP','01IWU00000CUFQv2AP')"`
+  -> 2 rows (`Austritt-Uebergabe Layout` 00hWU00000b8scDYAQ / SalesDepartureHandover__c 01IWU00000CUFQv2AP,
+  `Handover-Fallback-Responsibility Layout` 00hWU00000b8scEYAQ / SalesHandoverFallback__c 01IWU00000CUFQw2AP).
+  NOTE: `sf data query` needs `-t` for Layout and ListView alike — plain `data query` says
+  `INVALID_TYPE: sObject type 'Layout' is not supported`, and `ListView` has NO `TableEnumOrId` column at all.
+- AC3 failure MOVED: `getByLabel('Fallback-person', {exact:true})` resolves to 2 nodes (label + input),
+  so the shared helper's `toHaveCount(1)` guard in record-page.ts cannot bind an input on a page that
+  shows BOTH SCRUM-483 fields. Spec now clicks the field's own `Edit Fallback-person` button and takes
+  the first labelled input; the SOQL read-back below (Fallback_User__c == otherUser.Id AND
+  Deputy_Name__c unchanged) is the falsifier against binding the wrong field.
+- AC8 row CONTENT is unreachable via `page.ariaSnapshot()` AND `page.locator('body').ariaSnapshot()`:
+  both return the shell (stops at the global header). Rows ARE reachable via `page.getByRole('row')`
+  (count 2 with one seeded row); row text must be read from the row locators (innerText + ariaSnapshot,
+  capped 20 s).
+- Org field labels for the trail object, read back with
+  `sf sobject describe -o Test-Org -s SalesDepartureHandover__c`:
+  From_User__c="Gibt ab", To_User__c="Uebernimmt", Handed_Over_At__c="Uebergab at",
+  Accounts_Handed_Over__c="Customers uebergeben", Open_Opportunities_Handed_Over__c="Open Opportunities uebergeben",
+  Closed_Opportunities_Kept__c="Closed Opportunities kept", Target_Rule__c="Target-Rule", Note="Note" (Info__c),
+  Status="Status" (picklist values Done/Blocked/Failed), Name="Lauf-Nr.", Ist_Meine_Uebertragung__c="Ueberblick: meine Uebertragung".
+  `My_Handovers` columns (branch, retrieved bare form): From_User__c, To_User__c, Handed_Over_At__c,
+  Accounts_Handed_Over__c, Open_Opportunities_Handed_Over__c, Closed_Opportunities_Kept__c, Target_Rule__c,
+  Status__c, Info__c — 9 columns, no sort element (the developer's `newest first` gap).
