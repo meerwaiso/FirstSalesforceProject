@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-488 deploy set (Developer-Agent, Test-Org only).
+     The handler and its trigger are SCRUM-457's production code — it sits
+     Erledigt and was never released, so Absence__c and these classes exist in
+     Test-Org only. This branch carries the one-line-per-bind repair, not a
+     copy of SCRUM-457's work. Test classes are plain ApexClass members
+     (house manifest style). -->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>AbsenceSyncHandler</members>
+        <members>SCRUM488AbsenceFixtureTest</members>
+        <name>ApexClass</name>
+    </types>
+    <types>
+        <members>AbsenceSyncTrigger</members>
+        <name>ApexTrigger</name>
+    </types>
+    <version>67.0</version>
+</Package>
