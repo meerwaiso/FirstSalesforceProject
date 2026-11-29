@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Takeover_Count__c</fullName>
+    <label>Takeover count</label>
+    <description>SCRUM-487 support state: how often the two-working-day rule moved this lead; at most twice, then sales management takes it (AC12). Hand moves do not count.</description>
+    <precision>10</precision>
+    <scale>0</scale>
+    <required>false</required>
+    <unique>false</unique>
+    <type>Number</type>
+</CustomField>

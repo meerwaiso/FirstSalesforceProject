@@ -31,3 +31,34 @@ Read this first after any compaction. Every value below was read back by the nam
 
 1. SCRUM-486: roster table 0 rows in Prod → region rule has no input.
 2. SCRUM-457: `Absence__c` lives only in Test-Org → AC7/AC8 not demonstrable in Prod; Prod-Org Drift Gate reddens when our tests touch it.
+
+## Developer notizen (2026-11-29, measured on Test-Org)
+
+- `sf data query` needs the query behind `--query`; a bare positional query is
+  rejected (`Unexpected argument`). JSON shape of `sf data query --json` is
+  `result.records[]` — NOT `result.body.records` (that shape belongs to
+  `sf api request rest`).
+- `FieldDefinition` requires a filter on a reified column:
+  `WHERE EntityDefinitionId = 'Lead'` (+ `DeveloperName`, whose value never
+  carries `__c`; `QualifiedApiName` is the full API name e.g. `Rep__c`).
+- Verified before deploying: Lead has NO `Owner*`/`Takeover*` field (only
+  standard `OwnerId`); `DiscountApprovalManager__c` has only `Rep__c`/`Manager__c`;
+  `SalesRegionAssignment__c`, `SalesLeadFallback__c`, `SalesPublicHoliday__c`
+  → `sf sobject describe` NOT_FOUND. `Absence__c` fields:
+  `Absent_User__c`, `Deputy__c`, `Start__c`, `End__c`.
+- Apex: `Lead l = ...; l.Owner__c` does not compile ("Variable does not exist:
+  Owner__c") — the record owner is the standard field `OwnerId`.
+- Validation-rule formulas use the FULL field API name (house
+  `Wartungsvertrag_Start__c`, `Last_Attempt_Date__c`); the design's prose
+  `Absence_Start__c` is not merge-field syntax → `Start__c`/`End__c` on
+  Absence__c, `Region_Name__c` on SalesRegionAssignment__c.
+- Blast radius of `Absence_Dates_Ordered`: `git grep Absence__c origin/master
+  -- force-app/main/default/classes` → 0 test classes. The rule is safe to ship.
+- House meta shapes: Apex class/trigger meta = `apiVersion 62.0` + `status
+  Active`; manifests `version 67.0`; PS has NO `User` objectPermissions entry.
+- `deploy start` accepts `--test-level NoTestRun`; `deploy validate` does NOT
+  (only the four test levels) → the required dry run is
+  `deploy start --dry-run --test-level NoTestRun -x <manifest>`.
+- TOOL TRAP: `write_file`/`read_file` with a RELATIVE path resolve to the
+  session cwd (the shared checkout), not the worktree — six meta files landed
+  in the wrong tree. Absolute paths only in a worktree session.

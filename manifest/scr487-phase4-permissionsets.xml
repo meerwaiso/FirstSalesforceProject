@@ -1,0 +1,9 @@
+    <types>
+        <members>SCRUM487_Config_Read</members>
+        <members>SCRUM487_Config_Set</members>
+        <members>SCRUM487_Lead_Trace_Read</members>
+        <members>SCRUM487_Trace_System</members>
+        <name>PermissionSet</name>
+    </types>
+    <version>67.0</version>
+</Package>

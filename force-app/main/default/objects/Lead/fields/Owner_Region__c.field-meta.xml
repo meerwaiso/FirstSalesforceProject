@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Owner_Region__c</fullName>
+    <label>Owner region</label>
+    <description>SCRUM-487: region the postal code resolved to at assignment time; blank means no region. Names the blocked region for AC10. System-written.</description>
+    <unique>false</unique>
+    <length>40</length>
+    <required>false</required>
+    <type>Text</type>
+</CustomField>

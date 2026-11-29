@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Owner_Prev__c</fullName>
+    <label>Previous owner</label>
+    <description>SCRUM-487 trace: who had this lead before the current owner (AC13, AC15). System-written, never hand-editable.</description>
+    <referenceTo>User</referenceTo>
+    <relationshipLabel>Lead previous owner</relationshipLabel>
+    <relationshipName>Lead_Owner_Prev</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

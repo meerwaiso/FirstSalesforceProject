@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Postal_Areas__c</fullName>
+    <label>Postal areas</label>
+    <description>SCRUM-487: comma-separated postal-code prefixes, e.g. 20,21,22. A postal code belongs to the region whose longest prefix matches.</description>
+    <unique>false</unique>
+    <length>255</length>
+    <required>false</required>
+    <type>Text</type>
+</CustomField>

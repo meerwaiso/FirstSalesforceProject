@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Absence_Dates_Ordered</fullName>
+    <active>true</active>
+    <description>SCRUM-487 charges this rule (it guards SCRUM-457 record set, measured blast radius 0 test classes): an inverted absence is refused, equal dates allowed.</description>
+    <errorConditionFormula>AND(NOT(ISBLANK(Start__c)), NOT(ISBLANK(End__c)), Start__c &gt; End__c)</errorConditionFormula>
+    <errorMessage>Absence: the end date lies before the start date. Please correct the dates.</errorMessage>
+</ValidationRule>

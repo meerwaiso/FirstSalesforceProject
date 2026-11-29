@@ -1,0 +1,20 @@
+    <types>
+        <members>SalesRegionAssignment__c.Region_Name__c</members>
+        <members>SalesRegionAssignment__c.Postal_Areas__c</members>
+        <members>SalesLeadFallback__c.Fallback_User__c</members>
+        <members>SalesPublicHoliday__c.Holiday_Name__c</members>
+        <members>SalesPublicHoliday__c.Holiday_Start__c</members>
+        <members>SalesPublicHoliday__c.Holiday_End__c</members>
+        <members>DiscountApprovalManager__c.Region__c</members>
+        <members>DiscountApprovalManager__c.Rotation_Seq__c</members>
+        <members>DiscountApprovalManager__c.Open_Lead_Limit__c</members>
+        <members>Lead.Owner_Distribution__c</members>
+        <members>Lead.Owner_Region__c</members>
+        <members>Lead.Owner_Change_On__c</members>
+        <members>Lead.Owner_Distributed__c</members>
+        <members>Lead.Owner_Prev__c</members>
+        <members>Lead.Takeover_Count__c</members>
+        <name>CustomField</name>
+    </types>
+    <version>67.0</version>
+</Package>

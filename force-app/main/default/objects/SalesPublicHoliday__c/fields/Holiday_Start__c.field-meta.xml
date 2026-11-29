@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Holiday_Start__c</fullName>
+    <label>Start</label>
+    <description>SCRUM-487: first day of the holiday range.</description>
+    <type>Date</type>
+</CustomField>
