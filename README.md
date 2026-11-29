@@ -101,8 +101,8 @@ Was in der Prod-Org angekommen ist — neueste Auslieferung oben.
 - Apex verdict in production: run 707g5000017Tdek — 16 of 16 methods, 0 failures, 0 skipped
   (SalesDepartureHandoverTest 7, SalesDepartureHandoverFlsTest 5, the two tester classes 2 + 2).
 - Fallback person entered in production: FALLBACK-0000, id a0Ag5000005XV29EAG.
-- Release tag release/2026-11-29-SCRUM-483, pushed on this release (the commit sha and the
-  tag read-back are in the SCRUM-483 ticket comment).
+- Release tag release/2026-11-29-SCRUM-483 at commit 92a24ac (the release commit that carries
+  `manifest/scr483-prod-release.xml`); this entry was pushed in the commit right after it.
 - The table that recognises the sales people holds 0 rows in production, 2 in the test org
   — counted on the release day, not assumed.
 
