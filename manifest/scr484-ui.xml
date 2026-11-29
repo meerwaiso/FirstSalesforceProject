@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-484: the rendering metadata that makes SCRUM-483 AC3 and AC8 reachable
+     in the UI, plus the session formel the "My Handovers" list view filters on and
+     the Permission Set that carries its Field-Level Security.
+     Manifest with explicit members (house scr472-phase2-permsets-layout.xml):
+     deploying these files by --source-dir deploys nothing and the in-sync stage
+     then answers "Test-Org holds a different version". -->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>SalesDepartureHandover__c.Ist_Meine_Uebertragung__c</members>
+        <name>CustomField</name>
+    </types>
+    <types>
+        <members>SCRUM483_Handover_Log</members>
+        <name>PermissionSet</name>
+    </types>
+    <types>
+        <members>SalesDepartureHandover__c-Handover Trail Layout</members>
+        <members>SalesHandoverFallback__c-Fallback Person Layout</members>
+        <name>Layout</name>
+    </types>
+    <types>
+        <members>SalesDepartureHandover__c.My_Handovers</members>
+        <name>ListView</name>
+    </types>
+    <version>67.0</version>
+</Package>

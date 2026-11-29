@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Ist_Meine_Uebertragung__c</fullName>
+    <label>Ueberblick: meine Uebertragung</label>
+    <description>SCRUM-484: read-only formel, true when To_User__c is the viewing person (To_User__r.Id = $User.Id); drives the list view "My Handovers" (AC8). Hand-edit forbidden, not in a page layout.</description>
+    <formula>To_User__r.Id = $User.Id</formula>
+    <type>Checkbox</type>
+</CustomField>
