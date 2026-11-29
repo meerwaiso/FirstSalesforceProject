@@ -106,6 +106,25 @@ private class SCRUM424FirstResponseTest {
         return mins;
     }
 
+    /**
+     * Minuten auf der MINUTEN-GRID des Intervall — die SAME lattice expectedMins stepf
+     * ueber (von, von+1min, ... < bis). (Integer)(spanMs / 60000) truncates a partial
+     * minute, the sampling zaehlf it: measured SCRUM-490 (Test-Org 2026-11-29) the ac7
+     * fixture span was exactly 151200000 ms = 2520 min (both sides agreed), while the
+     * identical class in Prod-Org reported the boundary violated, i.e. there the span
+     * carried a remainder. Comparing the two roundings is a test-lattice artifact,
+     * never production behaviour — a boundary has to be asserted on ONE grid.
+     */
+    private static Integer minuteSteps(Datetime von, Datetime bis) {
+        Integer n = 0;
+        Datetime t = von;
+        while (t < bis) {
+            n++;
+            t = t.addMinutes(1);
+        }
+        return n;
+    }
+
 
     /**
      * Vergleich mit 1 Minute Toleranz. BusinessHours.diff rechnet in Millisekunden,
@@ -269,12 +288,52 @@ private class SCRUM424FirstResponseTest {
         Case c = refresh(cid);
         Datetime bis = firstCommentTime(cid);
         Integer erwartet7  = expectedMins(c.CreatedDate, bis);
-        Integer kalender7  = (Integer)((bis.getTime() - c.CreatedDate.getTime()) / 60000);
+        Integer kalender7  = minuteSteps(c.CreatedDate, bis);   // ONE grid, as expectedMins
 
         assertMins(erwartet7, c.First_Response_Working_Mins__c,
             'AC7: Arbeitsminuten = unabhaengig berechnet (' + erwartet7 + ' von ' + kalender7 + ' Kalenderminuten)');
-        System.assert(erwartet7 <= kalender7,
-            'AC7: Arbeitsminuten duerfen Kalenderminuten nie uebersteigen');
+        // SCRUM-490: der Boundarie belongs to the VALUE THE IMPLEMENTATION WROTE.
+        // The old form (erwartet7 <= kalender7) compared the test's own expectation with a
+        // TRUNCATED calendar count — two different minute lattices, so a sub-minute
+        // remainder in the fixture's timestamps turned expected = kalender + 1 and reddened
+        // the Prod-Org Drift Gate on every PR (line 276/277, 23.09. until today).
+        System.assert(c.First_Response_Working_Mins__c != null
+                && c.First_Response_Working_Mins__c <= Decimal.valueOf(kalender7),
+            'AC7: Working-Minuten (' + c.First_Response_Working_Mins__c + ') never exceed the '
+                + kalender7 + ' elapsed minutes on the minute grid');
+    }
+
+    /* ------------------------------------------------------------------
+     * AC7b — SCRUM-490: the boundary must not depend on a sub-minute remainder
+     *        in the fixture's own timestamps. The old form failed on exactly that
+     *        (Prod-Org 2026-11-29: expected = kalender + 1 on line 276/277).
+     *        Same interval, two lattices: exact 2520 min, and 2520 min + 1 s.
+     */
+    @isTest
+    static void ac7b_lattice_independenz() {
+        Id bh = bhId();
+        Datetime von = Datetime.now().addMinutes(-2520);
+        Datetime exact = Datetime.now();
+        Datetime withRemainder = exact.addSeconds(1);
+
+        Integer stepsExact = minuteSteps(von, exact);
+        Integer stepsRemainder = minuteSteps(von, withRemainder);
+        Integer withinExact = expectedMins(von, exact);
+        Integer withinRemainder = expectedMins(von, withRemainder);
+        // The truncated calendar count of the OLD form, kept only to measure what it cost.
+        Integer truncatedRemainder = (Integer)((withRemainder.getTime() - von.getTime()) / 60000);
+
+        // ONE grid: the boundary holds whether or not the fixture carries a sub-minute
+        // remainder — that is what makes AC7's boundary re-runnable on any org, any latency.
+        System.assert(withinExact <= stepsExact,
+            'AC7b: expected minutes never exceed the elapsed minutes on the same grid (exact)');
+        System.assert(withinRemainder <= stepsRemainder,
+            'AC7b: expected minutes never exceed the elapsed minutes on the same grid (remainder)');
+        // The truncation the old form used can cost at most one sampling minute; more than
+        // that is a real breach and has to stay red.
+        System.assert(withinRemainder - truncatedRemainder <= 1,
+            'AC7b: truncation artifact is at most one minute (' + withinRemainder + ' vs '
+                + truncatedRemainder + '), larger gaps are production breaches');
     }
 
     /* ------------------------------------------------------------------

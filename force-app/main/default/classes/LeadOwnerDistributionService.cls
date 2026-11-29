@@ -1,12 +1,18 @@
 /**
- * [SCRUM-487] The distribution rule as pure functions (§4.2, ADR-2/4/8).
+ * [SCRUM-487] The distribution rule as pure functions (§4.2, ADR-2/4) - REGION
+ * DISTRIBUTION ONLY.
  *
- * No DML and no side effect here — the Handler (trigger side) and the
- * TakeoverBatch (scheduler side) decide what to write, this class only answers
- * "who takes this lead, and why". Every config value comes from the
- * per-transaction cache in LeadOwnerDistributionConfig, so a 2000-record
- * import costs the config reads ONCE, not once per record (ADR-4, house
- * SCRUM-424/449).
+ * CUT 2026-11-29: the absence test (AC7), the capacity test (AC9) and the
+ * two-working-day takeover (AC11/AC12) are not in this PR; neither is the
+ * transaction flag that told a batch-owned update from a hand move (A-3),
+ * because there is no batch here any more. AC13 (a hand move is never undone)
+ * still holds: nothing here re-writes an Owner on an update.
+ *
+ * No DML and no side effect here - the Handler (trigger side) decides what to
+ * write, this class only answers "who takes this lead, and why". Every config
+ * value comes from the per-transaction cache in LeadOwnerDistributionConfig,
+ * so a 2000-record import costs the config reads ONCE, not once per record
+ * (ADR-4, house SCRUM-424/449).
  *
  * @author developer-agent
  * @date 2026-11-29
@@ -14,22 +20,13 @@
 public without sharing class LeadOwnerDistributionService {
 
     /**
-     * A-3 · transaction flag. The two-day batch performs an explicit `update`,
-     * and to the beforeUpdate half of the trigger that update looks exactly
-     * like a hand move. Without this flag AC11 (the batch moves the lead) and
-     * AC13 (a hand move is never undone) contradict each other. House shape:
-     * CaseCommentFirstResponse.isReceiving / CaseReminderService.isReceiving.
-     */
-    public static Boolean automaticMoveInProgress = false;
-
-    /**
      * §4.2 · the region a postal code belongs to: the LONGEST matching prefix
      * wins, so '2' and '21' can coexist (§2.4a). Blank / unknown -> null.
      * Two regions claiming the same prefix is a config error: the name comes
-     * back with a '?!' suffix, which the Tester counts in the report — a
+     * back with a '?!' suffix, which the Tester counts in the report - a
      * silently wrong region would be invisible.
      *
-     * @param postalCode Lead.PostalCode, read only — never written back
+     * @param postalCode Lead.PostalCode, read only - never written back
      * @return region name (with '?!' on a collision) or null
      */
     public static String resolveRegion(String postalCode) {
@@ -73,48 +70,11 @@ public without sharing class LeadOwnerDistributionService {
     }
 
     /**
-     * AC7 · absent today? Absence__c.Start__c <= today <= Absence__c.End__c,
-     * both dates inclusive (same rule as SCRUM-457). An inverted range
-     * (Start > End) is never absent — the safety net for the case the
-     * Absence_Dates_Ordered validation rule cannot be shipped.
+     * AC6 · the least-loaded eligible colleague; Rotation_Seq__c breaks ties,
+     * so inside a region the leads are dealt out in turn. The count is the
+     * per-transaction tally in Config, which already carries this chunk's own
+     * leads, so 9 leads in one run spread 3/3/3 over three colleagues.
      */
-    public static Boolean absentOn(Id userId, Date today) {
-        if (userId == null) {
-            return false;
-        }
-        List<Absence__c> rows = LeadOwnerDistributionConfig.absencesByUser.get(userId);
-        if (rows == null) {
-            return false;
-        }
-        for (Absence__c ab : rows) {
-            if (ab.Start__c != null && ab.End__c != null
-                && ab.Start__c <= today && ab.End__c >= today) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /**
-     * AC9 · at or above the colleague's open-lead limit? A blank
-     * Open_Lead_Limit__c means no limit (§5 O-1). The count is the house
-     * definition of an open lead: Status in {Open - Not Contacted,
-     * Working - Contacted} (M4), counted in Apex because aggregate GROUPBY
-     * is rejected on Lead (M7).
-     */
-    public static Boolean atCapacity(Id userId) {
-        Integer capLimit = capacityLimitOf(userId);
-        if (capLimit == null) {
-            return false;
-        }
-        Integer held = 0;
-        if (LeadOwnerDistributionConfig.openCounts.containsKey(userId)) {
-            held = LeadOwnerDistributionConfig.openCounts.get(userId);
-        }
-        return held >= capLimit;
-    }
-
-    /** AC6/AC9 · the least-loaded eligible colleague; Rotation_Seq__c breaks ties. */
     public static Id pickLeastLoaded(List<Id> eligibleUserIds) {
         Id chosen = null;
         Integer bestCount = null;
@@ -135,15 +95,5 @@ public without sharing class LeadOwnerDistributionService {
             }
         }
         return chosen;
-    }
-
-    private static Integer capacityLimitOf(Id userId) {
-        DiscountApprovalManager__c row =
-            LeadOwnerDistributionConfig.rosterRowByUser.get(userId);
-        if (row == null || row.Open_Lead_Limit__c == null) {
-            return null;
-        }
-        // A custom Number is always a Decimal in Apex (house pitfall).
-        return row.Open_Lead_Limit__c.intValue();
     }
 }

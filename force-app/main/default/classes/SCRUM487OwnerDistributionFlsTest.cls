@@ -210,12 +210,6 @@ public class SCRUM487OwnerDistributionFlsTest {
                 Lead.Owner_Distributed__c.getDescribe().isAccessible(),
                 'AC17 FLS negative: the automatic-owner flag is invisible');
             System.assertEquals(false,
-                Lead.Takeover_Count__c.getDescribe().isAccessible(),
-                'AC17 FLS negative: the takeover counter is invisible');
-            System.assertEquals(false,
-                Lead.Takeover_Count__c.getDescribe().isUpdateable(),
-                'AC17 FLS negative: the counter is not writable by this user');
-            System.assertEquals(false,
                 SalesLeadFallback__c.Fallback_User__c.getDescribe().isAccessible(),
                 'AC17 FLS negative: the fallback person is invisible');
         String likeAll = '%' + tag + ' fls%';

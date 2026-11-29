@@ -4,6 +4,21 @@ Author: architect-agent · Date: 2026-11-29 · Repo survey: `origin/master` @ **
 
 Authoritative build spec: **this file**. The Jira comment is a summary; the Jira Markdown converter corrupts API names (`__c` → bold markers) — the Developer builds from here, never from the comment (house pitfall SCRUM-375, comment 14873).
 
+> **CUT 2026-11-29 (Developer-Agent) — PR #210 ships REGION DISTRIBUTION only.**
+> Built here: postal code -> region (`SalesRegionAssignment__c`), the roster with
+> its rotation order (`DiscountApprovalManager__c.Region__c`, `Rotation_Seq__c`),
+> the fallback person (`SalesLeadFallback__c`), the trace fields without
+> `Takeover_Count__c`, the trigger/handler that assigns on insert and marks a hand
+> move, the fairness tally inside one run, the Permission Sets without the deferred
+> grants, and the test classes for AC1-AC6, AC10, AC13, AC14, AC16, AC17.
+> NOT built here (follow-up story): the absence skip AC7/AC8 (`Absence__c` rows,
+> `Absence_Dates_Ordered`), the capacity limit AC9 (`Open_Lead_Limit__c`), the
+> two-working-day takeover AC11/AC12 (`Takeover_Count__c`,
+> `LeadOwnerTakeoverBatch`, `LeadOwnerTakeoverScheduler`, the nightly schedule)
+> and the public-holiday list `SalesPublicHoliday__c`, which only that rule needs.
+> Every section of this design that describes those parts is context, not a build
+> instruction for this PR.
+
 ---
 
 ## 0. Ziel

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- No User objectPermissions entry: measured 2026-11-29, Test-Org drops such an entry (house SCRUM-483). Absence__c FLS stays with SCRUM457_AbsenceRead/Write; a lead creator without it ends in Owner_Distribution__c = Config_Zugang (finding F-8). -->
+<!-- No User objectPermissions entry: measured 2026-11-29, Test-Org drops such an entry (house SCRUM-483). -->
 <PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>SCRUM487_Config_Read</fullName>
     <description>SCRUM-487 config read: region table, fallback person, holiday list and the three roster fields, read-only. Assigned to every user who may create a lead plus the CLI target user.</description>
@@ -20,32 +20,12 @@
     </fieldPermissions>
     <fieldPermissions>
         <editable>false</editable>
-        <field>SalesPublicHoliday__c.Holiday_Name__c</field>
-        <readable>true</readable>
-    </fieldPermissions>
-    <fieldPermissions>
-        <editable>false</editable>
-        <field>SalesPublicHoliday__c.Holiday_Start__c</field>
-        <readable>true</readable>
-    </fieldPermissions>
-    <fieldPermissions>
-        <editable>false</editable>
-        <field>SalesPublicHoliday__c.Holiday_End__c</field>
-        <readable>true</readable>
-    </fieldPermissions>
-    <fieldPermissions>
-        <editable>false</editable>
         <field>DiscountApprovalManager__c.Region__c</field>
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
         <editable>false</editable>
         <field>DiscountApprovalManager__c.Rotation_Seq__c</field>
-        <readable>true</readable>
-    </fieldPermissions>
-    <fieldPermissions>
-        <editable>false</editable>
-        <field>DiscountApprovalManager__c.Open_Lead_Limit__c</field>
         <readable>true</readable>
     </fieldPermissions>
     <objectPermissions>
@@ -55,15 +35,6 @@
         <allowRead>true</allowRead>
         <modifyAllRecords>false</modifyAllRecords>
         <object>SalesRegionAssignment__c</object>
-        <viewAllRecords>false</viewAllRecords>
-    </objectPermissions>
-    <objectPermissions>
-        <allowCreate>false</allowCreate>
-        <allowDelete>false</allowDelete>
-        <allowEdit>false</allowEdit>
-        <allowRead>true</allowRead>
-        <modifyAllRecords>false</modifyAllRecords>
-        <object>Absence__c</object>
         <viewAllRecords>false</viewAllRecords>
     </objectPermissions>
     <objectPermissions>
@@ -82,15 +53,6 @@
         <allowRead>true</allowRead>
         <modifyAllRecords>false</modifyAllRecords>
         <object>SalesLeadFallback__c</object>
-        <viewAllRecords>false</viewAllRecords>
-    </objectPermissions>
-    <objectPermissions>
-        <allowCreate>false</allowCreate>
-        <allowDelete>false</allowDelete>
-        <allowEdit>false</allowEdit>
-        <allowRead>true</allowRead>
-        <modifyAllRecords>false</modifyAllRecords>
-        <object>SalesPublicHoliday__c</object>
         <viewAllRecords>false</viewAllRecords>
     </objectPermissions>
     <hasActivationRequired>false</hasActivationRequired>

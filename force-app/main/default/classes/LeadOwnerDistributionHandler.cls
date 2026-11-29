@@ -1,21 +1,24 @@
 /**
  * [SCRUM-487] The single trigger entry point: owner assignment on insert,
- * hand-move marking on update (ADR-1).
+ * hand-move marking on update (ADR-1) - REGION DISTRIBUTION ONLY.
+ *
+ * CUT 2026-11-29: skipping an absent colleague (AC7), skipping a colleague at
+ * their capacity limit (AC9) and the two-working-day takeover (AC11/AC12) are
+ * not in this PR; they belong to the follow-up story. What still decides here:
+ * the region of a postal code, the colleagues that region has, the fallback
+ * person, and the fairness tally inside a run.
  *
  * AC3 HARD RULE: an import of several thousand leads must never fail because
  * of the distribution. Every exception is caught here at the lowest possible
  * level; a trigger that rethrows fails the imported records themselves
  * (measured failure mode of SCRUM-449).
  *
- * A-3: the flag in LeadOwnerDistributionService marks a batch-owned update, so
- * the batch's own write never looks like a hand move (AC11 vs AC13).
- *
  * @author developer-agent
  * @date 2026-11-29
  */
 public without sharing class LeadOwnerDistributionHandler {
 
-    // ---- insert: assign the owner (AC1-AC10) ------------------------------
+    // ---- insert: assign the owner (AC1-AC6, AC10) -------------------------
     public static void assignOnInsert(List<SObject> newLeads) {
         List<Lead> fresh = new List<Lead>();
         for (SObject so : newLeads) {
@@ -32,7 +35,7 @@ public without sharing class LeadOwnerDistributionHandler {
             // lead still has to be distributed (PO: every new lead is given to
             // a salesperson when it comes in, also when a colleague types it
             // in). An owner that differs from CreatedById was put there
-            // deliberately by that colleague — a hand move, kept and marked.
+            // deliberately by that colleague - a hand move, kept and marked.
             Boolean handPicked = (l.OwnerId != null && l.CreatedById != null
                 && l.OwnerId != l.CreatedById);
             if (handPicked) {
@@ -70,31 +73,17 @@ public without sharing class LeadOwnerDistributionHandler {
             // over the colleagues instead of picking the same person 2000x.
             Map<Id, Integer> chunkCount = new Map<Id, Integer>();
 
-            Date today = Date.today();
-
             for (Lead l : fresh) {
                 String region =
                     LeadOwnerDistributionService.resolveRegion(l.PostalCode);
 
-                boolean skippedAbsent = false;
-                boolean skippedVoll = false;
                 List<Id> eligible = new List<Id>();
-
                 for (DiscountApprovalManager__c row :
                         LeadOwnerDistributionService.membersOfRegion(region)) {
                     if (row == null || row.Rep__c == null) {
                         continue;
                     }
-                    Id candidate = row.Rep__c;
-                    if (LeadOwnerDistributionService.absentOn(candidate, today)) {
-                        skippedAbsent = true;
-                        continue;
-                    }
-                    if (LeadOwnerDistributionService.atCapacity(candidate)) {
-                        skippedVoll = true;
-                        continue;
-                    }
-                    eligible.add(candidate);
+                    eligible.add(row.Rep__c);
                 }
 
                 Id chosen = null;
@@ -107,32 +96,18 @@ public without sharing class LeadOwnerDistributionHandler {
                         : LeadOwnerDistributionConfig.REASON_CONFIG_ZUGANG;
                 } else if (!eligible.isEmpty()) {
                     chosen = LeadOwnerDistributionService.pickLeastLoaded(eligible);
-                    if (skippedAbsent) {
-                        reason = LeadOwnerDistributionConfig.REASON_SKIPPED_ABSENT;
-                    } else if (skippedVoll) {
-                        reason = LeadOwnerDistributionConfig.REASON_SKIPPED_VOLL;
-                    } else {
-                        reason = LeadOwnerDistributionConfig.REASON_REGION;
-                    }
+                    reason = LeadOwnerDistributionConfig.REASON_REGION;
                 } else {
+                    // AC10: a region the roster table simply has nobody in.
                     chosen = LeadOwnerDistributionConfig.fallbackUserId;
-                    if (chosen == null) {
-                        reason = LeadOwnerDistributionConfig.REASON_CONFIG_ZUGANG;
-                    } else if (skippedVoll) {
-                        // AC9: the region ran out because someone holds too many
-                        // open leads — the reason says that, not 'ohne eligible',
-                        // which would hide the cause from sales management.
-                        reason = LeadOwnerDistributionConfig.REASON_SKIPPED_VOLL;
-                    } else if (skippedAbsent) {
-                        reason = LeadOwnerDistributionConfig.REASON_SKIPPED_ABSENT;
-                    } else {
-                        // A region the roster table simply has nobody in.
-                        reason = LeadOwnerDistributionConfig.REASON_REGION_OHNE_ELIGIBLE;
-                    }
+                    reason = (chosen == null)
+                        ? LeadOwnerDistributionConfig.REASON_CONFIG_ZUGANG
+                        : LeadOwnerDistributionConfig.REASON_REGION_OHNE_ELIGIBLE;
                 }
 
                 if (chosen == null) {
-                    // Nothing to assign: no Owner_Prev__, no trace write at all.
+                    // Nothing to assign: no Owner_Prev__, no trace write at all
+                    // except the countable config state.
                     if (reason != LeadOwnerDistributionConfig.REASON_CONFIG_ZUGANG) {
                         continue;
                     }
@@ -168,9 +143,6 @@ public without sharing class LeadOwnerDistributionHandler {
     // ---- update: a hand move is marked (AC13) -----------------------------
     public static void markHandMove(List<SObject> newLeads,
                                     Map<Id, SObject> oldMap) {
-        if (LeadOwnerDistributionService.automaticMoveInProgress) {
-            return; // A-3: the batch owns this update (AC11)
-        }
         try {
             for (SObject so : newLeads) {
                 Lead nu = (Lead) so;
@@ -187,7 +159,7 @@ public without sharing class LeadOwnerDistributionHandler {
                     continue;
                 }
                 if (after == null) {
-                    // AC14: the PO decision — de-owning is not a hand move.
+                    // AC14: the PO decision - de-owning is not a hand move.
                     continue;
                 }
                 nu.Owner_Prev__c = before;

@@ -116,3 +116,30 @@ Read this first after any compaction. Every value below was read back by the nam
   the CLI's own Test Results Summary is the record there.
 - SCRUM-488 gate 8 (29.11, measured): the split fixtures (Absence seeding in its own test method) STILL throw tmpVar1 at AbsenceSyncHandler.syncFor:77 on the trigger path; the reading methods then fail NullPointerException because the seed transaction rolled back (statics hold Users with uncommitted Ids). Split reverted, branch content identical to c6ba3bd.
 - SCRUM-488 probes 9/10 (measured): AbsenceSyncHandler.syncFor called DIRECTLY with a Set<Id> — inside System.runAs AND in System context — NO throw. So the throw is not the bind and not the caller mode; it appears only on the trigger-driven save in a transaction that also did custom-object (config) DML. Proof class now 10/10 Pass on head 0bfc476.
+
+## CUT 2026-11-29 — region distribution only (rebase of PR #210)
+
+- Branch `feature/SCRUM-487-lead-owner-distribution` rebased onto `origin/master`
+  (1bd5157); the merge commit aa2f5ca ("Merge remote-tracking branch 'origin/master'
+  into HEAD") is dropped by the rebase — 30 own commits replayed, no conflicts.
+- Removed from the PR: `Absence__c/validationRules/Absence_Dates_Ordered`,
+  `DiscountApprovalManager__c.Open_Lead_Limit__c`, `Lead.Takeover_Count__c`,
+  `SalesPublicHoliday__c` (+3 fields +ListView), `LeadOwnerTakeoverBatch`,
+  `LeadOwnerTakeoverScheduler`, `scripts/apex/scr487-schedule.apex`,
+  `manifest/scr487-phase3c-classes-sweep.xml`. Lead layout item `Takeover_Count__c`
+  removed; the 4 Permission Sets no longer name any of those fields/objects/classes.
+- Kept: 3 config objects minus the holiday object, 5 Lead trace fields, 2 roster
+  fields, 1 validation rule, Lead layout section, Config/Service/Handler trimmed,
+  trigger unchanged in shape, 3 test classes for AC1-AC6, AC10, AC13, AC14, AC17.
+- AC10 fixture changed: region nobody can take = `LEER_REGION`/prefix '77' with a
+  region row and NO roster row (before: three absences). Absence/capacity reasons
+  are gone from `Owner_Distribution__c`: values here = Region, Ohne_Postalcode,
+  Region_Ohne_Eligible, Hand, Config_Zugang.
+- `mkRegion` now stores an Id only for REGION_NAME/OTHER_REGION, a third region
+  (LEER) no longer overwrites `regionSId` (would have broken AC5's second region).
+- Org state measured in Test-Org 2026-11-29 (fls-check.sh): `Lead.Owner_Distribution__c`
+  exists (Picklist), granted by SCRUM487_Lead_Trace_Read (read) + SCRUM487_Trace_System
+  (read+write); assigned to devops-agent@cline.test only (Trace_Read) and to
+  meerwais.osmani@resourceful-bear-6f1u4j.com + devops-agent@cline.test (Trace_System).
+  `SalesRegionAssignment__c` and `SalesPublicHoliday__c` exist with 0 rows — the full
+  version of this ticket had already been deployed before the cut.

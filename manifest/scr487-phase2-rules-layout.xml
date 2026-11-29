@@ -2,7 +2,6 @@
 <!-- SCRUM-487 Phase 2: the two Validation Rules and the Lead layout delta (master file + this ticket section only, house B-3). -->
 <Package xmlns="http://soap.sforce.com/2006/04/metadata">
     <types>
-        <members>Absence__c.Absence_Dates_Ordered</members>
         <members>SalesRegionAssignment__c.Postal_Area_Region_Name</members>
         <name>ValidationRule</name>
     </types>
