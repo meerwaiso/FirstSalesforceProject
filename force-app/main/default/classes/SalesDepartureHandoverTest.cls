@@ -809,6 +809,7 @@ public class SalesDepartureHandoverTest {
         }
     }
 
+    @isTest
     static void noManagerNoFallback_and_missingMappingRow_stayBlockedAndVisible() {
         User mapped = mkUser('mp');
         User forgotten = mkUser('fg');
