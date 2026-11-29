@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-457 Prod release, layout correction 29.11.2026:
+     The first deploy wrote the SCRUM-457 branch blob (10-31 era), which dropped
+     Company_Size__c (SCRUM-476) and Is_Key_Account__c (SCRUM-471) from the live Prod
+     Account layout - measured: pre-deploy 50 fields, post-deploy 49. This redeploy starts
+     from the LIVE Prod blob and inserts only the Fehlzeit section: 51 fields, both lost
+     fields back, Absence_Anzeige__c added. House rule: report/dashboard metadata is
+     cloned from the org, never replaced by an older blob. -->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>Account-Account Layout</members>
+        <name>Layout</name>
+    </types>
+    <version>67.0</version>
+</Package>

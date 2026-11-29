@@ -36,6 +36,36 @@ Was in der Prod-Org angekommen ist — neueste Auslieferung oben.
 
 <!-- Neue Eintraege hier oben einfueegen, direkt unter dieser Zeile. -->
 
+## 29.11.2026 — An account manager on holiday or off sick: the absence is recorded and their deputy works the customers (SCRUM-457)
+
+**What changes for you**
+
+- An absence is now a record of its own: who is away, who covers them, from which date, until which date. Nothing about the customer changes — the customer keeps its owner.
+- On the customer page one line was added, a section **Fehlzeit** with one value, read-only. Outside an absence it is empty, so the page looks exactly as it did before.
+- The values that drive it (absence start, end, deputy, "in window", "no deputy", plus the deputy's own window) exist on the customer record too, but deliberately not on the page — they are read by the overview, not typed.
+- The team lead gets one overview: **Fehlzeiten nach Kunde** — every customer whose manager is absent now or within the next 14 days, with manager, absence period, deputy, and a mark for rows that have no deputy.
+
+**Where you see it**
+
+- Customer record page: the section "Fehlzeit" with the one display value.
+- Overview report "Fehlzeiten nach Kunde" (a customer list with those columns).
+- Nothing else moves: the owner of a customer is never changed by this feature.
+
+**What is deliberately not in there**
+
+- **There is no absence data in the production org yet** — 0 absence records exist today, so 0 customers show a line in the "Fehlzeit" section. The feature is live, the data starts with the first absence someone records.
+- **A future absence is not on the customer page.** It belongs to the team-lead overview; the page only shows an absence that is running.
+- One test of this delivery fails in the production org for a reason this release does not touch: `SCRUM457AbsenceSyncTest.teamLeadRecordsAbsenceForAColleague` (mixed DML order inside the test class). It has its own ticket; it is a defect of the test, not of the feature.
+- The delivery is **not in the repository's main branch**: it lives on the release branch and in the production org. It reaches the main branch with the SCRUM-488 merge, and that merge must carry the production org's layout, not the older one from 31.10. — the older one would drop the two customer-page sections that other deliveries added.
+
+**Evidence**
+
+- Released to the production org on 29.11.2026 by DevOps: deploy operations `0Afg500000HGVeoAOB` (22 components, 22 deployed, 0 errors) and `0Afg500000HGWYPCA5` (re-deploy of the same manifest, 21 components, 0 errors), plus one corrective layout redeploy `0Afg500000HGXz7CAH` (1 component). Pre-deploy metadata validation ran check-only over 19 components with 0 errors.
+- Carried by the release tag `release/2026-11-29-SCRUM-457`.
+- Read back in the production org after the deploy: `AbsenceSyncTrigger` active on `Absence__c`, the eight customer fields present, the three permission sets assigned to two users each (6 `PermissionSetAssignment` rows), and one real customer read through a session holding the sets — `SELECT Name, Absence_Anzeige__c, Absence_Start__c, Absence_Ohne_Deputy__c FROM Account` returned rows, no "No such column".
+- The production customer page keeps its other sections: the deployed layout carries 51 fields, the live pre-deploy layout had 50, and the only new one is `Absence_Anzeige__c` — `Company_Size__c` and `Is_Key_Account__c` (from earlier deliveries) are still on the page.
+
+
 ## 29.11.2026 — A salesperson who leaves hands their customers and open deals over to their manager (SCRUM-483)
 
 **What changes for you**

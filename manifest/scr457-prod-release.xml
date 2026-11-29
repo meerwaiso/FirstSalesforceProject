@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-457 Prod release: the Absence unit as it is live in Test-Org and on
+     origin/feature/scr457-absence head 6f0a867 (never merged to master; SCRUM-457
+     was Erledigt but unreleased — PO moved it to Release 2026-11-29).
+     Members: the four Absence__c fields + the eight Account mirror/formula fields
+     (the SCRUM-457 design's customer display), the three Permission Sets
+     (SCRUM457_DeputyAccess was dropped in Test-Org, it is NOT deployed),
+     the Account layout section the story adds, the AC8 team-lead overview report,
+     plus handler + trigger.
+     Deployed with --test-level NoTestRun (3-phase house release: deploy, then PS
+     assignment, then the Prod Apex run separately). Member forms copied from
+     the Test-Org phase manifests scr457-01/02a/02b/03/04/05/06/07. -->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>Absence__c</members>
+        <name>CustomObject</name>
+    </types>
+    <types>
+        <members>Absence__c.Absent_User__c</members>
+        <members>Absence__c.Deputy__c</members>
+        <members>Absence__c.Start__c</members>
+        <members>Absence__c.End__c</members>
+        <members>Account.Absence_Start__c</members>
+        <members>Account.Absence_End__c</members>
+        <members>Account.Absence_Deputy__c</members>
+        <members>Account.Absence_In_Window__c</members>
+        <members>Account.Absence_Ohne_Deputy__c</members>
+        <members>Account.Absence_Anzeige__c</members>
+        <members>Account.Absence_Deputy_Start__c</members>
+        <members>Account.Absence_Deputy_End__c</members>
+        <name>CustomField</name>
+    </types>
+    <types>
+        <members>SCRUM457_AbsenceRead</members>
+        <members>SCRUM457_AbsenceWrite</members>
+        <members>SCRUM457_Absence_Teamleitung</members>
+        <name>PermissionSet</name>
+    </types>
+    <types>
+        <members>Account-Account Layout</members>
+        <name>Layout</name>
+    </types>
+    <types>
+        <members>Sales/Fehlzeiten_nach_Kunde</members>
+        <name>Report</name>
+    </types>
+    <types>
+        <members>AbsenceSyncHandler</members>
+        <members>SCRUM457AbsenceSyncTest</members>
+        <name>ApexClass</name>
+    </types>
+    <types>
+        <members>AbsenceSyncTrigger</members>
+        <name>ApexTrigger</name>
+    </types>
+    <version>67.0</version>
+</Package>
