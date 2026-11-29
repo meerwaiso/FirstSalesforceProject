@@ -399,8 +399,8 @@ test.describe("[SCRUM-483] AC3 — the Fallback-Config row in the record UI", ()
     await page.waitForTimeout(1000);
     expect(
       await input.getAttribute("data-value"),
-      `picking the option left the picker on ${await input.getAttribute("data-value")}, not on ${otherUser.Id}`
-    ).toBe(otherUser.Id);
+      `picking the option left the picker on ${await input.getAttribute("data-value")} — expected the candidate ${otherPersonName} (a leftover "${pickerQuery}" or the seeded person means no candidate was picked)`
+    ).toBe(otherPersonName);
     await saveInlineEdit(page);
     await page.waitForTimeout(3000);
 
