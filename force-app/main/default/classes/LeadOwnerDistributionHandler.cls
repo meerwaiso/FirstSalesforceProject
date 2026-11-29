@@ -116,9 +116,19 @@ public without sharing class LeadOwnerDistributionHandler {
                     }
                 } else {
                     chosen = LeadOwnerDistributionConfig.fallbackUserId;
-                    reason = (chosen != null)
-                        ? LeadOwnerDistributionConfig.REASON_REGION_OHNE_ELIGIBLE
-                        : LeadOwnerDistributionConfig.REASON_CONFIG_ZUGANG;
+                    if (chosen == null) {
+                        reason = LeadOwnerDistributionConfig.REASON_CONFIG_ZUGANG;
+                    } else if (skippedVoll) {
+                        // AC9: the region ran out because someone holds too many
+                        // open leads — the reason says that, not 'ohne eligible',
+                        // which would hide the cause from sales management.
+                        reason = LeadOwnerDistributionConfig.REASON_SKIPPED_VOLL;
+                    } else if (skippedAbsent) {
+                        reason = LeadOwnerDistributionConfig.REASON_SKIPPED_ABSENT;
+                    } else {
+                        // A region the roster table simply has nobody in.
+                        reason = LeadOwnerDistributionConfig.REASON_REGION_OHNE_ELIGIBLE;
+                    }
                 }
 
                 if (chosen == null) {
