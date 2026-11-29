@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-487 Phase 4a: the three field-granting Permission Sets FIRST (house ADR-7/F12 order) — they name only fields, so they can deploy before the Apex. An unassigned PS grants nothing (measured six times in this repo), so the PS step assigns them to the CLI target user before any Apex that references the fields is compiled: the deploy compiler resolves a custom field through the deploying user's access. -->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>SCRUM487_Config_Read</members>
+        <members>SCRUM487_Config_Set</members>
+        <members>SCRUM487_Lead_Trace_Read</members>
+        <name>PermissionSet</name>
+    </types>
+    <version>67.0</version>
+</Package>

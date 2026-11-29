@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-487 Phase 4b: the system PS LAST — it names the Apex classes, so it can only deploy once they exist (house scr483-phase3c). -->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>SCRUM487_Trace_System</members>
+        <name>PermissionSet</name>
+    </types>
+    <version>67.0</version>
+</Package>
