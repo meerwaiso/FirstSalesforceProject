@@ -5,11 +5,15 @@
  * not throw. The throw was the compiler's rewrite of 'IN :Set' into tmpVarN.
  *
  * This class is the repro, and it is only meaningful in a test class: from
- * anonymous Apex the same insert never reaches the failing statement. Two
- * assertions, both falsifiable:
- *   - the insert commits without an exception (the insert itself is the test),
- *   - the handler ran end to end: the manager's Account carries the absence
- *     window, which is the last query (Q5) of syncFor, so all five binds work.
+ * anonymous Apex the same insert never reaches the failing statement. Both
+ * assertions are falsifiable: the inserts commit, so no query in syncFor raised
+ * mid-save (a raise is CANNOT_INSERT_UPDATE_ACTIVATE_ENTITY instead).
+ *
+ * Second method (the discriminator): the SAME two inserts inside
+ * System.runAs. The SCRUM-487 fixtures wrap their Absence insert in runAs and
+ * still threw tmpVar1 after the List conversion, so 'IN :Set' alone was NOT the
+ * whole cause — the user-context switch is the other half, and this method is
+ * written so a result in either direction decides it.
  *
  * Fixtures: existing Users and Accounts are read, not created; the one record
  * this class writes is an Absence__c row, deleted at the end so the org keeps
@@ -59,5 +63,44 @@ public class SCRUM488AbsenceFixtureTest {
         // Leave the org as it was.
         delete row;
         delete seed;
+    }
+
+    @isTest
+    static void insert_absence_under_run_as() {
+        // Same sequence, one wrapper: the SCRUM-487 fixtures' Absence inserts all
+        // live inside System.runAs, and those fixtures still threw tmpVar1 at
+        // syncFor's first query AFTER the binds became Lists. If this method
+        // throws, the user-context switch is the cause, not the bound Set.
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            List<User> users = [SELECT Id FROM User WHERE IsActive = true LIMIT 2];
+            System.assertEquals(2, users.size(), 'fixture: Test-Org has active Users');
+            Id first = users[0].Id;
+            Id second = users[1].Id;
+
+            Absence__c seed = new Absence__c(
+                Absent_User__c = first,
+                Deputy__c = second,
+                Start__c = Date.today().addDays(-3),
+                End__c = Date.today().addDays(9)
+            );
+            insert seed;
+
+            Absence__c row = new Absence__c(
+                Absent_User__c = second,
+                Deputy__c = first,
+                Start__c = Date.today().addDays(-1),
+                End__c = Date.today().addDays(5)
+            );
+            insert row;
+
+            List<Id> ids = new List<Id>{ seed.Id, row.Id };
+            List<Absence__c> both = [SELECT Id, Absent_User__c FROM Absence__c
+                                     WHERE Id IN :ids];
+            System.assertEquals(2, both.size(),
+                                'SCRUM-488: the runAs wrapper is not the cause');
+
+            delete row;
+            delete seed;
+        }
     }
 }
