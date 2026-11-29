@@ -233,6 +233,51 @@ public class SCRUM488AbsenceFixtureTest {
         }
     }
 
+    @isTest
+    static void other_dml_before_the_absence() {
+        // Probe 6: the SCRUM-487 fixtures do other DML first — config-phase
+        // inserts of a different object — and only then insert the Absence whose
+        // save runs syncFor. If the earlier DML of ANOTHER object is what makes
+        // the handler's bind blow up, this method throws tmpVar1.
+        SalesPublicHoliday__c h = new SalesPublicHoliday__c(
+            Holiday_Name__c = 'TEST-SCRUM-488-PROBE',
+            Holiday_Start__c = Date.today().addDays(30),
+            Holiday_End__c = Date.today().addDays(31)
+        );
+        insert h;
+
+        List<User> users = [SELECT Id FROM User WHERE IsActive = true LIMIT 2];
+        System.assertEquals(2, users.size(), 'fixture: Test-Org has active Users');
+        Id first = users[0].Id;
+        Id second = users[1].Id;
+
+        Absence__c seed = new Absence__c(
+            Absent_User__c = first,
+            Deputy__c = second,
+            Start__c = Date.today().addDays(-3),
+            End__c = Date.today().addDays(9)
+        );
+        insert seed;
+
+        Absence__c row = new Absence__c(
+            Absent_User__c = second,
+            Deputy__c = first,
+            Start__c = Date.today().addDays(-1),
+            End__c = Date.today().addDays(5)
+        );
+        insert row;
+
+        List<Id> ids = new List<Id>{ seed.Id, row.Id };
+        List<Absence__c> both = [SELECT Id, Absent_User__c FROM Absence__c
+                                 WHERE Id IN :ids];
+        System.assertEquals(2, both.size(),
+                            'SCRUM-488: earlier foreign DML is not the cause');
+
+        delete row;
+        delete seed;
+        delete h;
+    }
+
     private static Id lookupPs(String psName) {
         List<PermissionSet> found =
             [SELECT Id FROM PermissionSet WHERE Name = :psName LIMIT 1];
