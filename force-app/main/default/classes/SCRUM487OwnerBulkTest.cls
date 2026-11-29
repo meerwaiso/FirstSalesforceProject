@@ -110,7 +110,7 @@ public class SCRUM487OwnerBulkTest {
         List<SObject> records = new List<SObject>();
         for (Integer i = 0; i < bulkCount; i++) {
             Lead l = new Lead(
-                Company = 'TEST-SCRUM-487 Bulk ' + i,
+                Company = tag + ' Bulk ' + i,
                 LastName = 'TEST-SCRUM-487',
                 PostalCode = '94' + (1000 + i),
                 Status = 'Open - Not Contacted'
@@ -124,12 +124,12 @@ public class SCRUM487OwnerBulkTest {
             insert records;
         }
 
-        String likeTag = '%' + tag + ' bulkCount%';
+        String likeTag = '%' + tag + ' Bulk%';
         List<Lead> got = [
             SELECT Id, OwnerId, Owner_Distribution__c, Owner_Region__c,
                    Owner_Distributed__c
             FROM Lead
-            WHERE Name LIKE :likeTag
+            WHERE Company LIKE :likeTag
         ];
         System.assertEquals(bulkCount, got.size(),
             'AC3: every imported record is still there');
@@ -167,7 +167,7 @@ public class SCRUM487OwnerBulkTest {
         List<SObject> records = new List<SObject>();
         for (Integer i = 0; i < bulkCount; i++) {
             records.add(new Lead(
-                Company = 'TEST-SCRUM-487 Chunk ' + i,
+                Company = tag + ' Chunk ' + i,
                 LastName = 'TEST-SCRUM-487',
                 PostalCode = '94' + (2000 + i),
                 Status = 'Open - Not Contacted'
@@ -179,7 +179,7 @@ public class SCRUM487OwnerBulkTest {
         String likeTag = '%' + tag + ' chunk%';
         Map<Id, Integer> perRep = new Map<Id, Integer>();
         List<Lead> got = [
-            SELECT Id, OwnerId FROM Lead WHERE Name LIKE :likeTag
+            SELECT Id, OwnerId FROM Lead WHERE Company LIKE :likeTag
         ];
         System.assertEquals(450, got.size(),
             'AC4: 450 records means at least three trigger chunks');

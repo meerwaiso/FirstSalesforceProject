@@ -110,7 +110,7 @@ public class SCRUM487OwnerDistributionFlsTest {
 
     private static Lead mkLead(String postal) {
         return new Lead(
-            Company = 'TEST-SCRUM-487 Fls ' + postal,
+            Company = tag + ' Fls ' + postal,
                 LastName = 'TEST-SCRUM-487',
             PostalCode = postal,
             Status = 'Open - Not Contacted'
@@ -123,7 +123,7 @@ public class SCRUM487OwnerDistributionFlsTest {
             SELECT Id, OwnerId, Owner_Distribution__c, Owner_Region__c,
                    Owner_Distributed__c
             FROM Lead
-            WHERE Name LIKE :likeName AND PostalCode = :postal
+            WHERE Company LIKE :likeName AND PostalCode = :postal
         ];
         System.assertEquals(1, got.size(), 'fixture: exactly one lead per postal code');
         return got[0];

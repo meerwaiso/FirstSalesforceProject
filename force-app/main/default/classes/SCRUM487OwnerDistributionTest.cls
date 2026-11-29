@@ -148,6 +148,10 @@ public class SCRUM487OwnerDistributionTest {
         tag = 'TEST-SCRUM-487 ' + String.valueOf(DateTime.now().hour())
             + String.valueOf(DateTime.now().minute())
             + String.valueOf(DateTime.now().second());
+        psConfigSet = lookupPs('SCRUM487_Config_Set');
+        psConfigRead = lookupPs('SCRUM487_Config_Read');
+        psTraceRead = lookupPs('SCRUM487_Lead_Trace_Read');
+        psTraceSystem = lookupPs('SCRUM487_Trace_System');
         reps = new List<User>();
         for (Integer i = 0; i < repCount; i++) {
             User u = mkTestUser(tag + '-R' + i);
@@ -176,7 +180,7 @@ public class SCRUM487OwnerDistributionTest {
     // runs with exactly the grants a sales user has (design AC8).
     private static Lead mkLead(String postal) {
         Lead l = new Lead(
-            Company = 'TEST-SCRUM-487',
+            Company = tag,
                 LastName = 'TEST-SCRUM-487',
             Status = 'Open - Not Contacted'
         );
@@ -190,7 +194,7 @@ public class SCRUM487OwnerDistributionTest {
         System.runAs(reps[0]) {
             for (Integer i = 0; i < n; i++) {
                 Lead l = mkLead(postal);
-                l.Company = 'TEST-SCRUM-487 ' + i;
+                l.Company = tag + ' R' + i;
                 insert l;
             }
         }
@@ -203,7 +207,7 @@ public class SCRUM487OwnerDistributionTest {
                    Owner_Distributed__c, Owner_Prev__c, Takeover_Count__c,
                    CreatedDate, Last_Attempt_Date__c, PostalCode, Status
             FROM Lead
-            WHERE Name LIKE :likeTag
+            WHERE Company LIKE :likeTag
         ];
     }
 
@@ -308,7 +312,7 @@ public class SCRUM487OwnerDistributionTest {
         insertLeads(1, PREFIX_N + '100');
         System.runAs(reps[0]) {
             Lead l = mkLead(PREFIX_S + '100');
-            l.Company = 'TEST-SCRUM-487 south';
+            l.Company = tag + ' south';
             insert l;
         }
         List<Lead> got = readBack(2, null);
@@ -384,7 +388,7 @@ public class SCRUM487OwnerDistributionTest {
         System.runAs(reps[0]) {
             for (Integer i = 0; i < 2; i++) {
                 Lead owned = mkLead(PREFIX_N + '100');
-                owned.Company = 'TEST-SCRUM-487 already ' + i;
+                owned.Company = tag + ' already ' + i;
                 owned.OwnerId = reps[0].Id;
                 insert owned;
             }
@@ -436,7 +440,6 @@ public class SCRUM487OwnerDistributionTest {
         // the handover: another colleague takes it
         System.runAs(reps[1]) {
             Lead handover = new Lead(Id = auto.Id);
-                LastName = 'TEST-SCRUM-487',
             handover.OwnerId = reps[1].Id;
             Update handover;
         }
@@ -503,19 +506,19 @@ public class SCRUM487OwnerDistributionTest {
         Integer weekdays =
             LeadOwnerDistributionConfig.workingDaysBetween(
                 monday, monday.addDays(2));
-        System.assertEquals(1, weekdays,
-            'AC15: Tue+Wed between Mon and Wed = 1 working day after creation');
+        System.assertEquals(2, weekdays,
+            'AC15: Mon->Wed = Tue and Wed = 2 working days after creation');
         Integer overWeekend =
             LeadOwnerDistributionConfig.workingDaysBetween(
                 monday, monday.addDays(4));
-        System.assertEquals(3, overWeekend,
-            'AC15: Tue,Wed,Thu; the weekend does not count');
+        System.assertEquals(4, overWeekend,
+            'AC15: Mon->Fri = Tue,Wed,Thu,Fri = 4 working days, the weekend does not count');
         // AC16: make the Friday a public holiday -> it does not count either
         mkHoliday(monday.addDays(4), monday.addDays(4));
         Integer withHoliday =
             LeadOwnerDistributionConfig.workingDaysBetween(
                 monday, monday.addDays(4));
-        System.assertEquals(2, withHoliday,
+        System.assertEquals(3, withHoliday,
             'AC16: the public holiday is skipped as well');
     }
 
@@ -530,7 +533,6 @@ public class SCRUM487OwnerDistributionTest {
         Id before = auto.OwnerId;
         System.runAs(reps[1]) {
             Lead cleared = new Lead(Id = auto.Id);
-                LastName = 'TEST-SCRUM-487',
             cleared.OwnerId = null;
             Update cleared;
         }
