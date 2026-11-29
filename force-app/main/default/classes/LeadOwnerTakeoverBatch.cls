@@ -30,6 +30,19 @@ public without sharing class LeadOwnerTakeoverBatch
     private Integer terminalSkips = 0;
     @testVisible
     private Integer failedChunks = 0;
+    // D-5 measurement hooks: which decision path a record took. Without these
+    // a sweep that writes nothing is indistinguishable from a sweep that found
+    // nothing (SCRUM-449's trap).
+    @testVisible
+    private Integer skipNotDistributed = 0;
+    @testVisible
+    private Integer skipNoCandidate = 0;
+    @testVisible
+    private Integer skipSameOwner = 0;
+    // the message of the last chunk failure: a swallowed exception must be
+    // readable by the test, otherwise "the sweep ran" is unfalsifiable (D-5)
+    @testVisible
+    private String lastChunkError;
 
     public LeadOwnerTakeoverBatch() {
         this(DEFAULT_BATCH_SIZE, Date.today());
@@ -114,6 +127,7 @@ public without sharing class LeadOwnerTakeoverBatch
                 // by markHandMove; a hand move WITHOUT a mark (a pre-existing
                 // lead) is still protected by the record's own flag.
                 if (!c.Owner_Distributed__c) {
+                    skipNotDistributed++;
                     continue;
                 }
 
@@ -155,7 +169,12 @@ public without sharing class LeadOwnerTakeoverBatch
                     reason = LeadOwnerDistributionConfig.REASON_TWO_DAY_RULE;
                 }
 
-                if (chosen == null || chosen == currentOwner) {
+                if (chosen == null) {
+                    skipNoCandidate++;
+                    continue;
+                }
+                if (chosen == currentOwner) {
+                    skipSameOwner++;
                     continue; // idempotent: a second sweep writes nothing
                 }
 
@@ -188,6 +207,7 @@ public without sharing class LeadOwnerTakeoverBatch
                     rowsWritten += toWrite.size();
                 } catch (Exception writeError) {
                     failedChunks++;
+                    lastChunkError = writeError.getMessage();
                     System.debug('SCRUM-487 takeover write failed: '
                         + writeError.getMessage());
                 } finally {
@@ -197,6 +217,8 @@ public without sharing class LeadOwnerTakeoverBatch
         } catch (Exception e) {
             // D-5: a failing chunk must not abort the sweep, and must never
             // rethrow into the scheduler.
+            failedChunks++;
+            lastChunkError = e.getMessage();
             System.debug('SCRUM-487 takeover chunk failed: '
                 + e.getMessage());
         }

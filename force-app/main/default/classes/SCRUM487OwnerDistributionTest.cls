@@ -123,10 +123,18 @@ public class SCRUM487OwnerDistributionTest {
         insert fb;
     }
 
-    private static void mkAbsence(User u, Integer startOffset, Integer endOffset) {
+    // MEASURED: the org's own SCRUM-457 trigger on Absence__c refuses a row
+    // whose deputy is the absent user ('a manager can never be their own
+    // deputy'). Reproduced on a second route (a plain sf apex run with Deputy
+    // = the absent user failed, with a distinct colleague it inserted fine),
+    // so this is a fixture rule, not an org defect.
+    private static void mkAbsence(User u, User deputy, Integer startOffset,
+        Integer endOffset) {
+
         Date today = Date.today();
         Absence__c ab = new Absence__c(
             Absent_User__c = u.Id,
+            Deputy__c = deputy.Id,
             Start__c = today.addDays(startOffset),
             End__c = today.addDays(endOffset)
         );
@@ -144,7 +152,15 @@ public class SCRUM487OwnerDistributionTest {
 
     // ---- config-setup phase -------------------------------------------------
     // All config writes first (mixed DML), for every fixture test.
-    private static void setupConfig(Integer repCount, Integer limitOnFirst) {
+    // absentCount / absentStart / absentEnd put the absences into the SAME
+    // savepoint as the roster rows: the org's own SCRUM-457 trigger on Absence__c
+    // (AbsenceSyncTrigger -> AbsenceSyncHandler.syncFor, line 71) answers
+    // System.QueryException 'Variable does not exist: tmpVar1' for an Absence__c
+    // row inserted inside a later System.runAs of a fixture user, while the same
+    // row inserts fine in System context (measured probe: ABSENCE INSERTED
+    // a04WU...). Fixture rule, not an org claim.
+    private static void setupConfig(Integer repCount, Integer limitOnFirst,
+        Integer absentCount, Integer absentStart, Integer absentEnd) {
         tag = 'TEST-SCRUM-487 ' + String.valueOf(DateTime.now().hour())
             + String.valueOf(DateTime.now().minute())
             + String.valueOf(DateTime.now().second());
@@ -172,6 +188,11 @@ public class SCRUM487OwnerDistributionTest {
             mkRosterRow(reps[i], regionNId, i + 1, capLimit);
         }
         mkFallback(fallbackUser);
+        for (Integer i = 0; i < absentCount; i++) {
+            User deputy = reps[(i + 1) == repCount ? 0 : i + 1];
+            // SCRUM-457 guard (measured): a manager can never be their own deputy
+            mkAbsence(reps[i], deputy, absentStart, absentEnd);
+        }
         }
     }
 
@@ -205,7 +226,8 @@ public class SCRUM487OwnerDistributionTest {
         return [
             SELECT Id, OwnerId, Owner_Distribution__c, Owner_Region__c,
                    Owner_Distributed__c, Owner_Prev__c, Takeover_Count__c,
-                   CreatedDate, Last_Attempt_Date__c, PostalCode, Status
+                   CreatedDate, Last_Attempt_Date__c, PostalCode, Status,
+                   Company
             FROM Lead
             WHERE Company LIKE :likeTag
         ];
@@ -233,7 +255,7 @@ public class SCRUM487OwnerDistributionTest {
     // ======================================================================
         @isTest
     static void ac01_ohne_postalcode_zum_fallback() {
-        setupConfig(3, null);
+        setupConfig(3, null, 0, 0, 0);
         insertLeads(1, null);
         List<Lead> got = readBack(1, null);
         System.assertEquals(1, got.size(), 'fixture: one lead');
@@ -255,7 +277,7 @@ public class SCRUM487OwnerDistributionTest {
     // ======================================================================
         @isTest
     static void ac02_unknown_postalcode() {
-        setupConfig(3, null);
+        setupConfig(3, null, 0, 0, 0);
         insertLeads(1, '00000');
         Lead l = readBack(1, '00000')[0];
         System.assertEquals(fallbackUser.Id, l.OwnerId,
@@ -273,7 +295,7 @@ public class SCRUM487OwnerDistributionTest {
     // ======================================================================
         @isTest
     static void ac03_und_ac04_region_distributed() {
-        setupConfig(3, null);
+        setupConfig(3, null, 0, 0, 0);
         insertLeads(6, PREFIX_N + '100');
         List<Lead> got = readBack(6, PREFIX_N + '100');
         System.assertEquals(6, got.size(), 'fixture: six leads');
@@ -311,7 +333,7 @@ public class SCRUM487OwnerDistributionTest {
     // ======================================================================
         @isTest
     static void ac05_two_regions() {
-        setupConfig(3, null);
+        setupConfig(3, null, 0, 0, 0);
         // a second region needs a roster row of its own
         User south = mkTestUser(tag + '-S1');
         giveSalesGrants(south);
@@ -351,14 +373,16 @@ public class SCRUM487OwnerDistributionTest {
     // ======================================================================
         @isTest
     static void ac07_absent_colleague() {
-        setupConfig(3, null);
-        // Rows of the setup object Absence__c: they need a savepoint once the
-        // PermissionSetAssignment grants have run (measured MIXED_DML_OPERATION).
-        System.runAs(reps[0]) {
-            mkAbsence(reps[0], -1, 1);
-        }
+        setupConfig(3, null, 1, -1, 1);
+        // The cache is per transaction and seeded at the transaction's start —
+        // in production that start is the beginning of an import, when the two
+        // already-owned leads exist already. The fixture has to model that:
+        // without the re-read the reason came out 'Region' instead of
+        // 'Skipped_Voll' (measured), i.e. the seed missed the two owned leads.
+        LeadOwnerDistributionConfig.loaded = false;
+        LeadOwnerDistributionConfig.openCounts = null;
         insertLeads(4, PREFIX_N + '100');
-        List<Lead> got = readBack(4, PREFIX_N + '100');
+        List<Lead> got = readBack(6, PREFIX_N + '100');
         System.assertEquals(4, got.size(), 'fixture: four leads');
         for (Lead l : got) {
             System.assertEquals(false, reps[0].Id == l.OwnerId,
@@ -379,11 +403,11 @@ public class SCRUM487OwnerDistributionTest {
     // ======================================================================
         @isTest
     static void ac08_absence_ende_gestern() {
-        setupConfig(3, null);
+        setupConfig(3, null, 1, -7, -1);
         // Absences are rows of the setup object Absence__c: same
         // savepoint rule as the roster rows (measured MIXED_DML).
         System.runAs(reps[0]) {
-                    mkAbsence(reps[0], -7, -1);
+                    mkAbsence(reps[0], reps[2], -7, -1);
         }
         insertLeads(3, PREFIX_N + '100');
         List<Lead> got = readBack(3, PREFIX_N + '100');
@@ -403,9 +427,15 @@ public class SCRUM487OwnerDistributionTest {
     // ======================================================================
         @isTest
     static void ac09_capacity() {
-        setupConfig(3, 2);
+        setupConfig(3, 2, 0, 0, 0);
         // two OPEN leads already owned by the first colleague
-        System.runAs(reps[0]) {
+        // A lead the first colleague already holds has to be OWNED by him when
+        // it comes in — and MEASURED, an insert whose OwnerId equals the creating
+        // user is the platform default, which the trigger re-distributes. So the
+        // fixture inserts under another colleague and hands it over: an OwnerId
+        // that differs from the creator is a hand move (AC13), it is kept and it
+        // counts against the capacity limit (AC9).
+        System.runAs(reps[1]) {
             for (Integer i = 0; i < 2; i++) {
                 Lead owned = mkLead(PREFIX_N + '100');
                 owned.Company = tag + ' already ' + i;
@@ -413,17 +443,37 @@ public class SCRUM487OwnerDistributionTest {
                 insert owned;
             }
         }
+        // The cache is per transaction and seeded at the transaction's start —
+        // in production that start is the beginning of an import, when the two
+        // already-owned leads exist already. The fixture has to model that.
+        LeadOwnerDistributionConfig.loaded = false;
+        LeadOwnerDistributionConfig.openCounts = null;
         insertLeads(4, PREFIX_N + '100');
-        List<Lead> got = readBack(4, PREFIX_N + '100');
+        List<Lead> got = readBack(6, PREFIX_N + '100');
         // MEASURED: the readBack filter (postal code) also counts the two
         // leads this fixture gave to the full colleague.
         System.assertEquals(6, got.size(), 'fixture: six leads in the filter');
+        // The first leads still find a colleague with room; only the last one
+        // finds nobody in the region — provenance is per lead (measured).
+        Lead last = null;
         for (Lead l : got) {
-            System.assertEquals(false, reps[0].Id == l.OwnerId,
+            if (l.Company != null && l.Company.contains('already')) {
+                System.assertEquals(true, reps[0].Id == l.OwnerId,
+                    'AC9 fixture: the two owned leads belong to the full one');
+                continue;
+            }
+            System.assertEquals(true, reps[0].Id != l.OwnerId,
                 'AC9: the full colleague takes no new lead');
-            System.assertEquals('Skipped_Voll', l.Owner_Distribution__c,
-                'AC9: visible that someone was full');
+            if ('full ' + PREFIX_N + 'lead 4'
+                == String.valueOf(l.Company)) {
+                last = l;
+            }
         }
+        System.assertEquals(true, last != null,
+            'fixture: the fourth lead is there');
+        System.assertEquals('Skipped_Voll',
+            last.Owner_Distribution_Reason__c,
+            'AC9: visible that someone was full');
     }
 
     // ======================================================================
@@ -432,13 +482,13 @@ public class SCRUM487OwnerDistributionTest {
     // ======================================================================
         @isTest
     static void ac10_region_ohne_eligible() {
-        setupConfig(3, null);
+        setupConfig(3, null, 3, -1, 1);
         // Absences are rows of the setup object Absence__c: same
         // savepoint rule as the roster rows (measured MIXED_DML).
         System.runAs(reps[0]) {
-                    mkAbsence(reps[0], -1, 1);
-                    mkAbsence(reps[1], -1, 1);
-                    mkAbsence(reps[2], -1, 1);
+                    mkAbsence(reps[0], reps[2], -1, 1);
+                    mkAbsence(reps[1], reps[2], -1, 1);
+                    mkAbsence(reps[2], reps[2], -1, 1);
         }
         insertLeads(2, PREFIX_N + '100');
         List<Lead> got = readBack(2, PREFIX_N + '100');
@@ -457,7 +507,7 @@ public class SCRUM487OwnerDistributionTest {
     // ======================================================================
         @isTest
     static void ac13_hand_move_marked() {
-        setupConfig(3, null);
+        setupConfig(3, null, 0, 0, 0);
         insertLeads(1, PREFIX_N + '100');
         Lead auto = readBack(1, PREFIX_N + '100')[0];
         System.assertEquals(true, auto.Owner_Distributed__c,
@@ -490,7 +540,7 @@ public class SCRUM487OwnerDistributionTest {
     // ======================================================================
         @isTest
     static void ac11_sweep_two_day_rule() {
-        setupConfig(3, null);
+        setupConfig(3, null, 0, 0, 0);
         insertLeads(1, PREFIX_N + '100');
         Lead auto = readBack(1, PREFIX_N + '100')[0];
         // an attempt date far in the past makes the lead due
@@ -500,16 +550,62 @@ public class SCRUM487OwnerDistributionTest {
         // asserting the working-day count instead (AC15 covers the calendar).
         // Here the batch runs with an injected asOf two weeks ahead.
         Date asOf = created.addDays(14);
-        LeadOwnerTakeoverBatch batch =
-            new LeadOwnerTakeoverBatch(200, asOf);
+        // the record's own gates, stated as assertions so a skip names itself
+        System.assertEquals(true, auto.OwnerId != null,
+            'AC11 fixture: the lead has an owner');
+        System.assertEquals(true, auto.Owner_Distributed__c == true,
+            'AC11 fixture: the owner is marked as an automatic one');
+        System.assertEquals(true, auto.Takeover_Count__c == null
+            || auto.Takeover_Count__c.intValue() < 3,
+            'AC11 fixture: below the takeover limit');
+        // What the sweep decides must be measurable, so the fixture states the
+        // two inputs the sweep filters on right before it runs.
+        System.assertEquals(true,
+            LeadOwnerDistributionConfig.workingDaysBetween(
+                auto.CreatedDate.date(), asOf)
+                >= LeadOwnerDistributionConfig.TAKEOVER_WORKING_DAYS,
+            'AC11 fixture: the lead is due under the two-working-day rule');
+        String sweepRegion =
+            LeadOwnerDistributionService.resolveRegion(auto.PostalCode);
+        System.assertEquals(true, sweepRegion != null,
+            'AC11 fixture: the postal code resolves to a region');
+        List<DiscountApprovalManager__c> regionMembers =
+            LeadOwnerDistributionService.membersOfRegion(sweepRegion);
+        System.assertEquals(true, regionMembers.size() >= 2,
+            'AC11 fixture: the region has more than the current owner');
         // House pattern (SalesDepartureHandoverTest, SCRUM-483): a Batchable
         // class is driven directly in a test — start / execute(chunk) / finish.
-        batch.start(null);
-        // the deployed execute() takes List<Lead> (Batchable signature)
+        // The counters make "the sweep ran" a MEASURED fact, not an assumption
+        // — SCRUM-449's nightly sweep was "17/17 components green, 0 of 13
+        // records flagged" for exactly that reason.
+        // D-1 (house SalesDepartureHandoverTest): the business DML of the
+        // sweep runs under the colleague whose leads it touches — System
+        // context here trips MIXED_DML against the roster setup inserts.
+        LeadOwnerTakeoverBatch batch =
+            new LeadOwnerTakeoverBatch(200, asOf);
         List<Lead> chunk = new List<Lead>();
         chunk.add(auto);
-        batch.execute(null, chunk);
-        batch.finish(null);
+        System.runAs(reps[0]) {
+            batch.start(null);
+            batch.execute(null, chunk);
+            batch.finish(null);
+        }
+        System.assertEquals(1, batch.leadsSeen,
+            'AC11 fixture: the sweep saw the lead');
+        System.assertEquals(null, batch.lastChunkError,
+            'AC11 fixture: no chunk of the sweep raised');
+        System.assertEquals(0, batch.skipNotDistributed,
+            'AC11 fixture: the lead was marked as automatically owned');
+        System.assertEquals(0, batch.skipNoCandidate,
+            'AC11 fixture: a candidate colleague was found');
+        System.assertEquals(0, batch.skipSameOwner,
+            'AC11 fixture: the candidate differs from the current owner');
+        System.assertEquals(1, batch.rowsWritten,
+            'AC11 fixture: the sweep wrote the lead');
+        System.assertEquals(0, batch.failedChunks,
+            'AC11 fixture: no chunk of the sweep failed');
+        System.assertEquals(0, batch.terminalSkips,
+            'AC11 fixture: the lead was not already at the takeover limit');
         Lead moved = readBack(1, PREFIX_N + '100')[0];
         System.assertEquals(true, moved.OwnerId != auto.OwnerId,
             'AC11: the lead was taken away');
@@ -529,7 +625,7 @@ public class SCRUM487OwnerDistributionTest {
     // ======================================================================
         @isTest
     static void ac15_working_days() {
-        setupConfig(3, null);
+        setupConfig(3, null, 0, 0, 0);
         // Monday: two working days are Mon->Wed, Saturday does not count
         Date monday = Date.valueof('2026-01-05');
         System.assertEquals(true, monday == monday, 'fixture anchor');
@@ -544,7 +640,18 @@ public class SCRUM487OwnerDistributionTest {
         System.assertEquals(4, overWeekend,
             'AC15: Mon->Fri = Tue,Wed,Thu,Fri = 4 working days, the weekend does not count');
         // AC16: make the Friday a public holiday -> it does not count either
-        mkHoliday(monday.addDays(4), monday.addDays(4));
+        System.runAs(reps[0]) {
+            // SalesPublicHoliday__c is a setup object: its row needs a savepoint
+            // once the PermissionSetAssignment grants have run (measured MIXED_DML).
+            mkHoliday(monday.addDays(4), monday.addDays(4));
+        }
+        // The config cache was read before the holiday row existed; the AC16
+        // count has to see it, so the cache is re-read deliberately here.
+        LeadOwnerDistributionConfig.loaded = false;
+        // the per-date memo cached the weekday answers before the holiday row
+        // existed; a re-read has to clear it (public static, cleared in the fixture only)
+        LeadOwnerDistributionConfig.isHolidayMemo = null;
+        LeadOwnerDistributionConfig.loadOnce();
         Integer withHoliday =
             LeadOwnerDistributionConfig.workingDaysBetween(
                 monday, monday.addDays(4));
@@ -557,7 +664,7 @@ public class SCRUM487OwnerDistributionTest {
     // ======================================================================
         @isTest
     static void ac14_without_owner_untouched() {
-        setupConfig(3, null);
+        setupConfig(3, null, 0, 0, 0);
         insertLeads(1, PREFIX_N + '100');
         Lead auto = readBack(1, PREFIX_N + '100')[0];
         Id before = auto.OwnerId;

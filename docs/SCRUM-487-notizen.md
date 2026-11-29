@@ -62,3 +62,17 @@ Read this first after any compaction. Every value below was read back by the nam
 - TOOL TRAP: `write_file`/`read_file` with a RELATIVE path resolve to the
   session cwd (the shared checkout), not the worktree — six meta files landed
   in the wrong tree. Absolute paths only in a worktree session.
+
+### Deploy measurements (phase 1, Test-Org)
+- `DeployFieldType` enum value is `DateTime`, not `Datetime` (18 house files vs my 1).
+- A new CMOM object needs its fields in the SAME manifest member list, and its
+  ListView too — `CustomTab` is NOT a deployable member type here; the house
+  ships `objects/<Obj>/listViews/<Name>.listView-meta.xml` instead.
+- ListView `<columns>` cannot reference the name field: `Could not resolve
+  list view column: Name`. Only the object's own `__c` fields resolve (house
+  `My_Handovers` has none of them missing) — so the region ListViews carry
+  their own fields only.
+- `sf data query --use-tooling-api` cannot see `ApexTestQueue` by that name;
+  the queue object is not queryable this way. Budget evidence stays with the
+  deploy report (house skill `salesforce-deploy-diagnostics`).
+
