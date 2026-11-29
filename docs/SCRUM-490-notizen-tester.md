@@ -22,8 +22,16 @@ Ticket: Bug, Prod-Org Drift Gate reddet jeden PR — `SCRUM424FirstResponseTest.
 - new `@isTest ac7b_lattice_independenz`: exact and exact+1s span, asserts the boundary holds on both lattices and that the truncation artifact is ≤ 1 minute (larger gaps stay red).
 - nothing else touched: no production class, no metadata, no Permission Set, no Profile.
 
+## Verdict on the fix (measured, head 4ca2ee9)
+
+- `scripts/apex-gate.sh --base origin/master --tests SCRUM424FirstResponseTest` → **APEX GATE: green — validate, in sync, run.**
+  - stage 1 VALIDATE 10/10 tests, 0 component errors, 75% coverage rule ok
+  - stage 2 IN SYNC after `sf project deploy start -o Test-Org -d force-app/main/default/classes/SCRUM424FirstResponseTest.cls --test-level RunSpecifiedTests --tests SCRUM424FirstResponseTest` (the first gate run reddened stage 2 with "Test-Org holds a different version" — deploy first, that is the gate's own instruction)
+  - stage 3 RUN: Test Run Id `707WU00001XLunV`, Tests Ran 10 (ac1..ac9 + ac7b), Pass Rate 100%, Fail Rate 0%, Test Total Time 38561 ms, Org Wide Coverage 69%, Org Id `00DWU00000oibVJ2AY`
+- Artifacts (junit, json, coverage, test-result.txt) copied to `cache/apex-reports/SCRUM-490/` — never committed.
+- Attempted Prod measurement `scripts/ci-prod-validate.sh --org Prod-Org --source-dir scratch/probe490 --test-level RunLocalTests` died on its own call: `code: NothingToDeploy`, "no verdict — the validation never started". A scratch copy is not a source dir the CLI reads; not an org finding. The Prod half is measured by CI instead: run `46303338082` (PR #214, head `4ca2ee9`), Drift Gate job `141472995230` — pending when last read, 4/5 other jobs pass.
+
 ## Still owed
 
-- CI verdict on this branch's head (Prod-Org Drift Gate must print `No component drift` + no ac7 failure).
-- Architect approval on the PR before merge; after merge the class has to be redeployed to Prod-Org (Prod still holds the 289-line September variant).
-- Prod-Org measured via a local check-only `scripts/ci-prod-validate.sh --org Prod-Org --source-dir scratch/probe490 --test-level RunLocalTests` with the probe source (numbers E7/K7/SPAN in Prod). Read-only, no deploy.
+- CI verdict on this head: Prod-Org Drift Gate has to print `No component drift` and no ac7 failure. Not yet measured.
+- Architect approval on PR #214 before merge; after the merge the class has to be redeployed to Prod-Org (Prod still holds the 289-line September variant, md5 `925ef65c…`).
