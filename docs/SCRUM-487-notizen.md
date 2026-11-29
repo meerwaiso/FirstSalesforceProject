@@ -94,3 +94,23 @@ Read this first after any compaction. Every value below was read back by the nam
   Prod 75 % rule reddens the class at 0 %.
 - Stage 2 compares the branch's Apex bodies against Test-Org: a class edited after the deploy
   makes the gate STALE. Deploy the class before the next gate run, never during one.
+
+
+## Befunde 29.11. nach Gate run 4 (SCRUM-488 blocker closed)
+
+- A **test class's SOQL does not see the org's standing records.** `SELECT Id, OwnerId
+  FROM Account LIMIT 1` returned 0 rows inside a test class; the identical query from
+  anonymous Apex in the same org one minute later returned 310 Accounts over 8 active Users.
+  A test class sees the records its own run created - which is why every SCRUM-487 fixture
+  builds its Leads and roster rows instead of reading the org's.
+- SCRUM-488 root cause: `syncFor` bound Id **Sets** (`IN :touchedUsers` etc.). The compiler
+  rewrites a bound collection into a `tmpVarN` slot that a test class never emits for a Set
+  -> `Variable does not exist: tmpVar1`. Anonymous Apex takes the other path, which is why
+  the Architect's probes did not throw and why `runAs` changed nothing. Fix = List copies of
+  every bind, on branch fix/SCRUM-488-absence-sync-query (PR #211), deployed to Test-Org.
+- `git push` did not land silently once: `gh pr create` then failed with "Head ref must be a
+  branch" and `git ls-remote origin <branch>` printed nothing. Push with `-u origin <branch>`
+  and verify the head against `ls-remote` before opening a PR.
+- A `deploy start --test-level RunSpecifiedTests` run writes no `ApexTestQueueItem` row
+  (0 rows in the Tooling view after such a run), so that view does not carry its verdict;
+  the CLI's own Test Results Summary is the record there.
