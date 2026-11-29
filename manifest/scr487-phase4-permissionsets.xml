@@ -1,3 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-487 Phase 4: the four Permission Sets - LAST, Trace_System names the Apex classes and the others name the new fields (house scr483-phase3c). -->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
     <types>
         <members>SCRUM487_Config_Read</members>
         <members>SCRUM487_Config_Set</members>
