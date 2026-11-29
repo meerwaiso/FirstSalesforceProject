@@ -114,3 +114,5 @@ Read this first after any compaction. Every value below was read back by the nam
 - A `deploy start --test-level RunSpecifiedTests` run writes no `ApexTestQueueItem` row
   (0 rows in the Tooling view after such a run), so that view does not carry its verdict;
   the CLI's own Test Results Summary is the record there.
+- SCRUM-488 gate 8 (29.11, measured): the split fixtures (Absence seeding in its own test method) STILL throw tmpVar1 at AbsenceSyncHandler.syncFor:77 on the trigger path; the reading methods then fail NullPointerException because the seed transaction rolled back (statics hold Users with uncommitted Ids). Split reverted, branch content identical to c6ba3bd.
+- SCRUM-488 probes 9/10 (measured): AbsenceSyncHandler.syncFor called DIRECTLY with a Set<Id> — inside System.runAs AND in System context — NO throw. So the throw is not the bind and not the caller mode; it appears only on the trigger-driven save in a transaction that also did custom-object (config) DML. Proof class now 10/10 Pass on head 0bfc476.
