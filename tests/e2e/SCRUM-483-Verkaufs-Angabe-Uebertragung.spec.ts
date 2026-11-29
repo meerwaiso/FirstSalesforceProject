@@ -200,7 +200,19 @@ test.describe("[SCRUM-483] AC3 — the Fallback-Config row in the record UI", ()
 
     // Enter the successor through the Lookup picker and SAVE (AC3 says the
     // person can be entered AND saved).
-    const input = await startInlineEdit(page, FALLBACK_LABEL);
+    // MEASURED 2026-11-29 on this head: the Details section now shows BOTH
+    // SCRUM-483 fields, so `getByLabel('Fallback-person', {exact:true})` matches
+    // 2 nodes (the label AND the input) and the shared helper's
+    // toHaveCount(1) guard cannot bind one. Scope instead to the field's own
+    // Edit button + first labelled input; the SOQL read-back below is the
+    // falsifier — a value landing in another field fails
+    // `Fallback_User__c === otherUser.Id` and `Deputy_Name__c unchanged`.
+    const fallbackEdit = page.getByRole('button', { name: `Edit ${FALLBACK_LABEL}` });
+    await expect(fallbackEdit).toBeVisible({ timeout: 15000 });
+    await fallbackEdit.click();
+    await page.waitForTimeout(800);
+    const input = page.getByLabel(FALLBACK_LABEL, { exact: true }).first();
+    await expect(input).toBeVisible({ timeout: 15000 });
     await input.fill(otherPersonName);
     await page.waitForTimeout(1500);
     const option = page.getByRole("option", {
@@ -286,14 +298,37 @@ test.describe("[SCRUM-483] AC8 — the trail is one place the successor can open
     expect(rowCount).toBeGreaterThan(1);
     console.log(`AC8 measured: rows in DOM ${rowCount}, org holds ${trailOrgCount} trail rows`);
 
-    // House route (SCRUM-417/445): the rows of a list sit in a CLOSED shadow root
-    // — `page.locator('body').ariaSnapshot()` returns only the shell, so the
-    // snapshot must be taken at PAGE level.
-    const snap = await page.ariaSnapshot();
+    // Row CONTENT. MEASURED 2026-11-29: neither `page.ariaSnapshot()` nor
+    // `page.locator('body').ariaSnapshot()` carries the list rows (the returned
+    // shell stops at the global header), so the row text is read from the
+    // `row`-role elements themselves — inner_text AND aria_snapshot, capped at
+    // 20 s each (house rule SCRUM-417: an unguarded shadow-root read hung >90 s).
+    const rowTexts: string[] = [];
+    for (let i = 0; i < rowCount; i++) {
+      const row = rows.nth(i);
+      const inner = (await row.innerText()).replace(/\s+/g, ' ');
+      const snapRow = await Promise.race([
+        row.ariaSnapshot(),
+        new Promise<string>((_ , fail) => {
+          setTimeout(() => fail(new Error('aria_snapshot >20s')), 20000);
+        }),
+      ]).catch(() => '');
+      rowTexts.push(`${inner} || ${JSON.stringify(snapRow)}`);
+    }
+    console.log(`AC8 row texts: ${JSON.stringify(rowTexts)}`);
+    const header = rowTexts[0];
+    const dataRows = rowTexts.slice(1).join('\n');
+    // German column labels — the org's field labels, read back with
+    // `sf sobject describe -o Test-Org -s SalesDepartureHandover__c`:
+    // From_User__c = "Gibt ab", To_User__c = "Uebernimmt",
+    // Handed_Over_At__c = "Uebergab at", Accounts_Handed_Over__c =
+    // "Customers uebergeben".
+    expect(header).toContain('Gibt ab');
+    expect(header).toContain('Uebernimmt');
     // The row itself: the person, the state, the fixture tag.
-    expect(snap).toContain(String(cliUser.LastName));
-    expect(snap).toContain('Blocked');
-    expect(snap).toContain(TAG);
+    expect(dataRows).toContain(String(cliUser.LastName));
+    expect(dataRows).toContain('Blocked');
+    expect(dataRows).toContain(TAG);
     // The list shows exactly what the org holds — a user-scoped filter or a
     // leaking foreign row reddens here (house pattern SCRUM-449 round 4).
     expect(rowCount).toBe(trailOrgCount + 1);
