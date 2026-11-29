@@ -235,16 +235,16 @@ public class SCRUM488AbsenceFixtureTest {
 
     @isTest
     static void other_dml_before_the_absence() {
-        // Probe 6: the SCRUM-487 fixtures do other DML first — config-phase
-        // inserts of a different object — and only then insert the Absence whose
+        // Probe 6: the SCRUM-487 fixtures do other DML first — an insert of a
+        // different object — and only then insert the Absence whose
         // save runs syncFor. If the earlier DML of ANOTHER object is what makes
         // the handler's bind blow up, this method throws tmpVar1.
-        SalesPublicHoliday__c h = new SalesPublicHoliday__c(
-            Holiday_Name__c = 'TEST-SCRUM-488-PROBE',
-            Holiday_Start__c = Date.today().addDays(30),
-            Holiday_End__c = Date.today().addDays(31)
-        );
-        insert h;
+        // Standard object only: the Prod-Org Drift Gate reddens on a component
+        // naming a custom object no released artefact carries (measured on CI head
+        // cba9a39, job 'Prod-Org Drift Gate': 2 components do not resolve in
+        // Prod-Org, both from this class naming SalesPublicHoliday__c).
+        Account acct = new Account(Name = 'SCRUM-488 probe account');
+        insert acct;
 
         List<User> users = [SELECT Id FROM User WHERE IsActive = true LIMIT 2];
         System.assertEquals(2, users.size(), 'fixture: Test-Org has active Users');
@@ -275,7 +275,7 @@ public class SCRUM488AbsenceFixtureTest {
 
         delete row;
         delete seed;
-        delete h;
+        delete acct;
     }
 
     @isTest
@@ -341,7 +341,12 @@ public class SCRUM488AbsenceFixtureTest {
         List<Id> ids = new List<Id>{ firstProbeIds[0], firstProbeIds[1] };
         List<Absence__c> both = [SELECT Id FROM Absence__c WHERE Id IN :ids];
         System.assertEquals(2, both.size(), 'probe 8: both rows are in the org');
-        delete both;
+        // The delete has to sit in a user mode: the method already wrote Users
+        // (setup objects), so a System-context delete raises MIXED_DML_OPERATION
+        // (measured on CI head cba9a39, job 'Metadata, Apex & Session Smoke').
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            delete both;
+        }
     }
 
     private static Id[] firstProbeIds = new Id[2];
