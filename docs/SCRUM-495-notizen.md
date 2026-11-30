@@ -36,4 +36,15 @@ Ticket: 4 Prod-Org validation test errors ohne Erklärung — SCRUM445DiscountAp
   - SCRUM367OpenCasesRebuildScaleTest.cls — scope = 500 fixture Contacts, 3 chunks at 200; asserts processed==500, corrected==500/0, healed/stillCorrect==500; no org-wide SELECT/recompute any more.
   - SCRUM495FollowupFlsCauseTest.cls (new) — negative+positive FLS pair reproducing the Prod signature in Test-Org via runAs with/without SCRUM459 grants.
 - (runs go here)
+- REWRITE RUNS (2026-11-30, worktree wt-495-tester, head be171ab pushed):
+  - Deploy runner (RunSpecifiedTests, Test-Org, Deploy 0AfWU00000dY61J0AS after fixes): 10/10 green, 44.6s.
+  - APEX GATE --base origin/master --tests <my three>: GREEN — validate, in sync (ok all 4 incl seam), run 10/10 Pass Rate 100%.
+  - Gate-runner CPU fact: 500 fixture Contacts red 'Apex CPU time limit exceeded' in `sf apex run test` (solo, clean org, stack in SCRUM453 after-insert recompute via ContactLeftGuardTrigger) — deploy runner passed the same class at 38.6s. 250 fixtures green in BOTH runners; still multi-chunk (>200).
+  - House facts this round: `delete createdCases; delete createdAccounts;` order required (DELETE_FAILED attached children, measured); `delete` on List<User> rejected by compiler; probe teardown impossible (MIXED_DML PSA->Opportunity, same house constraint as 445) -> rollback cleanup.
+  - PROD bytecode read (read-only, Tooling API): Prod body of SCRUM445DiscountApprovalTest has SCRUM459_FollowupMonitoring 0x, orgFixturePair 0x, cline.test 6x; master (branch copy) has SCRUM459 grants 5x, orgFixturePair 5x, cline.test 1x (comment L73). => (a)+(b) ONE measured root cause: Prod test-class bytecode predates SCRUM-448 AND SCRUM-480.
+  - Probe result: negative 'withoutFollowupFls_reproducesProdSignature' Pass (asserts message contains Followup_Required__c AND OpportunityFollowupMonitorTrigger, 2548 ms); positive 'withFollowupFls_savePasses' Pass (Closed Won landed, 3962 ms).
+## Handoff state
+- Verdict: causes named for all four Prod errors (3 pass in Prod per DevOps; 445 = stale bytecode, owner DevOps redeploy at Release). AC3/AC4 = gate-file/user decision, NOT COVERED by Tester, named in comment. Ticket -> DevOps-Agent, column Deployment.
+- Tree left clean: scratch-gate/ + apex-gate.json deleted (never committed), worktree removed after handoff.
+
 
