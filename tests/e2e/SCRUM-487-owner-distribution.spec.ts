@@ -83,23 +83,25 @@ let rosterRowIds: string[] = [];
 let leadIds: string[] = [];
 
 async function ensureConfigWorld() {
-  // Region row for the postal prefix.
+  // Region row for the postal prefix. `Name` on these config objects is an
+  // AutoNumber (measured: existing roster rows are named DM-0002/DM-0003), so
+  // it is not settable — rows are identified by their own content instead.
   const existingRegion = queryRecords(
     `SELECT Id FROM SalesRegionAssignment__c WHERE Region_Name__c='${REGION_NAME}'`
   );
   regionRowId = existingRegion[0]?.Id ?? createRecord(
     'SalesRegionAssignment__c',
-    `Name=${TAG}-REGION Region_Name__c=${REGION_NAME} Postal_Areas__c=${POSTAL_PREFIX}`,
+    `Region_Name__c=${REGION_NAME} Postal_Areas__c=${POSTAL_PREFIX}`,
   );
 
   // One roster row: the region has exactly one colleague, the region rep.
   const existingRoster = queryRecords(
-    `SELECT Id FROM DiscountApprovalManager__c WHERE Name='${TAG}-R1'`
+    `SELECT Id FROM DiscountApprovalManager__c WHERE Region__c='${regionRowId}' AND Rep__c='${REGION_REP}'`
   );
   if (existingRoster.length === 0) {
     rosterRowIds.push(createRecord(
       'DiscountApprovalManager__c',
-      `Name=${TAG}-R1 Rep__c=${REGION_REP} Region__c=${regionRowId} Rotation_Seq__c=1`,
+      `Rep__c=${REGION_REP} Region__c=${regionRowId} Rotation_Seq__c=1`,
     ));
   }
 }
@@ -226,7 +228,9 @@ test.describe('[SCRUM-487] Owner distribution — colleague types the lead in th
       deleteRecord('Lead', id);
     }
     for (const id of rosterRowIds) deleteRecord('DiscountApprovalManager__c', id);
-    for (const id of queryRecords(`SELECT Id FROM DiscountApprovalManager__c WHERE Name='${TAG}-R1'`)) {
+    for (const id of queryRecords(
+      `SELECT Id FROM DiscountApprovalManager__c WHERE Region__c='${regionRowId}'`
+    )) {
       deleteRecord('DiscountApprovalManager__c', id);
     }
     if (regionRowId) deleteRecord('SalesRegionAssignment__c', regionRowId);
