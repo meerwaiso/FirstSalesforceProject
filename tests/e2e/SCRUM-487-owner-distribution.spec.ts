@@ -28,9 +28,9 @@ import { openRecordDetails } from './record-page';
 
 const ORG = 'Test-Org';
 const TAG = 'TEST-SCRUM-487-UI';
-const REGION_NAME = 'TEST-487-UI';
-const POSTAL_PREFIX = '94';
-const POSTAL_CODE = '94101';
+const REGION_NAME = 'TEST-487-E2E';
+const POSTAL_PREFIX = '93';
+const POSTAL_CODE = '93001';
 // A User that is NOT the session user (the CLI user is devops-agent /
 // 005WU000017tEKLYA2), so "an Owner was assigned by the mechanism" cannot be
 // confused with the platform default OwnerId = CreatedById.
@@ -179,9 +179,10 @@ test.describe('[SCRUM-487] Owner distribution — colleague types the lead in th
 
     // The Owner is the region colleague — and not the creating user, which is
     // the platform default and would pass without any distribution.
-    expect(lead.OwnerId, 'AC1: the saved lead must carry an Owner').toBeTruthy();
-    expect(lead.OwnerId, `AC1: that Owner must be the colleague of region ${REGION_NAME} (got ${lead.OwnerId})`).toBe(REGION_REP);
-    expect(lead.OwnerId, 'AC1: the mechanism, not the creator, took the lead').notToBe(SESSION_USER);
+    const ownerId = String(lead.OwnerId ?? '');
+    expect(ownerId.length, 'AC1: the saved lead must carry an Owner').toBeGreaterThan(0);
+    expect(ownerId, `AC1: that Owner must be the colleague of region ${REGION_NAME} (got ${ownerId})`).toBe(REGION_REP);
+    expect(ownerId === SESSION_USER, 'AC1: the mechanism, not the creator, took the lead').toBe(false);
 
     // The trace states why.
     expect(lead.Owner_Distribution__c, 'AC1/AC15: reason must be the region rule').toBe('Region');
@@ -215,7 +216,7 @@ test.describe('[SCRUM-487] Owner distribution — colleague types the lead in th
     const date = await houseFieldValue(page, 'Date');
     expect(reason, 'AC15: the reason is rendered in the Details tab').toBe('Region');
     expect(region, 'AC15: the region is rendered in the Details tab').toBe(REGION_NAME);
-    expect(date, 'AC15: a date is rendered (empty values render as no text)').notToBe('');
+    expect(date.length, 'AC15: a date is rendered (empty values render as no text)').toBeGreaterThan(0);
   });
 
   test.afterAll(async () => {
