@@ -27,4 +27,13 @@ Ticket: 4 Prod-Org validation test errors ohne Erklärung — SCRUM445DiscountAp
 - AC3 (allowance PR) and AC4 (negative gate check): user decisions — gate stays user's.
 
 ## This round — measurements
-(to be filled in)
+- Board: transition id 5 → `Testen / tester-agent` (jira_get_transitions read this turn; read-back status=Testen).
+- Worktree `wt-495-tester` on branch `fix/SCRUM-495-account-rebuilder-seam` (the ticket's branch; PR #226). Notes pushed at 13fc2fc.
+- Seam class read: `AccountSatisfactionRebuilder` — processChunk(Date, List<Account>) @testVisible public static (line 107); run(Date,Integer) resets counters, QueryLocator FULL stock only inside run(); getUpdated/getProcessed static counters.
+- 445 class read: grant lists (L145/206/234/262/293) carry SCRUM459_FollowupMonitoring_Read/_Write; header L9-13 documents SCRUM-480: "Without them the save fails 'No such column Followup_Required__c'… measured red in Prod-Org". The (b) cause is the stale Prod bytecode predating SCRUM-480 → same fix owner as (a): Prod redeploy of the CURRENT class bytecode.
+- Specs written this round (fixture-scoped rewrites + teardown + TEST-SCRUM-495-* naming):
+  - SCRUM442AccountRollupTest.cls — processChunk seam, injected window pinned once (Date.today() left the assertions), delta getUpdated 1 then 0, per-method `delete created;`.
+  - SCRUM367OpenCasesRebuildScaleTest.cls — scope = 500 fixture Contacts, 3 chunks at 200; asserts processed==500, corrected==500/0, healed/stillCorrect==500; no org-wide SELECT/recompute any more.
+  - SCRUM495FollowupFlsCauseTest.cls (new) — negative+positive FLS pair reproducing the Prod signature in Test-Org via runAs with/without SCRUM459 grants.
+- (runs go here)
+
