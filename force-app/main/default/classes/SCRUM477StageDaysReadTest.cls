@@ -91,15 +91,27 @@ public class SCRUM477StageDaysReadTest {
 
         // The only way to age a fixture: CreatedDate is autofilled and not writeable in a
         // constructor, but a test may set it on a record the test created.
-        Datetime anchor = Datetime.now().addDays(-40);
+        // SCRUM-493: the anchor is pinned to the DAY the test names (noon on that day), and the
+        // expectation is read back from the RECORD (old.CreatedDate.date()), never recomputed
+        // from Datetime.now(). Datetime.now().date() extracts on the GMT side while Date.today()
+        // is user-local, so the old form straddled midnight: measured red in Prod-Org (session
+        // user (GMT-08:00) America/Los_Angeles, validation at 07:55:53Z -> 41 instead of 40),
+        // green in Test-Org ((GMT+01:00) Europe/Berlin). The assertion stays - it is the
+        // precondition that makes the 40-day fixture falsifiable, not a tautology: a round trip
+        // that lands on another day makes expectedAged 39 or 41 and reddens this line.
+        Date agedDay = Date.today().addDays(-40);
+        Datetime anchor = (Datetime) agedDay;
+        anchor = anchor.addHours(12);
         Test.setCreatedDate(aged.Id, anchor);
 
         Opportunity old = readBack(aged.Id);
-        System.assertEquals(anchor.date(), old.CreatedDate.date(),
-            'T2: the test moved the anchor of THIS record 40 days into the past');
-        Integer expectedAged = anchor.date().daysBetween(Date.today());
+        System.assertEquals(agedDay, old.CreatedDate.date(),
+            'T2: the test moved the anchor of THIS record 40 days into the past, '
+                + 'read back from the record, not from the wall clock');
+        Integer expectedAged = old.CreatedDate.date().daysBetween(Date.today());
         System.assertEquals(40, expectedAged,
-            'T2 precondition: the expectation is derived from the date the test set, relative to the run day');
+            'T2 precondition: the expectation is derived from the anchor of the record '
+                + 'itself, relative to the run day');
         System.assertEquals((Double) expectedAged, old.Stage_Days_In_Current_Stage__c,
             'T2: a fixture that sat 40 days in its stage shows 40 = TODAY minus its own anchor');
 
