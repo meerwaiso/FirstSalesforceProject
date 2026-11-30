@@ -451,9 +451,14 @@ public class SCRUM487OwnerDistributionTest {
                 'AC15: the moved lead has an owner');
             System.assertEquals(true, l.Owner_Change_On__c != null,
                 'AC15: every moved lead carries a change date');
+            // The org stores DateTime at minute granularity: a value written
+            // now lands on the start of the minute, below saveStart when the
+            // save began mid-minute. The window is therefore the save plus
+            // one minute on each side, still falsifiable for an old or
+            // re-derived date.
             System.assertEquals(true,
-                l.Owner_Change_On__c >= saveStart
-                && l.Owner_Change_On__c <= saveEnd,
+                l.Owner_Change_On__c >= saveStart.addMinutes(-1)
+                && l.Owner_Change_On__c <= saveEnd.addMinutes(1),
                 'AC15: the date is the save, not a date re-derived later');
             System.assertEquals(true, l.Owner_Distributed__c,
                 'AC15: the move is marked automatic');
