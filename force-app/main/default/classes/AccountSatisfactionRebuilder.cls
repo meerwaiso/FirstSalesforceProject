@@ -99,8 +99,13 @@ public without sharing class AccountSatisfactionRebuilder {
         }
     }
 
-    /** One chunk = 1 SOQL (the window's Cases of these Accounts) + 1 bulk update. */
-    private static void processChunk(Date window, List<Account> chunk) {
+    /**
+     * One chunk = 1 SOQL (the window's Cases of these Accounts) + 1 bulk update.
+     * @testVisible seam (SCRUM-495): a test can drive ONE chunk over an explicit
+     * fixture scope, so the run never reaches the org's Account stock.
+     */
+    @testVisible
+    public static void processChunk(Date window, List<Account> chunk) {
         Set<Id> accIds = new Set<Id>();
         for (Account a : chunk) {
             accIds.add(a.Id);
