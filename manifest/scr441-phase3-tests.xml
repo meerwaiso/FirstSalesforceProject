@@ -5,6 +5,7 @@
     <types>
         <members>SCRUM441RueckrufwunschInsertTest</members>
         <members>SCRUM441RueckrufwunschInsertFlsTest</members>
+        <members>SCRUM441RueckrufwunschInsert2000Test</members>
         <name>ApexClass</name>
     </types>
     <version>67.0</version>
