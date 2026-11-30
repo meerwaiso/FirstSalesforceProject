@@ -16,6 +16,31 @@ Was in der Prod-Org angekommen ist — neueste Auslieferung oben.
 
 <!-- Neue Eintraege hier oben einfueegen, direkt unter dieser Zeile. -->
 
+## 30.11.2026 — A colleague's holiday or sickness now really reaches their deputy and the customers they worked (SCRUM-488)
+
+**What changes for you**
+- An absence you recorded for an account manager now reaches everyone behind it. Until today the record itself was stored, but the follow-up that hands the work to the deputy and to the customers of that manager stopped in the middle: the query that looks up the deputy, the managers and the customers was refused by the platform, so those records stayed assigned to someone who was on holiday or off sick. That step now runs to completion, for all three lookups.
+- An absence record itself looks the same as before: same fields, same owner, same start and end date. What changed is only that the work behind the record finishes instead of failing.
+- Nothing else changed: no e-mail to anyone, no new page, no new field, no other detail of the customers or of the manager is touched.
+
+**Where you see it**
+Nothing to open and nothing to switch on. The Absence records under an account look exactly as they did before. The difference is downstream: open the customer of a manager who is on holiday and you find the work covered by their deputy instead of still sitting with the absent colleague, and the team lead sees the same in the deputy's list.
+
+**What is consciously not in it**
+- **No real absence has exercised it yet.** Measured today in the production org: **0** Absence records exist. The corrected propagation is live; the first absence sales management enters will show it. Until then the pages look exactly as they did before, and this is stated as live wiring, not as an observed case.
+- The proof that runs on this fix is a test that creates its own records and deletes them: measured **0** Absence records in the production org before the deploy, 0 before the test run, 0 after it. 10 of 10 tests passed in the production org.
+- The release also carried the reworked `SCRUM424FirstResponseTest` ([SCRUM-490](https://meerwaisosmani.atlassian.net/browse/SCRUM-490)). That is a test artefact and has no entry of its own: nothing you can observe in production changed with it.
+- The old note in `ci/prod-known-test-failures.txt` about that test's weekend assertion is now stale; deleting a gate file is [SCRUM-492](https://meerwaisosmani.atlassian.net/browse/SCRUM-492)'s decision, not something this release did.
+
+**Deploy-ID**
+Prod deploy `0Afg500000HIbs9CAD` (30.11.2026, 4 members: `AbsenceSyncHandler` Changed, `SCRUM488AbsenceFixtureTest` Created, `AbsenceSyncTrigger` unchanged, `SCRUM424FirstResponseTest` Changed) with pre-deploy check-only validate `0Afg500000HIbfFCAT` (35 of 35 tests passing); Prod Apex proof 10 ran / 10 passing, 0 failing, 10.96 s at 30.11.2026 15:04:24Z. Release reached master `c4f812d` through PR #220 (squash, head `1867909`); Release-Tag `release/2026-11-30-SCRUM-488`. Gate verdict: CI run 46438788231 at the merged head, 5 of 5 jobs including the Prod-Org Drift Gate (18m02s).
+
+**Live-Beleg (PO-Read-back in Prod-Org, 30.11.2026)**
+- Retrieved `ApexClass:AbsenceSyncHandler` from the production org: the three lookups bind a list copy of the set at lines 74 (`touchedList`), 95 (`managersList`) and 125 (`deputyList`) — the repair this Bug names is in the org's copy; `diff` against master's file is one line, the EOF newline.
+- `ApexClass:SCRUM488AbsenceFixtureTest` is present in the production org (it was absent before this release, so the arrival is the deploy, not an older one).
+- Count measured with my own query in the production org: `SELECT Id FROM Absence__c` → 0 rows. The behaviour is live; no business record exercises it yet, so it is stated as untested on real data rather than as a pass.
+
+
 ## 30.11.2026 — A Rückruf wish noted when an Opportunity is created already has its Task (SCRUM-441)
 
 **Was sich aendert**
