@@ -110,7 +110,7 @@ async function ensureConfigWorld() {
 function readUiLead(lastName: string): any {
   const recs = queryRecords(
     `SELECT Id, OwnerId, Owner_Distribution__c, Owner_Region__c, Owner_Distributed__c, ` +
-    `Owner_Change_On__c, Owner_Prev__c, Status, Email, Phone, Description, Company, Street, City, Country, LeadSource ` +
+    `Owner_Change_On__c, Owner_Prev__c, Status, Email, Phone, Description, Company, Street, City, Country, PostalCode, LeadSource ` +
     `FROM Lead WHERE LastName='${lastName}'`
   );
   expect(recs.length, `the UI save must leave exactly one Lead named ${lastName} in ${ORG} (got ${recs.length})`).toBe(1);
@@ -152,10 +152,19 @@ async function createLeadViaUi(page: any, lastName: string, leadSource: string |
     await src.fill(leadSource);
   }
 
+  const company = page.getByLabel(/^Company$/).first();
+  await expect(company, 'the new-Lead form offers Company (required in this layout)').toBeVisible({ timeout: 30000 });
+  await company.fill(`${TAG}-Company`);
+
   const save = page.getByRole('button', { name: 'Save' }).first();
   await expect(save, 'the new-Lead form must offer Save').toBeVisible({ timeout: 30000 });
   await save.click();
-  await page.waitForTimeout(2500);
+  await page.waitForTimeout(3000);
+
+  // A rejected save shows the "We hit a snag" panel naming the offending
+  // fields — that is a failure of the fixture, never a silent pass.
+  const snag = page.locator('records-record-edit-error').first();
+  await expect(snag, 'the save must not be refused by the form').notToBeVisible();
 }
 
 test.describe('[SCRUM-487] Owner distribution — colleague types the lead in the UI (AC1, AC2, AC15)', () => {
@@ -189,8 +198,12 @@ test.describe('[SCRUM-487] Owner distribution — colleague types the lead in th
     const ageMinutes = (Date.now() - Date.parse(String(lead.Owner_Change_On__c))) / 60000;
     expect(ageMinutes, `AC15: the trace date is the save, not a later re-derivation (age ${Math.round(ageMinutes)} min)`).toBeLessThanOrEqual(10);
 
-    // Nothing else on the lead came from the mechanism.
-    for (const field of ['Email', 'Phone', 'Description', 'Company', 'Street', 'City', 'Country']) {
+    // Nothing else on the lead came from the mechanism. Company carries the
+    // typed value because this org's layout requires it — it must not have
+    // been overwritten, and Email/Phone/... stay empty.
+    expect(lead.Company, 'AC1/AC16: Company keeps exactly what was typed').toBe(`${TAG}-Company`);
+    expect(lead.PostalCode, 'AC1/AC16: the typed postal code is what the region came from, unchanged').toBe(POSTAL_CODE);
+    for (const field of ['Email', 'Phone', 'Description', 'Street', 'City', 'Country']) {
       expect(lead[field], `AC1/AC16: ${field} must stay empty — only the Owner and the trace are written`).toBeNull();
     }
     expect(lead.Status, 'AC16: the mechanism must not touch Status').toBe('Open - Not Contacted');
