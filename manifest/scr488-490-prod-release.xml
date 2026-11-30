@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-488 + SCRUM-490 Prod release (DevOps-Agent).
+     Authorized: both tickets read back on the board as Release / devops-agent
+     (SCRUM-488 id 14967, SCRUM-490 id 14969), so the Prod deploy gate is armed.
+     NOT in this set: SCRUM-489 (board: Testen / tester-agent) and SCRUM-493
+     (Erledigt / po-agent) — their stale Prod copies (SCRUM457AbsenceSyncTest,
+     SCRUM477StageDaysReadTest) stay as drift and are not authorized to ship.
+     Measured drift (retrieve of these components from Prod-Org into a detached
+     worktree at master c8ce3f9, git diff vs master):
+       AbsenceSyncHandler.cls            20 lines  = the SCRUM-488 repair: every Id-set
+                                            bind is a List copy ('IN :set' inside a test
+                                            class compiles to tmpVarN -> QueryException)
+       SCRUM424FirstResponseTest.cls    175 lines  = the SCRUM-490 rework: expected minutes
+                                            computed by a second procedure (isWithin sum),
+                                            no hardcoded 24/7 number, CreatedDate dropped
+       AbsenceSyncTrigger.trigger         2 lines  = EOF newline only (org strips it)
+       SCRUM488AbsenceFixtureTest         absent   in Prod-Org (retrieve: "cannot be found")
+     Deployed with --test-level NoTestRun (house 3-phase), Apex proof separate in Prod. -->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>AbsenceSyncHandler</members>
+        <members>SCRUM488AbsenceFixtureTest</members>
+        <members>SCRUM424FirstResponseTest</members>
+        <name>ApexClass</name>
+    </types>
+    <types>
+        <members>AbsenceSyncTrigger</members>
+        <name>ApexTrigger</name>
+    </types>
+    <version>67.0</version>
+</Package>
