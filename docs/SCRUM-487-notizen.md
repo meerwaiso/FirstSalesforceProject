@@ -143,3 +143,25 @@ Read this first after any compaction. Every value below was read back by the nam
   meerwais.osmani@resourceful-bear-6f1u4j.com + devops-agent@cline.test (Trace_System).
   `SalesRegionAssignment__c` and `SalesPublicHoliday__c` exist with 0 rows — the full
   version of this ticket had already been deployed before the cut.
+
+## Rework 2026-11-30 — Architect rejection comment 23989 (PS assignment)
+
+- Measured before the fix: `scripts/fls-gate.py --base origin/master --org Test-Org` exited red
+  with 5 findings (Region__c, Rotation_Seq__c on DiscountApprovalManager__c; Fallback_User__c;
+  Postal_Areas__c, Region_Name__c) — all granted by SCRUM487_Config_Set/Config_Read, which
+  reached only devops-agent@cline.test. The gate's REQUIRED_ASSIGNEES are the display names
+  "Meerwais Osmani" and "devops-agent" (scripts/fls-gate.py, top of file).
+- Fixed with `sf org assign permset -n SCRUM487_Config_Read -n SCRUM487_Config_Set
+  -o Test-Org -b meerwais.osmani@resourceful-bear-6f1u4j.com -b devops-agent@cline.test`:
+  2 successes (human account), 2 Duplicate failures (CLI user already had both) -> expected.
+- After: FLS-Gate green, 10 changed fields ok.
+- `userAssignments` does NOT exist as deployable metadata: grep -c userAssignments in
+  /usr/lib/node_modules/@salesforce/cli/node_modules/@salesforce/source-deploy-retrieve/lib/src/registry/metadataRegistry.json
+  returned 0, and no house Permission Set uses it (git grep -l userAssignments origin/master -- force-app:
+  no hits). So the assignment cannot be carried in a manifest; it is an org action. The two
+  phase-4 manifests now name that command in an XML comment so nobody re-deploys and re-forgets it.
+- Test classes already satisfied the Architect's pattern before this rework (measured, not assumed):
+  SCRUM487OwnerDistributionTest assigns its own PermissionSetAssignment (lines 79-94) and does all
+  config DML inside System.runAs(reps[0]) (line 148-156); SCRUM487OwnerDistributionFlsTest reads
+  WITH USER_MODE (line 220) and assigns PSs per fixture user (86-93). Vorbild SCRUM424FirstResponseFlsTest
+  matches. Nothing had to be rewritten — CI simply never reached the test run.
