@@ -518,8 +518,7 @@ public class SCRUM487OwnerDistributionTest {
         System.assertEquals(before.PostalCode, after.PostalCode,
             'AC16: PostalCode unchanged');
         System.assertEquals(before.Phone, after.Phone, 'AC16: Phone unchanged');
-        System.assertEquals(contactOwnerBefore, contactAfter.OwnerId,
-            'AC16: the Contact kept its own owner');
+
         System.assertEquals(contactBefore.LastName, contactAfter.LastName,
             'AC16: the Contact was not rewritten');
         System.assertEquals(contactBefore.OwnerId, contactAfter.OwnerId,
