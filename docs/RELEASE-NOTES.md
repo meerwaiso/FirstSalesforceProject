@@ -16,6 +16,32 @@ Was in der Prod-Org angekommen ist — neueste Auslieferung oben.
 
 <!-- Neue Eintraege hier oben einfueegen, direkt unter dieser Zeile. -->
 
+## 30.11.2026 — Every new lead now gets a salesperson of its region on its own, and the route it took is recorded (SCRUM-487)
+
+**What changes for you**
+- The Lead record carries five new entries that say how it came to its current owner: the reason it was given to that person (by region, because no postal code matched, because the region had nobody available, after two working days without an attempt, or by hand), the region that was used, whether the choice was automatic, who owned it before and when it was changed. You can read later how a lead got to its owner, and a lead that was assigned by hand is never taken away automatically.
+- The mechanism that decides the owner is installed in the production org and runs on every Lead that comes in — typed in by a colleague, imported by the thousand, or created on the phone. If nobody in a region can take a lead, it goes to the person configured for that, and the situation is recorded on the lead so sales management can react.
+- A lead whose owner has not recorded a first contact attempt within two working days is moved to the next person in the region, at most twice; after that it goes to sales management instead of circulating.
+
+**Where you see it**
+Open any Lead: the five new entries sit in its details. Nothing has to be switched on and no page changed shape. The entries are readable by the two accounts that hold the new permissions, and both were checked to be assigned in the production org (see the counts below).
+
+**What is consciously not in it — this is the honest state today**
+- **The switch is not filled: no new lead is distributed yet.** The regional roster holds **0** rows and the fallback person is not set either (measured today: `SalesRegionAssignment__c` 0, `SalesLeadFallback__c` 0, `DiscountApprovalManager__c` 0). Without a region and a fallback person the mechanism cannot pick anyone, so a Lead created now keeps the old behaviour - it stays with whoever created it. Filling both tables is sales management's task ([SCRUM-486](https://meerwaisosmani.atlassian.net/browse/SCRUM-486)); until they hold rows, the promise "a new lead gets a salesperson of the region" does not hold in production.
+- **No new lead exists yet.** Measured today in the production org: **22** Leads in total, **0** created since the deploy, **0** carrying any of the five new values. Every one of the 22 keeps its current owner, which is the "existing leads stay as they are" rule working as intended - and it is also why the distribution itself is stated as live wiring, not as an observed case.
+- **The two deferrals you chose are not in production.** An over-loaded colleague is not skipped (no capacity field on the user - `User` carries 193 fields, none of them a capacity), and public holidays do not count towards the two working days (`SalesPublicHoliday__c` is not a supported object here, and the Absence record has 13 fields without the date-order helper). A colleague on holiday still receives new leads until the deferred half ships.
+- **No test ran in the production org.** The four test classes were deployed to close drift only: their fixtures create users, roster rows, Leads, Contacts and Accounts and delete nothing (one of them inserts 2000 real Leads), so a production proof needs self-cleaning fixtures first. The counts above describe a clean org, they are not a run result.
+
+**Deploy-ID**
+Prod deploy, five jobs: phase 3a `0Afg500000HItfNCAT`, 3b `0Afg500000HItgzCAD`, trigger 3d `0Afg500000HItdmCAD`, `Trace_System` `0Afg500000HIsucCAD`, test classes `0Afg500000HIrFOCA1`. Release reached master `c4f812dc94c0de816b0a97e81040c7950a16c89a`; Release-Tag `release/2026-11-30-SCRUM-487`.
+
+**Live-Beleg (PO read-back in Prod-Org, 30.11.2026)**
+- `sf sobject describe -s Lead` answers **71** fields, and all five trace fields are among them (`Owner_Distribution__c`, `Owner_Region__c`, `Owner_Distributed__c`, `Owner_Change_On__c`, `Owner_Prev__c`). Before the deploy the same call answered 66 with none of them - the arrival is this release, not an older one. (The release comment reported 79; my count of 71 reproduces as 66 + 5 and is what the org answers today.)
+- Permission Sets, checked rather than assumed: `PermissionSet WHERE Name LIKE 'SCRUM487%'` → **4** sets (`Config_Read`, `Config_Set`, `Lead_Trace_Read`, `Trace_System`); cross-matching `PermissionSetAssignment` (211 rows in the org) → **8** rows, each set assigned to exactly **2** users (`005g5000009C38DAAS`, `005g5000009C4M4AAK`), `IsActive` set. Names of those users are taken from the release comment, the ids are mine.
+- Counts measured with my own queries: `SalesRegionAssignment__c` 0 · `SalesLeadFallback__c` 0 · `DiscountApprovalManager__c` 0 · `SELECT Id FROM Lead` 22 · `Lead WHERE Owner_Distributed__c = true` 0 · `Lead WHERE CreatedDate >= 2026-11-30T00:00:00Z` 0.
+- Not verifiable from here: whether the five fields read for one of the two assigned accounts but not the other - a per-user session read is the Tester's artefact, not something the CLI can do without a login. What is verifiable and verified is that both assignments exist in the production org.
+
+
 ## 30.11.2026 — A Rückruf wish noted when an Opportunity is created already has its Task (SCRUM-441)
 
 **Was sich aendert**
