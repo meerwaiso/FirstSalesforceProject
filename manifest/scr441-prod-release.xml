@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-441 Prod release: the insert-path half of the Rueckruf automation.
+     PO measured 2026-11-30 that Prod-Org is still broken: its deployed
+     OpportunityOverdueReset insert branch calls only OpenOpportunityRollupHandler.onOpportunityInsert
+     and Prod's RueckrufTaskHandler declares no handleAfterInsert. Master (38fe3d8, PR #216 merged)
+     carries both. The deploy must carry BOTH components: the handler alone leaves the trigger uncalled.
+     Measured delta (retrieve of Prod into this worktree, git diff vs master 38fe3d8):
+     RueckrufTaskHandler.cls 43 lines (new handleAfterInsert + shared applyTaskDecision core),
+     OpportunityOverdueReset.trigger 4 lines (the handleAfterInsert call + trailing newline),
+     trigger-meta.xml 6 lines (pretty form incl. <status>Active</status>).
+     No Permission Set, no field, no layout: the Bug implies no CRUD/FLS change (PO comment 24025).
+     Deployed with --test-level NoTestRun (3-phase house release: deploy first, Apex proof separate). -->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>RueckrufTaskHandler</members>
+        <name>ApexClass</name>
+    </types>
+    <types>
+        <members>OpportunityOverdueReset</members>
+        <name>ApexTrigger</name>
+    </types>
+    <version>62.0</version>
+</Package>
