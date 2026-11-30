@@ -36,6 +36,33 @@ Was in der Prod-Org angekommen ist — neueste Auslieferung oben.
 
 <!-- Neue Eintraege hier oben einfueegen, direkt unter dieser Zeile. -->
 
+## 30.11.2026 — A new lead now records why it came to its owner, and the region rule is wired up (SCRUM-487)
+
+**What changes for you**
+- The Lead record carries five new entries that say how it came to its current owner: the **reason** it was given to that person - by region, because the postal code matched no region, because the region had nobody available, by hand, or because the switch is not filled yet; the region that was used; whether the choice was automatic; who owned it before; and when it was changed. You can read later how a lead got to its owner, and a lead that was assigned by hand is never taken away automatically.
+- The choice itself is made on every incoming lead, whether a colleague types it in, it comes from the website, or a list of several thousand is imported. Regions are resolved from the company's postal code, the roster shares the leads fairly in turn within a region, and a postal code that belongs to no region - or none at all - goes to one fallback person sales management chooses.
+- **A lead created while the switch is not filled is no longer silent.** It keeps its creator as owner and records "the switch is not filled" as the reason, so sales management sees the missing configuration on the lead itself instead of a green that behaves dead.
+
+**Where you see it**
+Open any Lead: the five new entries sit in its details. Nothing has to be switched on and no page changed shape. The accounts that may read them were verified to be granted in the production org (see the counts below).
+
+**What is consciously not in it**
+- **The roster is not filled, so no lead is handed to a salesperson yet.** The regional table holds **0** rows, the fallback person is not set, and the approval-manager table holds **0** rows (measured today in the production org: `SalesRegionAssignment__c` 0, `SalesLeadFallback__c` 0, `DiscountApprovalManager__c` 0). What you get today is the visible "switch not filled" marker, not a region choice. Filling both entries is sales management's task ([SCRUM-486](https://meerwaisosmani.atlassian.net/browse/SCRUM-486)); until they hold rows, the promise "a new lead gets a salesperson of the region" does not hold in production - and **0** Leads have been created since the deploy anyway, so not one record exists yet that shows any of it.
+- **A colleague on holiday is not skipped, and nobody is skipped for being full.** The shipped config class says so on its own header ("CUT 2026-11-29: the absence skip, the capacity limit and the two-working-day takeover rule ... live with the follow-up story"). There is no capacity figure on a user in the production org either.
+- **The two-working-day takeover is not in this release.** A lead whose owner has not recorded a first contact attempt is **not** moved to the next colleague: the shipped code carries no takeover rule and no counter (`LeadOwnerTakeoverBatch`, `LeadOwnerTakeoverScheduler` and `Takeover_Count__c` exist nowhere on the trunk). That promise is [SCRUM-491](https://meerwaisosmani.atlassian.net/browse/SCRUM-491)'s story, not this one.
+- **Four of the nine reason values are placeholders for that follow-up story**: `Skipped_Absent`, `Skipped_Voll`, `Two_Day_Rule`, `Takeover_Limit` exist in the picklist and nothing writes them. The five this release writes are `Region`, `Ohne_Postalcode`, `Region_Ohne_Eligible`, `Hand`, `Config_Zugang`.
+- **No test ran in the production org.** The **three** test classes of this release were deployed to close drift only; their fixtures are not self-cleaning (24 inserts, 0 deletes, and the bulk class expands to 2000 leads), so they were never run there and must not be run there before they track and delete their own records. The counts below describe the clean org, they are not a run result.
+
+**Deploy-ID**
+Prod deploy, five jobs: phase 3a `0Afg500000HItfNCAT`, 3b `0Afg500000HItgzCAD`, trigger 3d `0Afg500000HItdmCAD`, `Trace_System` `0Afg500000HIsucCAD`, test classes `0Afg500000HIrFOCA1`. Release reached master `c4f812dc94c0de816b0a97e81040c7950a16c89a`; Release-Tag `release/2026-11-30-SCRUM-487`.
+
+**Live-Beleg (PO read-back in Prod-Org, 30.11.2026)**
+- `sf sobject describe -s Lead` answers **71** fields, and all five trace fields are among them (`Owner_Distribution__c`, `Owner_Region__c`, `Owner_Distributed__c`, `Owner_Change_On__c`, `Owner_Prev__c`). Before the release the same call answered 66 with none of them. The release comment's figure of 79 counted `"name"` tokens over the whole describe document, not the `fields` array - the org answers 71 today and the entry carries that.
+- Permission Sets, checked rather than assumed: `PermissionSet WHERE Name LIKE 'SCRUM487%'` → **4** sets; cross-matching the org's 211 `PermissionSetAssignment` rows → **8** rows, each set assigned to exactly **2** users (`005g5000009C38DAAS`, `005g5000009C4M4AAK`).
+- Counts measured with my own queries: `SalesRegionAssignment__c` 0 · `SalesLeadFallback__c` 0 · `DiscountApprovalManager__c` 0 · `SELECT Id FROM Lead` 22 · `Lead WHERE Owner_Distributed__c = true` 0 · `Lead WHERE CreatedDate >= 2026-11-30T00:00:00Z` 0.
+- Read on the shipped components, not assumed: master's `LeadOwnerDistributionConfig.cls` names the cut in its header (region distribution only), its five reason constants sit at L31-38, and `Lead.Owner_Distribution__c.field-meta.xml` carries nine picklist values of which the four above are reserved. `manifest/scr487-phase5-tests.xml` names three members, matching the three classes on the trunk.
+- Not verifiable from here: whether the five fields read for an account that holds `SCRUM487_Lead_Trace_Read` but not for one that does not - that needs a real session, and I do not log anyone in. What is verified is that the assignments exist in the production org.
+
 ## 30.11.2026 — A Rückruf wish noted when an Opportunity is created already has its Task (SCRUM-441)
 
 **Was sich aendert**
