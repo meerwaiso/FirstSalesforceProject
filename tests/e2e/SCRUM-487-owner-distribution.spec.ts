@@ -146,13 +146,18 @@ async function createLeadViaUi(page: any, lastName: string, leadSource: string |
   await postal.fill(POSTAL_CODE);
 
   if (leadSource) {
-    const src = page.getByLabel(/Lead Source/).first();
+    // "Lead Source" is a picklist combobox: clicking it opens the option list
+    // and the value is chosen from role=option (fill() is refused on a
+    // combobox — measured on this very form).
+    const src = page.getByRole('combobox', { name: 'Lead Source' }).first();
     await expect(src, 'the new-Lead form must offer Lead Source').toBeVisible({ timeout: 30000 });
     await src.click();
-    await src.fill(leadSource);
+    const option = page.getByRole('option', { name: leadSource }).first();
+    await expect(option, `entering Lead Source '${leadSource}' must offer that picklist value`).toBeVisible({ timeout: 15000 });
+    await option.click();
   }
 
-  const company = page.getByLabel(/^Company$/).first();
+  const company = page.getByRole('textbox', { name: 'Company' }).first();
   await expect(company, 'the new-Lead form offers Company (required in this layout)').toBeVisible({ timeout: 30000 });
   await company.fill(`${TAG}-Company`);
 
