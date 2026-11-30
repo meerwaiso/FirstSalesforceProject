@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Owner_Distributed__c</fullName>
+    <label>Owner distributed automatically</label>
+    <description>SCRUM-487 support state: the current owner came from the distribution mechanism, so the two-working-day rule may move it. Any hand move clears it (AC13); leads created before this feature keep it false (AC14).</description>
+    <defaultValue>false</defaultValue>
+    <type>Checkbox</type>
+</CustomField>

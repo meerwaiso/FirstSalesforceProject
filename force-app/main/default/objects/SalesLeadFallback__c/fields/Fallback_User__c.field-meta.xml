@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Fallback_User__c</fullName>
+    <label>Fallback person</label>
+    <description>SCRUM-487: the colleague who takes leads that no region can take.</description>
+    <referenceTo>User</referenceTo>
+    <relationshipLabel>Lead fallback (person)</relationshipLabel>
+    <relationshipName>Lead_Fallback_User</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

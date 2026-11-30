@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Rotation_Seq__c</fullName>
+    <label>Rotation sequence</label>
+    <description>SCRUM-487: order inside the region (1,2,3...). Deterministic tie-break only when two colleagues hold the same number of open leads.</description>
+    <precision>6</precision>
+    <scale>0</scale>
+    <required>false</required>
+    <unique>false</unique>
+    <type>Number</type>
+</CustomField>

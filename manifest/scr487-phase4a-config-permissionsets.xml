@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-487 Phase 4a: the three field-granting Permission Sets FIRST (house ADR-7/F12 order) — they name only fields, so they can deploy before the Apex. An unassigned PS grants nothing (measured six times in this repo), so the PS step assigns them to the CLI target user before any Apex that references the fields is compiled: the deploy compiler resolves a custom field through the deploying user's access. -->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>SCRUM487_Config_Read</members>
+        <members>SCRUM487_Config_Set</members>
+        <members>SCRUM487_Lead_Trace_Read</members>
+        <name>PermissionSet</name>
+    </types>
+    <version>67.0</version>
+    <!-- Assigning is half the work (measured 2026-11-30 on SCRUM-487: fls-gate.py red).
+         Deploying these sets grants nobody; both must reach the CLI user AND the human
+         test account in Test-Org:
+           sf org assign permset -n SCRUM487_Config_Set -n SCRUM487_Config_Read -o Test-Org \
+             -b devops-agent@cline.test -b meerwais.osmani@resourceful-bear-6f1u4j.com
+         userAssignments is not deployable with this CLI (grep -c userAssignments in the
+         CLI's metadataRegistry.json = 0; no house Permission Set uses it), so the org
+         action is the deliverable. Read it back with scripts/fls-check.sh <Object> <Field>. -->
+</Package>

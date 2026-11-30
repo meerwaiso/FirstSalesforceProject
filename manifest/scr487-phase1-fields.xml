@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-487 Phase 1: the three NEW config objects, their ListViews and every NEW field of this ticket (house scr483-phase1: CustomObject first, CMOM fields deploy with their object; F12: a Permission Set may name the fields only once they exist). -->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>SalesRegionAssignment__c</members>
+        <members>SalesLeadFallback__c</members>
+        <name>CustomObject</name>
+    </types>
+    <types>
+        <members>SalesRegionAssignment__c.Regions</members>
+        <members>SalesLeadFallback__c.Fallback</members>
+        <name>ListView</name>
+    </types>
+    <types>
+        <members>SalesRegionAssignment__c.Region_Name__c</members>
+        <members>SalesRegionAssignment__c.Postal_Areas__c</members>
+        <members>SalesLeadFallback__c.Fallback_User__c</members>
+        <members>DiscountApprovalManager__c.Region__c</members>
+        <members>DiscountApprovalManager__c.Rotation_Seq__c</members>
+        <members>Lead.Owner_Distribution__c</members>
+        <members>Lead.Owner_Region__c</members>
+        <members>Lead.Owner_Change_On__c</members>
+        <members>Lead.Owner_Distributed__c</members>
+        <members>Lead.Owner_Prev__c</members>
+        <name>CustomField</name>
+    </types>
+    <version>67.0</version>
+</Package>

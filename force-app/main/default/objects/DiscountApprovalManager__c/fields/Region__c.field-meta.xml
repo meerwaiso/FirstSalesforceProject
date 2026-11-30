@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Region__c</fullName>
+    <label>Sales region</label>
+    <description>SCRUM-487: the region this colleague serves. A Lookup, not Text: a typo in a Text region makes the colleague permanently ineligible and the org can never measure it.</description>
+    <referenceTo>SalesRegionAssignment__c</referenceTo>
+    <relationshipLabel>Sales region members</relationshipLabel>
+    <relationshipName>Sales_Region_Members</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

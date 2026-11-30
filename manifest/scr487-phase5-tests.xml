@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-487 Phase 5: the three test classes of this PR (RunSpecifiedTests, never RunAllTestsInOrg). -->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>SCRUM487OwnerDistributionTest</members>
+        <members>SCRUM487OwnerBulkTest</members>
+        <members>SCRUM487OwnerDistributionFlsTest</members>
+        <name>ApexClass</name>
+    </types>
+    <version>67.0</version>
+</Package>

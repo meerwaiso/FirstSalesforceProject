@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-487 Phase 2: the two Validation Rules and the Lead layout delta (master file + this ticket section only, house B-3). -->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>SalesRegionAssignment__c.Postal_Area_Region_Name</members>
+        <name>ValidationRule</name>
+    </types>
+    <types>
+        <members>Lead-Lead Layout</members>
+        <name>Layout</name>
+    </types>
+    <version>67.0</version>
+</Package>

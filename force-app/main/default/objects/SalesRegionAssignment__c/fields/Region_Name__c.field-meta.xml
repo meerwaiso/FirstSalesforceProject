@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Region_Name__c</fullName>
+    <label>Region name</label>
+    <description>SCRUM-487: region name as sales management types it; shown on the lead in Owner_Region__c.</description>
+    <unique>false</unique>
+    <length>40</length>
+    <required>false</required>
+    <type>Text</type>
+</CustomField>

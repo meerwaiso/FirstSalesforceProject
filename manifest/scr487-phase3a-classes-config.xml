@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-487 Phase 3a: the config cache alone - every later class references it (house scr447-helper-first: deploy the helper ALONE first). -->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>LeadOwnerDistributionConfig</members>
+        <name>ApexClass</name>
+    </types>
+    <version>67.0</version>
+</Package>
