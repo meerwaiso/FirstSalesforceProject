@@ -62,7 +62,7 @@ private class SCRUM441RueckrufwunschInsertFlsTest {
     /** K4 NEGATIV + measured count: the insert is rejected AND no Task exists. */
     @isTest
     static void withoutPS_insertWithCheckbox_rejectedAndNoTask() {
-        User u = mkUser('reject');
+        User u = mkUser('rej');   // User.Alias max 8 chars (measured)
         Boolean rejected = false;
         String why = '';
         System.runAs(u) {
