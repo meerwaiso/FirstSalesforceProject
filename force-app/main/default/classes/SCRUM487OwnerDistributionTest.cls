@@ -404,4 +404,158 @@ public class SCRUM487OwnerDistributionTest {
         System.assertEquals(false, after.Owner_Distributed__c,
             'AC14: a hand owner is no longer an automatic one');
     }
+
+    // ======================================================================
+    // SCRUM-494 · halves that had no assertion anywhere (test artefacts only)
+    // ======================================================================
+
+    @isTest
+    static void ac13b_hand_owner_survives_a_later_save() {
+        setupConfig(3);
+        insertLeads(1, PREFIX_N + '100');
+        Lead auto = readBack(1, PREFIX_N + '100')[0];
+        System.runAs(reps[1]) {
+            Lead handover = new Lead(Id = auto.Id);
+            handover.OwnerId = reps[1].Id;
+            Update handover;
+        }
+        Lead handed = readBack(1, PREFIX_N + '100')[0];
+        Id handOwner = handed.OwnerId;
+        // A later save that touches a business field only: an automatic rule
+        // undoing the hand move would move the owner back here.
+        System.runAs(reps[2]) {
+            Lead later = new Lead(Id = handed.Id);
+            later.Status = 'Open - Not Contacted';
+            Update later;
+        }
+        Lead saved = readBack(1, PREFIX_N + '100')[0];
+        System.assertEquals(handOwner, saved.OwnerId,
+            'AC13: the hand owner survived the later save');
+        System.assertEquals('Hand', saved.Owner_Distribution__c,
+            'AC13: still marked as a hand move');
+        System.assertEquals(false, saved.Owner_Distributed__c,
+            'AC13: still not an automatic owner');
+    }
+
+    @isTest
+    static void ac15_trace_date_on_every_move() {
+        setupConfig(3);
+        Datetime saveStart = Datetime.now();
+        insertLeads(4, PREFIX_N + '100');
+        Datetime saveEnd = Datetime.now();
+        List<Lead> got = readBack(4, PREFIX_N + '100');
+        System.assertEquals(4, got.size(), 'fixture: four leads');
+        Integer traced = 0;
+        for (Lead l : got) {
+            System.assertEquals(true, l.OwnerId != null,
+                'AC15: the moved lead has an owner');
+            System.assertEquals(true, l.Owner_Change_On__c != null,
+                'AC15: every moved lead carries a change date');
+            System.assertEquals(true,
+                l.Owner_Change_On__c >= saveStart
+                && l.Owner_Change_On__c <= saveEnd,
+                'AC15: the date is the save, not a date re-derived later');
+            System.assertEquals(true, l.Owner_Distributed__c,
+                'AC15: the move is marked automatic');
+            traced++;
+        }
+        System.assertEquals(4, traced,
+            'AC15: moves and traced moves agree, count greater than zero');
+    }
+
+    @isTest
+    static void ac16_other_records_untouched() {
+        setupConfig(3);
+        Id leadId = null;
+        Id contactId = null;
+        System.runAs(reps[0]) {
+            Lead l = mkLead(PREFIX_N + '100');
+            l.Company = tag + ' AC16';
+            insert l;
+            leadId = l.Id;
+            Contact c = new Contact(
+                LeadId = l.Id,
+                LastName = 'TEST-SCRUM-487 AC16',
+                CompanyName = tag + ' AC16'
+            );
+            insert c;
+            contactId = c.Id;
+        }
+        Lead before = [SELECT Id, Company, LastName, Street, City, PostalCode,
+                       Phone, OwnerId, Owner_Distribution__c
+                       FROM Lead WHERE Id = :leadId];
+        Contact contactBefore = [SELECT Id, OwnerId, LastName, CompanyName
+                                 FROM Contact WHERE Id = :contactId];
+        System.assertEquals(1, contactBefore.size(), 'fixture: the Contact is there');
+        Id contactOwnerBefore = contactBefore.OwnerId;
+
+        // A second save of the lead: the rule must not reach the Contact and
+        // must not rewrite the lead's own business fields.
+        System.runAs(reps[1]) {
+            Lead again = new Lead(Id = leadId);
+            again.Status = 'Open - Not Contacted';
+            Update again;
+        }
+        Lead after = [SELECT Id, Company, LastName, Street, City, PostalCode,
+                      Phone, OwnerId, Owner_Distribution__c
+                      FROM Lead WHERE Id = :leadId];
+        Contact contactAfter = [SELECT Id, OwnerId, LastName, CompanyName
+                                FROM Contact WHERE Id = :contactId];
+        System.assertEquals(before.Company, after.Company, 'AC16: Company unchanged');
+        System.assertEquals(before.LastName, after.LastName, 'AC16: LastName unchanged');
+        System.assertEquals(before.Street, after.Street, 'AC16: Street unchanged');
+        System.assertEquals(before.City, after.City, 'AC16: City unchanged');
+        System.assertEquals(before.PostalCode, after.PostalCode,
+            'AC16: PostalCode unchanged');
+        System.assertEquals(before.Phone, after.Phone, 'AC16: Phone unchanged');
+        System.assertEquals(contactOwnerBefore, contactAfter.OwnerId,
+            'AC16: the Contact kept its own owner');
+        System.assertEquals(contactBefore.LastName, contactAfter.LastName,
+            'AC16: the Contact was not rewritten');
+    }
+
+    @isTest
+    static void ac14b_marked_population_keeps_its_owner() {
+        // AC14 against a population that is actually marked: the org holds 0
+        // leads with Owner_Distributed__c set, so the criterion needs its own
+        // marked rows and a count greater than zero.
+        setupConfig(3);
+        insertLeads(3, PREFIX_N + '100');
+        List<Lead> marked = readBack(3, PREFIX_N + '100');
+        Integer markedCount = 0;
+        List<Id> ids = new List<Id>();
+        Map<Id, Id> ownerBefore = new Map<Id, Id>();
+        for (Lead l : marked) {
+            if (l.Owner_Distributed__c) {
+                markedCount++;
+                ids.add(l.Id);
+                ownerBefore.put(l.Id, l.OwnerId);
+            }
+        }
+        System.assertEquals(3, markedCount,
+            'fixture: a marked population exists, count greater than zero');
+
+        // A save over the marked rows that changes no owner: AC14 says none of
+        // them moves.
+        System.runAs(reps[1]) {
+            List<Id> bindIds = new List<Id>(ids);
+            List<Lead> touched = [SELECT Id, Status FROM Lead WHERE Id IN :bindIds];
+            for (Lead l : touched) {
+                l.Status = 'Open - Not Contacted';
+            }
+            Update touched;
+        }
+        List<Id> bindIds2 = new List<Id>(ids);
+        List<Lead> after = [SELECT Id, OwnerId, Owner_Distribution__c
+                           FROM Lead WHERE Id IN :bindIds2];
+        System.assertEquals(3, after.size(), 'fixture: the same three rows');
+        Integer moved = 0;
+        for (Lead l : after) {
+            if (l.OwnerId != ownerBefore.get(l.Id)) {
+                moved++;
+            }
+        }
+        System.assertEquals(0, moved,
+            'AC14: a save over marked leads moves none of them');
+    }
 }
