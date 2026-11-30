@@ -69,7 +69,7 @@ function createRecord(sobject: string, values: string): string {
   const out = sfRaw([
     'data', 'create', 'record', '-o', ORG, '-s', sobject, '-v', values, '--json',
   ]);
-  const m = out.match(/"id"\s*:\s*"(0[0-9A-Za-z]{14,17})"/);
+  const m = out.match(/"id"\s*:\s*"([0-9a-zA-Z]{15,18})"/);
   expect(m, `seeding ${sobject} ${values} must return an Id; CLI output:\n${out.slice(0, 500)}`).toBeTruthy();
   return m ? m[1] : '';
 }
