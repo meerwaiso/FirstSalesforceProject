@@ -123,8 +123,10 @@ private class SCRUM442AccountRollupTest {
             System.assertEquals('Ärger', String.valueOf(after.Satisfaction_Arger__c),
                 'AC5: min <= 2 -> currently Ärger (PO rule)');
         }
-        delete createdAccounts;
+        // Teardown order: children first — deleting the Account while its Cases
+        // are still attached answers DELETE_FAILED "associated with the following cases" (measured 2026-11-30).
         delete createdCases;
+        delete createdAccounts;
     }
 
     /** TA1b: a satisfied customer reads OK, not Ärger. */
@@ -153,8 +155,10 @@ private class SCRUM442AccountRollupTest {
             System.assertEquals(window, after.Satisfaction_Fenster_Start__c,
                 'AC6: injected window visible');
         }
-        delete createdAccounts;
+        // Teardown order: children first — deleting the Account while its Cases
+        // are still attached answers DELETE_FAILED "associated with the following cases" (measured 2026-11-30).
         delete createdCases;
+        delete createdAccounts;
     }
 
     /** TA2: idempotency — second run over the same fixture touches 0 rows. */
@@ -182,8 +186,10 @@ private class SCRUM442AccountRollupTest {
             System.assertEquals(0, second,
                 'Idempotenz: second run without data change touches 0 rows (house 388/417)');
         }
-        delete createdAccounts;
+        // Teardown order: children first — deleting the Account while its Cases
+        // are still attached answers DELETE_FAILED "associated with the following cases" (measured 2026-11-30).
         delete createdCases;
+        delete createdAccounts;
     }
 
     /**
@@ -216,8 +222,10 @@ private class SCRUM442AccountRollupTest {
             System.assertEquals('Kein Daten', String.valueOf(after.Satisfaction_Arger__c),
                 'PO-Decision: reads Kein Daten, never satisfied, never Ärger-by-zero');
         }
-        delete createdAccounts;
+        // Teardown order: children first — deleting the Account while its Cases
+        // are still attached answers DELETE_FAILED "associated with the following cases" (measured 2026-11-30).
         delete createdCases;
+        delete createdAccounts;
     }
 
     /** TA4: scoreValue maps the Picklist API-Names; unknown -> null. (pure function) */
