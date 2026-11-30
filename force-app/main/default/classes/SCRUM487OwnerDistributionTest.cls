@@ -185,7 +185,7 @@ public class SCRUM487OwnerDistributionTest {
         String likeTag = '%' + tag + '%';
         return [
             SELECT Id, OwnerId, Owner_Distribution__c, Owner_Region__c,
-                   Owner_Distributed__c, Owner_Prev__c,
+                   Owner_Distributed__c, Owner_Prev__c, Owner_Change_On__c,
                    CreatedDate, Last_Attempt_Date__c, PostalCode, Status,
                    Company
             FROM Lead
