@@ -10,4 +10,3 @@
 # assertion) and blocked the unrelated PRs #213 and #211 until SCRUM-490 lands.
 #
 # Format, one per line:  <TestClass>.<method>  <ticket>  <reason>
-SCRUM424FirstResponseTest.ac7_wochenende_arbeitsminuten  SCRUM-490  date-dependent assertion, red on weekend days
