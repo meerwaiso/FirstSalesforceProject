@@ -16,6 +16,30 @@ Was in der Prod-Org angekommen ist — neueste Auslieferung oben.
 
 <!-- Neue Eintraege hier oben einfueegen, direkt unter dieser Zeile. -->
 
+## 30.11.2026 — A Rückruf wish noted when an Opportunity is created already has its Task (SCRUM-441)
+
+**Was sich aendert**
+- Sets the **Rueckruf gewünscht** checkbox at the moment an Opportunity is created — a colleague types it in, it arrives from the website, or it is part of an imported list — the **Rückruf Task exists right away**. Before, nothing existed until the record was saved a second time; the wish was invisible until someone touched the record again.
+- The Task looks the same as before: Subject „Rückruf: " plus the name of the Opportunity, due date = the Rückruf date, priority **Hoch**, owner = the owner of the Opportunity. One Task per Opportunity, never a second one — a record that already carries a Task in the same import gets no duplicate.
+- An import of 2000 records brings 2000 Tasks in one pass, one query per chunk of the import — not one query per record. Nothing has to be re-saved after an import.
+- Nothing that worked before changed: a date change still moves the **existing** Task, unchecking still parks it as **Deferred**, and a Task that was set by hand stays as it is.
+
+**Wo man es sieht**
+Nothing new to open and nothing to switch on. Open the Opportunity: its Task sits in the Task overview of the Opportunity's owner, linked to the record, and the Teamleitung sees the open Rückrufe there. The difference is timing: right after the record is created, the Task is already there.
+
+**Was bewusst nicht drin ist**
+- **Existing records keep what they have.** The Task is created when a record comes in; Opportunities that are already in the org are not touched, and no old record gained a Task.
+- In production the behaviour has not yet run on a business record. Measured today in the production org: **0** of 31 Opportunities carry the checkbox, and **0** Rueckruf Tasks exist. The one proof run was on a record that was created for it and deleted afterwards. So the wiring is live, and you see it the first time a colleague sets the wish while creating an Opportunity — until then the page looks exactly as it did before.
+- No e-mail to anyone, no report, no dashboard, no new field on the page — and no change to any other detail of the Opportunity.
+
+**Deploy-ID**
+Prod deploy `0Afg500000HHq0SCAT` (30.11.2026 12:14:58Z, 2 components, 2 deployed, 0 errors — handler plus trigger); pre-deploy check-only validate `0Afg500000HHzEzCAL`; master `e8645ada` via PR #218 (squash, head `c35988c`); Release-Tag `release/2026-11-30-SCRUM-441`. Gate verdict: CI run 46409047418 at the merged head, 5 of 5 jobs.
+
+**Live-Beleg (PO-Read-back in Prod, 30.11.2026)**
+- Retrieved `ApexTrigger:OpportunityOverdueReset` from the production org: line 24 reads `RueckrufTaskHandler.handleAfterInsert(Trigger.new);` inside the after-insert branch; `handleAfterInsert` appears once in the trigger and once in the handler (`RueckrufTaskHandler`).
+- Counts measured with the same queries: `Opportunity WHERE Rueckruf_desired__c=true` → 0 rows; `SELECT Id, Name FROM Opportunity` → 31 rows; `Task WHERE Subject LIKE 'Rückruf%'` → 0 rows. The behaviour is live; no business record exercises it yet, so it is stated as untested on real data, not as a pass.
+- Not verifiable: the field count of the Opportunity detail page. `Layout:Opportunity-Standard` is not present in this org and both layout endpoints answer NOT_FOUND; the deploy carried two Apex components and no layout, so nothing on the page could have been dropped by it.
+
 ## 29.11.2026 — An account manager on holiday or off sick: the absence is recorded and their deputy works the customers (SCRUM-457)
 
 **What changes for you**
@@ -725,6 +749,9 @@ linked to the Opportunity — the Teamleitung sees the open Rückrufe there.
   notes the wish already at the creation of the Opportunity sees no Task.
   Tracked as [SCRUM-441](https://meerwaisosmani.atlassian.net/browse/SCRUM-441),
   its own story — not part of this delivery.
+  **Corrected 30.11.2026:** that gap was closed by SCRUM-441 and is now live in
+  production — a Task exists already when the record is created. See the entry
+  dated 30.11.2026 at the top of this file.
 - No E-Mail reminders, no Reports, no Dashboards — out of scope by the story.
   The Rückruf shows up as a Task; nothing will ping the rep on its own.
 - The two fields are visible and editable only for the entitled personal
