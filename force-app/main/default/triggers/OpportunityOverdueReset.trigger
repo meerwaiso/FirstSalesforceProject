@@ -20,6 +20,8 @@ trigger OpportunityOverdueReset on Opportunity (
         // SCRUM-416: Rollup der offenen Chancen auf den Account
         if (Trigger.isInsert) {
             OpenOpportunityRollupHandler.onOpportunityInsert(Trigger.new);
+            // SCRUM-441: Rueckrufwish at INSERT, same Task shape via the shared core.
+            RueckrufTaskHandler.handleAfterInsert(Trigger.new);
         } else if (Trigger.isUpdate) {
             OpenOpportunityRollupHandler.onOpportunityUpdate(Trigger.new, Trigger.oldMap);
             // SCRUM-440: Rueckrufwish -> create/update/cancel one open callback Task.

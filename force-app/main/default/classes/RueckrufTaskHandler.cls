@@ -1,8 +1,10 @@
 /**
  * RueckrufTaskHandler — SCRUM-440: automatische Callback-Task per Opportunity.
  *
- * Aufgerufen aus dem gemeinsamen Opportunity-Trigger (OpportunityOverdueReset,
- * after update) — ein Trigger pro Objekt, etabliertes Muster (SCRUM-319/381/416).
+ * Aufgerufen aus dem gemeinsamen Opportunity-Trigger (OpportunityOverdueReset) auf
+ * ZWEI Pfad: after update (SCRUM-440) und after insert (SCRUM-441). Ein Trigger
+ * pro Objekt, etabliertes Muster (SCRUM-319/381/416). The Task shape is implemented
+ * ONCE in applyTaskDecision; both paths go through that shared core.
  *
  * Kontext: after update. Die ValRule-Pair (Rueckruf_am_PflichtBeiGesetzer,
  * Rueckruf_am_KeineNichte) already evaluated on the ENDSTAND, so every record
@@ -32,19 +34,49 @@
  */
 public with sharing class RueckrufTaskHandler {
 
+    // Per-entry guard: the insert branch and the update branch EACH fire once per
+    // transaction. One save that inserts a record and amends it later runs BOTH
+    // halves; the dedup SOQL in applyTaskDecision (not the flag) guards against a
+    // second Task (SCRUM-441 AC2).
     @testVisible
     private static Boolean hasFired = false;
+    @testVisible
+    private static Boolean hasFiredInsert = false;
 
     // Byte-exact Subject prefix per AC3 (trailing space).
     private static final String SUBJECT_PREFIX = 'Rückruf: ';
 
+    /** SCRUM-440 AC3/AC4/AC5: after update, old state vs end state per record. */
     public static void handleAfterUpdate(List<Opportunity> after, Map<Id, Opportunity> beforeMap) {
         if (hasFired) {
             return;
         }
         hasFired = true;
         try {
-            // 1. One pass: collect Opportunity ids that need a Task side-effect.
+            applyTaskDecision(after, beforeMap);
+        } finally {
+            hasFired = false;
+        }
+    }
+
+    /** SCRUM-441: after insert. No old state exists, so every checked record is a
+     * candidate and the SOQL dedup decides whether a Task is still missing. */
+    public static void handleAfterInsert(List<Opportunity> after) {
+        if (hasFiredInsert) {
+            return;
+        }
+        hasFiredInsert = true;
+        try {
+            applyTaskDecision(after, new Map<Id, Opportunity>());
+        } finally {
+            hasFiredInsert = false;
+        }
+    }
+
+    /** ONE implementation of the Task shape for both paths. empty beforeMap ->
+     * wasDesired false for every record. */
+    private static void applyTaskDecision(List<Opportunity> after, Map<Id, Opportunity> beforeMap) {
+        // 1. One pass: collect Opportunity ids that need a Task side-effect.
             Set<Id> relevantIds = new Set<Id>();
             for (Opportunity opp : after) {
                 Opportunity old = beforeMap.get(opp.Id);
@@ -116,8 +148,5 @@ public with sharing class RueckrufTaskHandler {
             if (!toUpdate.isEmpty()) {
                 update toUpdate;
             }
-        } finally {
-            hasFired = false;
-        }
     }
 }
