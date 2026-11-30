@@ -165,3 +165,4 @@ Read this first after any compaction. Every value below was read back by the nam
   config DML inside System.runAs(reps[0]) (line 148-156); SCRUM487OwnerDistributionFlsTest reads
   WITH USER_MODE (line 220) and assigns PSs per fixture user (86-93). Vorbild SCRUM424FirstResponseFlsTest
   matches. Nothing had to be rewritten — CI simply never reached the test run.
+- Fixture run at head 952d922 (single class, RunSpecifiedTests): 10 Pass / 1 Fail — ac15 only: the org stores DateTime at minute granularity, a value written now lands on the start of the minute, so a window that starts at saveStart is false. Window in ac15 now saveStart-1min .. saveEnd+1min.
