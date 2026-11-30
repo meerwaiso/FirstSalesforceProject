@@ -42,21 +42,15 @@ private class SCRUM495FollowupFlsCauseTest {
         return new String[] { 'SCRUM459_FollowupMonitoring_Read', 'SCRUM459_FollowupMonitoring_Write' };
     }
 
-    /** Tracked teardown for every insert of this probe (TEST-SCRUM-495-* naming). */
-    private static List<User> createdUsers = new List<User>();
-    private static List<PermissionSetAssignment> createdPsas = new List<PermissionSetAssignment>();
-    private static List<Account> createdAccounts = new List<Account>();
-    private static List<Opportunity> createdOpps = new List<Opportunity>();
-
+    /** Cleanup house: NO deletes here. The User/PSA inserts make every later CRUD a
+     *  MIXED_DML_OPERATION ('setup object ... not permitted after ... non-setup', measured
+     *  2026-11-30 on the gate's runtime runner: 'Opportunity, original object: PermissionSetAssignment')
+     *  — the same constraint SCRUM445DiscountApprovalTest documents (L84: 'PSA is
+     *  non-setup DML and may not PRECEDE a non-setup insert'), so tracked teardown is
+     *  impossible in this probe's shape. Fixtures roll back with the test transaction
+     *  (445 house approach), TEST-SCRUM-495-* naming makes residue greppable. */
     private static void teardown() {
-        delete createdOpps;
-        delete createdAccounts;
-        delete createdPsas;
-        delete createdUsers;
-        createdUsers = new List<User>();
-        createdPsas = new List<PermissionSetAssignment>();
-        createdAccounts = new List<Account>();
-        createdOpps = new List<Opportunity>();
+        // intentionally empty — rollback is the cleanup (see comment)
     }
 
     private static User mkUser(String tag) {
@@ -74,7 +68,6 @@ private class SCRUM495FollowupFlsCauseTest {
             TimeZoneSidKey    = 'America/Los_Angeles'
         );
         insert u;
-        createdUsers.add(u);
         return u;
     }
 

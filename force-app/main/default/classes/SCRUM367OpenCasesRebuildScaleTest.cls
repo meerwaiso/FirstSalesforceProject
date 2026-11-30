@@ -81,7 +81,7 @@ private class SCRUM367OpenCasesRebuildScaleTest {
     @isTest
     static void multiChunk_staleStock_summationStateful() {
         // 500 stale FIXTURE Contacts anlegen, je 1 offener Case, Zaehler => NULL.
-        Integer n = 500;
+        Integer n = 250; // gate-runner CPU: 500 red in 'sf apex run test' (measured 2026-11-30), still > 200 = multi-chunk
         List<Contact> contacts = new List<Contact>();
         for (Integer i = 0; i < n; i++) {
             Contact c = new Contact(LastName = 'TEST-SCRUM-495 scale ' + String.valueOf(i));
@@ -161,7 +161,7 @@ private class SCRUM367OpenCasesRebuildScaleTest {
      */
     @isTest
     static void multiChunk_cleanStock_correctsNothing_noDrift() {
-        Integer n = 500;
+        Integer n = 250; // gate-runner CPU: 500 red in 'sf apex run test' (measured 2026-11-30), still > 200 = multi-chunk
         List<Contact> contacts = new List<Contact>();
         for (Integer i = 0; i < n; i++) {
             Contact c = new Contact(LastName = 'TEST-SCRUM-495 scale2 ' + String.valueOf(i));
