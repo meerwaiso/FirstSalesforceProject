@@ -110,8 +110,8 @@ public class SCRUM477StageDaysReadTest {
                 + 'read back from the record, not from the wall clock');
         Integer expectedAged = old.CreatedDate.date().daysBetween(Date.today());
         System.assertEquals(40, expectedAged,
-            'T2 precondition: the expectation is derived from the record's own anchor, '
-                + 'relative to the run day');
+            'T2 precondition: the expectation is derived from the anchor of the record '
+                + 'itself, relative to the run day');
         System.assertEquals((Double) expectedAged, old.Stage_Days_In_Current_Stage__c,
             'T2: a fixture that sat 40 days in its stage shows 40 = TODAY minus its own anchor');
 
