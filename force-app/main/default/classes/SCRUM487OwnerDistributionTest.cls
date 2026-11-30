@@ -466,28 +466,36 @@ public class SCRUM487OwnerDistributionTest {
     @isTest
     static void ac16_other_records_untouched() {
         setupConfig(3);
+        // Measured: this org's Contact has no Lead lookup and no CompanyName
+        // ('Field does not exist: LeadId on Contact'), so the neighbours are an
+        // unattached Contact and an Account — the record types the rule must
+        // not reach either.
         Id leadId = null;
         Id contactId = null;
+        Id accountId = null;
         System.runAs(reps[0]) {
             Lead l = mkLead(PREFIX_N + '100');
             l.Company = tag + ' AC16';
             insert l;
             leadId = l.Id;
             Contact c = new Contact(
-                LeadId = l.Id,
-                LastName = 'TEST-SCRUM-487 AC16',
-                CompanyName = tag + ' AC16'
+                LastName = 'TEST-SCRUM-487 AC16'
             );
             insert c;
             contactId = c.Id;
+            Account acct = new Account(
+                Name = tag + ' AC16'
+            );
+            insert acct;
+            accountId = acct.Id;
         }
         Lead before = [SELECT Id, Company, LastName, Street, City, PostalCode,
                        Phone, OwnerId, Owner_Distribution__c
                        FROM Lead WHERE Id = :leadId];
-        Contact contactBefore = [SELECT Id, OwnerId, LastName, CompanyName
+        Contact contactBefore = [SELECT Id, OwnerId, LastName
                                  FROM Contact WHERE Id = :contactId];
-        System.assertEquals(1, contactBefore.size(), 'fixture: the Contact is there');
-        Id contactOwnerBefore = contactBefore.OwnerId;
+        Account accountBefore = [SELECT Id, OwnerId, Name
+                                 FROM Account WHERE Id = :accountId];
 
         // A second save of the lead: the rule must not reach the Contact and
         // must not rewrite the lead's own business fields.
@@ -499,8 +507,10 @@ public class SCRUM487OwnerDistributionTest {
         Lead after = [SELECT Id, Company, LastName, Street, City, PostalCode,
                       Phone, OwnerId, Owner_Distribution__c
                       FROM Lead WHERE Id = :leadId];
-        Contact contactAfter = [SELECT Id, OwnerId, LastName, CompanyName
+        Contact contactAfter = [SELECT Id, OwnerId, LastName
                                 FROM Contact WHERE Id = :contactId];
+        Account accountAfter = [SELECT Id, OwnerId, Name
+                                FROM Account WHERE Id = :accountId];
         System.assertEquals(before.Company, after.Company, 'AC16: Company unchanged');
         System.assertEquals(before.LastName, after.LastName, 'AC16: LastName unchanged');
         System.assertEquals(before.Street, after.Street, 'AC16: Street unchanged');
@@ -512,6 +522,12 @@ public class SCRUM487OwnerDistributionTest {
             'AC16: the Contact kept its own owner');
         System.assertEquals(contactBefore.LastName, contactAfter.LastName,
             'AC16: the Contact was not rewritten');
+        System.assertEquals(contactBefore.OwnerId, contactAfter.OwnerId,
+            'AC16: the Contact kept its owner');
+        System.assertEquals(accountBefore.Name, accountAfter.Name,
+            'AC16: the Account was not rewritten');
+        System.assertEquals(accountBefore.OwnerId, accountAfter.OwnerId,
+            'AC16: the Account kept its owner');
     }
 
     @isTest
