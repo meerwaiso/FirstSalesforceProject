@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-441 Phase 3: K1/K2/K5 + K4 negative (test classes ship in the same PR).
+     Vorbild SCRUM440RueckrufwunschTest/FlsTest. -->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>SCRUM441RueckrufwunschInsertTest</members>
+        <members>SCRUM441RueckrufwunschInsertFlsTest</members>
+        <members>SCRUM441RueckrufwunschInsert2000Test</members>
+        <name>ApexClass</name>
+    </types>
+    <version>67.0</version>
+</Package>
