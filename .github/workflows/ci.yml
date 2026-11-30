@@ -298,8 +298,12 @@ jobs:
   prod-drift:
     name: Prod-Org Drift Gate
     runs-on: ubuntu-latest
-    # SCRUM-463: above the validate step's own 35-minute limit (wait budget 30).
-    timeout-minutes: 40
+    # SCRUM-463: above the validate step's own limit, so the step times out first and
+    # the cancel step below can still stop the org validation. Budget raised 30 -> 45
+    # min on 30.11.2026: green runs took 17-19 min, then 24 min (656 components, 619
+    # tests), and run 46490180810 hit the 30-min wait with the validation still live,
+    # producing no verdict. More patience, not a weaker check.
+    timeout-minutes: 55
     env:
       SFDX_AUTH_URL_PROD: ${{ secrets.SFDX_AUTH_URL_PROD }}
     steps:
@@ -360,11 +364,11 @@ jobs:
         # SCRUM-463: the script starts the validation async, writes its id to
         # .ci-validate-job-id and the verdict to prod-validate.json. Without a
         # verdict it writes nothing, and the parser below turns that red.
-        timeout-minutes: 35
+        timeout-minutes: 50
         run: |
           set +e
           scripts/ci-prod-validate.sh --org Prod-Org --source-dir force-app \
-            --test-level RunLocalTests --wait 30 --out prod-validate.json
+            --test-level RunLocalTests --wait 45 --out prod-validate.json
           set -e
           python3 - <<'EOF'
           import json, re, sys
