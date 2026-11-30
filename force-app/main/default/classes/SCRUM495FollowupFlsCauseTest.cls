@@ -81,7 +81,6 @@ private class SCRUM495FollowupFlsCauseTest {
             PermissionSetAssignment psa = new PermissionSetAssignment(
                 AssigneeId = u.Id, PermissionSetId = ps.Id);
             insert psa;
-            createdPsas.add(psa);
         }
     }
 
@@ -89,12 +88,10 @@ private class SCRUM495FollowupFlsCauseTest {
     private static Opportunity mkOpp(String name) {
         Account a = new Account(Name = 'TEST-SCRUM-495 fls ' + name);
         insert a;
-        createdAccounts.add(a);
         Opportunity o = new Opportunity(
             Name = 'TEST-SCRUM-495 ' + name, AccountId = a.Id,
             StageName = 'Prospecting', CloseDate = Date.today().addMonths(3));
         insert o;
-        createdOpps.add(o);
         return o;
     }
 
