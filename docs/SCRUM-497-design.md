@@ -227,6 +227,57 @@ All three resolve in SOQL (proven by the query above). Nothing in this story wri
   - Governor limits: the platform matcher costs no SOQL on our side; the Apex cleanup scan keeps
     its measured bounds (2000 rows, 50 per bucket) and stays report-only (writes nothing, AC9).
 
+## ADR-14 — Which layer carries the ONE warning in Prod (measured 2026-12-01, round 7; PO decision AC14)
+
+The PO decided AC14: one warning per pair per path; where an active Duplicate Rule already alerts on the insert,
+our release stays silent on that insert. In Prod that means the platform rule is the create-path warning and our
+Apex warning is suppressed; in Test-Org our engine is the only source and must satisfy AC1a-prime.
+
+**Suppression by detection is measured dead — Apex cannot read the platform rule.** Every route the compiler offers
+was probed with `scripts/apex-probe.sh` against Test-Org; each names its own failure:
+
+| attempted | compiler answer |
+|---|---|
+| `new DuplicateRuleOptions()` + `SaveOptions.setDuplicateRuleOptions` | `Invalid type: DuplicateRuleOptions` / `Invalid type: SaveOptions` |
+| `new sObjectInsertOptions()`, `setNewRecord`, `setOverride` | compile failure (type invalid) |
+| `Environment.name()`, `SaveOptions`, `Savepoint sp = new Savepoint()`, `Savepoint.setSavePoint(sp)` | `Variable does not exist: Environment`, `Type cannot be constructed: System.Savepoint`, `Method does not exist or incorrect signature: void setSavePoint(System.Savepoint)` |
+| `$Tenant`, `$Setup` as Apex variables | `Variable does not exist: $Tenant`, `Variable does not exist: $Setup` |
+| `[SELECT … FROM DuplicateRule]` | does not compile in either org (not an sObject) |
+| `DmlException.getDuplicateRuleMatches()` | method does not exist in this org (round 6, `apex-probe.sh`) |
+
+**Decision: the warning stays Apex-owned; the per-org suppression knob lives in the entry point's own JS, as
+configuration, not as a platform read.** `lwc/customercreate/customercreate.js` derives `platformAlerts` from its
+own `window.location.origin` against a named list of orgs that carry an active Account Duplicate Rule (Prod-Org,
+read back: `isActive true`, `sortOrder 1`, `operationsOnInsert Alert` + `Report`) and passes it to
+`AccountDuplicateController.precheck`. `platformAlerts == true` → the controller computes the pairs for the cleanup
+report but emits **no** create-path text; the platform's „Use one of these records?" stays the single warning. In
+Test-Org the flag is false, the flag-off path is what AC1a-prime must turn green.
+
+Why not a setting record: a new field needs FLS — a new Permission Set — and this story's AC10a is 8 Users before
+= 8 after with **no Permission Set created or deleted**; a per-org record would change that surface and add org
+cleanup of a data row for one flag. The JS constant is metadata-free, cannot break FLS, and is falsifiable by the
+same release measurement. Cost accepted: the list of orgs is hand-kept; if the standard rule is ever deactivated
+in Prod the list must be updated with it. The release note names the file so the reader can find the switch.
+
+**Falsifiable detector for the release (Tester/DevOps, Prod only, one insert):** create a customer carrying the
+website of the uos.com family through our entry point and read back (a) the alert texts the user saw, (b)
+`SELECT COUNT() … Name = <that name>`. Expected under this ADR: exactly one text — the platform's
+„Use one of these records?" — and a row count that answers the AC5 question in Prod. The second pair (Mueller GmbH
+vs Müller GmbH, same city) decides whether the standard rule covers the story's business definition at all;
+without both numbers AC14 and the coverage row stay open.
+
+**Predicted, not measured (Prod):** an Apex `insert` of a pair the standard rule matches throws
+`DmlException … DUPLICATES_DETECTED` and the record is not saved — measured for our own rule in Test-Org
+(`SCRUM497ControllerTest.platformRule_alertsBeforeSave_theApexInsertIsRejected`, round 6, survivor count 1), and
+Prod's rule carries the same operation shape. If it holds at release, our entry point cannot create a
+platform-matched record there, so the entry point must surface the platform's listing and never its own text.
+**No probe-insert/rollback route is specified:** `System.Savepoint` exists in Apex but neither `save()` nor
+`setSavePoint(sp)` compiles (`Type cannot be constructed: System.Savepoint`,
+`Method does not exist or incorrect signature: void setSavePoint(System.Savepoint)`); anyone attempting that route
+must first find a working signature with `scripts/apex-probe.sh`.
+
+
+
 ## ADR-13 — The platform duplicate rule cannot carry this story (measured 2026-12-01, round 6)
 
 Everything below is a read-back of a command that ran; the decision reverses ADR-12's alert layer.
