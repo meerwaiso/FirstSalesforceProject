@@ -27,7 +27,7 @@ private class SCRUM497TesterAccessTest {
             EmailEncodingKey = 'UTF-8',
             LanguageLocaleKey = 'en_US',
             LocaleSidKey = 'en_US',
-            TimeZoneSidKey = 'UTC'
+            TimeZoneSidKey = 'Europe/Berlin'
         );
         insert u;
 
@@ -69,7 +69,7 @@ private class SCRUM497TesterAccessTest {
             EmailEncodingKey = 'UTF-8',
             LanguageLocaleKey = 'en_US',
             LocaleSidKey = 'en_US',
-            TimeZoneSidKey = 'UTC'
+            TimeZoneSidKey = 'Europe/Berlin'
         );
         insert u;
 
