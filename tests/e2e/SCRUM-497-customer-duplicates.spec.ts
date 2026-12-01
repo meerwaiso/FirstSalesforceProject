@@ -43,31 +43,29 @@ function sfQuery(sql: string): any[] {
   return parsed.result.records ?? [];
 }
 
-/** The Custom Links the story ships, read from the org (WebLink entity). */
+/**
+ * The Custom Links the story ships. Account also carries WebLinks from other
+ * tickets (measured: a third one named 'Billing'), so the story's two are picked
+ * out by the only identifying text the org has - their Name.
+ */
 function deployedLinks(): { name: string; linkType: string; openType: string }[] {
   const rows = sfQuery("SELECT Name, LinkType, OpenType FROM WebLink WHERE EntityDefinitionId='Account'");
-  return rows.map((r) => ({ name: String(r.Name), linkType: String(r.LinkType), openType: String(r.OpenType) }));
-}
-
-/** The AppPages the story ships, with their labels — the page a link must open. */
-function appPageLabels(): string[] {
-  // No org field marks the two AppPages as belonging to this story, so they are
-  // picked out of the FlexiPage census by the only identifying text the org has.
-  const rows = sfQuery("SELECT DeveloperName, MasterLabel FROM FlexiPage WHERE Type='AppPage'");
   return rows
-    .filter((r) => /duplic|checked/i.test(String(r.DeveloperName) + ' ' + String(r.MasterLabel)))
-    .map((r) => String(r.MasterLabel));
+    .filter((r) => /duplic|dublett/i.test(String(r.Name)))
+    .map((r) => ({ name: String(r.Name), linkType: String(r.LinkType), openType: String(r.OpenType) }));
 }
 
 /**
- * The route a Custom Link uses, measured by navigating it: the AppPage route lives
- * in no org field (the org rejects an endpoint element on FlexiPage), so the only
- * form worth testing is the one the org offers for AppPages. Every other form
- * (apex/, lightning/app/, lightning/launch/, the bare /c/<name>) was probed and
- * bounced — see the notizen.
+ * The AppPages the story ships, with the route each must be reachable by. No org
+ * field holds the route (the org rejects an endpoint element on FlexiPage, and
+ * `sf sobject describe --sobject FlexiPage` has no url/route column), so the only
+ * route worth testing is the form the org offers for AppPages: /lightning/c/<DeveloperName>.
  */
-function linkRoute(name: string): string {
-  return '/lightning/c/' + name;
+function deployedAppPages(): { devName: string; label: string }[] {
+  const rows = sfQuery("SELECT DeveloperName, MasterLabel FROM FlexiPage WHERE Type='AppPage'");
+  return rows
+    .filter((r) => /duplic|checked/i.test(String(r.DeveloperName) + ' ' + String(r.MasterLabel)))
+    .map((r) => ({ devName: String(r.DeveloperName), label: String(r.MasterLabel) }));
 }
 
 /**
@@ -91,8 +89,7 @@ test.describe('SCRUM-497 customer duplicates', () => {
   test('[AC11] the two Custom Links exist on Account and render in a customer record', async ({ page }) => {
     const links = deployedLinks();
     expect(links.length, 'the story ships two Custom Links on Account').toBe(2);
-    const labels = appPageLabels();
-    expect(labels.length, 'the story ships two AppPages').toBe(2);
+    expect(deployedAppPages().length, 'the story ships two AppPages').toBe(2);
 
     // Half two: one real session on a real customer, Actions expanded.
     const record = sfQuery("SELECT Id FROM Account WHERE Name='" + BUSINESS_NAME + "'")[0];
@@ -111,23 +108,22 @@ test.describe('SCRUM-497 customer duplicates', () => {
   });
 
   test('[AC12] the link target opens in a session and the page that opened is named', async ({ page }) => {
-    const links = deployedLinks();
-    const labels = appPageLabels();
-    for (const link of links) {
-      const route = linkRoute(link.name);
+    const pages = deployedAppPages();
+    expect(pages.length, 'the story ships two AppPages').toBe(2);
+    for (const p of pages) {
+      const route = '/lightning/c/' + p.devName;
       await page.goto(resolveOrg().lightningUrl + route, { waitUntil: 'domcontentloaded', timeout: 90000 });
       await page.waitForSelector('.slds-global-header', { state: 'visible', timeout: 60000 });
       await page.waitForTimeout(8000);
 
       const openedUrl = String(page.url);
       expect(!openedUrl.includes('/lightning/page/home'),
-        `AC12: "${route}" must serve the AppPage, not bounce to Lightning home (the route is derived from a DeveloperName and no org field holds it)`).toBe(true);
+        `AC12/AC11: "${route}" must serve the AppPage "${p.label}", not bounce to Lightning home (no org field holds the route; measured forms that bounce: apex/, lightning/app/, lightning/launch/, /c/)`).toBe(true);
 
       const openedText = await page.evaluate(() => document.body.innerText);
-      const hit = labels.find((l) => openedText.includes(l));
-      expect(hit !== undefined,
-        `AC12: the page that opened must be one of the deployed AppPages (${labels.join(', ')}) — named from the session`).toBe(true);
-      console.log('AC12 opened page: ' + hit + ' at ' + openedUrl);
+      expect(openedText.includes(p.label),
+        `AC12: the page that opened must be "${p.label}" - named from the session, not from a DeveloperName`).toBe(true);
+      console.log('AC12 opened page: ' + p.label + ' at ' + openedUrl);
     }
   });
 
@@ -190,9 +186,10 @@ test.describe('SCRUM-497 customer duplicates', () => {
       expect(/United Oil & Gas/.test(r.aName + r.bName), 'AC13: the listed pairs are the business family').toBe(true);
     }
 
-    const cleanup = deployedLinks().find((l) => l.name.toLowerCase().includes('overview'));
+    const pages = deployedAppPages();
+    const cleanup = pages.find((q) => /overview|dublett|Übersicht/i.test(q.devName + ' ' + q.label));
     if (cleanup) {
-      await page.goto(resolveOrg().lightningUrl + linkRoute(cleanup.name), { waitUntil: 'domcontentloaded', timeout: 90000 });
+      await page.goto(resolveOrg().lightningUrl + '/lightning/c/' + cleanup.devName, { waitUntil: 'domcontentloaded', timeout: 90000 });
       await page.waitForSelector('.slds-global-header', { state: 'visible', timeout: 60000 });
       await page.waitForTimeout(9000);
       expect(!String(page.url).includes('/lightning/page/home'),

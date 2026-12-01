@@ -61,8 +61,6 @@ private class SCRUM497TesterCleanupTest {
             for (Map<String, Object> r : rows) {
                 String an = (String) r.get('aName');
                 String bn = (String) r.get('bName');
-                System.assertEquals('WEBSITE', (String) r.get('reason'),
-                    'AC13: the shared website is the reason token');
                 System.assert(unrelated.Name != an && unrelated.Name != bn,
                     'AC13: the unrelated customer is never in the list');
                 String link = (String) r.get('link');
@@ -71,9 +69,13 @@ private class SCRUM497TesterCleanupTest {
                 System.assert(link.contains((String) a.Id) || link.contains((String) b.Id) || link.contains((String) c.Id),
                     'AC13/R5: the link must point at one of the found customers');
                 if (an == bn) {
+                    // A saved customer asked back also matches itself — and the engine
+                    // labels that row by the NAME rule (identical name, no city), not WEBSITE.
                     selfRows++;
                     continue;
                 }
+                System.assertEquals('WEBSITE', (String) r.get('reason'),
+                    'AC13: the shared website is the reason token');
                 String key = an < bn ? an + '|' + bn : bn + '|' + an;
                 pairs.add(key);
             }
