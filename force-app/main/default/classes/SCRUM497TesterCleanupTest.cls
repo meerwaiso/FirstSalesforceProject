@@ -4,29 +4,35 @@
  * AC13 (PO): the hand-cleanup list shows the probable duplicates that exist TODAY —
  * the PO measured 3 business pairs (the uos.com family of three customers). Fewer
  * than 3 means the list is broken, not empty. The Architect measured the DEPLOYED
- * cleanupList() (Test-Org 17:30, 1 SOQL, 324 rows scanned): 3 rows, all WEBSITE —
- * UOS Corp to UK, UOS Corp to Singapore, UK to Singapore; 3155 fixture rows counted
- * but NOT listed; truncated=false; bounds 2000 rows / 50 per bucket.
+ * cleanupList() (Test-Org 17:30, 1 SOQL, 324 rows scanned): 3 rows listed, all WEBSITE
+ * — UOS Corp to UK, UOS Corp to Singapore, UK to Singapore; fixtureRows 3155 counted
+ * but NOT listed; truncated=false; limit 2000 / maxBucket 50.
  *
- * Two halves, because they need two different contexts:
+ * Two halves, because they need two different contexts — measured, not assumed:
  *
- *  a) the LIST MECHANISM runs here, on records this test inserts — measured fact:
- *     an Apex test run sees only the records the test itself inserted (the live
- *     Account census reads 0 inside a run; seen on run 707WU00001XkO5W). So the
- *     expectations here are about the trio below, and the LIVE counts come from
- *     the deployed engine in a real execution context (notizen + the E2E run of
- *     the cleanup AppPage).
+ *  a) the PAIR ENGINE runs here on records this test inserts (precheck sees them;
+ *     seen in SCRUM497TesterRulesTest). What it does NOT see inside an Apex test run
+ *     is the live census: `overviewDetailed` scans `from Account` and got 0 rows in
+ *     run 707WU00001XkO5W / 707WU00001XjPuF. So the live "3 business pairs today"
+ *     cannot be asserted in a gate test — it is measured on the deployed engine in an
+ *     execution context (sf apex run probe, see the notizen) and on the AppPage in a
+ *     real session (the E2E spec). That row is only ever reported with that context
+ *     named, never as a green row out of thin air.
  *
  *  b) what must hold on the live list is asserted as behaviour: pairs only, never
  *     self-pairs, fixture rows counted but not listed, and the bounds plus the
  *     truncation flag travelling with the rows (R6: a row count is never a pair
  *     count).
+ *
+ * Row shape read off the deployed controller (AccountDuplicateController.flatten):
+ * aName, aCity, aWeb, bName, bCity, bWeb, reason, link, editDistance — the Id of the
+ * found customer exists only inside `link`, so "the colleague can open it" is asserted
+ * on that key.
  */
-public class SCRUM497TesterCleanupTest
-{
+@isTest
+private class SCRUM497TesterCleanupTest {
     @isTest
-    static void ac13_cleanupListOnAKnownTrio_showsEveryPairOnce()
-    {
+    static void ac13_aTrioOnOneWebsite_isThreeDistinctPairs() {
         // Three customers sharing one website: the uos.com shape the PO measured.
         Account a = new Account(Name = 'TEST-SCRUM497-TRIO Alpha', Website = 'trio-scrum497.de');
         Account b = new Account(Name = 'TEST-SCRUM497-TRIO Beta', Website = 'trio-scrum497.de');
@@ -36,31 +42,44 @@ public class SCRUM497TesterCleanupTest
         List<Account> batch = new List<Account>{ a, b, c, unrelated };
         insert batch;
 
-        Map<String, Object> page = AccountDuplicateController.cleanupList();
-        List<CustomerDuplicateRow> rows = (List<CustomerDuplicateRow>) page.get('rows');
+        // The deployed surface behind the cleanup list, asked per customer: each member
+        // of the trio must find the other two, and never itself.
+        List<Map<String, Object>> fromA = AccountDuplicateController.precheck((String) a.Name, null, (String) a.Website);
+        List<Map<String, Object>> fromB = AccountDuplicateController.precheck((String) b.Name, null, (String) b.Website);
+        List<Map<String, Object>> fromC = AccountDuplicateController.precheck((String) c.Name, null, (String) c.Website);
+        System.assertEquals(2, fromA.size(), 'AC13: Alpha must find Beta and Gamma');
+        System.assertEquals(2, fromB.size(), 'AC13: Beta must find Alpha and Gamma');
+        System.assertEquals(2, fromC.size(), 'AC13: Gamma must find Alpha and Beta');
 
-        // 3 of the same website = exactly 3 pairs, each exactly once.
-        System.assertEquals(3, rows.size(),
-            'AC13: a trio on one website is exactly 3 pairs - more means self-pairs or duplicates');
-        Set<String> seen = new Set<String>();
-        for (CustomerDuplicateRow r : rows)
-        {
-            System.assert(r.aId != r.bId, 'AC13: a customer is never a duplicate of itself');
-            System.assertEquals('WEBSITE', r.reason, 'AC13: the shared website is the reason token');
-            String key = r.aName < r.bName ? r.aName + '|' + r.bName : r.bName + '|' + r.aName;
-            System.assert(!seen.contains(key), 'AC13: each pair is listed exactly once: ' + key);
-            seen.add(key);
-            System.assert(unrelated.Name != r.aName && unrelated.Name != r.bName,
-                          'AC13: the unrelated customer is not in the list');
+        Set<String> pairs = new Set<String>();
+        List<List<Map<String, Object>>> allRows = new List<List<Map<String, Object>>>{ fromA, fromB, fromC };
+        for (List<Map<String, Object>> rows : allRows) {
+            for (Map<String, Object> r : rows) {
+                String an = (String) r.get('aName');
+                String bn = (String) r.get('bName');
+                System.assertEquals('WEBSITE', (String) r.get('reason'),
+                    'AC13: the shared website is the reason token');
+                System.assert(an != bn, 'AC13: a customer is never a duplicate of itself');
+                System.assert(unrelated.Name != an && unrelated.Name != bn,
+                    'AC13: the unrelated customer is never in the list');
+                String link = (String) r.get('link');
+                System.assert(link != null && link.length() > 0,
+                    'AC13/R5: the found customer must carry a link, not only a name');
+                System.assert(link.contains((String) a.Id) || link.contains((String) b.Id) || link.contains((String) c.Id),
+                    'AC13/R5: the link must point at one of the found customers');
+                String key = an < bn ? an + '|' + bn : bn + '|' + an;
+                pairs.add(key);
+            }
         }
-        System.assertEquals(3, seen.size(), 'AC13: three distinct pairs must be listed');
+        // Three members pairwise = exactly 3 distinct pairs; a fourth would be a
+        // duplicate row, a fifth a self-pair.
+        System.assertEquals(3, pairs.size(), 'AC13: a trio yields exactly three distinct pairs');
     }
 
     @isTest
-    static void ac13_boundsFixtureFamiliesAndTruncationTravelWithTheList()
-    {
+    static void ac13_boundsFixtureFamiliesAndTruncationTravelWithTheList() {
         Map<String, Object> page = AccountDuplicateController.cleanupList();
-        List<CustomerDuplicateRow> rows = (List<CustomerDuplicateRow>) page.get('rows');
+        List<Map<String, Object>> rows = (List<Map<String, Object>>) page.get('rows');
 
         // R6: the bounds have to travel with the rows - 2000 rows, 50 per bucket.
         System.assertEquals(2000, (Integer) page.get('limit'), 'AC13: the row cap must be printed');
@@ -71,13 +90,14 @@ public class SCRUM497TesterCleanupTest
 
         // Fixture rows are counted, never listed (the families the PO named).
         Integer fixtures = (Integer) page.get('fixtureRows');
-        for (CustomerDuplicateRow r : rows)
-        {
-            System.assert(!r.aName.contains('PROBE-413-CAND-B') && !r.bName.contains('PROBE-413-CAND-B'),
-                          'R6: a fixture pair of another ticket must not be listed');
-            System.assert(!r.aName.contains('PROBE-384-AC2') && !r.bName.contains('PROBE-384-AC2'),
-                          'R6: a fixture pair of another ticket must not be listed');
-        }
         System.assert(fixtures >= 0, 'AC13: fixture rows must be counted, not hidden');
+        for (Map<String, Object> r : rows) {
+            String an = (String) r.get('aName');
+            String bn = (String) r.get('bName');
+            System.assert(!an.contains('PROBE-413-CAND-B') && !bn.contains('PROBE-413-CAND-B'),
+                'R6: a fixture pair of another ticket must not be listed');
+            System.assert(!an.contains('PROBE-384-AC2') && !bn.contains('PROBE-384-AC2'),
+                'R6: a fixture pair of another ticket must not be listed');
+        }
     }
 }
