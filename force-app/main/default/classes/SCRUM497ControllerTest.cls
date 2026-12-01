@@ -70,10 +70,10 @@ private class SCRUM497ControllerTest {
         insert fixtureB;
 
         Test.startTest();
-        Map<String, Object> list = AccountDuplicateController.cleanupList();
+        Map<String, Object> statsMap = AccountDuplicateController.cleanupList();
         Test.stopTest();
 
-        List<Map<String, Object>> rows = (List<Map<String, Object>>) list.get('rows');
+        List<Map<String, Object>> rows = (List<Map<String, Object>>) statsMap.get('rows');
         Integer listed = 0;
         String listedLink = '';
         Integer fixtureCounted = 0;
@@ -93,8 +93,8 @@ private class SCRUM497ControllerTest {
                     listedLink = (String) row.get('link');
                 }
             }
-            fixtureCounted = (Integer) list.get('fixtureRows');
-            families = (String) list.get('fixtureFamilies');
+            fixtureCounted = (Integer) statsMap.get('fixtureRows');
+            families = (String) statsMap.get('fixtureFamilies');
             System.assertEquals(1, listed, 'AC8: the pair of ordinary customers is listed');
             System.assert(listedLink.indexOf((String) businessB.Id) >= 0,
                             'R5: the listed row links the existing customer');
@@ -116,13 +116,13 @@ private class SCRUM497ControllerTest {
     @isTest
     static void cleanupList_printsItsOwnBounds() {
         Test.startTest();
-        Map<String, Object> list = AccountDuplicateController.cleanupList();
+        Map<String, Object> statsMap = AccountDuplicateController.cleanupList();
         Test.stopTest();
 
-        List<Map<String, Object>> rows = (List<Map<String, Object>>) list.get('rows');
-        System.assertEquals(2000, (Integer) list.get('limit'), 'the row cap is printed, not hidden');
-        System.assertEquals(50, (Integer) list.get('maxBucket'), 'the bucket cap is printed');
-        System.assertEquals(true, (Boolean) list.get('truncated')
+        List<Map<String, Object>> rows = (List<Map<String, Object>>) statsMap.get('rows');
+        System.assertEquals(2000, (Integer) statsMap.get('limit'), 'the row cap is printed, not hidden');
+        System.assertEquals(50, (Integer) statsMap.get('maxBucket'), 'the bucket cap is printed');
+        System.assertEquals(true, (Boolean) statsMap.get('truncated')
                                  == (rows.size() >= 2000),
                             'truncated only says what the cap did');
     }

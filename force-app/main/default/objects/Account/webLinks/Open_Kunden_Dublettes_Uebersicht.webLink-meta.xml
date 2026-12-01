@@ -1,14 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- SCRUM-497 R7: the hand-cleanup list (AC8) reachable from the customer record.
-     See the caveat on the URL pattern in the sibling link file. -->
 <WebLink xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Open_Kunden_Dublettes_Uebersicht</fullName>
     <availability>online</availability>
     <displayType>link</displayType>
-    <encodingKey>UTF-8</encodingKey>
-    <linkType>url</linkType>
+    <linkType>page</linkType>
     <masterLabel>Open Kunden-Dublettes-Uebersicht</masterLabel>
-    <openType>newWindow</openType>
+    <openType>replace</openType>
+    <page>Customer_Duplicate_Overview</page>
     <protected>false</protected>
-    <url>/lightning/c/Customer_Duplicate_Overview</url>
 </WebLink>
