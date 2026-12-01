@@ -1,9 +1,11 @@
 import precheckDuplicates from '@salesforce/apex/AccountDuplicateController.precheck';
 import { createRecord } from 'lightning/uiRecordApi';
-import ACCOUNT_OBJECT from '@salesforce/schema/Account';
-import NAME_FIELD from '@salesforce/schema/Account.Name';
-import CITY_FIELD from '@salesforce/schema/Account.BillingCity';
-import WEBSITE_FIELD from '@salesforce/schema/Account.Website';
+// No @salesforce/schema/* imports (SCRUM-497 round 14 measurement): cmp/c__customercreate
+// delivered the fully compiled component definition (probe x: the async-free body, 0 generator
+// shims) but never hosted the component element — while cmp/c__customerduplicates (imports:
+// Apex only) hosted c-customerduplicates in the same session. The remaining structural
+// difference is the schema-import block, so the field/object names are the read-back
+// literals ('Account', 'Name', 'BillingCity', 'Website' — all confirmed against the org).
 
 /**
  * ADR-14: orgs that hold an ACTIVE Account Duplicate Rule alerting on insert —
@@ -115,15 +117,15 @@ export default class NewCustomerChecked extends LightningElement {
         }
         this.saveError = null;
         const fields = {
-            [NAME_FIELD.fieldApiName]: this.newName,
+            'Name': this.newName,
         };
         if (this.newCity) {
-            fields[CITY_FIELD.fieldApiName] = this.newCity;
+            fields['BillingCity'] = this.newCity;
         }
         if (this.newWebsite) {
-            fields[WEBSITE_FIELD.fieldApiName] = this.newWebsite;
+            fields['Website'] = this.newWebsite;
         }
-        const recordInput = { apiName: ACCOUNT_OBJECT.objectApiName, fields };
+        const recordInput = { apiName: 'Account', fields };
         const doCreate = () => {
             return createRecord(recordInput).then(
                 (created) => {
