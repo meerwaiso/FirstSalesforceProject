@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-498/SCRUM-499: the Dynamic Actions panel on Account. Placing an action
+     is separate from deploying it - a WebLink or a Quick Action that is not placed
+     renders nowhere (measured on the layout path). Member type: RecordActionDeployment
+     (SDR suffix "deployment", folder recordActionDeployments). -->
+<RecordActionDeployment xmlns="http://soap.sforce.com/2006/04/metadata">
+    <componentName>ActionsAndRecommendations</componentName>
+    <deploymentContexts>
+        <entityName>Account</entityName>
+    </deploymentContexts>
+    <masterLabel>Duplicate Check Actions</masterLabel>
+    <selectableItems>
+        <action>Account.Open_Duplicate_Check_Page</action>
+        <type>WebLink</type>
+    </selectableItems>
+    <selectableItems>
+        <action>Account.Open_Kunden_Dublettes_Uebersicht</action>
+        <type>WebLink</type>
+    </selectableItems>
+</RecordActionDeployment>

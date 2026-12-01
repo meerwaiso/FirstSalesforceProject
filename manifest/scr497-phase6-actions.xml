@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-498/499: the record action layer on Account - a RecordActionDeployment
+     (Dynamic Actions panel) and the Quick Action of ADR-4. Both are placements of
+     actions; deploying an action without placing it renders nothing. -->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>Duplicate_Check_Before_Create</members>
+        <name>QuickAction</name>
+    </types>
+    <types>
+        <members>Account_Duplicate_Actions</members>
+        <name>RecordActionDeployment</name>
+    </types>
+    <version>67.0</version>
+</Package>
