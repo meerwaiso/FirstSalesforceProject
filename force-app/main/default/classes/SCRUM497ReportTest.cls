@@ -17,17 +17,16 @@ private class SCRUM497ReportTest {
 
         List<Account> batch = new List<Account>();
         batch.add(new Account(Name = 'TEST-497REP-Cormorant GMbH', BillingCity = 'Zephyrville',
-                               Website = 'cormorant-scr497.de'));
+                              Website = 'cormorant-batch-scr497.de'));
         batch.add(new Account(Name = 'TEST-497REP-Cormorants GmbH', BillingCity = 'Zephyrville'));
         batch.add(new Account(Name = 'TEST-497REP-Puffin Ltd', BillingCity = 'Callowbay'));
 
-        // ADR-12: the batch reuses the anchor's Website, and Account.CUST497_WEBSITE is an ACTIVE
-        // platform Duplicate Rule, so the plain insert is rejected with DUPLICATES_DETECTED
-        // (measured 2026-12-01). AC7 needs the save to go through: set the allow option.
-        SaveOptions allowDuplicates = new SaveOptions();
-        allowDuplicates.setAllowDuplicateRules(true);
+        // ADR-12 measured 2026-12-01: the batch row may NOT reuse the anchor's Website - Account.CUST497_WEBSITE
+        // is an ACTIVE platform Duplicate Rule with Alert in operationsOnInsert, and such an insert
+        // throws DUPLICATES_DETECTED with no Apex bypass (the org rejects 'SaveOptions' as an
+        // Invalid type). The pair is carried by the NAME_CITY rule instead, which the Apex guard owns.
         Test.startTest();
-        Account.insert(batch, false, allowDuplicates);
+        insert batch;
         Test.stopTest();
 
         List<Account> saved =

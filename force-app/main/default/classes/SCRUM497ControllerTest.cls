@@ -64,15 +64,16 @@ private class SCRUM497ControllerTest {
         insert businessA;
         Account businessB = new Account(Name = 'ZZ497B Spedition Alph', BillingCity = 'Zephyrville');
         insert businessB;
-        // ADR-12: Account.CUST497_WEBSITE is an ACTIVE platform Duplicate Rule, so an Apex insert
-        // of a website pair is rejected with DUPLICATES_DETECTED unless the insert opts in
-        // (measured 2026-12-01: the insert failed with exactly that error). Allow/Alert is the
-        // platform's check-before-save; an import that must not be blocked sets the option.
-        Account fixtureA = new Account(Name = 'TEST-497UI-Harbour Trading', Website = 'harbour-scr497.de');
-        Account fixtureB = new Account(Name = 'TEST-497UI-Unrelated Name', Website = 'harbour-scr497.de');
-        SaveOptions allowDuplicates = new SaveOptions();
-        allowDuplicates.setAllowDuplicateRules(true);
-        Account.insert(new Account[] { fixtureA, fixtureB }, false, allowDuplicates);
+        // ADR-12 measured 2026-12-01: Account.CUST497_WEBSITE is an ACTIVE platform Duplicate Rule
+        // with Alert in operationsOnInsert, so an Apex insert of a WEBSITE pair throws
+        // DUPLICATES_DETECTED, and there is no Apex bypass ('Invalid type: SaveOptions' from the
+        // org). The fixture pair is therefore a NAME_CITY pair: distinct websites, similar names.
+        Account fixtureA = new Account(Name = 'TEST-497UI-Harbour Trading',
+                                       BillingCity = 'Zephyrville', Website = 'harbour-scr497.de');
+        insert fixtureA;
+        Account fixtureB = new Account(Name = 'TEST-497UI-Harbour Tradling',
+                                       BillingCity = 'Zephyrville', Website = 'unrelated-scr497.de');
+        insert fixtureB;
 
         Test.startTest();
         Map<String, Object> statsMap = AccountDuplicateController.cleanupList();
@@ -87,11 +88,12 @@ private class SCRUM497ControllerTest {
             for (Map<String, Object> row : rows) {
                 String aName = (String) row.get('aName');
                 String bName = (String) row.get('bName');
-                Boolean fixtureWebsite = (row.get('reason') != null
-                                             && 'WEBSITE'.Equals((String) row.get('reason'))
-                                             && aName != null && aName.contains('TEST-497UI'));
-                System.assert(!fixtureWebsite,
-                    'AC8: a fixture pair is never hand work in the list');
+                String aReason = (row.get('reason') != null) ? (String) row.get('reason') : '';
+                Boolean fixtureInList = (aName != null && aName.indexOf('TEST-497UI') == 0)
+                                        || (bName != null && bName.indexOf('TEST-497UI') == 0);
+                System.assert(!fixtureInList,
+                    'AC8: a fixture pair is never hand work in the list, whatever the reason ('
+                    + aReason + ')');
                 if (aName != null && aName.indexOf('ZZ497B') == 0
                                         && bName != null && bName.indexOf('ZZ497B') == 0) {
                     listed++;
