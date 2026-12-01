@@ -363,3 +363,48 @@ AC7 finding (new, red): Account.CUST497_WEBSITE is active with Alert in operatio
   no Apex bypass. The import test now uses pairs that the WEBSITE rule cannot see (distinct websites,
   name-similar pairs); the criterion "no row is ever blocked" is no longer true on Test-Org for a
   website duplicate. This needs a decision: Report-only on insert, or AC7 reworded.
+
+## Round 8 - 2026-12-01 22:35 - DevOps's two red org gates, measured response
+
+CI on head 1291a16 (run 979) said: Prod-Org Drift Gate red with exactly ONE component -
+Account.CUST497_NAME_CITY: SortOrder must be in sequential order from 1.
+Metadata, Apex & Session Smoke red with two component errors on the same rule and two Apex
+test failures (DUPLICATES_DETECTED on the fixture inserts).
+
+Matching-rule activation, measured in Test-Org, org copy ret-mr-all/ret-restore:
+  status-only ActivationFailed -> Active      deployed state "Changed", read-back still ActivationFailed
+  status-only ActivationFailed -> Inactive    org: "You can't change a matching rule's status from
+                                             Activation Failed to Inactive."
+  fresh rule CUST497_CITY_NAME, Active        org creates it, read-back ruleStatus ActivationFailed
+  fresh rule with only BillingCity/City       org creates it, read-back ruleStatus ActivationFailed
+  fresh rule with only Name/Exact             not deployed (probe file bug), left open
+Conclusion: ActivationFailed is not reachable from source in Test-Org for a Name-based
+accounting rule. The matching rule CUST497_NAME_CITY sits ActivationFailed, the Duplicate Rule
+that references it cannot be activated (org: "Before you can activate this duplicate rule, all
+associated matching rules must be active and have their fields mapped.").
+
+SortOrder, measured both sides:
+  Test-Org duplicateRules (ret-dup-all read-back): CUST497_NAME_CITY isActive false sortOrder 1,
+  CUST497_WEBSITE isActive true sortOrder 2, plus Contact./Lead. standard rules (both inactive,
+  sortOrder 1 on their own object).
+  Prod-Org: Standard_Account_Duplicate_Rule occupies sortOrder 1 (CI drift verdict, 0Afg500000HM9ndCAD).
+  Test-Org has NO Standard_Account_Duplicate_Rule: sf project retrieve start -o Test-Org
+  --metadata "DuplicateRule:Account.Standard_Account_Duplicate_Rule" -> "cannot be found".
+  So one sort-order numbering cannot satisfy both orgs until the branch carries the standard
+  Account rule as well; the standard rule's shape can only be read from Prod-Org, which is
+  DevOps's job (fresh master worktree + --release-path). Not guessed here.
+
+Apex fixtures and the active WEBSITE rule, measured:
+  insert of a website pair inside a test throws DmlException; e.getMessage() carries the rule's
+  alertText ("Wahrscheinliche Dublettes..."), and the record is never saved (survivor count 1).
+  getDuplicateRuleMatches() does NOT exist on DmlException in this org (apex-probe.sh ->
+  "Method does not exist or incorrect signature") -> the match list cannot be read in Apex, the
+  pre-save alert is Apex-observable only as a rejection plus the alert text.
+  New test SCRUM497ControllerTest.platformRule_alertsBeforeSave_theApexInsertIsRejected
+  (setup DML before Test.startTest(), MIXED_DML rule).
+
+Gate at head 1c9e0f0 (bash scripts/apex-gate.sh): GREEN, 22/22, test run 707WU00001Xlyvv,
+  coverage CustomerDuplicateService 85%, AccountDuplicateController 91%, guard trigger 90%.
+Probe leftovers in Test-Org that are NOT in the branch (org pollution from the activation probes):
+  matching rules CUST497_CITY_NAME (ActivationFailed). Delete from the org or ignore; they hold no
+  data and reference nothing.
