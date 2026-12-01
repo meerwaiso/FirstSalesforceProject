@@ -6,13 +6,13 @@
  */
 trigger CustomerDuplicateGuardTrigger on Account (before insert, after insert, before update, after update) {
     try {
-        if (Trigger.isInsert && Trigger.before) {
+        if (Trigger.isInsert && Trigger.isBefore) {
             CustomerDuplicateService.handleBeforeInsert(Trigger.new);
-        } else if (Trigger.isInsert && Trigger.after) {
+        } else if (Trigger.isInsert && Trigger.isAfter) {
             CustomerDuplicateService.handleAfterInsert(Trigger.new);
-        } else if (Trigger.isUpdate && Trigger.before) {
+        } else if (Trigger.isUpdate && Trigger.isBefore) {
             CustomerDuplicateService.handleBeforeUpdate(Trigger.new);
-        } else if (Trigger.isUpdate && Trigger.after) {
+        } else if (Trigger.isUpdate && Trigger.isAfter) {
             CustomerDuplicateService.handleAfterUpdate(Trigger.new);
         }
     } catch (Exception guardFailure) {

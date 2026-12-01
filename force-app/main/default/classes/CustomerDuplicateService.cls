@@ -108,7 +108,7 @@ public without sharing class CustomerDuplicateService {
     }
 
     // Rule A: name similar AND same city, both cities non-blank (ADR-9).
-    static Boolean nameRuleHit(SObject a, SObject b) {
+    static Boolean nameRuleHit(Account a, Account b) {
         String cityA = normCity(txt(a.BillingCity));
         String cityB = normCity(txt(b.BillingCity));
         if (cityA == '' || cityB == '' || cityA != cityB) {
@@ -118,7 +118,7 @@ public without sharing class CustomerDuplicateService {
     }
 
     // Rule B: same website, both non-blank.
-    static Boolean websiteRuleHit(SObject a, SObject b) {
+    static Boolean websiteRuleHit(Account a, Account b) {
         String wA = normWeb(txt(a.Website));
         String wB = normWeb(txt(b.Website));
         if (wA == '' || wB == '') {
@@ -127,17 +127,17 @@ public without sharing class CustomerDuplicateService {
         return wA == wB;
     }
 
-    public static Boolean pairHit(SObject a, SObject b) {
+    public static Boolean pairHit(Account a, Account b) {
         return nameRuleHit(a, b) || websiteRuleHit(a, b);
     }
 
-    static String hitReason(SObject a, SObject b) {
+    static String hitReason(Account a, Account b) {
         return nameRuleHit(a, b) ? 'NAME_CITY' : 'WEBSITE';
     }
 
     // ---------------------------------------------------------------- row shape
 
-    static CustomerDuplicateRow rowOf(SObject a, SObject b, String reason) {
+    static CustomerDuplicateRow rowOf(Account a, Account b, String reason) {
         CustomerDuplicateRow row = new CustomerDuplicateRow();
         row.aId = a.Id;
         row.aName = txt(a.Name);
@@ -173,7 +173,7 @@ public without sharing class CustomerDuplicateService {
         }
         List<String> cityBind = new List<String>(cityKeys);
         List<String> webBind = new List<String>(webKeys);
-        if (!cityBind.empty()) {
+        if (cityBind.size() > 0) {
             try {
                 for (Account cand : [select Id, Name, BillingCity, Website from Account
                                      where BillingCity in :cityBind]) {
@@ -185,7 +185,7 @@ public without sharing class CustomerDuplicateService {
                 System.debug('SCRUM-497 name rule unavailable for this reader: ' + degrade.getMessage());
             }
         }
-        if (!webBind.empty()) {
+        if (webBind.size() > 0) {
             try {
                 for (Account cand : [select Id, Name, BillingCity, Website from Account
                                      where Website in :webBind]) {
@@ -277,12 +277,12 @@ public without sharing class CustomerDuplicateService {
     }
 
     // Id-ordered so a pair appears once, never as (a,b) and (b,a).
-    static void addUnique(List<CustomerDuplicateRow> rows, Set<String> seenPairs, SObject a, SObject b, String reason, Integer limitRows) {
+    static void addUnique(List<CustomerDuplicateRow> rows, Set<String> seenPairs, Account a, Account b, String reason, Integer limitRows) {
         if (rows.size() >= limitRows) {
             return;
         }
-        SObject first = a;
-        SObject second = b;
+        Account first = a;
+        Account second = b;
         if (a.Id != null && b.Id != null && (String) a.Id > (String) b.Id) {
             first = b;
             second = a;
@@ -332,7 +332,7 @@ public without sharing class CustomerDuplicateService {
         seenUpdate = true;
         List<Account> cand = candidatesFor(recs);
         for (Account rec : recs) {
-            List<CustomerDuplicateRow> rows = pairsFor(new List<Account>(){ rec }, cand, true);
+            List<CustomerDuplicateRow> rows = pairsFor(oneOf(rec), cand, true);
             // pairs inside the same update batch, Id-ordered so each pair appears once
             for (Account other : recs) {
                 if (other.Id != null && other.Id != rec.Id
@@ -340,7 +340,7 @@ public without sharing class CustomerDuplicateService {
                     rows.add(rowOf(rec, other, hitReason(rec, other)));
                 }
             }
-            if (!rows.empty()) {
+            if (rows.size() > 0) {
                 pendingPairs.put(rec.Id, rows);
             }
         }
@@ -358,7 +358,7 @@ public without sharing class CustomerDuplicateService {
         dedupeRows(rows);
         Id actor = System.UserInfo.getUserId();
         Boolean bulkRun = recs.size() > 1;
-        if (!rows.empty()) {
+        if (rows.size() > 0) {
             CustomerDuplicateReport job = new CustomerDuplicateReport(actor, rows, recs.size(), bulkRun, capReached);
             System.enqueueJob(job);
         }
@@ -393,6 +393,13 @@ public without sharing class CustomerDuplicateService {
                 }
             }
         }
+        return out;
+    }
+
+    // single-record helper (Apex has no list literal around a bare call)
+    static List<Account> oneOf(Account rec) {
+        List<Account> out = new List<Account>();
+        out.add(rec);
         return out;
     }
 

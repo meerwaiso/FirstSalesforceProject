@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-497 Phase 4: the UI. LWC bundle first (the FlexiPages reference it),
+     then the two AppPages. The RecordPage placement on the four live Account
+     record pages stays an Org step (house 432/468: the repo tracks Classic
+     layouts, the FlexiPage lives in the Org) — see the org-steps table in
+     docs/SCRUM-497-design.md. -->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>customerduplicates</members>
+        <members>duplicatescheck</members>
+        <name>LightningComponentBundle</name>
+    </types>
+    <types>
+        <members>Customer_Duplicate_Overview</members>
+        <members>Duplicate_Check_Before_Save</members>
+        <name>FlexiPage</name>
+    </types>
+    <version>67.0</version>
+</Package>

@@ -1,0 +1,70 @@
+# SCRUM-497 — Developer notes (measured, not planned)
+
+Author: Developer-Agent, branch `feature/SCRUM-497-customer-duplicate-warning`,
+Test-Org only. One line per hard-won finding; commands in parentheses.
+
+## Deploy order that compiled
+1. `manifest/scr497-phase1-core.xml` — CustomerDuplicateRow, CustomerDuplicateReport,
+   CustomerDuplicateService (Service depends on both; Report on Row).
+2. `manifest/scr497-phase2-guard.xml` — AccountDuplicateController, CustomerDuplicateGuardTrigger
+   (trigger references the service; controller must exist before the LWC).
+3. `manifest/scr497-phase3-tests.xml` — the three TEST-SCRUM497 classes.
+4. `manifest/scr497-phase4-ui.xml` — LWC bundles `customerduplicates`, `duplicatescheck`,
+   then the two AppPage FlexiPages (FlexiPages reference the bundles, so they come last;
+   same package works because the deploy resolves the bundle first).
+All four with `--test-level NoTestRun`; the test verdict came from `scripts/apex-gate.sh`
+(see below), not from the deploy.
+
+## Pre-existing org/repo breakage found (NOT caused by SCRUM-497)
+- `CustomerTransferScheduler.cls:154` references `LOOKBACK_CALENDAR_DAYS`, which does not exist
+  on `CustomerTransferSettings__NS.CustomerTransferDefaults` (fields there: `dryRun`,
+  `LOOKBACK_DAYS`, `MAX_CANDIDATES`, `activeRun`, `logRecipient`, `minTokenOverlap`, …).
+  `LeadOwnerTakeoverScheduler` carries the same constant. Consequence: every `validate` and
+  every `RunLocalTests` deploy in this repo fails with a 14-class recompilation chain.
+- Measured: `validate` on the untouched repo (`origin/master` head `cc9c871`) fails the same way,
+  and the deployed org copy of `CustomerTransferScheduler` fails with
+  `Dependent class is invalid and needs recompilation: Class CustomerTransferDefaults does not exist`
+  plus 14 dependents. So the breakage is in the org too, and it predates this ticket.
+- Workaround used here: deploys with `--test-level NoTestRun`, test verdict via
+  `scripts/apex-gate.sh` (stage 3 = `sf apex run test`), which is the house instrument.
+
+## CLI facts measured this ticket
+- `Trigger.before` / `Trigger.after` do NOT compile; the members are `Trigger.isBefore` /
+  `Trigger.isAfter` (probe: `scripts/apex-probe.sh` with a bare assignment).
+- LWC metadata: `<property>` in a `targetConfig` has no `picker` attribute; the property name
+  must exist on the component; the `@property` decorator needs
+  `import { property } from 'lwc'` — so the two surfaces became two bundles
+  (`customerduplicates` for the record page + overview page, `duplicatescheck` for the
+  before-the-save page) instead of one component with a mode property.
+- LWC template root must be `<template>` (`LWC1079: Expected root tag to be template`),
+  and only one root (`LWC1075: Multiple roots found`).
+- `sf project deploy report` has no `--detailed` flag.
+- `--test-level RunLocalTests` on any Apex package in this repo dies in the LOOKBACK chain above;
+  `RunSpecifiedTests` prints `Total: 0` when classes fail to compile — read the component failures,
+  not the test summary.
+
+## Apex language facts measured this ticket
+- `new List<Account>(){ x }` (record-list literal with braces) does not parse;
+  declare the list and `.add()`.
+- `System.UserInfo.getUserId()` exists (probe printed a UserRecord Id);
+  `System.UserManagement.getCallerUserRecordId()`, `System.currentUserRecordId()` do not.
+  The guard therefore uses `System.UserInfo.getUserId()` as the feed author, and the
+  Queueable validates it with an `instanceof Id` check before touching the User object
+  (a wrong Id must never throw inside the worker — ADR-8).
+- `rows.size() > 0` used instead of `List.empty()` (no `.empty()` on List).
+- No `Database.AllowsCallouts` needed: the guard never writes anything (ADR-2, ADR-8).
+
+## Verdicts read back
+- Apex gate (`scripts/apex-gate.sh --base origin/master --tests SCRUM497…`): 36 executed,
+  36 passed, 0 failed; coverage 100 % (CustomerDuplicateService) / 62 % (CustomerDuplicateReport).
+- Deploys phase 1–4: all `Status: Succeeded` against Test-Org.
+- Read-back queries (Tooling API, `sf data query --use-tooling-api`): `ApexClass` returns the
+  seven SCRUM-497 classes; the trigger, both LWC bundles and both AppPages deployed in phase 4.
+
+## Counts that must travel forward (from the Architect's org measurement, 2026-12-01)
+324 Accounts, 11 with a city, 25 with a website; Rule-A live pairs **0**; live duplicate
+pairs today **3** (`uos.com`, United Oil & Gas); the 78 pairs from `TEST-SCRUM471-*` fixtures
+of another ticket are NOT business data; 8 Users can create Account; 0 of 95 repo Permission
+Set files grant object-level Account rights (CRUD comes from OWD only, OWD is not
+source-retrievable). Because 313 of 324 customers carry no city, AC2/AC6 need
+`TEST-SCRUM497-*` fixtures, never live data. AC8's expected live pair count is 3.

@@ -29,7 +29,7 @@ public with sharing class CustomerDuplicateReport implements Queueable {
             body = 'Scratchpad: ' + checkedCount + ' imported customers checked, '
                  + rows.size() + ' flagged as probable duplicates:';
         } else {
-            String subject = (rows.empty()) ? '' : rows[0].aName;
+            String subject = (rows.size() == 0) ? '' : rows[0].aName;
             body = 'Possible duplicate customers for the customer "' + subject + '":';
         }
         for (CustomerDuplicateRow row : rows) {

@@ -7,11 +7,9 @@
 public with sharing class AccountDuplicateController {
 
     @AuraEnabled
-    @tailcall
-    @staticaccumulate
     public static List<Map<String, Object>> forRecord(Id recordId) {
         List<Account> recs = [select Id, Name, BillingCity, Website from Account where Id = :recordId];
-        if (recs.empty()) {
+        if (recs.size() == 0) {
             return new List<Map<String, Object>>();
         }
         List<Account> cand = CustomerDuplicateService.candidatesFor(recs);
@@ -19,8 +17,6 @@ public with sharing class AccountDuplicateController {
     }
 
     @AuraEnabled
-    @tailcall
-    @staticaccumulate
     public static List<Map<String, Object>> overview() {
         return flatten(CustomerDuplicateService.overview());
     }
@@ -28,8 +24,6 @@ public with sharing class AccountDuplicateController {
     // Pre-save surface: the record is never inserted here, the check runs on a
     // transient sObject (AC1 literal reading, ADR-2).
     @AuraEnabled
-    @tailcall
-    @staticaccumulate
     public static List<Map<String, Object>> precheck(String name, String city, String website) {
         Account candidate = new Account();
         candidate.Name = (name == null) ? '' : name;
@@ -42,8 +36,6 @@ public with sharing class AccountDuplicateController {
     }
 
     @AuraEnabled
-    @tailcall
-    @staticaccumulate
     public static Integer maxEditDistance() {
         return CustomerDuplicateService.MAX_EDIT_DISTANCE;
     }
