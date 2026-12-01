@@ -276,3 +276,47 @@ duplicates the platform alert. The user's instruction "add Apex only for a measu
 but the name-rule warning is exactly the gap that could not be closed at the platform layer in
 Test-Org (ActivationFailed), while Prod-Org has its own active standard rule. Which warning surface
 the story keeps for name duplicates is a product decision, so it stayed untouched this round.
+
+## Round 6 (2026-12-01) - ADR-12: the platform Duplicate Rule / Matching Rule layer
+
+Deployed as metadata, 5/5 components 0 errors (dry-run validates 0AfWU00000daFEz0AM and
+0AfWU00000daHbl0AE, deploy job 0AfWU00000daHdN0AU):
+
+- one container `force-app/main/default/matchingRules/Account.matchingRule-meta.xml` holding
+  CUST497_NAME_CITY (Name CompanyName very similar, BlankValueBehavior NullNotAllowed added by
+  the org itself, AND BillingCity identical with MatchBlanks) and CUST497_WEBSITE (Website Exact,
+  NullNotAllowed). Per-rule element is `fullName`, not `name`. Top-level folder `matchingRules/`,
+  NOT `objects/Account/matchingRules/` (the org writes its own copy there).
+- two files `force-app/main/default/duplicateRules/Account.CUST497_NAME_CITY.duplicateRule-meta.xml`
+  and `...CUST497_WEBSITE...`: top-level folder, member/file names qualified `Account.<Name>`,
+  house authority = the retrieved `duplicateRules/Contact.Standard_Rule_for_Contacts_with_Duplicate_Leads...`.
+  Allow/Allow, Alert+Report on insert, Report on update, EnforceSharingRules, German alertText.
+- split manifests `scr497-phase7a-matching-rules.xml` and `scr497-phase7b-duplicate-rules.xml`
+  because the org refuses a matching-rule status change bundled with other changes.
+
+Read back after the deploy: CUST497_WEBSITE isActive TRUE; CUST497_NAME_CITY isActive FALSE, its
+matching rule ruleStatus ActivationFailed.
+
+Measurement 1 (website equality, AC5 import path): with a record of Website scr497-probe.de present,
+`sf data create record -s Account` for a second record with the SAME website returns
+errorCode DUPLICATES_DETECTED, duplicateResult.allowSave true, duplicateRule CUST497_WEBSITE,
+errorMessage = our alertText, matchResults size 1 with the partner Account id. Pre-save, non-blocking.
+
+Measurement 2 (Muller/Mueller fuzzy): NOT observable - the rule carrying the name match is the inactive
+one. Stated, not guessed.
+
+Four org rejections, quoted verbatim: "Select an account matching rule only once." /
+"all associated matching rules must be active and have their fields mapped" (job 0AfWU00000daHcX0AU) /
+"SortOrder must be in sequential order from 1" (job 0AfWU00000daHs00AE) /
+"Change the matching rule status separately from other changes." (0AfWU00000daHn30AE, 0AfWU00000daHof0AE,
+0AfWU00000daHrt0AE, 0AfWU00000daIO90AM) - the last also for a container byte-identical to the org copy
+with only ruleStatus flipped. Stopped after the second rejection per the house rule; DuplicateRule has
+no sobject describe and is not an Apex sObject, so the ActivationFailed cause is not readable by query.
+
+Duplicate Record Sets after a REAL platform match: `SELECT Id, Name, RecordCount FROM DuplicateRecordSet`
+still totalSize 0 in Test-Org. The cleanup list therefore still cannot be built over Duplicate Record Sets.
+
+NOT decided here: whether the Apex alert layer (trigger, CustomerDuplicateFeedItem__c, its WebLink,
+the AppPage alert, the FlexiPage component) stays only for the name/city rules or goes. The website
+warning is now platform-native and Prod-Org has its own active Account rule, so keeping the Apex layer
+whole risks the second warning the user named. That is the PO's call on the double-warning requirement.
