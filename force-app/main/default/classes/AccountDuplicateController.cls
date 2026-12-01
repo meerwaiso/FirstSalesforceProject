@@ -39,7 +39,9 @@ public with sharing class AccountDuplicateController {
 
     // Pre-save surface: the record is never inserted here, the check runs on a
     // transient sObject (AC1 literal reading, ADR-2).
-    @AuraEnabled
+    // AURA RULE (measured: "Overload of AuraEnabled method: precheck overload is not
+    // permitted"): one @AuraEnabled name per class — the 3-arg form is the internal
+    // helper, the shipped entry point is the 4-arg overload below.
     public static List<Map<String, Object>> precheck(String name, String city, String website) {
         Account candidate = new Account();
         candidate.Name = (name == null) ? '' : name;
