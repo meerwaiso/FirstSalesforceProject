@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <FlexiPage xmlns="http://soap.sforce.com/2006/04/metadata">
     <description>SCRUM-497: create a customer with the probable-duplicate list shown before the save.</description>
+    <endPoint>new-customer-checked</endPoint>
     <flexiPageRegions>
         <itemInstances>
             <componentInstance>

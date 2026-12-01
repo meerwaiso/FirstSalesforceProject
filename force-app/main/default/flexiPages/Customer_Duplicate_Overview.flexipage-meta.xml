@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <FlexiPage xmlns="http://soap.sforce.com/2006/04/metadata">
     <description>SCRUM-497: pairs of customers that look like the same company (name similar + same city, or same website). Hand cleanup only.</description>
+    <endPoint>customer-duplicate-overview</endPoint>
     <flexiPageRegions>
         <itemInstances>
             <componentInstance>

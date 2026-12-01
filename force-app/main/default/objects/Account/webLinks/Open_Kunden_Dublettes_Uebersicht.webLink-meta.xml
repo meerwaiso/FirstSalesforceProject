@@ -3,9 +3,9 @@
     <fullName>Open_Kunden_Dublettes_Uebersicht</fullName>
     <availability>online</availability>
     <displayType>link</displayType>
-    <linkType>page</linkType>
+    <linkType>url</linkType>
     <masterLabel>Open Kunden-Dublettes-Uebersicht</masterLabel>
     <openType>replace</openType>
-    <page>Customer_Duplicate_Overview</page>
     <protected>false</protected>
+    <url>/lightning/c/customer-duplicate-overview</url>
 </WebLink>
