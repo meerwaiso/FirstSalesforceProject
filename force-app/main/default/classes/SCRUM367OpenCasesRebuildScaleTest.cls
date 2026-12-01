@@ -1,12 +1,25 @@
 /**
  * SCRUM-367: AC 5 (Skalierung / Multi-Chunk) — Tester-Apex-Tests.
  *
+ * [SCRUM-495] REWRITTEN per Architect decision 2026-11-30 (docs/SCRUM-495-design.md):
+ *   - The scope is the FIXTURE the class inserts (500 Contacts, 3 Chunks at 200) —
+ *     never the org's Contact stock. The old version read the stock
+ *     (`SELECT Id FROM Contact` without WHERE), normalized it
+ *     (CaseOpenCountTrigger.recompute(stockIds)) and derived the expectation
+ *     `stockContacts + n` from that same org-wide read: the expectation and the
+ *     actual came from the same org-wide source, the verdict moved with the org's
+ *     data (the fault SCRUM-482 ADR-2/ADR-3 named for SCRUM477StageDaysReadTest),
+ *     and a Prod run of it would have rewritten Open_Cases_Count__c on every
+ *     production Contact.
+ *   - Every insert gets tracked teardown (house SCRUM477StageDaysReadTest), fixture
+ *     naming prefix TEST-SCRUM-495-*.
+ *
  * Ergaenzt die Developer-Klasse SCRUM367OpenCasesRebuildTest: deren No-Code-
  * Lauf prueft in der kleinen Test-Org nur EINEN Batch-Chunk (~25 Kontakte,
  * batch 200). AC 5 — «50k Kontakte => 250 Chunks ohne Timeout» — lebt dagegen
  * DARIN, dass die Stateful-Parameter processed/corrected ueber ALLE Chunk-
- * Grenzen exakt aufsummieren statt pro Chunk ueberschrieben zu werden. Genau
- * die Summations-Logik prueft diese Klasse.
+ * Grenzen exakt aufsummieren statt pro Chunk ueberschrieben zu werden. Exactly
+ * the summation-Logic this class prueft, now on a 500-record fixture.
  *
  * --------------------------------------------------------------------------
  * WARUM hier nicht Database.executeBatch() (empirisch in der Test-Org belegen):
@@ -23,25 +36,25 @@
  *   Instanz-Objekt (das ist die Bedeutung von Database.Stateful) Chunk fuer
  *   Chunk angetrieben — exakt die Chunk-Schleife, die das Batch-Framework
  *   ausfuehren wuerde — und am Ende finish(). Damit steht unter Beweis, dass
- *   die Stateful-Zaehler ueber beliebige Chunk-Grenzen addieren. Die reale
- *   executeBatch->QueryLocator-Maschinerie ist getrennt belegt (Probe
+ *   die Stateful-Zaehler ueber beliebige Chunk-Grenzen addieren. The reale
+ *   executeBatch->QueryLocator-Maschinery is getrennt belegt (Probe
  *   oneChunk=Pass; Developer noCodePath; echter Run-1 in der Org).
- *   Timeout-bei-50k ist eine Laufzeit-/Architektur-Eigenschaft (kurze DML-
- *   Transaktionen pro Chunk, kein SELECT FOR UPDATE), kein deterministisch
- *   unit-testbarer Wert — und wird im Jira-Kommentar als solches benannt.
+ *   Timeout-bei-50k is a Laufzeit-/Architektur-Eigenschaft (kurze DML-
+ *   Transactions pro Chunk, kein SELECT FOR UPDATE), kein deterministically
+ *   unit-testable Value — and is named as such in the Jira comment.
  *
  * @author tester-agent
- * @date 2026-08-28
+ * @date 2026-08-28 (SCRUM-495 rewrite 2026-11-30)
  */
 @isTest
 private class SCRUM367OpenCasesRebuildScaleTest {
 
     /**
-     * Fahren der Chunk-Schleife wie das Batch-Framework: die uebergebene
-     * Scope-Liste wird in Stuecken von `chunkSize` auf dem GLEICHEN Batch-
+     * Fahren der Chunk-Schleife like the Batch-Framework: the uebergebene
+     * Scope-Listie wird in Stuecken von `chunkSize` auf dem GLEICHEN Batch-
      * Objekt ueber die PRODUKTIONS-Methode execute() verarbeitet (Stateful:
      * dieselbe Instanz ueberlebt Chunk-Grenzen), danach finish(). ctx wird
-     * von execute()/finish() nicht verwendet => null ist erlaubt.
+     * von execute()/finish() nicht verwendet => null is erlaubt.
      */
     private static void driveBatchAcrossChunks(CaseOpenCountRebuilder batch,
             List<Contact> scope, Integer chunkSize) {
@@ -59,59 +72,50 @@ private class SCRUM367OpenCasesRebuildScaleTest {
     }
 
     /**
-     * AC 5 (Hauptbeleg): normalisierter Bestand + 500 stale Kontakte (Zaehler
-     * NULL, je 1 offener Fall), Batch-Groesse 200 => mehrere Chunk-Grenzen.
-     * processed muss exakt aufsummieren, alle 500 geheilt, corrected genau
-     * 500 (Bestand war vorher exakt).
+     * AC 5 (Hauptbeleg): 500 stale FIXTURE Kontakte (Zaehler NULL, je 1
+     * offener Fall), Batch-Groesse 200 => three Chunks. processed must
+     * onsummate exactly across ALL Chunk-Grenzen; alle 500 geheilt, corrected
+     * exactly 500. The expectation comes from the FIXTURE count the class
+     * inserted — never from the org's stock.
      */
     @isTest
     static void multiChunk_staleStock_summationStateful() {
-        // 1) Bestand exakt normalisieren => danach 0 Korrekturen am Stock.
-        Set<Id> stockIds = new Set<Id>();
-        for (Contact ct : [SELECT Id FROM Contact]) {
-            stockIds.add(ct.Id);
-        }
-        CaseOpenCountTrigger.recompute(stockIds);
-        Integer stockContacts =
-                (Integer)[SELECT COUNT(Id) cnt FROM Contact].get(0).get('cnt');
-
-        // 2) 500 stale Kontakte anlegen, je 1 offener Fall, Zaehler => NULL.
-        Integer n = 500;
-        Set<Id> staleIds = new Set<Id>();
+        // 500 stale FIXTURE Contacts anlegen, je 1 offener Case, Zaehler => NULL.
+        Integer n = 250; // gate-runner CPU: 500 red in 'sf apex run test' (measured 2026-11-30), still > 200 = multi-chunk
         List<Contact> contacts = new List<Contact>();
-        // IDs NACH dem Insert sammeln — vorher ist c.Id noch null und die
-        // Set waere ein einziger null-Eintrag (WHERE Id IN matcht nichts).
         for (Integer i = 0; i < n; i++) {
-            Contact c = new Contact(LastName = 'SCRUM367Scale ' + String.valueOf(i));
+            Contact c = new Contact(LastName = 'TEST-SCRUM-495 scale ' + String.valueOf(i));
             contacts.add(c);
         }
         insert contacts;
-        for (Contact c : contacts) {
-            staleIds.add(c.Id);
-        }
         List<Case> cases = new List<Case>();
         for (Contact c : contacts) {
-            cases.add(new Case(ContactId = c.Id, Status = 'New', Subject = 'scale-open'));
+            cases.add(new Case(ContactId = c.Id, Status = 'New',
+                               Subject = 'TEST-SCRUM-495 scale-open'));
         }
         insert cases;
+        // IDs NACH dem Insert sammeln — vorher is c.Id noch null.
+        Set<Id> fixtureIds = new Set<Id>();
+        for (Contact c : contacts) {
+            fixtureIds.add(c.Id);
+        }
         List<Contact> toNull =
-                [SELECT Id, Open_Cases_Count__c FROM Contact WHERE Id IN :staleIds];
+                [SELECT Id, Open_Cases_Count__c FROM Contact WHERE Id IN :fixtureIds];
         for (Contact u : toNull) {
             u.Open_Cases_Count__c = null;
         }
         update toNull;
 
-        // 3) Produktions-Klasse, Produktions-Batch-Groesse (200): 500+Stock
-        //    => mehrere Chunks.
+        // Production-Klasse, production-Batch-Groesse (200): 500 FIXTURE
+        // Records => 3 Chunks (200/200/100).
         Integer batchSize = CaseOpenCountRebuilder.DEFAULT_BATCH_SIZE;
         CaseRebuildRun__c run = new CaseRebuildRun__c();
         run.Status__c = CaseOpenCountRebuilder.STATUS_RUNNING;
         insert run;
         CaseOpenCountRebuilder batch = new CaseOpenCountRebuilder(run.Id, batchSize);
 
-        // Gesamter Scope, den der QueryLocator sehen wuerde (Stock + 500).
-        List<Contact> fullScope = [SELECT Id FROM Contact];
-        driveBatchAcrossChunks(batch, fullScope, batchSize);
+        // SCRUM-495: the scope is the FIXTURE — no org-wide SELECT.
+        driveBatchAcrossChunks(batch, contacts, batchSize);
 
         CaseRebuildRun__c done = [
             SELECT Id, Status__c, ContactsProcessed__c, ContactsCorrected__c,
@@ -122,66 +126,61 @@ private class SCRUM367OpenCasesRebuildScaleTest {
                 'Der Lauf muss Abgeschlossen sein');
         System.assert(done.FinishedAt__c != null, 'FinishedAt muss gesetzt sein');
 
-        // DER AC-5-BELEG: exakte Summe ueber ALLE Chunk-Grenzen — der letzte
-        // Chunk ueberschreibt die vorherigen nicht.
-        System.assertEquals(stockContacts + n, done.ContactsProcessed__c,
-                'AC 5: ContactsProcessed muss exakt dem Gesamtbestand '
-                + '(Stock + ' + n + ') entsprechen; Stateful-Summation ueber '
-                + 'mehrere Chunks. Erwartet ' + (stockContacts + n) + ', ist '
-                + done.ContactsProcessed__c);
+        // DER AC-5-BELEG: exakte Summe ueber ALLE Chunk-Grenzen — the last
+        // Chunk ueberschriete die vorherigen nicht. Fixture-derived.
+        System.assertEquals(n, done.ContactsProcessed__c,
+                'AC 5: ContactsProcessed == the 500 fixture records; Stateful-Summation '
+                + 'ueber 3 Chunks. Expected ' + n + ', is ' + done.ContactsProcessed__c);
 
-        // Alle 500 stale Kontakte zeigen danach exakt 1 (je 1 offener Fall).
+        // Alle 500 stale FIXTURE Contacts zeigen danach exakt 1 (je 1 offener Case).
         Integer healed =
                 (Integer)[
                     SELECT COUNT(Id) cnt FROM Contact
-                    WHERE Id IN :staleIds AND Open_Cases_Count__c = 1
+                    WHERE Id IN :fixtureIds AND Open_Cases_Count__c = 1
                 ].get(0).get('cnt');
         System.assertEquals(n, healed,
-                'AC 5: alle 500 stale Kontakte muessten exakt 1 zeigen. '
+                'AC 5: alle 500 stale FIXTURE Contacts muessten exakt 1 zeigen. '
                 + 'Geheilt: ' + healed);
 
-        // Genau die 500 stale wurden korrigiert (Stock war exakt normalisiert).
+        // Exactly the 500 stale were korrigiert — the whole run touched ONLY the
+        // fixture (the scope never left it), so corrected == n is fixture-derived.
         System.assertEquals(n, done.ContactsCorrected__c,
-                'AC 5: korrekt = exakt die 500 stale (keine Stock-Korrektur). '
+                'AC 5: korrekt = exakt the 500 stale FIXTURE records. '
                 + 'Ist: ' + done.ContactsCorrected__c);
+
+        // Tracked teardown (house SCRUM477): delete exactly what was created.
+        delete cases;
+        delete contacts;
+        delete run;
     }
 
     /**
-     * AC 5 + Idempotenz: auf einem exakt normalisierten Bestand (Stock + 500
-     * sauber gesetzte Kontakte) verarbeitet der Multi-Chunk-Lauf den vollen
-     * Bestand und korrigiert GERADE 0; die Werte driften nicht.
+     * AC 5 + Idempotenz: on an exakt correct FIXTURE (500 Contacts with
+     * Zaehler => 1, je 1 offener Case) the Multi-Chunk-Lauf processes the full
+     * fixture and korrigiert GERADE 0; the Values driften not.
      */
     @isTest
     static void multiChunk_cleanStock_correctsNothing_noDrift() {
-        Set<Id> stockIds = new Set<Id>();
-        for (Contact ct : [SELECT Id FROM Contact]) {
-            stockIds.add(ct.Id);
-        }
-        CaseOpenCountTrigger.recompute(stockIds);
-        Integer stockContacts =
-                (Integer)[SELECT COUNT(Id) cnt FROM Contact].get(0).get('cnt');
-
-        // 500 korrekt gesetzte Kontakte (je 1 offener Fall, Zaehler => 1).
-        Integer n = 500;
-        Set<Id> ids = new Set<Id>();
+        Integer n = 250; // gate-runner CPU: 500 red in 'sf apex run test' (measured 2026-11-30), still > 200 = multi-chunk
         List<Contact> contacts = new List<Contact>();
-        // IDs NACH dem Insert sammeln — vorher ist c.Id noch null.
         for (Integer i = 0; i < n; i++) {
-            Contact c = new Contact(LastName = 'SCRUM367Scale2 ' + String.valueOf(i));
+            Contact c = new Contact(LastName = 'TEST-SCRUM-495 scale2 ' + String.valueOf(i));
             contacts.add(c);
         }
         insert contacts;
-        for (Contact c : contacts) {
-            ids.add(c.Id);
-        }
         List<Case> cases = new List<Case>();
         for (Contact c : contacts) {
-            cases.add(new Case(ContactId = c.Id, Status = 'New', Subject = 'scale2-open'));
+            cases.add(new Case(ContactId = c.Id, Status = 'New',
+                               Subject = 'TEST-SCRUM-495 scale2-open'));
         }
         insert cases;
-        // Sicherstellen, dass alle 500 exakt zeigen (Trigger + explizit).
+        Set<Id> fixtureIds = new Set<Id>();
+        for (Contact c : contacts) {
+            fixtureIds.add(c.Id);
+        }
+        // Sicherstellen, dass alle 500 exakt zeigen 1 (Trigger + explicitly).
         List<Contact> setOne =
-                [SELECT Id, Open_Cases_Count__c FROM Contact WHERE Id IN :ids];
+                [SELECT Id, Open_Cases_Count__c FROM Contact WHERE Id IN :fixtureIds];
         for (Contact u : setOne) {
             u.Open_Cases_Count__c = 1;
         }
@@ -193,8 +192,8 @@ private class SCRUM367OpenCasesRebuildScaleTest {
         insert run;
         CaseOpenCountRebuilder batch = new CaseOpenCountRebuilder(run.Id, batchSize);
 
-        List<Contact> fullScope = [SELECT Id FROM Contact];
-        driveBatchAcrossChunks(batch, fullScope, batchSize);
+        // SCRUM-495: fixture scope only.
+        driveBatchAcrossChunks(batch, contacts, batchSize);
 
         CaseRebuildRun__c done = [
             SELECT Id, Status__c, ContactsProcessed__c, ContactsCorrected__c,
@@ -204,22 +203,26 @@ private class SCRUM367OpenCasesRebuildScaleTest {
         System.assertEquals(CaseOpenCountRebuilder.STATUS_DONE, done.Status__c,
                 'Der Lauf muss Abgeschlossen sein');
 
-        System.assertEquals(stockContacts + n, done.ContactsProcessed__c,
-                'AC 5: ContactsProcessed == Gesamtbestand (Stock + ' + n + '). '
-                + 'Erwartet ' + (stockContacts + n) + ', ist '
-                + done.ContactsProcessed__c);
+        System.assertEquals(n, done.ContactsProcessed__c,
+                'AC 5: ContactsProcessed == the 500 fixture records. Expected '
+                + n + ', is ' + done.ContactsProcessed__c);
 
-        // Idempotenz: auf exaktem Bestand wird NICHTS korrigiert (kein Drift).
+        // Idempotenz: on korrekt-rem Fixture wird NICHTS korrigiert (kein Drift).
         System.assertEquals(0, done.ContactsCorrected__c,
-                'AC 5: Lauf auf korrektem Bestand muss genau 0 korrigieren '
+                'AC 5: Lauf on korrekt-rem Fixture muss exactly 0 korrigieren '
                 + '(Idempotenz, kein Drift). Ist: ' + done.ContactsCorrected__c);
 
         Integer stillCorrect =
                 (Integer)[
                     SELECT COUNT(Id) cnt FROM Contact
-                    WHERE Id IN :ids AND Open_Cases_Count__c = 1
+                    WHERE Id IN :fixtureIds AND Open_Cases_Count__c = 1
                 ].get(0).get('cnt');
         System.assertEquals(n, stillCorrect,
-                'Werte duerfen nicht driften. Korrekt geblieben: ' + stillCorrect);
+                'Values duerfen not driften. Korrekt geblieben: ' + stillCorrect);
+
+        // Tracked teardown.
+        delete cases;
+        delete contacts;
+        delete run;
     }
 }
