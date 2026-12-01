@@ -30,8 +30,8 @@ private class SCRUM497DuplicateFlsTest {
         insert u;
 
         // fixture pair, DML strictly before the runAs block (CI MIXED_DML, house SCRUM-442)
-        Account anchor = new Account(Name = 'TEST-SCRUM497-Kestrel GmbH', BillingCity = 'Zephyrville');
-        Account twin = new Account(Name = 'TEST-SCRUM497-Kestrel GMbH', BillingCity = 'Zephyrville');
+        Account anchor = new Account(Name = 'TEST-497FLS-Kestrel GmbH', BillingCity = 'Zephyrville');
+        Account twin = new Account(Name = 'TEST-497FLS-Kestrel GMbH', BillingCity = 'Zephyrville');
         insert anchor;
         insert twin;
 
@@ -45,7 +45,7 @@ private class SCRUM497DuplicateFlsTest {
 
             List<Account> visible =
                 [select Id, Name, BillingCity, Website from Account
-                     where Name like 'TEST-SCRUM497-Kestrel%'];
+                     where Name like 'TEST-497FLS-Kestrel%'];
             Set<Id> visibleIds = new Set<Id>();
             for (Account rec : visible) {
                 visibleIds.add(rec.Id);
@@ -66,7 +66,7 @@ private class SCRUM497DuplicateFlsTest {
     static void guardDegradesSilently_whenAQueryFails() {
         // Falsifiable half of ADR-4: a reader without city access must not lose the save.
         // The query itself is inside the try in CustomerDuplicateService.candidatesFor.
-        Account probe = new Account(Name = 'TEST-SCRUM497-GuardDegrade', BillingCity = 'Zephyrville');
+        Account probe = new Account(Name = 'TEST-497FLS-GuardDegrade', BillingCity = 'Zephyrville');
         List<Account> recs = new List<Account>();
         recs.add(probe);
         List<Account> cand = CustomerDuplicateService.candidatesFor(recs);

@@ -28,10 +28,12 @@ private class SCRUM497GuardImportTest {
 
         List<Account> saved =
             [select Id, Name, BillingCity, Website from Account where Name like 'TEST-SCRUM497-M%'];
-        System.assertEquals(3, saved.size(), 'AC7: every imported row that looks alike must still be saved');
+        // 4 = the 3 alike batch rows PLUS the anchor the test seeded (M% matches it too)
+        System.assertEquals(4, saved.size(), 'AC7: every imported row that looks alike must still be saved (3 rows + the seeded anchor)');
         List<Account> allSaved =
             [select Id, Name, BillingCity, Website from Account where Name like 'TEST-SCRUM497-%'];
-        System.assertEquals(7, allSaved.size(), 'AC7: the import was not interrupted, all N rows saved');
+        System.assertEquals(7, allSaved.size(),
+                            'AC7: 6 imported rows + the seeded anchor, all still in the org');
 
         Account stillAnchor = [select Id, Name, BillingCity, Website from Account where Id = :anchor.Id];
         System.assertEquals(anchorName, stillAnchor.Name, 'AC9: nothing changed on the existing customer');

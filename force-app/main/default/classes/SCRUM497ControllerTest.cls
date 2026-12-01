@@ -9,19 +9,20 @@ private class SCRUM497ControllerTest {
 
     @isTest
     static void precheck_findsTheUmlautPair_andSavesNothing() {
-        Account anchor = new Account(Name = 'TEST-SCRUM497-Kestrel GmbH', BillingCity = 'Zephyrville',
+        Account anchor = new Account(Name = 'TEST-497UI-Kestrel GmbH', BillingCity = 'Zephyrville',
                                      Website = 'kestrel.de');
         insert anchor;
         Id anchorId = anchor.Id;
 
         Test.startTest();
         List<Map<String, Object>> rows = AccountDuplicateController.precheck(
-            'TEST-SCRUM497-Kesterel GmbH', 'Zephyrville', null);
+            'TEST-497UI-Kesterel GmbH', 'Zephyrville', null);
         Test.stopTest();
 
         System.assertEquals(1, rows.size(), 'AC2: the typed spelling variant finds the existing customer');
         Map<String, Object> row = rows[0];
-        System.assertEquals('TEST-SCRUM497-Kestrel GmbH', row.get('aName'), 'the found customer is the existing one');
+        System.assertEquals('TEST-497UI-Kesterel GmbH', row.get('aName'), 'the typed candidate is a');
+        System.assertEquals('TEST-497UI-Kestrel GmbH', row.get('bName'), 'the found existing customer is b');
         System.assertEquals('NAME_CITY', row.get('reason'), 'Rule A hit');
         String link = (String) row.get('link');
         System.assert(link != null && link.length() > 0, 'AC1: every found customer carries a link');
@@ -29,17 +30,17 @@ private class SCRUM497ControllerTest {
 
         // the pre-save surface must not have created a record (ADR-2, AC9)
         List<Account> typed =
-            [select Id, Name from Account where Name = 'TEST-SCRUM497-Kesterel GmbH'];
+            [select Id, Name from Account where Name = 'TEST-497UI-Kesterel GmbH'];
         System.assertEquals(0, typed.size(), 'the pre-save check saves nothing');
     }
 
     @isTest
     static void forRecord_listsTheTwinsOfThatRecord() {
-        Account a = new Account(Name = 'TEST-SCRUM497-Wren GmbH', BillingCity = 'Zephyrville');
+        Account a = new Account(Name = 'TEST-497UI-Wren GmbH', BillingCity = 'Zephyrville');
         insert a;
-        Account b = new Account(Name = 'TEST-SCRUM497-Wren GMbH', BillingCity = 'Zephyrville');
+        Account b = new Account(Name = 'TEST-497UI-Wren GMbH', BillingCity = 'Zephyrville');
         insert b;
-        Account c = new Account(Name = 'TEST-SCRUM497-Wren GmbH', BillingCity = 'Riverton');
+        Account c = new Account(Name = 'TEST-497UI-Wren GmbH', BillingCity = 'Riverton');
         insert c;
 
         Test.startTest();
@@ -54,9 +55,9 @@ private class SCRUM497ControllerTest {
 
     @isTest
     static void overview_carriesTheWebsitePair() {
-        Account x = new Account(Name = 'TEST-SCRUM497-Harbour Trading', Website = 'harbour-scr497.de');
+        Account x = new Account(Name = 'TEST-497UI-Harbour Trading', Website = 'harbour-scr497.de');
         insert x;
-        Account y = new Account(Name = 'TEST-SCRUM497-Unrelated Name', Website = 'harbour-scr497.de');
+        Account y = new Account(Name = 'TEST-497UI-Unrelated Name', Website = 'harbour-scr497.de');
         insert y;
 
         Test.startTest();

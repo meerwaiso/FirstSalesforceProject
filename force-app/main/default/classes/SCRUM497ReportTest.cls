@@ -11,26 +11,33 @@ private class SCRUM497ReportTest {
 
     @isTest
     static void afterInsert_enqueuesTheReport_andTheQueueableBuildsTheBody() {
-        Account anchor = new Account(Name = 'TEST-SCRUM497-Cormorant GmbH', BillingCity = 'Zephyrville',
+        Account anchor = new Account(Name = 'TEST-497REP-Cormorant GmbH', BillingCity = 'Zephyrville',
                                      Website = 'cormorant-scr497.de');
         insert anchor;
 
         List<Account> batch = new List<Account>();
-        batch.add(new Account(Name = 'TEST-SCRUM497-Cormorant GMbH', BillingCity = 'Zephyrville',
+        batch.add(new Account(Name = 'TEST-497REP-Cormorant GMbH', BillingCity = 'Zephyrville',
                                Website = 'cormorant-scr497.de'));
-        batch.add(new Account(Name = 'TEST-SCRUM497-Cormorants GmbH', BillingCity = 'Zephyrville'));
-        batch.add(new Account(Name = 'TEST-SCRUM497-Puffin Ltd', BillingCity = 'Callowbay'));
+        batch.add(new Account(Name = 'TEST-497REP-Cormorants GmbH', BillingCity = 'Zephyrville'));
+        batch.add(new Account(Name = 'TEST-497REP-Puffin Ltd', BillingCity = 'Callowbay'));
 
         Test.startTest();
         insert batch;
         Test.stopTest();
 
         List<Account> saved =
-            [select Id, Name, BillingCity, Website from Account where Name like 'TEST-SCRUM497-%'];
+            [select Id, Name, BillingCity, Website from Account where Name like 'TEST-497REP-%'];
         System.assertEquals(4, saved.size(), 'AC7: nothing was blocked by the guard');
 
+        Account flagged = null;
+        for (Account rec : saved) {
+            if (rec.Name != null && rec.Name.equals('TEST-497REP-Cormorant GMbH')) {
+                flagged = rec;
+            }
+        }
+        System.assert(flagged != null, 'the flagged batch row is in the org (nothing was blocked)');
         List<Account> batchOnly = new List<Account>();
-        batchOnly.add(saved[0]);
+        batchOnly.add(flagged);
         List<CustomerDuplicateRow> rows = CustomerDuplicateService.pairsFor(
             batchOnly, CustomerDuplicateService.candidatesFor(batchOnly), true);
         System.assert(rows.size() > 0, 'AC7: the batch has flaggable rows, so X > 0 is measurable');
@@ -49,9 +56,9 @@ private class SCRUM497ReportTest {
 
     @isTest
     static void reportBody_namesEveryFoundCustomerWithALink() {
-        Account a = new Account(Name = 'TEST-SCRUM497-Sander GmbH', BillingCity = 'Zephyrville');
+        Account a = new Account(Name = 'TEST-497REP-Sander GmbH', BillingCity = 'Zephyrville');
         insert a;
-        Account b = new Account(Name = 'TEST-SCRUM497-Saender GmbH', BillingCity = 'Zephyrville');
+        Account b = new Account(Name = 'TEST-497REP-Saender GmbH', BillingCity = 'Zephyrville');
         insert b;
 
         List<Account> one = new List<Account>();
