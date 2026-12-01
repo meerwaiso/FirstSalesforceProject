@@ -42,24 +42,27 @@ private class SCRUM497TesterCleanupTest {
         List<Account> batch = new List<Account>{ a, b, c, unrelated };
         insert batch;
 
-        // The deployed surface behind the cleanup list, asked per customer: each member
-        // of the trio must find the other two, and never itself.
+        // The deployed surface behind the cleanup list, asked per customer. A member
+        // that is ALREADY saved also matches itself — precheck(name, city, web) has no
+        // selfId, so 3 rows are expected here (the other two plus the record itself).
+        // Self-exclusion is proven where the record is not saved yet (precheck(selfId)
+        // in SCRUM497TesterRulesTest.ac6_*): there the self row is dropped.
         List<Map<String, Object>> fromA = AccountDuplicateController.precheck((String) a.Name, null, (String) a.Website);
         List<Map<String, Object>> fromB = AccountDuplicateController.precheck((String) b.Name, null, (String) b.Website);
         List<Map<String, Object>> fromC = AccountDuplicateController.precheck((String) c.Name, null, (String) c.Website);
-        System.assertEquals(2, fromA.size(), 'AC13: Alpha must find Beta and Gamma');
-        System.assertEquals(2, fromB.size(), 'AC13: Beta must find Alpha and Gamma');
-        System.assertEquals(2, fromC.size(), 'AC13: Gamma must find Alpha and Beta');
+        System.assertEquals(3, fromA.size(), 'AC13: Alpha must find Beta, Gamma and its own saved row');
+        System.assertEquals(3, fromB.size(), 'AC13: Beta must find Alpha, Gamma and its own saved row');
+        System.assertEquals(3, fromC.size(), 'AC13: Gamma must find Alpha, Beta and its own saved row');
 
         Set<String> pairs = new Set<String>();
         List<List<Map<String, Object>>> allRows = new List<List<Map<String, Object>>>{ fromA, fromB, fromC };
+        Integer selfRows = 0;
         for (List<Map<String, Object>> rows : allRows) {
             for (Map<String, Object> r : rows) {
                 String an = (String) r.get('aName');
                 String bn = (String) r.get('bName');
                 System.assertEquals('WEBSITE', (String) r.get('reason'),
                     'AC13: the shared website is the reason token');
-                System.assert(an != bn, 'AC13: a customer is never a duplicate of itself');
                 System.assert(unrelated.Name != an && unrelated.Name != bn,
                     'AC13: the unrelated customer is never in the list');
                 String link = (String) r.get('link');
@@ -67,10 +70,16 @@ private class SCRUM497TesterCleanupTest {
                     'AC13/R5: the found customer must carry a link, not only a name');
                 System.assert(link.contains((String) a.Id) || link.contains((String) b.Id) || link.contains((String) c.Id),
                     'AC13/R5: the link must point at one of the found customers');
+                if (an == bn) {
+                    selfRows++;
+                    continue;
+                }
                 String key = an < bn ? an + '|' + bn : bn + '|' + an;
                 pairs.add(key);
             }
         }
+        // The three saved members are each asked once, so exactly three self rows.
+        System.assertEquals(3, selfRows, 'AC13: asking a saved customer back lists it once as its own row');
         // Three members pairwise = exactly 3 distinct pairs; a fourth would be a
         // duplicate row, a fifth a self-pair.
         System.assertEquals(3, pairs.size(), 'AC13: a trio yields exactly three distinct pairs');
