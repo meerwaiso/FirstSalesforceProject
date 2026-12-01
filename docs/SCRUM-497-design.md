@@ -211,21 +211,74 @@ All three resolve in SOQL (proven by the query above). Nothing in this story wri
     in Prod-Org** — Prod's Account rule is active yet holds no sets. `MasterRecord` and
     `DuplicateRuleName` are rejected columns. So a report over Duplicate Record Sets matches ZERO
     records in either org: UNTESTED, never a green row, and it cannot be the cleanup list today.
-  - Decision: the **alert layer becomes platform** — Test-Org and Prod-Org each carry the same two
-    active Account Duplicate Rules (`actionOnInsert Allow`, `actionOnUpdate Allow`,
-    `operationsOnInsert Alert + Report`, `operationsOnUpdate Report`,
+  - Decision (**superseded by ADR-13, see below**): the **alert layer becomes platform** — Test-Org and
+    Prod-Org each carry the same two active Account Duplicate Rules (`actionOnInsert Allow`, `actionOnUpdate
+    Allow`, `operationsOnInsert Alert + Report`, `operationsOnUpdate Report`,
     `securityOption EnforceSharingRules`, mirroring Prod's deployed `Standard_Account_Duplicate_Rule`
     shape verbatim). `Allow` is mandatory (AC4/AC5: nothing blocks a save or an import). The
     pre-save LWC/AppPage warning and the after-save FeedItem report are **deleted**: they warn a
     second time where the platform already warns, and the FeedItem fires after the save.
   - Measured Apex gaps that stay: the **cleanup list** (0 sets means the platform gives no list
     today) and the two matching semantics still to be measured — (a) umlaut equivalence
-    Müller/Mueller: no `MatchingMethod` value claims transliteration, falsifiable only by saving a
+    Müller/Mueller: no `MatchingMethod` claims transliteration, falsifiable only by saving a
     fixture pair with identical `BillingCity` while the rule is active and reading the alert/set;
     (b) Rule C (identical name, both cities blank) — `blankValueBehavior MatchBlanks` is the only
     route and its effect must be measured the same way.
   - Governor limits: the platform matcher costs no SOQL on our side; the Apex cleanup scan keeps
     its measured bounds (2000 rows, 50 per bucket) and stays report-only (writes nothing, AC9).
+
+## ADR-13 — The platform duplicate rule cannot carry this story (measured 2026-12-01, round 6)
+
+Everything below is a read-back of a command that ran; the decision reverses ADR-12's alert layer.
+
+- **Carrying Prod's rule into Test-Org does not work.** Check-only validation of Prod-Org's own
+  retrieved `Account.Standard_Account_Duplicate_Rule` (sortOrder 1) plus `Account.CUST497_WEBSITE`
+  (sortOrder 3) and the matching-rule container against **Test-Org** —
+  `sf project deploy validate --source-dir scratch/sr497-cand5 --target-org Test-Org --async`,
+  job `0AfWU00000daLp30AE`, dry-run, **1/5 components, 4 component errors**, the org's own words:
+  - `DuplicateRule Account.Standard_Account_Duplicate_Rule` → `Before you can activate this duplicate
+    rule, all associated matching rules must be active and have their fields mapped.` AND
+    `SortOrder must be in sequential order from 1.`
+  - `MatchingRule Account.CUST497_WEBSITE` → `Before you change a matching rule, you must deactivate it.`
+  - `DuplicateRule Account.CUST497_WEBSITE` → `This duplicate rule references a matching rule that
+    doesn't exist. Update the referenced matching rule.`
+  So `Standard_Account_Match_Rule_v1_0` is a **system rule with no source**: it cannot be activated in an
+  org that never created it, and therefore no Duplicate Rule referencing it can be activated there.
+  The @devops-agent rescue (retrieve the rule and its matching rule from Prod-Org, `--release-path`)
+  is measured dead — the retrieval would land on the same two errors.
+- **`SortOrder` is a per-object sequence that each org numbers separately.** Prod occupies sortOrder 1
+  with its standard Account rule; Test-Org has no such rule (retrieve of
+  `DuplicateRule:Account.Standard_Account_Duplicate_Rule` → "cannot be found", read back by the
+  Developer). One branch file set therefore has no numbering that is sequential-from-1 in both orgs:
+  the Prod drift gate named exactly `Account.CUST497_NAME_CITY: SortOrder must be in sequential order
+  from 1.` (CI validation `0Afg500000HM9ndCAD`), and renumbering to 2 moves the same collision onto
+  Test-Org. With the standard rule un-carriable (line above), the conflict has no solution → **the
+  platform rules are out of the release, they cannot be aligned across both orgs.**
+- **An Alert on insert is not non-blocking on the programmatic path.** Measured by the Developer's own
+  test at head `b4fa423` (`SCRUM497ControllerTest.platformRule_alertsBeforeSave_theApexInsertIsRejected`):
+  with the website rule active, an Apex insert of a match throws `DmlException … DUPLICATES_DETECTED —
+  Wahrscheinliche Dublettes found for this customer. Use one of these records?` and the record is **not
+  saved** (survivor count 1). AC4b/AC5 ("imports and saves are never blocked") therefore forbid using a
+  platform Alert rule as this story's warning layer, independent of the ordering problem above.
+- **Decision: the Apex layer stays the matcher and the warning; the branch carries no Duplicate Rule and
+  no Matching Rule.** Concretely for @developer-agent: delete
+  `force-app/main/default/duplicateRules/Account.CUST497_NAME_CITY.duplicateRule-meta.xml`,
+  `…CUST497_WEBSITE.duplicateRule-meta.xml` and `force-app/main/default/matchingRules/Account.matchingRule-meta.xml`
+  plus the manifests that deploy them (`scr497-phase7a/7b/-platform`), and drop
+  `recordActionDeployments/Account_Duplicate_Actions.deployment-meta.xml` (round-5 decision: one placement,
+  the layout's `customButtons`). Keep the Apex engine, the guard trigger, the cleanup report and ONE entry
+  point (AppPage + layout link) — and restore the non-blocking pre-save warning surface the platform was
+  supposed to replace, since the platform no longer warns anything.
+- **Consequences for the acceptance criteria:** Prod-Org's pre-existing active `Standard_Account_Duplicate_Rule`
+  stays untouched (it is Prod's own org state, not branch metadata) and is what already warns the user before
+  a save there; our Apex warning adds the website/name pairs without blocking anything. `DuplicateRecordSet`
+  stays 0 rows in both orgs (measured census) → the cleanup list stays Apex-computed, expected **3 business
+  pairs** (the uos.com family, all `WEBSITE`), bounds printed (2000 rows / 50 per bucket), business rows and
+  fixture rows counted separately. Coverage rows that read UNTESTED with the platform reason, never PASS:
+  AC1a on `/lightning/o/Account/new`, and "the match list is readable in Apex" (`getDuplicateRuleMatches()`
+  does not exist on `DmlException` in this org — a UI fact for the Tester).
+- **AC10a stays measurable:** 8 Users before = 8 after; removing branch metadata grants nothing to anyone
+  and takes nothing away — no Permission Set is created or deleted.
 
 ## Governor-limit plan (documented risk + mitigation)
 
