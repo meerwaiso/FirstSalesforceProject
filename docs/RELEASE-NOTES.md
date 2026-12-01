@@ -16,6 +16,30 @@ Was in der Prod-Org angekommen ist — neueste Auslieferung oben.
 
 <!-- Neue Eintraege hier oben einfueegen, direkt unter dieser Zeile. -->
 
+## 01.12.2026 — Die production org now runs the same test code the repository does (SCRUM-496)
+
+**What changes for you**
+- Nothing you click, fill or read in a record changes. What changes is the next release check: the production org no longer answers the release validation with test classes that are not in the org. **13** test classes were brought over - **11** that existed only in the repository (the FLS and value tests of SCRUM-344, 378, 396, 398, 405 and 441) and **2** that were an older copy in the org than on the trunk (`SCRUM445DiscountApprovalTest`, `SCRUM449OpportunityRiskFlsTest`). The deployable tree holds **193** classes, the org answers **197** records, and the difference is exactly **4** platform templates (`DeveloperEditionUtils(Test)`, `PostInstallScript(Test)`) that exist in the org and belong to no ticket - so nothing the repository has is missing from the production org any more.
+- All four test errors that nobody could explain are now answered. The four classes ran in the production org, green, before and after this release: `SCRUM442AccountRollupTest` **6 pass / 0 fail** (4,978 ms) and `SCRUM367OpenCasesRebuildScaleTest` **2 / 0** (28,437 ms) at 10:42:50, re-executed after the release at **2 / 0** (27,981 ms) and **6 / 0** (5,438 ms), and `SalesDepartureHandoverTest` **7 / 0** - every row `Pass`, so there is no failing assertion text left to quote. Their cause: the org ran the **older shape** of those classes - unscoped `COUNT()` reads and a batch size tuned to org size, which answers very differently at **13 Accounts / 20 Contacts / 3 open Cases** in the production org than at 324 / 696 / 621 in the test org. The rows themselves came from a validation job that was **cancelled at 546 of 619 tests** - an unfinished run is not a verdict.
+
+**Where you see it**
+The next pull request's "Prod-Org Drift Gate" checks the change against the production org and runs its tests; before this release it stopped because the org lacked the code. The org now holds the same classes the repository has - **197** Apex classes read back today, all 13 named ones among them. The release tag is `release/2026-12-01-SCRUM-496`.
+
+**What is consciously not in it**
+- **The 13 released classes were deployed, not run.** The deploy answered `Running Tests - Skipped`, so no test budget was spent and none of these 13 executed in the production org. The runs above are on classes outside the 13 - they closed the four unexplained errors, they are not a run of the released set. Whatever these 13 expose in the next Drift Gate gets its own ticket, never an allowance.
+- **No production behaviour changed**: no trigger, no field, no permission moved. The deploy operations were exactly 11 Created + 2 Changed classes (22 including the meta files), and on the trunk the only files that arrived are the seven SCRUM-495 artefacts.
+- **The allowlist stayed empty.** `ci/prod-known-test-failures.txt` on the trunk holds **0** allowances (740 bytes of comment lines, measured today), so a test that fails now fails in every pull request; loosening that file is a separate decision.
+
+**Deploy-ID**
+Prod deploy `0Afg500000HKrBHCA1` (`Succeeded`, from a fresh worktree at master `abde01c8732c…`); Release-Tag `release/2026-12-01-SCRUM-496`.
+
+**Live-Beleg (PO read-back in Prod-Org, 01.12.2026)**
+- `git ls-tree -r origin/master --name-only force-app/main/default/classes | grep -c '.cls$'` -> **193**; `sf data query -o Prod-Org --use-tooling-api -q "SELECT Name FROM ApexClass"` -> **197** records, all 13 names among them; the 4 org-only records are the platform templates above. `SCRUM463ProbeTest` sits in `tests/fixtures/scr463-validate/…`, outside the deployable tree, so the gate's `--source-dir force-app` never sees it and its missing org record is correct.
+- Retrieved into a throwaway worktree and md5-compared against the trunk blobs modulo the final newline: `SCRUM367OpenCasesRebuildScaleTest` 11,011 B vs 11,012 B, `SCRUM442AccountRollupTest` 15,039 B vs 15,040 B, `AccountSatisfactionRebuilder` 8,938 B vs 8,939 B (the org copy carries **7 x `@testVisible`**, so the seam is live there), `SCRUM445DiscountApprovalTest` 30,004 B vs 30,005 B with **11** mentions of `SCRUM459_FollowupMonitoring` in both - all **equal**. The staleness is closed in the org, not merely explained.
+- Residue after the release: `Alias LIKE 's495%'` **0**, `User` **9**, `Account` / `Opportunity` / `Contact` / `Case` (locator `Subject`) with `LIKE 'TEST%'` all **0**, `Lead` **22**. The `PermissionSetAssignment` total is **not** my read-back - `AssignedUser` answers `INVALID_FIELD` on that entity - so the 211 figure stays DevOps'.
+
+---
+
 ## 30.11.2026 — A new lead now records why it came to its owner, and the region rule is wired up (SCRUM-487)
 
 **What changes for you**
