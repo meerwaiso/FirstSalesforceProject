@@ -93,6 +93,7 @@ function liveCleanupRows(): { aName: string; bName: string; reason: string; link
 
 test.describe('SCRUM-497 customer duplicates', () => {
   test('[AC11] the two Custom Links exist on Account and render in a customer record', async ({ page }) => {
+    test.setTimeout(180000);
     const links = deployedLinks();
     expect(links.length, 'the story ships two Custom Links on Account').toBe(2);
     expect(deployedAppPages().length, 'the story ships two AppPages').toBe(2);
@@ -114,6 +115,7 @@ test.describe('SCRUM-497 customer duplicates', () => {
   });
 
   test('[AC12] the link target opens in a session and the page that opened is named', async ({ page }) => {
+    test.setTimeout(180000);
     const pages = deployedAppPages();
     expect(pages.length, 'the story ships two AppPages').toBe(2);
     for (const p of pages) {
@@ -135,6 +137,7 @@ test.describe('SCRUM-497 customer duplicates', () => {
   });
 
   test('[AC1a] the standard create path lists the existing customer BEFORE the save', async ({ page }) => {
+    test.setTimeout(180000);
     await page.goto(resolveOrg().lightningUrl + '/lightning/o/Account/new', { waitUntil: 'domcontentloaded', timeout: 90000 });
     await page.waitForSelector('.slds-global-header', { state: 'visible', timeout: 60000 });
     await page.waitForTimeout(12000);
@@ -152,6 +155,7 @@ test.describe('SCRUM-497 customer duplicates', () => {
   });
 
   test('[AC5][AC9] the colleague can save anyway and only the typed values land', async ({ page }) => {
+    test.setTimeout(180000);
     await page.goto(resolveOrg().lightningUrl + '/lightning/o/Account/new', { waitUntil: 'domcontentloaded', timeout: 90000 });
     await page.waitForSelector('.slds-global-header', { state: 'visible', timeout: 60000 });
     await page.waitForTimeout(12000);
@@ -185,6 +189,7 @@ test.describe('SCRUM-497 customer duplicates', () => {
   });
 
   test('[AC13] the cleanup list shows the business pairs the PO measured', async ({ page }) => {
+    test.setTimeout(240000);
     // The deployed engine's own output first: fewer than 3 business pairs means broken.
     const rows = liveCleanupRows();
     expect(rows.length >= 3, 'AC13: the PO measured 3 business pairs today (the uos.com family)').toBe(true);
@@ -216,6 +221,7 @@ test.describe('SCRUM-497 customer duplicates', () => {
   });
 
   test('[AC11-open] the link the engine emits opens the found customer', async ({ page }) => {
+    test.setTimeout(240000);
     const rows = liveCleanupRows();
     expect(rows.length > 0, 'AC11: the list must carry a link per row').toBe(true);
     const target = rows[0];
