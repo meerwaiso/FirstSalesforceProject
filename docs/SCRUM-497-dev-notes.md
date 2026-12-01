@@ -169,3 +169,26 @@ Retired in this round: `Duplicate_Check_Before_Save` AppPage + the `duplicatesch
 `New Customer (checked)` and `Customer_Duplicate_Overview`). Repo files deleted; the org copies
 are deleted with `sf project delete source -o Test-Org -m "FlexiPage:Duplicate_Check_Before_Save"`
 etc. - read-back owed.
+
+## Round 3 (2026-12-01)
+- R5: link is now rendered. `grep href customerduplicates.js` = 4 hits (row link + both action links);
+  `customerduplicates.js:171` is the row link `<a href={row.link}>` inside `if (row.link)`;
+  the detail component gets a second, separate link so it survives a moved record.
+  Apex link source `CustomerDuplicateService:201-203` -> `/lightning/home/<id>/view`.
+- R6: `cleanupList()` = cleanupList + a stats map. Measured on the org (2 SOQL): 2000 rows,
+  81 WEBSITE rows, 1919 NAME_NO_CITY rows; fixture rows 1955 in 2 families
+  (PROBE-413-CAND-B x 977, PROBE-384-AC2 x 978); business rows 45; truncated=true,
+  limit=2000, maxBucket=50. `cleanupList()` never queries Account.Name__c (gate: no other query
+  than Id, Name, Website, City).
+- R7: both duplicate AppPages deployed (routes NOT verified - no metadata field carries an
+  AppPage route, `sf sobject describe --sobject FlexiPage` has no url/route field);
+  `Duplicate_Check_Before_Save` deleted from the org; `lightning__RecordPage` removed from
+  all three LWC meta files; two Custom Links on Account deployed and read back
+  (`WebLink WHERE EntityDefinitionId = 'Account'` -> Open_Duplicate_Check_Page,
+  Open_Kunden_Dublettes_Uebersicht, both linkType url, openType replace).
+  Measured enums (the org rejects anything else): EncodingEnum has UTF-8, not ENT;
+  WebLinkWindowType has replace, not openInSameTab; newWindow needs a Position;
+  FlexiPage has no endPoint element.
+- Gate green: validate, in sync, run. 21/21 Pass (run 707WU00001XjPuF).
+  Coverage: Service 89%, Controller 91%, Report 75%, GuardTrigger 90%, AccountLockGuard 100%,
+  CustomerDuplicateRow 0% (no executable lines). Coverage %% is not measurable per line via CLI.
