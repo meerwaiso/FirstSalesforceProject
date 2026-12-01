@@ -15,6 +15,52 @@
 @isTest
 private class SCRUM497TesterRulesTest {
 
+    // ---------------------------------------------------------------- Rule C (PO extension)
+
+    @isTest
+    static void ruleC_identicalNameBothCitiesBlank_isFound_similarNameIsNot() {
+        // PO 24132: 313 of 324 customers carry no BillingCity, so the name rule as
+        // specified (Rule A) fires 0 times on live data. Rule C = BOTH cities blank
+        // AND names identical after normalisation, with NO edit-distance slack.
+        Account anchor = new Account(Name = 'TEST-SCRUM497-RULEC United Oil And Gas Ltd');
+        insert anchor;
+
+        // identical name, both cities blank -> must be found by Rule C
+        List<Map<String, Object>> same = AccountDuplicateController.precheck(
+            'TEST-SCRUM497-RULEC United Oil And Gas Ltd', null, null);
+        System.assertEquals(1, same.size(),
+            'Rule C: an identical name with both cities blank must be found');
+        System.assertEquals('NAME_NO_CITY', (String) same[0].get('reason'),
+            'Rule C: the reason token must be NAME_NO_CITY');
+
+        // one edit away, both cities blank -> Rule C must NOT fire (no slack),
+        // and Rule A cannot fire either (no city). Falsifies a leaky Rule C.
+        List<Map<String, Object>> near = AccountDuplicateController.precheck(
+            'TEST-SCRUM497-RULEC United Oil And Gas Ltdt', null, null);
+        boolean foundNear = false;
+        for (Map<String, Object> row : near) {
+            if (((String) row.get('link') + '').indexOf(String.valueOf(anchor.Id)) >= 0) {
+                foundNear = true;
+            }
+        }
+        System.assertEquals(false, foundNear,
+            'Rule C: a name one edit away without cities must NOT be listed');
+
+        // blank city on one side only: Rule A needs both cities non-blank
+        Account oneCity = new Account(Name = 'TEST-SCRUM497-RULEC One City Co', BillingCity = 'Testcity');
+        insert oneCity;
+        List<Map<String, Object>> mixed = AccountDuplicateController.precheck(
+            'TEST-SCRUM497-RULEC One City CoX', null, null);
+        boolean mixedHit = false;
+        for (Map<String, Object> row : mixed) {
+            if (((String) row.get('link') + '').indexOf(String.valueOf(oneCity.Id)) >= 0) {
+                mixedHit = true;
+            }
+        }
+        System.assertEquals(false, mixedHit,
+            'Rule A/C: a city on one side only must not conjure a name hit');
+    }
+
     // ---------------------------------------------------------------- AC2 name variants (Rule A)
 
     @isTest
