@@ -99,6 +99,10 @@ test.describe('SCRUM-497 customer duplicates', () => {
     expect(deployedAppPages().length, 'the story ships two AppPages').toBe(2);
 
     // Half two: one real session on a real customer, Actions expanded.
+    // Measured 2026-12-01 (_probe497l.spec.ts): the two Custom Links render as
+    // menuitems inside the "Show more actions" dropdown of the record page's
+    // Global Actions panel — that is the layout <customButtons> placement.
+    // The accessible name is the WebLink masterLabel, not the Name with underscores.
     const record = sfQuery("SELECT Id FROM Account WHERE Name='" + BUSINESS_NAME + "'")[0];
     await page.goto(resolveOrg().lightningUrl + '/lightning/r/Account/' + String(record.Id) + '/view',
       { waitUntil: 'domcontentloaded', timeout: 90000 });
@@ -107,10 +111,14 @@ test.describe('SCRUM-497 customer duplicates', () => {
     await page.getByRole('button', { name: 'Show more actions' }).first().click();
     await page.waitForTimeout(7000);
 
-    const visible = await page.evaluate(() => document.body.innerText);
     for (const link of links) {
-      expect(visible, `AC11: the Custom Link "${link.name}" must be offered in the Actions section of a customer record` +
-        ` (a field on Account with no Permission Set is invisible at runtime — measured: no such action here)`).toContain(link.name);
+      // The org exposes no Label column on WebLink; the accessible name is the
+      // masterLabel, whose word separators differ from the Name's underscores.
+      // Build the matcher from the org's Name tokens, never from a literal.
+      const pattern = new RegExp(link.name.split('_').join('[ _-]'), 'i');
+      const offered = await page.getByRole('menuitem', { name: pattern }).count();
+      expect(offered, `AC11: the Custom Link "${link.name}" must be offered in the Actions panel of a customer record` +
+        ` (measured locator: getByRole('menuitem', name from the Name's tokens) after clicking 'Show more actions')`).toBe(1);
     }
   });
 
