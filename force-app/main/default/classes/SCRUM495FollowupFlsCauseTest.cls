@@ -147,7 +147,7 @@ private class SCRUM495FollowupFlsCauseTest {
         System.assert(closed,
             'with SCRUM459_FollowupMonitoring_Read/_Write the very same save passes — '
             + 'the grants are the difference, not the code.');
-        Opportunity after = [SELECT Id, StageName FROM Opportunity WHERE Id = :opp.Id LIMIT 1][0];
+        Opportunity after = [SELECT Id, StageName, AccountId FROM Opportunity WHERE Id = :opp.Id LIMIT 1][0];
         System.assertEquals('Closed Won', String.valueOf(after.StageName),
             'the Closed Won landed (positive half of the pair).');
         System.runAs(u) {
