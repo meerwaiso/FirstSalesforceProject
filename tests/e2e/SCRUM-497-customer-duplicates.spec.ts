@@ -35,10 +35,16 @@ const BUSINESS_NAME = 'United Oil & Gas Corp.';
 
 /** Read an org value with the CLI — the org is the source, never a guess. */
 function sfQuery(sql: string): any[] {
-  const raw = execSync(
-    `sf data query --target-org Test-Org --use-tooling-api -q "${sql}" --json`,
-    { encoding: 'utf-8', stdio: ['pipe', 'pipe', 'pipe'] },
-  );
+  return sfRun(`sf data query --target-org Test-Org -q "${sql}" --json`);
+}
+
+/** Tooling-API entity (FlexiPage, WebLink): only reachable with --use-tooling-api. */
+function sfToolingQuery(sql: string): any[] {
+  return sfRun(`sf data query --target-org Test-Org --use-tooling-api -q "${sql}" --json`);
+}
+
+function sfRun(cmd: string): any[] {
+  const raw = execSync(cmd, { encoding: 'utf-8', stdio: ['pipe', 'pipe', 'pipe'] });
   const parsed = JSON.parse(raw.replace(/\x1b\[[0-9;]*[a-zA-Z]/g, ''));
   return parsed.result.records ?? [];
 }
@@ -49,7 +55,7 @@ function sfQuery(sql: string): any[] {
  * out by the only identifying text the org has - their Name.
  */
 function deployedLinks(): { name: string; linkType: string; openType: string }[] {
-  const rows = sfQuery("SELECT Name, LinkType, OpenType FROM WebLink WHERE EntityDefinitionId='Account'");
+  const rows = sfToolingQuery("SELECT Name, LinkType, OpenType FROM WebLink WHERE EntityDefinitionId='Account'");
   return rows
     .filter((r) => /duplic|dublett/i.test(String(r.Name)))
     .map((r) => ({ name: String(r.Name), linkType: String(r.LinkType), openType: String(r.OpenType) }));
@@ -62,7 +68,7 @@ function deployedLinks(): { name: string; linkType: string; openType: string }[]
  * route worth testing is the form the org offers for AppPages: /lightning/c/<DeveloperName>.
  */
 function deployedAppPages(): { devName: string; label: string }[] {
-  const rows = sfQuery("SELECT DeveloperName, MasterLabel FROM FlexiPage WHERE Type='AppPage'");
+  const rows = sfToolingQuery("SELECT DeveloperName, MasterLabel FROM FlexiPage WHERE Type='AppPage'");
   return rows
     .filter((r) => /duplic|checked/i.test(String(r.DeveloperName) + ' ' + String(r.MasterLabel)))
     .map((r) => ({ devName: String(r.DeveloperName), label: String(r.MasterLabel) }));
@@ -116,9 +122,10 @@ test.describe('SCRUM-497 customer duplicates', () => {
       await page.waitForSelector('.slds-global-header', { state: 'visible', timeout: 60000 });
       await page.waitForTimeout(8000);
 
-      const openedUrl = String(page.url);
-      expect(!openedUrl.includes('/lightning/page/home'),
-        `AC12/AC11: "${route}" must serve the AppPage "${p.label}", not bounce to Lightning home (no org field holds the route; measured forms that bounce: apex/, lightning/app/, lightning/launch/, /c/)`).toBe(true);
+      const openedUrl = page.url();
+      const openedTitle = await page.title();
+      expect(!openedUrl.includes('/lightning/page/home') && openedTitle !== 'Home | Salesforce',
+        `AC12/AC11: "${route}" must serve the AppPage "${p.label}", not land on a home page (measured for both forms: title "Home | Salesforce", body Seller Home; the forms apex/, lightning/app/, lightning/launch/, /c/ also bounce — no org field holds the route)`).toBe(true);
 
       const openedText = await page.evaluate(() => document.body.innerText);
       expect(openedText.includes(p.label),
@@ -194,8 +201,13 @@ test.describe('SCRUM-497 customer duplicates', () => {
       await page.waitForTimeout(9000);
       expect(!String(page.url).includes('/lightning/page/home'),
         'AC13: the cleanup AppPage must open for the colleague who works the list').toBe(true);
+      const landingUrl = page.url();
+      const landingTitle = await page.title();
+      expect(!landingUrl.includes('/lightning/page/home') && landingTitle !== 'Home | Salesforce',
+        'AC13: the cleanup AppPage must open for the colleague who works the list (measured: the route lands on Seller Home)').toBe(true);
       const listPage = await page.evaluate(() => document.body.innerText);
-      expect(listPage, 'AC13: the list must name the customers the engine found').toContain('United Oil & Gas');
+      expect(listPage, 'AC13: the list must name the customers the engine found').toContain(cleanup.label);
+      expect(listPage, 'AC13: the list must name the business pair the engine found').toContain('United Oil & Gas');
       expect(listPage.includes('TEST-SCRUM497'), 'R6: fixture pairs must not be listed').toBe(false);
       expect(listPage, 'R6: the row cap and the truncation flag must be printed on the list').toContain('2000');
     } else {
