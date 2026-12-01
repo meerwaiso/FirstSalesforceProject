@@ -78,3 +78,23 @@ source-retrievable). Because 313 of 324 customers carry no city, AC2/AC6 need
 - Fixture prefixes are per test class (TEST-497FLS-, TEST-497REP-, TEST-497UI-); only SCRUM497GuardImportTest
   keeps TEST-SCRUM497-* because it counts its own wildcard. One run shares the org, so shared prefixes self-pollute.
 - A test that reads a saved record must select it by Name, not by list position - list order is not guaranteed.
+
+## Round 2 (2026-12-01, after the Architect rejection)
+
+- Rule C (PO comment 24132) lives in the SAME rule engine `CustomerDuplicateService`:
+  `noCityNameRuleHit` (both `normCity` blank, `normName` equal, no edit-distance slack),
+  own reason token `NAME_NO_CITY` so the Tester can count pairs per rule. Candidate
+  retrieval needed a THIRD SOQL (`where BillingCity = null`, bounded by MAX_CANDIDATES),
+  only fired when a city-less record is being saved. `overview()` got a third bucket
+  `byNameNoCity` keyed on `normName`. (Rule C not yet measured: gate pending.)
+- `createRecord` shape verified from official docs BEFORE writing
+  (developer.salesforce.com/docs/platform/lwc/guide/reference-create-record.html):
+  `recordInput = { apiName, fields }`, resource `POST /ui-api/records`. New LWC bundle
+  `customercreate` (AppPage `New_Customer_checked`) calls `AccountDuplicateController.precheck`
+  before `createRecord`; the save handler re-runs the check when the input moved (`needsCheck`).
+- Setup / record-page measurement (2026-12-01):
+  `sf project retrieve start -o Test-Org --metadata "FlexiPage:*" "NavigationMenu:*" -r _scratch_retrieve_setup`
+  returned 10 FlexiPages, all AppPage/UtilityBar, NONE bound to Account — there is no Account
+  record page in the org to place a component on; the same call reported
+  `Entity type 'NavigationMenu' is not available in this organization`, so the Setup
+  Navigation Menu cannot be retrieved or source-deployed from here. Both measured, not assumed.

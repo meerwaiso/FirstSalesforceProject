@@ -84,6 +84,44 @@ private class SCRUM497DuplicatePairTest {
         System.assertEquals(0, rows.size(), 'ADR-9: Rule A needs both cities non-blank');
     }
 
+    // Rule C (PO comment 24132): both cities blank AND names identical after normalisation.
+    @isTest
+    static void noCityIdenticalName_countsAsAPair() {
+        Account a = new Account(Name = 'TEST-497P-Lark GmbH');
+        Account b = new Account(Name = 'TEST-497P-LARK  gmbh');
+        List<Account> left = new List<Account>();
+        left.add(a);
+        List<Account> right = new List<Account>();
+        right.add(b);
+        List<CustomerDuplicateRow> rows = CustomerDuplicateService.pairsFor(left, right, false);
+        System.assertEquals(1, rows.size(), 'Rule C: identical normalised name and no city on either side');
+        System.assertEquals('NAME_NO_CITY', rows[0].reason, 'Rule C carries its own token for the per-rule count');
+    }
+
+    @isTest
+    static void similarName_bothCitiesBlank_neverFires() {
+        Account a = new Account(Name = 'TEST-497P-Lark GmbH');
+        Account b = new Account(Name = 'TEST-497P-Larker GmbH');
+        List<Account> left = new List<Account>();
+        left.add(a);
+        List<Account> right = new List<Account>();
+        right.add(b);
+        List<CustomerDuplicateRow> rows = CustomerDuplicateService.pairsFor(left, right, false);
+        System.assertEquals(0, rows.size(), 'Rule C has no edit-distance slack: merely similar is not a pair');
+    }
+
+    @isTest
+    static void sameName_twoDifferentCities_isNotAPair() {
+        Account a = new Account(Name = 'TEST-497P-Lark GmbH', BillingCity = 'Zephyrville', Website = 'lark-a.de');
+        Account b = new Account(Name = 'TEST-497P-Lark GmbH', BillingCity = 'Riverton', Website = 'lark-b.de');
+        List<Account> left = new List<Account>();
+        left.add(a);
+        List<Account> right = new List<Account>();
+        right.add(b);
+        List<CustomerDuplicateRow> rows = CustomerDuplicateService.pairsFor(left, right, false);
+        System.assertEquals(0, rows.size(), 'PO AC4 line: identical name, two different cities, different website');
+    }
+
     @isTest
     static void nameTooShort_neverFires() {
         Account a = new Account(Name = 'ABC', BillingCity = 'Zephyrville');

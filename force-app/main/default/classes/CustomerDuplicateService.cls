@@ -117,6 +117,20 @@ public without sharing class CustomerDuplicateService {
         return similar(normName(txt(a.Name)), normName(txt(b.Name)));
     }
 
+    // Rule C (PO decision, ticket comment 24132): both cities blank AND names IDENTICAL
+    // after normalisation - no edit-distance slack, so the blank-city case stops being inert
+    // (measured: 313 of 324 customers carry no BillingCity, so Rule A fires 0 times on live data).
+    static Boolean noCityNameRuleHit(Account a, Account b) {
+        String cityA = normCity(txt(a.BillingCity));
+        String cityB = normCity(txt(b.BillingCity));
+        if (cityA != '' || cityB != '') {
+            return false;
+        }
+        String na = normName(txt(a.Name));
+        String nb = normName(txt(b.Name));
+        return na != '' && nb != '' && na == nb;
+    }
+
     // Rule B: same website, both non-blank.
     static Boolean websiteRuleHit(Account a, Account b) {
         String wA = normWeb(txt(a.Website));
@@ -128,11 +142,18 @@ public without sharing class CustomerDuplicateService {
     }
 
     public static Boolean pairHit(Account a, Account b) {
-        return nameRuleHit(a, b) || websiteRuleHit(a, b);
+        return nameRuleHit(a, b) || noCityNameRuleHit(a, b) || websiteRuleHit(a, b);
     }
 
+    // Own token per rule so the Tester can count pairs per rule (AC8).
     static String hitReason(Account a, Account b) {
-        return nameRuleHit(a, b) ? 'NAME_CITY' : 'WEBSITE';
+        if (nameRuleHit(a, b)) {
+            return 'NAME_CITY';
+        }
+        if (noCityNameRuleHit(a, b)) {
+            return 'NAME_NO_CITY';
+        }
+        return 'WEBSITE';
     }
 
     // ---------------------------------------------------------------- row shape
@@ -197,6 +218,28 @@ public without sharing class CustomerDuplicateService {
                 System.debug('SCRUM-497 website rule unavailable for this reader: ' + degrade.getMessage());
             }
         }
+        // Rule C candidates: a record without a city has no city key to share, so its
+        // candidates are the other city-less records (PO comment 24132). Third query, only
+        // when such a record is actually being saved - governor: at most one SOQL per rule.
+        Boolean cityless = false;
+        for (Account rec : recs) {
+            if (normCity(txt(rec.BillingCity)) == '') {
+                cityless = true;
+                break;
+            }
+        }
+        if (cityless) {
+            try {
+                for (Account cand : [select Id, Name, BillingCity, Website from Account
+                                     where BillingCity = null]) {
+                    if (seen.add(cand.Id) && out.size() < MAX_CANDIDATES) {
+                        out.add(cand);
+                    }
+                }
+            } catch (Exception degrade) {
+                System.debug('SCRUM-497 no-city name rule unavailable for this reader: ' + degrade.getMessage());
+            }
+        }
         return out;
     }
 
@@ -236,6 +279,7 @@ public without sharing class CustomerDuplicateService {
         }
         Map<String, List<Account>> byCity = new Map<String, List<Account>>();
         Map<String, List<Account>> byWeb = new Map<String, List<Account>>();
+        Map<String, List<Account>> byNameNoCity = new Map<String, List<Account>>();
         for (Account a : all) {
             String city = normCity(txt(a.BillingCity));
             if (city != '') {
@@ -246,6 +290,13 @@ public without sharing class CustomerDuplicateService {
             if (web != '') {
                 if (!byWeb.containsKey(web)) { byWeb.put(web, new List<Account>()); }
                 byWeb.get(web).add(a);
+            }
+            if (city == '') {
+                String nameKey = normName(txt(a.Name));
+                if (nameKey != '') {
+                    if (!byNameNoCity.containsKey(nameKey)) { byNameNoCity.put(nameKey, new List<Account>()); }
+                    if (byNameNoCity.get(nameKey).size() < MAX_BUCKET) { byNameNoCity.get(nameKey).add(a); }
+                }
             }
         }
         Set<String> seenPairs = new Set<String>();
@@ -269,6 +320,18 @@ public without sharing class CustomerDuplicateService {
                     Account b = bucket[j];
                     if (websiteRuleHit(a, b)) {
                         addUnique(rows, seenPairs, a, b, 'WEBSITE', limitRows);
+                    }
+                }
+            }
+        }
+        for (String nameKey : byNameNoCity.keySet()) {
+            List<Account> bucket = byNameNoCity.get(nameKey);
+            for (Integer i = 0; i < bucket.size(); i++) {
+                for (Integer j = i + 1; j < bucket.size(); j++) {
+                    Account a = bucket[i];
+                    Account b = bucket[j];
+                    if (noCityNameRuleHit(a, b)) {
+                        addUnique(rows, seenPairs, a, b, 'NAME_NO_CITY', limitRows);
                     }
                 }
             }

@@ -8,11 +8,13 @@
     <types>
         <members>customerduplicates</members>
         <members>duplicatescheck</members>
+        <members>customercreate</members>
         <name>LightningComponentBundle</name>
     </types>
     <types>
         <members>Customer_Duplicate_Overview</members>
         <members>Duplicate_Check_Before_Save</members>
+        <members>New_Customer_checked</members>
         <name>FlexiPage</name>
     </types>
     <version>67.0</version>
