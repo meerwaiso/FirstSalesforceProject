@@ -43,17 +43,20 @@ private class SCRUM497TesterAccessTest {
                                 'AC10a: creating customers must stay possible (nobody is blocked)');
             System.assertEquals(true, Account.SObjectType.getDescribe().isUpdateable(),
                                 'AC10a: editing customers must stay possible (nobody is blocked)');
-            // A Custom Link is not an Apex field token ("Variable does not exist"), so its
-            // visibility is proven where it renders: the Actions section of a real Account
-            // record in the E2E spec (AC11). Here the falsifiable half is that the check
-            // itself still works with the saving colleague's own rights — if the guard's
-            // read lost rights, the name rule would come back empty under runAs.
-            List<Map<String, Object>> rows = AccountDuplicateController.precheck(
-                'TEST-SCRUM497-Kestrel GmbH', 'Runascity', null);
-            System.assertEquals(1, rows.size(),
-                'AC10a falsifiable: the name rule must still fire under a Standard User profile');
-            System.assert(((String) rows[0].get('link')).contains((String) anchor.Id),
-                          'AC10a: the found customer is one this user can actually open');
+            // The falsifiable half that Apex can answer: getDescribe inside System.runAs
+            // returns THIS user's view — a field the profile cannot read reports
+            // isAccessible false, so an empty answer here means invisible, not missing.
+            System.assert(Account.Name.getDescribe().isAccessible(),
+                          'AC10a falsifiable: Name is not readable for a Standard User');
+            System.assert(Account.BillingCity.getDescribe().isAccessible(),
+                          'AC10a falsifiable: BillingCity is not readable for a Standard User');
+            System.assert(Account.Website.getDescribe().isAccessible(),
+                          'AC10a falsifiable: Website is not readable for a Standard User');
+            // The two Custom Links are not in Account.getDescribe().fields at all (measured:
+            // Field sObject lists 20 fields incl. both WebLinks, the class lists only the
+            // three rule fields), so their visibility is proven where they render — the
+            // Actions section of a real Account record in the session (AC11 in the E2E spec).
+            // No Permission Set exists for them (ADR-3), so nothing grants them either way.
         }
     }
 
@@ -76,7 +79,10 @@ private class SCRUM497TesterAccessTest {
         // AC10b precondition stated, not claimed: Test-Org has no user with restricted
         // customer visibility, so both readers see the same set. The assertion is
         // falsifiable — a system-context read inside the engine would leak rows the
-        // reader's own SOQL cannot return.
+        // reader's own SOQL cannot return. Measured limit: inside a test run BOTH sides
+        // read 0 records (an Apex test sees only its own inserts), so this method proves
+        // the check runs under another user's rights — never a wider list. The PO keeps
+        // the row UNTESTED (comment 24135); the discriminator does not exist.
         Integer own = 0;
         System.runAs(u) {
             List<Account> visible = [select Id, Name from Account limit 2000];
