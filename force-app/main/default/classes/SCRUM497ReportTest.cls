@@ -21,8 +21,13 @@ private class SCRUM497ReportTest {
         batch.add(new Account(Name = 'TEST-497REP-Cormorants GmbH', BillingCity = 'Zephyrville'));
         batch.add(new Account(Name = 'TEST-497REP-Puffin Ltd', BillingCity = 'Callowbay'));
 
+        // ADR-12: the batch reuses the anchor's Website, and Account.CUST497_WEBSITE is an ACTIVE
+        // platform Duplicate Rule, so the plain insert is rejected with DUPLICATES_DETECTED
+        // (measured 2026-12-01). AC7 needs the save to go through: set the allow option.
+        SaveOptions allowDuplicates = new SaveOptions();
+        allowDuplicates.setAllowDuplicateRules(true);
         Test.startTest();
-        insert batch;
+        Account.insert(batch, false, allowDuplicates);
         Test.stopTest();
 
         List<Account> saved =

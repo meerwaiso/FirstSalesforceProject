@@ -64,10 +64,15 @@ private class SCRUM497ControllerTest {
         insert businessA;
         Account businessB = new Account(Name = 'ZZ497B Spedition Alph', BillingCity = 'Zephyrville');
         insert businessB;
+        // ADR-12: Account.CUST497_WEBSITE is an ACTIVE platform Duplicate Rule, so an Apex insert
+        // of a website pair is rejected with DUPLICATES_DETECTED unless the insert opts in
+        // (measured 2026-12-01: the insert failed with exactly that error). Allow/Alert is the
+        // platform's check-before-save; an import that must not be blocked sets the option.
         Account fixtureA = new Account(Name = 'TEST-497UI-Harbour Trading', Website = 'harbour-scr497.de');
-        insert fixtureA;
         Account fixtureB = new Account(Name = 'TEST-497UI-Unrelated Name', Website = 'harbour-scr497.de');
-        insert fixtureB;
+        SaveOptions allowDuplicates = new SaveOptions();
+        allowDuplicates.setAllowDuplicateRules(true);
+        Account.insert(new Account[] { fixtureA, fixtureB }, false, allowDuplicates);
 
         Test.startTest();
         Map<String, Object> statsMap = AccountDuplicateController.cleanupList();
