@@ -141,4 +141,44 @@ private class SCRUM497ControllerTest {
         Test.stopTest();
         System.assertEquals(2, cap, 'the tuning constant is visible to the UI');
     }
+
+    @isTest
+    static void platformRule_alertsBeforeSave_theApexInsertIsRejected() {
+        Account first = new Account(Name = 'TEST-497PLAT Spedition Beta', BillingCity = 'Zephyrville',
+                                    Website = 'plat-scr497.de');
+        insert first;
+
+        Boolean rejected = false;
+        String message = '';
+        // MIXED_DML: the inserts are setup DML and must stay before Test.startTest().
+        Account second = new Account(Name = 'TEST-497PLAT Spedition Betb', BillingCity = 'Zephyrville',
+                                     Website = 'plat-scr497.de');
+        try {
+            insert second;
+        } catch (DmlException e) {
+            rejected = true;
+            message = e.getMessage();
+        }
+        Test.startTest();
+        Test.stopTest();
+
+        // Measured 2026-12-01: the active Duplicate Rule Account.CUST497_WEBSITE answers before the
+        // record exists. In Apex the answer is a rejection (AC5's "allows saving" only exists in the
+        // UI); there is no Apex bypass (the org rejects SaveOptions as a type) and no way to read
+        // the match list (getDuplicateRuleMatches does not exist on DmlException here).
+        System.assertEquals(true, rejected,
+            'AC5 measured in Apex: a website duplicate is rejected before the record exists');
+        System.assert(message.indexOf('Wahrscheinliche') >= 0,
+            'the alert text of the deployed rule is the message the user sees');
+
+        List<Account> survivor = [select Name from Account where Website = 'plat-scr497.de'
+                                                    and Name like 'TEST-497PLAT%'];
+        System.assertEquals(1, survivor.size(),
+            'only the first record exists, the duplicate was never saved');
+
+        // Cleanup: the fixtures never stay in the org.
+        delete survivor;
+        List<Account> rest = [select Id from Account where Website = 'plat-scr497.de'];
+        delete rest;
+    }
 }
