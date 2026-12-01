@@ -68,3 +68,13 @@ of another ticket are NOT business data; 8 Users can create Account; 0 of 95 rep
 Set files grant object-level Account rights (CRUD comes from OWD only, OWD is not
 source-retrievable). Because 313 of 324 customers carry no city, AC2/AC6 need
 `TEST-SCRUM497-*` fixtures, never live data. AC8's expected live pair count is 3.
+
+## Apex test run (measured, gate run 707WU00001XjIlg, 2026-12-01 15:13 CET)
+- Verdict 17/17 passed, 0 skipped; coverage: Service 87,55 % (33/265 lines open), Report 75,00 %,
+  Controller 94,59 %, Trigger 90,00 %, Row n/a (0 code locations). Gate threshold 75 %, no warnings.
+- pairsFor(left, right) does NOT deduplicate: passing the SAME list as both sides returns
+  both directions of one pair (2 rows for 2 records). Feed the guard's shape instead - left =
+  the changed records, right = the candidates (candidatesFor excludes the changed ones).
+- Fixture prefixes are per test class (TEST-497FLS-, TEST-497REP-, TEST-497UI-); only SCRUM497GuardImportTest
+  keeps TEST-SCRUM497-* because it counts its own wildcard. One run shares the org, so shared prefixes self-pollute.
+- A test that reads a saved record must select it by Name, not by list position - list order is not guaranteed.
