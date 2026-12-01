@@ -14,7 +14,7 @@
             <fieldName>BillingCity</fieldName>
             <matchingMethod>City</matchingMethod>
         </matchingRuleItems>
-        <ruleStatus>Active</ruleStatus>
+        <ruleStatus>ActivationFailed</ruleStatus>
     </matchingRules>
     <matchingRules>
         <fullName>CUST497_WEBSITE</fullName>
