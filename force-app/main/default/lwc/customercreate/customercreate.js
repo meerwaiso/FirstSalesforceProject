@@ -6,6 +6,23 @@ import CITY_FIELD from '@salesforce/schema/Account.BillingCity';
 import WEBSITE_FIELD from '@salesforce/schema/Account.Website';
 
 /**
+ * ADR-14: orgs that hold an ACTIVE Account Duplicate Rule alerting on insert —
+ * read back from the org (Prod-Org: isActive true, sortOrder 1, operationsOnInsert
+ * Alert + Report). The switch lives here, in the entry point, because Apex cannot
+ * read or suppress the platform rule (measured compile failures: DuplicateRuleOptions,
+ * SaveOptions, System.Savepoint, setSavePoint). platformAlerts=true => this org's own
+ * alert is the single warning for a pair (AC14); our engine computes the pairs but
+ * emits no create-path text. Test-Org is NOT in this list — our engine is the only
+ * warning source there, and AC1a-prime is scored on that flag-off path.
+ * EXACT origin comparison: /lightning/cmp/c__customercreate is identical in both orgs,
+ * a substring match would silently flip the flag on a custom domain or --dev variant.
+ * Origins read back twice via `sf org display --json` (instanceUrl only).
+ */
+const PLATFORM_ALERT_ORIGINS = [
+    'https://orgfarm-0effda4ab9-dev-ed.develop.my.salesforce.com',
+];
+
+/**
  * [SCRUM-497] R2: this is the CREATE ENTRY POINT, not a page where the colleague
  * re-types the customer next to the real form. The check always runs on the typed
  * values BEFORE anything is written: the save handler re-runs it whenever the input
@@ -42,14 +59,18 @@ export default class NewCustomerChecked extends LightningElement {
         this.loading = true;
         this.rows = [];
         try {
+            const platformAlerts = PLATFORM_ALERT_ORIGINS.includes(window.location.origin);
             this.rows = await precheckDuplicates({
                 name: this.newName,
                 city: this.newCity,
                 website: this.newWebsite,
+                platformAlerts: platformAlerts,
             });
-            this.checkState = this.rows.length
-                ? 'Probable duplicates found — review them, then save anyway if they are different customers.'
-                : 'No probable duplicate found — saving this customer touches nothing else.';
+            this.checkState = platformAlerts
+                ? 'This org runs its own duplicate alert at save time; this page adds no warning of its own.'
+                : (this.rows.length
+                    ? 'Probable duplicates found — review them, then save anyway if they are different customers.'
+                    : 'No probable duplicate found — saving this customer touches nothing else.');
             this.headline = 'Wahrscheinliche Dublettes for the typed customer';
             this.checkedName = this.newName;
             this.checkedCity = this.newCity;

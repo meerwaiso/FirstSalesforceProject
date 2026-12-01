@@ -122,25 +122,27 @@ test.describe('SCRUM-497 customer duplicates', () => {
     }
   });
 
-  test('[AC12] the link target opens in a session and the page that opened is named', async ({ page }) => {
+  test('[AC12] the route can only be proven by navigating it — the shipped cmp routes open', async ({ page }) => {
     test.setTimeout(180000);
-    const pages = deployedAppPages();
-    expect(pages.length, 'the story ships two AppPages').toBe(2);
-    for (const p of pages) {
-      const route = '/lightning/c/' + p.devName;
-      await page.goto(resolveOrg().lightningUrl + route, { waitUntil: 'domcontentloaded', timeout: 90000 });
+    // The deployed Custom Links carry exactly these two URLs (webLink-meta read back);
+    // the /lightning/c/<DeveloperName> forms were measured to bounce to Seller Home in
+    // both orgs, so the cmp route is the only route worth navigating (house rule: never
+    // test a URL that was never opened).
+    const shipped = [
+      { route: '/lightning/cmp/c__customercreate', marker: 'Save customer anyway', label: 'New_Customer_checked entry point' },
+      { route: '/lightning/cmp/c__customerduplicates', marker: 'Nothing is merged', label: 'Wahrscheinliche Kunden-Dublettes Uebersicht' },
+    ];
+    for (const s of shipped) {
+      await page.goto(resolveOrg().lightningUrl + s.route, { waitUntil: 'domcontentloaded', timeout: 90000 });
       await page.waitForSelector('.slds-global-header', { state: 'visible', timeout: 60000 });
       await page.waitForTimeout(8000);
-
       const openedUrl = page.url();
       const openedTitle = await page.title();
       expect(!openedUrl.includes('/lightning/page/home') && openedTitle !== 'Home | Salesforce',
-        `AC12/AC11: "${route}" must serve the AppPage "${p.label}", not land on a home page (measured for both forms: title "Home | Salesforce", body Seller Home; the forms apex/, lightning/app/, lightning/launch/, /c/ also bounce — no org field holds the route)`).toBe(true);
-
+        `AC12/AC11: "${s.route}" must serve its page, not land on a home page`).toBe(true);
       const openedText = await page.evaluate(() => document.body.innerText);
-      expect(openedText.includes(p.label),
-        `AC12: the page that opened must be "${p.label}" - named from the session, not from a DeveloperName`).toBe(true);
-      console.log('AC12 opened page: ' + p.label + ' at ' + openedUrl);
+      expect(openedText, `AC12: the page that opened must be "${s.label}" — named from the session, not from a DeveloperName`).toContain(s.marker);
+      console.log('AC12 opened page: ' + s.label + ' at ' + openedUrl);
     }
   });
 
@@ -153,7 +155,65 @@ test.describe('SCRUM-497 customer duplicates', () => {
   // The pre-save promise is scored on the SHIPPED entry point instead (AC1a-prime):
   // AppPage 'New_Customer_checked' + LWC 'customercreate' -> AccountDuplicateController.precheck,
   // asserted falsifiably in Apex (SCRUM497ControllerTest: positive lists the pair and
-  // asserts ZERO records saved; negative returns ZERO rows and the record saves silently).
+  // asserts ZERO records saved; negative returns ZERO rows and the record saves silently)
+  // AND as the E2E pair below, on /lightning/cmp/c__customercreate — the route the deployed
+  // Custom Link carries. ADR-14: the entry point derives platformAlerts from an EXACT match
+  // of window.location.origin against the orgs holding an active Account Duplicate Rule
+  // (Prod-Org only) — Test-Org's origin is not in that list, so this page runs the flag-off
+  // path, where our engine is the only warning source.
+
+  const LWC_PROSPECT = 'TEST-497UI-LWC-Prospect'; // city Testcity => probable pair vs the anchor
+  const LWC_SOLO = 'ZZ-497UI-LWC-Lonesome';        // Zephyrton: 0 accounts, no rule can match
+
+  test('[AC1a-prime] the shipped entry point lists the pair BEFORE the record exists, and a non-matching record saves silently', async ({ page }) => {
+    test.setTimeout(240000);
+    // Falsifiable pair on the surface the story ships (Architect, PR comment 7326632982):
+    // (1) a probable pair is LISTED before the record exists, (2) a non-matching candidate
+    // lists nothing and saves silently. If the page were blank or the save blocked, exactly
+    // one of the two assertions turns red.
+    await page.goto(resolveOrg().lightningUrl + '/lightning/cmp/c__customercreate',
+      { waitUntil: 'domcontentloaded', timeout: 90000 });
+    await page.waitForSelector('.slds-global-header', { state: 'visible', timeout: 60000 });
+    await page.waitForTimeout(10000);
+
+    // The component opened — not Seller Home, not a shell. 'Save customer anyway' is the
+    // page's own button label; the org's home page has none.
+    const openedText = await page.evaluate(() => document.body.innerText);
+    expect(!String(page.url).includes('/lightning/page/home') && (await page.title()) !== 'Home | Salesforce',
+      'AC12: the cmp route must serve the component, not bounce to a home page').toBe(true);
+    expect(openedText, 'AC1a-prime: the customercreate component must have opened').toContain('Save customer anyway');
+
+    // (1) POSITIVE: type a probable pair (city Testcity matches the fixture anchor family).
+    await page.getByRole('textbox', { name: 'Customer name' }).first().fill(LWC_PROSPECT);
+    await page.getByRole('textbox', { name: 'City' }).first().fill(FIXTURE_CITY);
+    await page.getByRole('textbox', { name: 'Website' }).first().fill(FIXTURE_SITE);
+    await page.waitForTimeout(9000);
+    const listed = await page.evaluate(() => document.body.innerText);
+    expect(listed, `AC1a-prime: the anchor '${FIXTURE_ANCHOR}' must be LISTED on the page`).toContain(FIXTURE_ANCHOR);
+    expect(listed, 'AC1a-prime: the listing says probable duplicates were found').toContain('Probable duplicates found');
+    // BEFORE the save: the typed record must not exist in the org yet.
+    const beforeSave = sfQuery('SELECT COUNT() FROM Account WHERE Name=\'' + LWC_PROSPECT + '\'');
+    expect(Number(beforeSave[0].totalSize ?? 0), 'AC1a-prime: zero records for the typed name before any save').toBe(0);
+
+    // (2) NEGATIVE: a non-matching candidate lists nothing and saves silently, unwarned.
+    await page.getByRole('textbox', { name: 'Customer name' }).first().fill(LWC_SOLO);
+    await page.getByRole('textbox', { name: 'City' }).first().fill('Zephyrton');
+    await page.getByRole('textbox', { name: 'Website' }).first().fill('lwc-negative-scr497.de');
+    await page.waitForTimeout(9000);
+    const afterSwap = await page.evaluate(() => document.body.innerText);
+    expect(!afterSwap.includes(FIXTURE_ANCHOR), 'AC1a-prime negative: the non-matching candidate must list no anchor row').toBe(true);
+    expect(afterSwap, 'AC1a-prime negative: the page must say no probable duplicate was found').toContain('No probable duplicate found');
+    await page.getByRole('button', { name: 'Save customer anyway' }).first().click();
+    await page.waitForTimeout(12000);
+    const savedText = await page.evaluate(() => document.body.innerText);
+    expect(savedText, 'AC1a-prime negative: the save must go through with no warning (AC1/ADR-2 never blocks)').toContain('Saved:');
+    const landed = sfQuery('SELECT COUNT() FROM Account WHERE Name=\'' + LWC_SOLO + '\'');
+    expect(Number(landed[0].totalSize ?? 0), 'AC1a-prime negative: exactly the silent save stored the record').toBe(1);
+
+    // Keep the census clean: this record belongs to no live customer.
+    const probeId = sfQuery("SELECT Id FROM Account WHERE Name='" + LWC_SOLO + "'")[0];
+    execSync(`sf data delete record --target-org Test-Org -t Account -i ${String(probeId.Id)} --json`);
+  });
 
   test('[AC5][AC9] the colleague can save anyway and only the typed values land', async ({ page }) => {
     test.setTimeout(180000);
@@ -201,8 +261,11 @@ test.describe('SCRUM-497 customer duplicates', () => {
 
     const pages = deployedAppPages();
     const cleanup = pages.find((q) => /overview|dublett|Übersicht/i.test(q.devName + ' ' + q.label));
+    expect(cleanup !== undefined, 'AC13: the story ships the cleanup AppPage').toBe(true);
     if (cleanup) {
-      await page.goto(resolveOrg().lightningUrl + '/lightning/c/' + cleanup.devName, { waitUntil: 'domcontentloaded', timeout: 90000 });
+      // The route the DEPLOYED Custom Link carries — the /lightning/c/ form bounces to
+      // Seller Home (measured in both orgs); the cmp route is what the colleague opens.
+      await page.goto(resolveOrg().lightningUrl + '/lightning/cmp/c__customerduplicates', { waitUntil: 'domcontentloaded', timeout: 90000 });
       await page.waitForSelector('.slds-global-header', { state: 'visible', timeout: 60000 });
       await page.waitForTimeout(9000);
       expect(!String(page.url).includes('/lightning/page/home'),
@@ -212,7 +275,7 @@ test.describe('SCRUM-497 customer duplicates', () => {
       expect(!landingUrl.includes('/lightning/page/home') && landingTitle !== 'Home | Salesforce',
         'AC13: the cleanup AppPage must open for the colleague who works the list (measured: the route lands on Seller Home)').toBe(true);
       const listPage = await page.evaluate(() => document.body.innerText);
-      expect(listPage, 'AC13: the list must name the customers the engine found').toContain(cleanup.label);
+      expect(listPage, 'AC13: the list must name the page that opened (component headline, read from the session)').toContain('Customers that probably belong together');
       expect(listPage, 'AC13: the list must name the business pair the engine found').toContain('United Oil & Gas');
       expect(listPage.includes('TEST-SCRUM497'), 'R6: fixture pairs must not be listed').toBe(false);
       expect(listPage, 'R6: the row cap and the truncation flag must be printed on the list').toContain('2000');

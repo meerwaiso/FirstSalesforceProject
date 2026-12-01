@@ -156,6 +156,38 @@ private class SCRUM497ControllerTest {
     }
 
     @isTest
+    static void precheck_flagOnEmitsNothing_forTheSameProbablePair() {
+        Account anchor = new Account(Name = 'TEST-497UI-Flag_anchor', BillingCity = 'Flagton',
+                                     Website = 'flag-city.de');
+        insert anchor;
+
+        Test.startTest();
+        // SAME input the flag-off pair test uses (same city => probable pair by the
+        // city rule), but platformAlerts=true — the Prod shape. The discriminating
+        // assertion: pairs are computed (the flag-off test lists them) yet the create
+        // path emits ZERO rows. If the flag were ignored, this would not be zero.
+        List<Map<String, Object>> suppressed =
+            AccountDuplicateController.precheck(
+                'TEST-497UI-Flag_cre', 'Flagton', 'flag-city.de', true);
+        List<Map<String, Object>> shown =
+            AccountDuplicateController.precheck(
+                'TEST-497UI-Flag_cre', 'Flagton', 'flag-city.de', false);
+        Test.stopTest();
+
+        System.assertEquals(0, suppressed.size(),
+            'ADR-14/AC14: with platformAlerts=true the create path emits no rows — '
+            + 'the platform alert is the single warning');
+        System.assertEquals(true, shown.size() > 0,
+            'the SAME input with the flag off lists the pair — the flag decides, '
+            + 'a broken rule would make both sides zero');
+
+        List<Account> fixtures = new List<Account>{ anchor };
+        for (Account rec : fixtures) {
+            delete rec;
+        }
+    }
+
+    @isTest
     static void cleanupList_printsItsOwnBounds() {
         Test.startTest();
         Map<String, Object> statsMap = AccountDuplicateController.cleanupList();

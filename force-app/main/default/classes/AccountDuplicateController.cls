@@ -51,6 +51,20 @@ public with sharing class AccountDuplicateController {
         return flatten(CustomerDuplicateService.pairsFor(recs, cand, false));
     }
 
+    // ADR-14 (SCRUM-497 round 10): Prod-Org holds an ACTIVE Account Duplicate Rule that
+    // alerts on insert (read back: isActive true, sortOrder 1, operationsOnInsert Alert +
+    // Report). Apex cannot read or suppress that rule — measured compile failures on
+    // DuplicateRuleOptions, SaveOptions, System.Savepoint, setSavePoint, Environment —
+    // so the switch is configuration the entry point passes in: platformAlerts=true means
+    // this org's own platform alert is the SINGLE warning for the pair (AC14). The pairs
+    // are still computed — the cleanup report and the release detector need them — but the
+    // create path emits no rows, i.e. no second warning text from this engine.
+    @AuraEnabled
+    public static List<Map<String, Object>> precheck(String name, String city, String website, Boolean platformAlerts) {
+        List<Map<String, Object>> rows = precheck(name, city, website);
+        return platformAlerts ? new List<Map<String, Object>>() : rows;
+    }
+
     @AuraEnabled
     public static Integer maxEditDistance() {
         return CustomerDuplicateService.MAX_EDIT_DISTANCE;
