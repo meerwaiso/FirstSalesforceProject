@@ -167,6 +167,65 @@ All three resolve in SOQL (proven by the query above). Nothing in this story wri
   panel changes the record for every user of Account, which AC9/AC10's "nothing else changes,
   nobody gains reach" argues against; the panel placement stays only if a session shows the
   layout buttons do not render for a non-admin.
+- **ADR-12 The alert layer becomes platform duplicate management (user instruction, 2026-12-01
+  round 5).** Re-measured against both orgs, everything below is a read-back, not a claim:
+  - Prod-Org `duplicateRules/` retrieve → `Account.Standard_Account_Duplicate_Rule` with
+    `isActive true`, `actionOnInsert Allow`, `actionOnUpdate Allow`,
+    `operationsOnInsert Alert + Report`, `operationsOnUpdate Report`,
+    `securityOption EnforceSharingRules`, `matchingRule Standard_Account_Match_Rule_v1_0`,
+    `sortOrder 1`. Test-Org retrieve → only the two Lead/Contact pair rules, both `isActive false`
+    : that asymmetry is why the first design missed the platform layer.
+  - `matchingRules/*` retrieve → **zero files in both orgs**, so no custom matching rule exists
+    anywhere today.
+  - Shape authority is the CLI's own types (`@salesforce/types/lib/metadata.d.ts`):
+    `MatchingMethod` = `Exact | FirstName | LastName | CompanyName | Phone | City | Street | Zip |
+    Title` (no generic fuzzy, no URL method), `BlankValueBehavior` = `MatchBlanks | NullNotAllowed`,
+    `MatchingRuleStatus` includes `Active | Inactive`; `DuplicateRule` requires
+    `actionOnInsert/actionOnUpdate/isActive/masterLabel/operationsOnInsert/operationsOnUpdate/
+    securityOption/sortOrder`, and `duplicateRuleMatchRules` carries `matchRuleSObjectType`,
+    `matchingRule`, optional `objectMapping`.
+  - Deployability measured with the check-only oracle (`deploy validate --source-dir … --async`,
+    `dry-run true`, no org write): two custom rules in ONE container `matchingRules/Account.matchingRule-meta.xml`
+    (Name + `CompanyName`, BillingCity + `City` with `blankValueBehavior MatchBlanks`; Website +
+    `Exact` with `NullNotAllowed`) and TWO `duplicateRules/Account.*` files (`CUST497_MEASURE_A`
+    sortOrder 1 → the name+city rule, `CUST497_MEASURE_B` sortOrder 2 → the website rule) →
+    **5/5 components, 0 component errors in Test-Org** (job `0AfWU00000daFEz0AM`; its 13 test
+    failures are local compilations of repo classes outside that source dir, not metadata).
+  - One Duplicate Rule may not select two Account matching rules: the probe that listed
+    `Standard_Account_Match_Rule_v1_0` plus a custom rule in ONE rule failed with the org's own
+    message `Select an account matching rule only once.` (job `0AfWU00000daGUP0A2`, 3/4 components,
+    1 error) → **one matching rule per Duplicate Rule**. The same probe split into two rules, and a
+    single rule referencing `Standard_Account_Match_Rule_v1_0`, both validated clean in Test-Org
+    (job `0AfWU00000daGB30AM`, 1/1 component, 0 errors) → Test-Org can carry the Prod rule.
+  - A Prod-Org shape probe is impossible from this branch: the repo guard refuses any Prod-Org
+    operation while `origin/master` ≠ the checkout (`Prod-Org deploy from …36f77ef, but origin/master
+    is 1a1ed08`). Prod-side validation belongs to DevOps from a fresh `origin/master` worktree;
+    note that Prod already uses `sortOrder 1` for its Account rule, so the new rules must not
+    collide with it.
+  - `DuplicateRule` is not an Apex-queryable sObject: `[SELECT Id, RuleName, IsActive FROM
+    DuplicateRule]` and `[SELECT Id, Name, … ]` both fail to compile in both orgs; `sf sobject
+    describe --sobject DuplicateRule --use-tooling-api` → "The requested resource does not exist".
+    Enumeration is Tooling-API/SDR only (`sf project retrieve start --metadata "DuplicateRule:*"`).
+  - Duplicate Record Set census (the user's proposed cleanup source), measured:
+    `SELECT Id, Name, RecordCount FROM DuplicateRecordSet` → **0 records in Test-Org AND 0 records
+    in Prod-Org** — Prod's Account rule is active yet holds no sets. `MasterRecord` and
+    `DuplicateRuleName` are rejected columns. So a report over Duplicate Record Sets matches ZERO
+    records in either org: UNTESTED, never a green row, and it cannot be the cleanup list today.
+  - Decision: the **alert layer becomes platform** — Test-Org and Prod-Org each carry the same two
+    active Account Duplicate Rules (`actionOnInsert Allow`, `actionOnUpdate Allow`,
+    `operationsOnInsert Alert + Report`, `operationsOnUpdate Report`,
+    `securityOption EnforceSharingRules`, mirroring Prod's deployed `Standard_Account_Duplicate_Rule`
+    shape verbatim). `Allow` is mandatory (AC4/AC5: nothing blocks a save or an import). The
+    pre-save LWC/AppPage warning and the after-save FeedItem report are **deleted**: they warn a
+    second time where the platform already warns, and the FeedItem fires after the save.
+  - Measured Apex gaps that stay: the **cleanup list** (0 sets means the platform gives no list
+    today) and the two matching semantics still to be measured — (a) umlaut equivalence
+    Müller/Mueller: no `MatchingMethod` value claims transliteration, falsifiable only by saving a
+    fixture pair with identical `BillingCity` while the rule is active and reading the alert/set;
+    (b) Rule C (identical name, both cities blank) — `blankValueBehavior MatchBlanks` is the only
+    route and its effect must be measured the same way.
+  - Governor limits: the platform matcher costs no SOQL on our side; the Apex cleanup scan keeps
+    its measured bounds (2000 rows, 50 per bucket) and stays report-only (writes nothing, AC9).
 
 ## Governor-limit plan (documented risk + mitigation)
 
