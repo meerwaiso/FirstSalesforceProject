@@ -205,3 +205,22 @@ etc. - read-back owed.
   (sf sobject describe --sobject FlexiPage --use-tooling-api), and the deployed page's
   Metadata JSON has no endPoint/slug. Only navigation can prove /lightning/c/<DeveloperName>.
 - Gate green after the UI change: 21/21 Pass, run 707WU00001XkkDE.
+
+## Round 5 (2026-12-01, record-action layer / ADR-4 measurement)
+- RecordActionDeployment (folder recordActionDeployments, SDR suffix "deployment") on Account
+  deployed clean to Test-Org; the org's retrieved copy is the committed one (house rule).
+  selectableItems reference WebLinks QUALIFIED: Account.Open_Duplicate_Check_Page - the bare
+  name is rejected ("In field: WebLink - no WebLink named ... found").
+- The delta validate complained "You didn't select a list mode for this deployment. Select
+  at least one mode." only for the hand-written version; the org's own retrieved version
+  (hasComponents/hasGuidedActions/hasOmniscripts/hasRecommendations explicit) validates clean.
+- ADR-4 measurement (CLI metadata types, not the org): QuickActionType =
+  Create|VisualforcePage|Post|SendEmail|LogACall|SocialPost|Canvas|Update|LightningComponent|
+  LightningWebComponent|Flow|MobileExtension|Quip|SendConversationMessage - NO Apex value,
+  and no ApexQuickAction type exists. A type LightningComponent action failed validation with
+  "Unable to retrieve lightning component by namespace/developer name" -> the bundle must
+  exist first; the house precedent is lwc/betreuungsuebergabe (target lightning__RecordAction,
+  actionType ScreenAction, objects User).
+- Therefore the branch carries NO QuickAction file: an Apex-backed pre-save action is not
+  source-deployable here. The AppPage + RecordActionDeployment are the deployable surfaces.
+- Gate green at head 9bd011a: 21/21 Pass, run 707WU00001XkpA0, coverage 62 percent org-wide.
