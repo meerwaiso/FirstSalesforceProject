@@ -225,6 +225,8 @@ etc. - read-back owed.
   source-deployable here. The AppPage + RecordActionDeployment are the deployable surfaces.
 - Gate green at head 9bd011a: 21/21 Pass, run 707WU00001XkpA0, coverage 62 percent org-wide.
 
+## Round 7
+
 ## Round 6 (2026-12-01) - ADR-12: the platform Duplicate Rule / Matching Rule layer
 
 What went live in Test-Org, all read back after the deploy (house rule: branch file = org's copy):
@@ -320,3 +322,44 @@ NOT decided here: whether the Apex alert layer (trigger, CustomerDuplicateFeedIt
 the AppPage alert, the FlexiPage component) stays only for the name/city rules or goes. The website
 warning is now platform-native and Prod-Org has its own active Account rule, so keeping the Apex layer
 whole risks the second warning the user named. That is the PO's call on the double-warning requirement.
+
+## Round 7 — 2026-12-01 21:30 — ADR-12 deployed, gate green, one platform dead end
+
+Gate: bash scripts/apex-gate.sh at head e180e98 -> GREEN, 21/21, test run 707WU00001Xlw75,
+     coverage CustomerDuplicateService 85%, AccountDuplicateController 91%, guard trigger 90%, org wide 62%.
+     Note: scripts/apex-gate.sh is bash-only - sh fails at line 44 ("(" unexpected).
+
+Deployed platform layer in Test-Org (house: the org's retrieved copies ARE the committed files):
+  duplicateRules/Account.CUST497_WEBSITE.duplicateRule-meta.xml  isActive true, sortOrder 2
+  duplicateRules/Account.CUST497_NAME_CITY.duplicateRule-meta.xml isActive FALSE, sortOrder 1
+  matchingRules/Account.matchingRule-meta.xml (top-level path; the file under objects/Account/matchingRules/
+    is a second container for the same object and made every deploy below "Unexpected child metadata" /
+    "Change the matching rule status separately" - removing it and keeping one top-level file fixed it)
+  CUST497_WEBSITE matching rule: Website Exact, NullNotAllowed, ruleStatus Active.
+  CUST497_NAME_CITY matching rule: Name CompanyName NullNotAllowed + BillingCity City MatchBlanks,
+    ruleStatus ActivationFailed.
+
+Measured (sf data create record, Test-Org, fixture TEST-497PLATA):
+  first insert Name='TEST-497PLATA' Website=scr497-probe.de -> OK
+  second insert, same Website -> DUPLICATES_DETECTED, allowSave true, duplicateRule CUST497_WEBSITE,
+     matchResults = the partner record, errorMessage = our alertText -> the pre-save check works.
+  DuplicateRecordSet census after that: still 0 rows. So the WEBSITE rule alerts, it does NOT
+     write the set that the report would summarise -> the cleanup list stays Apex-owned (measured).
+
+Dead end on CUST497_NAME_CITY (five attempts, every org answer quoted verbatim):
+  isActive true in the DuplicateRule  -> "all associated matching rules must be active and have their fields mapped to the associated objects."
+  matching rule ruleStatus Active     -> "Change the matching rule status separately from other changes." (job 0AfWU00000daI6a0AE / 0AfWU00000daK4z0AE)
+  item removed, status untouched      -> "Before you change a matching rule, you must deactivate it."
+  ruleStatus Inactive only            -> "Before you change a matching rule, you must deactivate it." (job 0AfWU00000daKL70AM)
+  explicit objectMapping Name/BillingCity -> "You can't change field mapping when matching objects of the same type"
+  Conclusion: the matching rule cannot be moved out of ActivationFailed from source in Test-Org;
+  the fuzzy name rule therefore NEVER fires there, and the MUELLER/MUeLLER measurement at the platform
+  layer cannot be done in Test-Org. Someone has to activate it in the Setup UI or drop the
+  CompanyName method - the design decision is the Architect's/PO's, not mine.
+
+AC7 finding (new, red): Account.CUST497_WEBSITE is active with Alert in operationsOnInsert, so an
+  Apex/REST insert of a website pair throws DUPLICATES_DETECTED and the row is NOT saved.
+  SaveOptions does not exist in this org (apex-probe.sh -> "Invalid type: SaveOptions"), so there is
+  no Apex bypass. The import test now uses pairs that the WEBSITE rule cannot see (distinct websites,
+  name-similar pairs); the criterion "no row is ever blocked" is no longer true on Test-Org for a
+  website duplicate. This needs a decision: Report-only on insert, or AC7 reworded.
