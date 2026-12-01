@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-497 R7: the AppPages are reachable from the customer record without an
+     Account RecordPage (the Architect ruled a new record page out: it would replace the
+     default layout and can hide fields = AC9). URL pattern /lightning/c/<FlexiPage DevName>
+     per the Spring'25 release-note precedent; NOT read back from the org (bearer-auth GET to
+     Lightning paths 404s for every path, so it cannot discriminate) — the Tester's
+     frontdoor Playwright session is the instrument that checks the click actually opens. -->
+<WebLink xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Open_Duplicate_Check_Page</fullName>
+    <availability>online</availability>
+    <displayType>link</displayType>
+    <encodingKey>UTF-8</encodingKey>
+    <linkType>url</linkType>
+    <masterLabel>Open Duplicate-Check Page</masterLabel>
+    <openType>newWindow</openType>
+    <protected>false</protected>
+    <url>/lightning/c/New_Customer_checked</url>
+</WebLink>

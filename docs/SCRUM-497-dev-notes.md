@@ -120,3 +120,52 @@ source-retrievable). Because 313 of 324 customers carry no city, AC2/AC6 need
 - AC10a numbers measured: `sf data query -o Test-Org -q "SELECT Id, Username FROM User"` = 8 Users;
   `SELECT ... FROM PermissionSet WHERE Name LIKE 'Account%'` = 0 rows (again), so Account CRUD
   still comes from the built-in OWD defaults only - untouched by this branch.
+
+## Round 3 (2026-12-01, after the second Architect rejection at c3467bf)
+
+R5 - the link is rendered, not just built. `flatten` already put a `link` on every row
+(`<orgDomainUrl>/<bId>`, `URL.getOrgDomainUrl()`, not a hardcoded domain). Templates now carry
+`<a href={row.link}>{row.bName}</a>` in `customerduplicates` and `customercreate`. Measured with
+`grep -rn "href" force-app/main/default/lwc` after the change: 2 hits (was 0).
+
+R6 - the cleanup list changed in CustomerDuplicateService, one engine still:
+- bucket keys are SORTED (`sortedKeys`), so the row cap cuts the same rows every opening -
+  a Map's keySet() order is not stable and was why the 3 business pairs moved in and out of
+  the 2000-row window between openings.
+- pairs whose names carry a fixture-family token (FIXTURE_TOKENS: test, probe, tempfirma,
+  temp, seed, dummy, fake, e2e, scrum) are COUNTED and their token named in `fixtureFamilies`,
+  never listed - the list is the hand work the PO asked for, 1919 other-ticket rows used to
+  bury the 3 business pairs under the cap.
+- `overviewDetailed()` returns rows + `scanned/limit/maxBucket/truncated/fixtureRows/
+  fixtureFamilies`; `AccountDuplicateController.cleanupList()` flattens the rows and passes the
+  stats through; the AppPage prints them (`boundsLine` in customerduplicates.js).
+- CAVEAT: the token list can also match a real customer name containing "test" or "temp"
+  (e.g. "Testo GmbH"). The page names the matched token, so such a pair is visible in the
+  output, and the PO can rename - the filter is deliberate, not silent.
+- `overview()` (rows only) stays for the record-page view; SCRUM497ControllerTest's
+  `overview_carriesTheWebsitePair` was replaced by
+  `cleanupList_listsTheBusinessPair_countsTheFixturePair` + `cleanupList_printsItsOwnBounds`
+  in the SAME commit, since those tests used TEST-* names that R6 now excludes. The
+  ordinary-looking pair (`ZZ497B Spedition Alpha`/`Alph`) is created and deleted inside that
+  test in a `finally`, so the live pair counts the Tester measures stay where they were.
+
+R7 - no Account RecordPage (the Architect ruled it out: a new record page replaces the default
+layout and can hide fields = AC9). `lightning__RecordPage` + its targetConfig were dropped from
+`customerduplicates.js-meta.xml`; reachability is two Custom Links on Account instead:
+`force-app/main/default/objects/Account/webLinks/Open_Duplicate_Check_Page.webLink-meta.xml`
+and `Open_Kunden_Dublettes_Uebersicht.webLink-meta.xml` (displayType `link` per the WebLink
+metadata docs, linkType `url` + openType `newWindow` read back from the org's own WebLinks:
+`SELECT ... LinkType, OpenType FROM WebLink` = 5 rows, all `url`/`newWindow` except the house
+Contact link `javascript`/`onClickJavaScript`).
+URL VALUE: `/lightning/c/<FlexiPage DeveloperName>`. NOT verified against the org -
+`sf api request rest` with the org's bearer token returns HTTP 404 for EVERY Lightning path,
+including `/lightning/c/This_page_does_not_exist_xyz`, so that probe cannot discriminate
+(memory rule: 404 via api rest is not proof of absence). The precedent is the Spring'25
+release-note pattern quoted at beyondthecloud.dev ("`/lightning/c/CustomView` is a reference to
+custom Lightning Page"). The Tester's frontdoor Playwright session is the instrument that
+verifies the click actually opens; that read-back is still owed.
+Retired in this round: `Duplicate_Check_Before_Save` AppPage + the `duplicatescheck` bundle
+(the create page checks before it saves, so there is exactly one page per purpose:
+`New Customer (checked)` and `Customer_Duplicate_Overview`). Repo files deleted; the org copies
+are deleted with `sf project delete source -o Test-Org -m "FlexiPage:Duplicate_Check_Before_Save"`
+etc. - read-back owed.

@@ -53,24 +53,78 @@ private class SCRUM497ControllerTest {
                             'the link opens the twin');
     }
 
+    // R6 semantics of the cleanup list: pairs another ticket left behind are counted and
+    // their family named, never listed as hand work; a pair of ordinary customers IS listed,
+    // and the listed row carries the link the colleague opens (R5).
+    // The ordinary-looking pair (ZZ497B) is created and deleted inside this test, so the
+    // live pair counts the Tester measures stay where they were.
     @isTest
-    static void overview_carriesTheWebsitePair() {
-        Account x = new Account(Name = 'TEST-497UI-Harbour Trading', Website = 'harbour-scr497.de');
-        insert x;
-        Account y = new Account(Name = 'TEST-497UI-Unrelated Name', Website = 'harbour-scr497.de');
-        insert y;
+    static void cleanupList_listsTheBusinessPair_countsTheFixturePair() {
+        Account businessA = new Account(Name = 'ZZ497B Spedition Alpha', BillingCity = 'Zephyrville');
+        insert businessA;
+        Account businessB = new Account(Name = 'ZZ497B Spedition Alph', BillingCity = 'Zephyrville');
+        insert businessB;
+        Account fixtureA = new Account(Name = 'TEST-497UI-Harbour Trading', Website = 'harbour-scr497.de');
+        insert fixtureA;
+        Account fixtureB = new Account(Name = 'TEST-497UI-Unrelated Name', Website = 'harbour-scr497.de');
+        insert fixtureB;
 
         Test.startTest();
-        List<Map<String, Object>> rows = AccountDuplicateController.overview();
+        Map<String, Object> list = AccountDuplicateController.cleanupList();
         Test.stopTest();
 
-        Boolean found = false;
-        for (Map<String, Object> row : rows) {
-            if ('WEBSITE'.Equals((String) row.get('reason'))) {
-                found = true;
+        List<Map<String, Object>> rows = (List<Map<String, Object>>) list.get('rows');
+        Integer listed = 0;
+        String listedLink = '';
+        Integer fixtureCounted = 0;
+        String families = '';
+        try {
+            for (Map<String, Object> row : rows) {
+                String aName = (String) row.get('aName');
+                String bName = (String) row.get('bName');
+                Boolean fixtureWebsite = (row.get('reason') != null
+                                             && 'WEBSITE'.Equals((String) row.get('reason'))
+                                             && aName != null && aName.contains('TEST-497UI'));
+                System.assert(!fixtureWebsite,
+                    'AC8: a fixture pair is never hand work in the list');
+                if (aName != null && aName.indexOf('ZZ497B') == 0
+                                        && bName != null && bName.indexOf('ZZ497B') == 0) {
+                    listed++;
+                    listedLink = (String) row.get('link');
+                }
+            }
+            fixtureCounted = (Integer) list.get('fixtureRows');
+            families = (String) list.get('fixtureFamilies');
+            System.assertEquals(1, listed, 'AC8: the pair of ordinary customers is listed');
+            System.assert(listedLink.indexOf((String) businessB.Id) >= 0,
+                            'R5: the listed row links the existing customer');
+            System.assert(fixtureCounted >= 1,
+                'R6: the fixture pair is counted, so a hidden pair is never mistaken for none');
+            System.assert(families != null && families.contains('test'),
+                'R6: the family that was excluded is named on the page');
+        } finally {
+            // the two ordinary-looking records belong to no live customer: remove them so the
+            // live pair counts the Tester measures stay where they were
+            List<Account> leftBusiness =
+                [select Id from Account where Name IN ('ZZ497B Spedition Alpha', 'ZZ497B Spedition Alph')];
+            for (Account rec : leftBusiness) {
+                delete rec;
             }
         }
-        System.assert(found, 'AC8: the cleanup list carries the website pair');
+    }
+
+    @isTest
+    static void cleanupList_printsItsOwnBounds() {
+        Test.startTest();
+        Map<String, Object> list = AccountDuplicateController.cleanupList();
+        Test.stopTest();
+
+        List<Map<String, Object>> rows = (List<Map<String, Object>>) list.get('rows');
+        System.assertEquals(2000, (Integer) list.get('limit'), 'the row cap is printed, not hidden');
+        System.assertEquals(50, (Integer) list.get('maxBucket'), 'the bucket cap is printed');
+        System.assertEquals(true, (Boolean) list.get('truncated')
+                                 == (rows.size() >= 2000),
+                            'truncated only says what the cap did');
     }
 
     @isTest

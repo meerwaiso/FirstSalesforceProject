@@ -23,8 +23,8 @@
                 <tbody>
                     <template for:each={rows} for:item="row">
                         <tr key={row.bName}>
-                            <td>{row.bName}</td>
-                            <td>{row.bCity} — {row.bWeb} — {row.reason}</td>
+                            <td><a href={row.link}>{row.bName}</a></td>
+                            <td>{row.bCity} — {row.bWeb}</td>
                             <td>{row.reason}</td>
                         </tr>
                     </template>

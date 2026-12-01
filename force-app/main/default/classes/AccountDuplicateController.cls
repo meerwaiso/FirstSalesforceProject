@@ -21,6 +21,22 @@ public with sharing class AccountDuplicateController {
         return flatten(CustomerDuplicateService.overview());
     }
 
+    // The cleanup AppPage (AC8 / ADR-10): the rows PLUS the bounds that produced them, so the
+    // page can print "these rows, cap, fixture families" instead of a bare row count (R6).
+    @AuraEnabled
+    public static Map<String, Object> cleanupList() {
+        Map<String, Object> detail = CustomerDuplicateService.overviewDetailed();
+        Map<String, Object> out = new Map<String, Object>();
+        for (String key : detail.keySet()) {
+            if (key == 'rows') {
+                out.put('rows', flatten((List<CustomerDuplicateRow>) detail.get(key)));
+            } else {
+                out.put(key, detail.get(key));
+            }
+        }
+        return out;
+    }
+
     // Pre-save surface: the record is never inserted here, the check runs on a
     // transient sObject (AC1 literal reading, ADR-2).
     @AuraEnabled

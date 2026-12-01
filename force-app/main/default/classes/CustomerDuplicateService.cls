@@ -261,12 +261,36 @@ public without sharing class CustomerDuplicateService {
     }
 
     // Cleanup list (ADR-10): derived on every opening, writes nothing.
-    // 1 query, O(n) bucketing, quadratic only inside a city bucket (MAX_BUCKET cap).
-    public static List<CustomerDuplicateRow> overview() {
-        return overview(MAX_CANDIDATES);
+    // Bucket keys are SORTED, so the row cap cuts the same rows on every opening (a Map's
+    // key order is not stable; without this the cap moved pairs in and out of the list).
+    // Pairs whose names belong to another ticket's fixture family are counted and named in
+    // the stats, never listed: the list is the work a colleague has to clean up by hand (PO),
+    // and 1919 fixture rows used to bury the 3 business pairs under the cap (R6).
+    static List<String> FIXTURE_TOKENS = new List<String>{
+        'test', 'probe', 'tempfirma', 'temp', 'seed', 'dummy', 'fake', 'e2e', 'scrum'
+    };
+
+    public static String fixtureFamily(String raw) {
+        String n = txt(raw).toLowerCase();
+        for (String token : FIXTURE_TOKENS) {
+            if (n.contains(token)) {
+                return token;
+            }
+        }
+        return '';
     }
 
-    public static List<CustomerDuplicateRow> overview(Integer limitRows) {
+    public static List<CustomerDuplicateRow> overview() {
+        return (List<CustomerDuplicateRow>) overviewDetailed(MAX_CANDIDATES).get('rows');
+    }
+
+    // Rows plus the bounds that made them: the page prints these, so a row count is never
+    // read as a pair count (R6: the caps and the truncation have to be visible).
+    public static Map<String, Object> overviewDetailed() {
+        return overviewDetailed(MAX_CANDIDATES);
+    }
+
+    public static Map<String, Object> overviewDetailed(Integer limitRows) {
         List<CustomerDuplicateRow> rows = new List<CustomerDuplicateRow>();
         List<Account> all = new List<Account>();
         try {
@@ -275,7 +299,16 @@ public without sharing class CustomerDuplicateService {
             }
         } catch (Exception degrade) {
             System.debug('SCRUM-497 cleanup list unavailable for this reader: ' + degrade.getMessage());
-            return rows;
+            Map<String, Object> denied = new Map<String, Object>();
+            denied.put('rows', rows);
+            denied.put('scanned', 0);
+            denied.put('limit', limitRows);
+            denied.put('maxBucket', MAX_BUCKET);
+            denied.put('truncated', false);
+            denied.put('fixtureRows', 0);
+            denied.put('fixtureFamilies', '');
+            denied.put('notAvailableForReader', true);
+            return denied;
         }
         Map<String, List<Account>> byCity = new Map<String, List<Account>>();
         Map<String, List<Account>> byWeb = new Map<String, List<Account>>();
@@ -300,62 +333,87 @@ public without sharing class CustomerDuplicateService {
             }
         }
         Set<String> seenPairs = new Set<String>();
-        for (String city : byCity.keySet()) {
-            List<Account> bucket = byCity.get(city);
-            for (Integer i = 0; i < bucket.size(); i++) {
-                for (Integer j = i + 1; j < bucket.size(); j++) {
-                    Account a = bucket[i];
-                    Account b = bucket[j];
-                    if (nameRuleHit(a, b)) {
-                        addUnique(rows, seenPairs, a, b, 'NAME_CITY', limitRows);
-                    }
-                }
-            }
-        }
-        for (String web : byWeb.keySet()) {
-            List<Account> bucket = byWeb.get(web);
-            for (Integer i = 0; i < bucket.size(); i++) {
-                for (Integer j = i + 1; j < bucket.size(); j++) {
-                    Account a = bucket[i];
-                    Account b = bucket[j];
-                    if (websiteRuleHit(a, b)) {
-                        addUnique(rows, seenPairs, a, b, 'WEBSITE', limitRows);
-                    }
-                }
-            }
-        }
-        for (String nameKey : byNameNoCity.keySet()) {
-            List<Account> bucket = byNameNoCity.get(nameKey);
-            for (Integer i = 0; i < bucket.size(); i++) {
-                for (Integer j = i + 1; j < bucket.size(); j++) {
-                    Account a = bucket[i];
-                    Account b = bucket[j];
-                    if (noCityNameRuleHit(a, b)) {
-                        addUnique(rows, seenPairs, a, b, 'NAME_NO_CITY', limitRows);
-                    }
-                }
-            }
-        }
-        return rows;
+        Map<String, Object> stats = new Map<String, Object>();
+        stats.put('fixtureRows', 0);
+        Set<String> families = new Set<String>();
+        addUnique(rows, seenPairs, byCity, sortedKeys(byCity), 'NAME_CITY', limitRows, stats, families);
+        addUnique(rows, seenPairs, byWeb, sortedKeys(byWeb), 'WEBSITE', limitRows, stats, families);
+        addUnique(rows, seenPairs, byNameNoCity, sortedKeys(byNameNoCity), 'NAME_NO_CITY', limitRows, stats, families);
+        stats.put('rows', rows);
+        stats.put('scanned', all.size());
+        stats.put('limit', limitRows);
+        stats.put('maxBucket', MAX_BUCKET);
+        stats.put('truncated', rows.size() >= limitRows);
+        stats.put('fixtureFamilies', joinSorted(families));
+        return stats;
     }
 
-    // Id-ordered so a pair appears once, never as (a,b) and (b,a).
-    static void addUnique(List<CustomerDuplicateRow> rows, Set<String> seenPairs, Account a, Account b, String reason, Integer limitRows) {
-        if (rows.size() >= limitRows) {
-            return;
+    // Bucket keys sorted alphabetically: the row cap then cuts the same rows every opening.
+    private static List<String> sortedKeys(Map<String, List<Account>> buckets) {
+        List<String> keys = new List<String>();
+        for (String key : buckets.keySet()) {
+            keys.add(key);
         }
-        Account first = a;
-        Account second = b;
-        if (a.Id != null && b.Id != null && (String) a.Id > (String) b.Id) {
-            first = b;
-            second = a;
+        keys.sort();
+        return keys;
+    }
+
+    private static String joinSorted(Set<String> values) {
+        List<String> parts = new List<String>();
+        for (String v : values) {
+            parts.add(v);
         }
-        String key = txt(first.Id) + '|' + txt(second.Id);
-        if (seenPairs.contains(key)) {
-            return;
+        parts.sort();
+        return String.join(parts, ', ');
+    }
+
+    // One pass over the buckets in the sorted key order. A pair whose name belongs to a
+    // fixture family is counted and its family recorded, never listed (R6).
+    static void addUnique(List<CustomerDuplicateRow> rows, Set<String> seenPairs,
+            Map<String, List<Account>> buckets, List<String> keys, String reason,
+            Integer limitRows, Map<String, Object> stats, Set<String> families) {
+        for (String key : keys) {
+            List<Account> bucket = buckets.get(key);
+            for (Integer i = 0; i < bucket.size(); i++) {
+                for (Integer j = i + 1; j < bucket.size(); j++) {
+                    Account a = bucket[i];
+                    Account b = bucket[j];
+                    Boolean hit = false;
+                    if (reason == 'NAME_CITY') {
+                        hit = nameRuleHit(a, b);
+                    } else if (reason == 'WEBSITE') {
+                        hit = websiteRuleHit(a, b);
+                    } else {
+                        hit = noCityNameRuleHit(a, b);
+                    }
+                    if (!hit) {
+                        continue;
+                    }
+                    String familyA = fixtureFamily(a.Name);
+                    String familyB = fixtureFamily(b.Name);
+                    if (familyA != '' || familyB != '') {
+                        families.add(familyA != '' ? familyA : familyB);
+                        stats.put('fixtureRows', (Integer) stats.get('fixtureRows') + 1);
+                        continue;
+                    }
+                    if (rows.size() >= limitRows) {
+                        continue;
+                    }
+                    Account first = a;
+                    Account second = b;
+                    if (a.Id != null && b.Id != null && (String) a.Id > (String) b.Id) {
+                        first = b;
+                        second = a;
+                    }
+                    String pairKey = txt(first.Id) + '|' + txt(second.Id);
+                    if (seenPairs.contains(pairKey)) {
+                        continue;
+                    }
+                    seenPairs.add(pairKey);
+                    rows.add(rowOf(first, second, reason));
+                }
+            }
         }
-        seenPairs.add(key);
-        rows.add(rowOf(first, second, reason));
     }
 
     // ---------------------------------------------------------------- guard flow

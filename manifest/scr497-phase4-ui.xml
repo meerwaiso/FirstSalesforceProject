@@ -1,21 +1,24 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- SCRUM-497 Phase 4: the UI. LWC bundle first (the FlexiPages reference it),
-     then the two AppPages. The RecordPage placement on the four live Account
-     record pages stays an Org step (house 432/468: the repo tracks Classic
-     layouts, the FlexiPage lives in the Org) — see the org-steps table in
-     docs/SCRUM-497-design.md. -->
+     then the AppPages, then the two Custom Links that make the AppPages reachable
+     from a customer record (R7: no Account RecordPage — a new one would replace the
+     default layout and could hide fields, AC9). Duplicate_Check_Before_Save and its
+     bundle are retired: the create page checks before it saves, so one page per purpose. -->
 <Package xmlns="http://soap.sforce.com/2006/04/metadata">
     <types>
         <members>customerduplicates</members>
-        <members>duplicatescheck</members>
         <members>customercreate</members>
         <name>LightningComponentBundle</name>
     </types>
     <types>
         <members>Customer_Duplicate_Overview</members>
-        <members>Duplicate_Check_Before_Save</members>
         <members>New_Customer_checked</members>
         <name>FlexiPage</name>
+    </types>
+    <types>
+        <members>Account.Open_Duplicate_Check_Page</members>
+        <members>Account.Open_Kunden_Dublettes_Uebersicht</members>
+        <name>WebLink</name>
     </types>
     <version>67.0</version>
 </Package>

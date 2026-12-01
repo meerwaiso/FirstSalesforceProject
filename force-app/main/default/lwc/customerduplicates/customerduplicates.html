@@ -7,6 +7,7 @@
                 Compared on the customer name, the city and the website only. Nothing is merged,
                 renamed or deleted automatically — the colleague opens both records and decides.
             </p>
+            <p>{bounds}</p>
         </div>
         <template if:true={hasRows}>
             <table class="slds-table slds-no-row-lines">
@@ -15,14 +16,18 @@
                         <th>Existing customer</th>
                         <th>Similar name / city / website</th>
                         <th>Rule</th>
+                        <th>Open the existing record</th>
                     </tr>
                 </thead>
                 <tbody>
                     <template for:each={rows} for:item="row">
                         <tr key={row.bName}>
                             <td>{row.aName}</td>
-                            <td>{row.bName} — {row.bCity} — {row.bWeb}</td>
+                            <td>{row.bCity} — {row.bWeb}</td>
                             <td>{row.reason}</td>
+                            <td>
+                                <a href={row.link}>{row.bName}</a>
+                            </td>
                         </tr>
                     </template>
                 </tbody>
