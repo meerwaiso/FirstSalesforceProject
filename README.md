@@ -36,6 +36,33 @@ Was in der Prod-Org angekommen ist — neueste Auslieferung oben.
 
 <!-- Neue Eintraege hier oben einfueegen, direkt unter dieser Zeile. -->
 
+## 01.12.2026 — Die production org now runs the same test code the repository does (SCRUM-496)
+
+**What changes for you**
+- Nothing you click, fill or read in a record changes. What changes is the next release check: the production org no longer answers the release validation with test classes that are not in the org. **13** test classes were brought over — **11** that existed only in the repository (the FLS and value tests of SCRUM-344, 378, 396, 398, 405 and 441) and **2** that were an older copy in the org than on the trunk (`SCRUM445DiscountApprovalTest`, `SCRUM449OpportunityRiskFlsTest`).
+- One of the four test errors that nobody could explain is now measured in the production org: the handover test class runs alone and answers **7 tests, 0 failing, 0 skipped** — its criterion `moveRefused_compensationRestoresOwnersAndRowSaysFailed` passes (3460 ms). There is nothing left to explain for that class.
+
+**Where you see it**
+The next pull request's "Prod-Org Drift Gate" checks the change against the production org and runs its tests; before this release it stopped because the org lacked the code. The org now holds the same classes the repository has — **197** Apex classes read back today, all 13 named ones among them. The release tag is `release/2026-12-01-SCRUM-496`.
+
+**What is consciously not in it**
+- **The 13 classes were deployed, not run.** The deploy answered `Running Tests — Skipped`, so no test budget was spent and no test of these 13 has executed in the production org. Only the handover class was actually run (7 tests).
+- **Two of the four unexplained errors are still unexplained.** `SCRUM367OpenCasesRebuildScaleTest` and `SCRUM442AccountRollupTest` are byte-identical in the production org now (md5 equal to the trunk modulo the final newline: 11,011 B vs 11,012 B, and 15,039 B vs 15,040 B) — but they have not been executed there since this release. Their cause stays open on [SCRUM-495](https://meerwaisosmani.atlassian.net/browse/SCRUM-495).
+- **The allowlist stayed empty.** `ci/prod-known-test-failures.txt` on the trunk holds **0** allowances (measured today), so a test that fails now fails in every pull request; loosening that file is a separate decision.
+- **No production behaviour changed**: no trigger, no field, no permission moved. The deploy operations were exactly 11 Created + 2 Changed classes (22 including the meta files), and on the trunk the only files that arrived are the seven SCRUM-495 artefacts.
+- **One class the org does not have:** `SCRUM463ProbeTest` sits on the trunk with no record in the production org (both class lists compared today). It was not part of the 13 and nobody decided about it — that belongs to its own ticket.
+
+**Deploy-ID**
+Prod deploy `0Afg500000HKrBHCA1` (`Succeeded`, from a fresh worktree at master `abde01c8732c…`); Release-Tag `release/2026-12-01-SCRUM-496`.
+
+**Live-Beleg (PO read-back in Prod-Org, 01.12.2026)**
+- `sf data query -o Prod-Org --use-tooling-api -q "SELECT Name FROM ApexClass"` answers **197** records: all 13 named classes are among them, four records exist only in the org (`DeveloperEditionUtils(Test)`, `PostInstallScript(Test)` — platform templates), and `SCRUM463ProbeTest` is on the trunk without an org record.
+- Retrieved into a throwaway worktree and md5-compared against the trunk: `SCRUM367OpenCasesRebuildScaleTest` 11,011 B vs 11,012 B, `SCRUM442AccountRollupTest` 15,039 B vs 15,040 B, `AccountSatisfactionRebuilder` 8,938 B vs 8,939 B — all equal modulo the final newline. The seam class carries **7 × `@testVisible`** in the production org, so the seam is live there, too.
+- Residue after the release: `Alias LIKE 's495%'` **0**, `User` **9**, `Account` / `Opportunity` / `Contact` / `Case` (locator `Subject`) with `LIKE 'TEST%'` all **0**, `Lead` **22**. The `PermissionSetAssignment` total is **not** my read-back — `AssignedUser` answers `INVALID_FIELD` on that entity, so the 211 figure remains DevOps'.
+
+---
+
+
 ## 30.11.2026 — A new lead now records why it came to its owner, and the region rule is wired up (SCRUM-487)
 
 **What changes for you**
