@@ -148,6 +148,25 @@ All three resolve in SOQL (proven by the query above). Nothing in this story wri
   hit, PO's definition). Rule B: `normWeb` equal and both non-blank.
 - **ADR-10 Cleanup list is computed, not stored.** "No new object, no new field" (PO) forbids a
   pair-holder record type, so the list is derived on every opening; it writes nothing (AC9).
+- **ADR-11 The pre-save check cannot travel into a record action (SCRUM-498/499, round 4).**
+  Measured against the CLI's own metadata types (`@salesforce/types/lib/metadata.d.ts`,
+  `QuickActionType` = Create, VisualforcePage, Post, SendEmail, LogACall, SocialPost, Canvas,
+  Update, LightningComponent, LightningWebComponent, Flow, MobileExtension, Quip,
+  SendConversationMessage): **there is no `Apex` value and no `ApexQuickAction` type**, so an
+  Apex-backed record action does not exist on this platform. A `type LightningComponent` action
+  validates only once a `lightning__RecordAction` bundle exists, and the house bundle
+  `lwc/betreuungsuebergabe` is `actionType ScreenAction` — a client-side screen action that
+  cannot run `AccountDuplicateController` server-side before `createRecord`. Consequence: the
+  deployable pre-save surface stays the AppPage `New_Customer_checked`; `AC1a`'s literal reading
+  on the standard create form `/lightning/o/Account/new` is platform-impossible (the only hook is
+  `BeforeSave`, which runs after the record already exists, and AC4b forbids blocking the save),
+  so that coverage row reads UNTESTED with that reason — never PASS. Reachability of the AppPage
+  is a placement question: on Account two placements exist (the layout's `<customButtons>`, house
+  precedent `Contact-Contact Layout.layout-meta.xml:3`, and `RecordActionDeployment`
+  `Account_Duplicate_Actions`). Decision: **one placement, the layout** — the Dynamic Actions
+  panel changes the record for every user of Account, which AC9/AC10's "nothing else changes,
+  nobody gains reach" argues against; the panel placement stays only if a session shows the
+  layout buttons do not render for a non-admin.
 
 ## Governor-limit plan (documented risk + mitigation)
 
