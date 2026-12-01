@@ -95,7 +95,11 @@ private class SCRUM497TesterRulesTest {
         }
         insert batch;
 
-        List<Account> stored = [select Id, Name from Account in batch];
+        Set<ID> wanted = new Set<ID>();
+        for (Account a : batch) {
+            wanted.add(a.Id);
+        }
+        List<Account> stored = [select Id, Name from Account where Id in :wanted];
         System.assertEquals(25, stored.size(), 'AC7: every imported row must be stored, none stopped');
 
         // the pairs the engine itself sees for that batch (Rule A on identical city)

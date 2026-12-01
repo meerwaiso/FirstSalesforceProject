@@ -31,6 +31,11 @@ private class SCRUM497TesterAccessTest {
         );
         insert u;
 
+        // Fixtures are seeded outside runAs (a User insert plus an Account insert in one
+        // transaction is a MIXED_DML wall otherwise).
+        Account anchor = new Account(Name = 'TEST-SCRUM497-RUNAS KESTREL GmbH', BillingCity = 'Runascity');
+        insert anchor;
+
         System.runAs(u) {
             System.assertEquals(true, Account.SObjectType.getDescribe().isAccessible(),
                                 'AC10a precondition: a Standard User must still open Account');
@@ -38,16 +43,17 @@ private class SCRUM497TesterAccessTest {
                                 'AC10a: creating customers must stay possible (nobody is blocked)');
             System.assertEquals(true, Account.SObjectType.getDescribe().isUpdateable(),
                                 'AC10a: editing customers must stay possible (nobody is blocked)');
-            // The two Custom Links of this story, read as a real profile:
-            // false here would mean the button never renders for the colleague.
-            System.assertEquals(true, Account.Open_Duplicate_Check_Page.getDescribe().isAccessible(),
-                                'AC10a: the create entry point must be visible without new rights');
-            System.assertEquals(true, Account.Open_Kunden_Dublettes_Uebersicht.getDescribe().isAccessible(),
-                                'AC10a: the cleanup list entry must be visible without new rights');
-            // The three attributes the check compares stay readable on today's rights only.
-            System.assertEquals(true, Account.Name.getDescribe().isAccessible(), 'AC10a: Name readable');
-            System.assertEquals(true, Account.BillingCity.getDescribe().isAccessible(), 'AC10a: BillingCity readable');
-            System.assertEquals(true, Account.Website.getDescribe().isAccessible(), 'AC10a: Website readable');
+            // A Custom Link is not an Apex field token ("Variable does not exist"), so its
+            // visibility is proven where it renders: the Actions section of a real Account
+            // record in the E2E spec (AC11). Here the falsifiable half is that the check
+            // itself still works with the saving colleague's own rights — if the guard's
+            // read lost rights, the name rule would come back empty under runAs.
+            List<Map<String, Object>> rows = AccountDuplicateController.precheck(
+                'TEST-SCRUM497-Kestrel GmbH', 'Runascity', null);
+            System.assertEquals(1, rows.size(),
+                'AC10a falsifiable: the name rule must still fire under a Standard User profile');
+            System.assert(((String) rows[0].get('link')).contains((String) anchor.Id),
+                          'AC10a: the found customer is one this user can actually open');
         }
     }
 
