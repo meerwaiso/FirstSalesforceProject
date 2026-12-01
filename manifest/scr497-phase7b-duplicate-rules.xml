@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-497 / ADR-12 phase 7b: the two Account Duplicate Rules, deployed AFTER the matching
+     rules they reference are active (separate job, measured requirement). -->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>Account.CUST497_NAME_CITY</members>
+        <members>Account.CUST497_WEBSITE</members>
+        <name>DuplicateRule</name>
+    </types>
+    <version>67.0</version>
+</Package>
