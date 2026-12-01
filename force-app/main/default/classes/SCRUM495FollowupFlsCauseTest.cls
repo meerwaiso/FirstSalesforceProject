@@ -21,6 +21,23 @@
  * via System.runAs — no licence needed (DevOps's grant measurement already
  * ruled out PS EXISTENCE and CLI-user visibility as the cause).
  *
+ * CLEANUP — what this class leaves behind is stated as measured fact, not hoped:
+ *   - the Account and the Opportunity of each proof are deleted INSIDE the same
+ *     System.runAs block that inserted them (inline, not in a helper: a helper
+ *     body runs in System context and threw MIXED_DML at tmpVar1, measured; the
+ *     house shape is SCRUM488AbsenceFixtureTest L102/L149/L194/L231, where
+ *     'insert row … delete row' sits inline inside runAs);
+ *   - cleanup_probeResidue() is a separate, delete-only @isTest method declared
+ *     LAST, sweeping by name what the proofs missed and asserting 0 residue;
+ *   - a User cannot be deleted at all — SCRUM488AbsenceFixtureTest L154 records
+ *     the measured error 'DML operation Delete not allowed on User'. The synthetic
+ *     probe Users therefore stay; they are named 'TEST-SCRUM-495 probe <tag>' with
+ *     Alias 's495<tag>', and that residue is reported, not hidden.
+ * An empty teardown() used to sit here claiming the fixtures "roll back with the
+ * test transaction". That is false: Test-Org holds 168 Account, 134 Opportunity
+ * and 6 Contact rows named TEST% from classes that never delete (measured
+ * 2026-11-30), so a passing run never means the org kept nothing.
+ *
  * @author tester-agent
  * @date 2026-11-30
  */
@@ -42,17 +59,6 @@ private class SCRUM495FollowupFlsCauseTest {
         return new String[] { 'SCRUM459_FollowupMonitoring_Read', 'SCRUM459_FollowupMonitoring_Write' };
     }
 
-    /** Cleanup house: NO deletes here. The User/PSA inserts make every later CRUD a
-     *  MIXED_DML_OPERATION ('setup object ... not permitted after ... non-setup', measured
-     *  2026-11-30 on the gate's runtime runner: 'Opportunity, original object: PermissionSetAssignment')
-     *  — the same constraint SCRUM445DiscountApprovalTest documents (L84: 'PSA is
-     *  non-setup DML and may not PRECEDE a non-setup insert'), so tracked teardown is
-     *  impossible in this probe's shape. Fixtures roll back with the test transaction
-     *  (445 house approach), TEST-SCRUM-495-* naming makes residue greppable. */
-    private static void teardown() {
-        // intentionally empty — rollback is the cleanup (see comment)
-    }
-
     private static User mkUser(String tag) {
         Profile p = [SELECT Id, Name FROM Profile WHERE Name = 'Standard User' LIMIT 1];
         User u = new User(
@@ -71,7 +77,7 @@ private class SCRUM495FollowupFlsCauseTest {
         return u;
     }
 
-    /** Grant, tracking every PSA so teardown deletes exactly what was created. */
+    /** Grant one Permission Set per row; the rows are swept by cleanup_probeResidue. */
     private static void grantPS(User u, String[] psNames) {
         if (psNames == null) { return; }
         for (String psName : psNames) {
@@ -109,6 +115,10 @@ private class SCRUM495FollowupFlsCauseTest {
             } catch (DmlException e) {
                 caught = e;
             }
+            // Deletes stay in this context, inline — see the cleanup note above.
+            delete opp;
+            Account acct = [SELECT Id FROM Account WHERE Id = :opp.AccountId LIMIT 1];
+            delete acct;
         }
         System.assert(caught != null,
             'without SCRUM459 grants the Closed Won update must fail like in Prod-Org '
@@ -118,7 +128,6 @@ private class SCRUM495FollowupFlsCauseTest {
             'the Prod signature names Followup_Required__c — message was: ' + msg);
         System.assert(msg.contains('OpportunityFollowupMonitorTrigger'),
             'the Prod signature is carried by OpportunityFollowupMonitorTrigger — message was: ' + msg);
-        teardown();
     }
 
     /** POSITIVE half: same scenario WITH the SCRUM459 PSs -> the save passes. */
@@ -141,6 +150,47 @@ private class SCRUM495FollowupFlsCauseTest {
         Opportunity after = [SELECT Id, StageName FROM Opportunity WHERE Id = :opp.Id LIMIT 1][0];
         System.assertEquals('Closed Won', String.valueOf(after.StageName),
             'the Closed Won landed (positive half of the pair).');
-        teardown();
+        System.runAs(u) {
+            delete after;
+            Account acct = [SELECT Id FROM Account WHERE Id = :after.AccountId LIMIT 1];
+            delete acct;
+        }
+    }
+
+    /**
+     * Split proof, delete-only: sweeps by name what the two proofs left and
+     * asserts the sweep worked. Declared LAST so the runner (which names methods
+     * in source order, measured in this ticket's gate runs) runs it after them.
+     * Users are not swept because they cannot be deleted (header, measured).
+     */
+    @isTest
+    static void cleanup_probeResidue() {
+        List<Opportunity> opps = [SELECT Id FROM Opportunity WHERE Name LIKE 'TEST-SCRUM-495%'];
+        delete opps;
+        List<Account> accs = [SELECT Id FROM Account WHERE Name LIKE 'TEST-SCRUM-495%'];
+        delete accs;
+
+        List<User> probeUsers = [SELECT Id FROM User WHERE Alias LIKE 's495%'];
+        List<Id> userIds = new List<Id>();
+        for (User u : probeUsers) {
+            userIds.add(u.Id);
+        }
+        List<PermissionSetAssignment> rows = new List<PermissionSetAssignment>();
+        if (!userIds.isEmpty()) {
+            rows = [SELECT Id FROM PermissionSetAssignment WHERE AssigneeId IN :userIds];
+            delete rows;
+        }
+
+        List<Opportunity> leftOpp = [SELECT Id FROM Opportunity WHERE Name LIKE 'TEST-SCRUM-495%'];
+        List<Account> leftAcc = [SELECT Id FROM Account WHERE Name LIKE 'TEST-SCRUM-495%'];
+        List<PermissionSetAssignment> leftRows = new List<PermissionSetAssignment>();
+        if (!userIds.isEmpty()) {
+            leftRows = [SELECT Id FROM PermissionSetAssignment WHERE AssigneeId IN :userIds];
+        }
+        System.assertEquals(0, leftOpp.size(), 'no TEST-SCRUM-495 Opportunity stays in the org');
+        System.assertEquals(0, leftAcc.size(), 'no TEST-SCRUM-495 Account stays in the org');
+        System.assertEquals(0, leftRows.size(),
+            'no PermissionSetAssignment stays assigned to a probe User (Users themselves '
+            + 'stay: Delete is not allowed on User, measured in SCRUM488AbsenceFixtureTest L154).');
     }
 }
