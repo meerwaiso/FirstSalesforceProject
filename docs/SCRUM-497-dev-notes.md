@@ -192,3 +192,16 @@ etc. - read-back owed.
 - Gate green: validate, in sync, run. 21/21 Pass (run 707WU00001XjPuF).
   Coverage: Service 89%, Controller 91%, Report 75%, GuardTrigger 90%, AccountLockGuard 100%,
   CustomerDuplicateRow 0% (no executable lines). Coverage %% is not measurable per line via CLI.
+
+## Round 4 (2026-12-01, SCRUM-498)
+- A deployed WebLink is NOT shown anywhere: the org error "Only buttons may be used in the CustomButtons"
+  plus the Salesforce docs say a WebLink must be placed on a layout to render. Measured fix:
+  displayType button on both links, plus <customButtons> on the Account default layout
+  (layouts/scr497-phase5-entrypoints.xml manifest; house member form is Object-Label, not Object.Label).
+- Read back: WebLink WHERE EntityDefinitionId='Account' -> both links DisplayType B;
+  retrieve Layout:Account-Account Layout -> org copy carries the two customButtons (lines 3-4).
+- layoutSections untouched; the layout file is the repo's Account default layout.
+- AppPage route is still not an org fact: FlexiPage has 14 fields, none is a route
+  (sf sobject describe --sobject FlexiPage --use-tooling-api), and the deployed page's
+  Metadata JSON has no endPoint/slug. Only navigation can prove /lightning/c/<DeveloperName>.
+- Gate green after the UI change: 21/21 Pass, run 707WU00001XkkDE.
