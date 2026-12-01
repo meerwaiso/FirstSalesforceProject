@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-497 Phase 2: the guard (trigger + Queueable notification) and the
+     LWC-callable controller. Consumers of Phase 1. -->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>CustomerDuplicateReport</members>
+        <members>AccountDuplicateController</members>
+        <name>ApexClass</name>
+    </types>
+    <types>
+        <members>CustomerDuplicateGuardTrigger</members>
+        <name>ApexTrigger</name>
+    </types>
+    <version>63.0</version>
+</Package>
