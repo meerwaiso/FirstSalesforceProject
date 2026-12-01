@@ -1,0 +1,215 @@
+# SCRUM-497 — Customer (Account): Wahrscheinliche-Dublette-Warning
+
+Author: architect-agent · Branch: `feature/SCRUM-497-customer-duplicate-warning` (cut from `origin/master` @ `1a1ed08`)
+Status: Design freigegeben — Development by developer-agent. This file is the authoritative build spec.
+
+## Ziel
+
+Before a new or edited customer is saved, list the existing Account records that look like the
+same company (Rule A: similar name + same city, Rule B: same website), non-blocking; report the
+same finding after a bulk import as a summary `N imported / X flagged`; expose one hand-cleanup
+list of pairs that already exist today — without merging, deleting, renaming or changing any
+customer and without granting a single new permission.
+
+## Measured in Test-Org today (2026-12-01, these counts must travel into every later artefact)
+
+| Quantity | Measured | Command (run by architect-agent) |
+|---|---|---|
+| Account records | **324** | `sf data query --result-format json --output-file accounts.json --query "SELECT Id, Name, BillingCity, Website FROM Account"` |
+| Accounts with a `BillingCity` | **11** | same query, client-side count |
+| Accounts with a `Website` | **25** | same query, client-side count |
+| Rule A pairs (similar name + same city) | **0** | pair scan of the 324 rows with the algorithm below |
+| Rule B groups (same normalized website) | **2 groups** → `uos.com` (3 records) + `scr471-e2e.example.com` (13 records) | same |
+| Pairs from **business data** today | **3** (United Oil & Gas Corp. / UK / Singapore) | Rule B on the 324 rows |
+| Pairs from **other tickets' TEST fixtures** | **78** (13 `TEST-SCRUM471-*` records share one website) | same — must be excluded from AC8's pair count |
+| Users in Test-Org | **8** | `sf data query --result-format json --output-file users.json --query "SELECT Id, Name FROM User"` |
+| PermissionSetAssignments / distinct PS | **182 / 99** | `SELECT Id, Assignee.Name, PermissionSet.Name FROM PermissionSetAssignment` |
+| Repo PS files granting object-level `Account` rights | **0 of 95** | `git ls-tree -r origin/master force-app/main/default/permissionsets` + grep for `<name>Account</name>` |
+
+⚠️ Consequences that decide testability, not scope:
+- AC8's "at least one pair that really exists today" = **3 pairs** (website rule only). The
+  TEST-SCRUM471 rows are another ticket's fixtures and must not be counted as business pairs.
+- Rule A is **unobservable on live data** (313 of 324 customers carry no city). AC2/AC6 for the
+  name rule therefore need fixtures (`TEST-SCRUM497-*` house naming), never live data.
+- `scripts/fls-check.sh Account BillingCity` answers "Existence NEIN" — **false negative for
+  standard (non-`__c`) fields**; the SOQL read-back above is the primary source. Do not conclude
+  from that script that the field is missing.
+- OWD for `Account` is not retrievable in source (`sf project retrieve start --metadata
+  "PermissionsSettings"` rejected by SDR — verified attempt). The AC10 "who can create Account"
+  count is an **Org read-back in Setup**, not a source artefact; this story changes no permission,
+  so the number cannot move by construction.
+
+## Exact API names (read from the org, never guessed)
+
+`sf sobject describe -s Account --json` on Test-Org returns, for the three PO attributes:
+
+- name    → `Name` (string 255) — the Account's name field
+- city    → `BillingCity` (string 40) — **not** `City`, there is no `City__c` on Account in this org
+- website → `Website` (url 255)
+
+All three resolve in SOQL (proven by the query above). Nothing in this story writes them.
+
+## Components
+
+1. **`CustomerDuplicateService.cls`** (`without sharing`, house shape: SCRUM-386 `LeadDuplicateGuard`,
+   SCRUM-442 `AccountSatisfactionRebuilder`) — the single source of the algorithm.
+   ```apex
+   public static String normName(String s);          // lower + ä→ae ö→oe ü→ue ß→ss, alnum only
+   public static String normCity(String s);          // lower + umlaut map, alnum only
+   public static String normWeb(String s);           // lower, strip scheme/www, trailing '/'
+   public static Integer editDistance(String a, String b, Integer cap); // cap = 2, early exit
+   public static Boolean similar(String na, String nb); // equal OR (min(len) >= 4 AND lev <= 2)
+   public static List<Account> candidatesFor(List<Account> recs); // bounded SOQL, see Limits
+   public static DuplicateRow[] pairsFor(List<Account> left, List<Account> right, Boolean dedupe);
+   public static DuplicateRow[] overview();          // full-stock pair scan, no DML
+   // DuplicateRow: Id aId, String aName, String aCity, String aWeb, Id bId, String bName,
+   //               String bCity, String bWeb, String reason ('NAME_CITY' | 'WEBSITE')
+   ```
+   `pairsFor` is SOQL-free and DML-free → unit-testable without any org state (house rule of
+   SCRUM-428: pure builder + impure sender separated).
+2. **`CustomerDuplicateGuardTrigger.trigger`** — `Account (before insert field: Name BillingCity
+   Website, after insert, before update field: Name BillingCity Website, after update)`, thin
+   dispatcher only (house: SCRUM-384 `AccountLockGuard` = thin trigger + handler).
+   `before`-phase computes the pairs → the check really runs before the save; `after`-phase only
+   enqueues the notification (record Ids exist there, AC1 demands a link that opens the record).
+3. **`CustomerDuplicateReport.cls implements Queueable`** (house: SCRUM-319
+   `OpportunityOverdueNotification`, invoked via `System.enqueueJob`) — posts a `FeedItem`
+   (`ParentId` = the saving User's record → the user's own feed, in-app notification, plain-text
+   links `orgUrl + '/' + recordId`):
+   - single create/edit → one post: "Possible duplicate customers: …" with name, city, website and
+     the link of each found customer;
+   - import batch → **one** post with `N imported / X flagged` and one line per flagged row (own
+     row ↔ existing customer, plus row ↔ row pairs, PO assumption 1 confirmed).
+4. **`AccountDuplicateController.cls`** — LWC-callable entry points, flat return values only
+   (house: `CustomerTransferController`, SCRUM-410):
+   ```apex
+   public static DuplicateRow[] forRecord(Id recordId);  // twins of one open customer
+   public static DuplicateRow[] overview();              // the whole cleanup list
+   public static DuplicateRow[] precheck(String name, String city, String website); // pre-save
+   ```
+5. **LWC `lwc/customerduplicates/`** (`apiVersion 67.0`, house value from `betreuuungsuebergabe`)
+   with targets `lightning__RecordPage` (component on the customer record: its probable twins —
+   AC6, AC10) and `lightning__AppPage` (two pages: "Kunden-Dublettes-Übersicht" = AC8's global
+   hand-cleanup list, and "Dublettes-Check vor dem Speichern" = AC1's literal pre-save surface with
+   a name/city/website input, never saving anything itself).
+6. **Layout delta** — add the component to the 4 tracked Account layouts
+   (`Account-Account Layout`, `Account-Account %28Marketing%29 Layout`, `Account-Account %28Sales%29
+   Layout`, `Account-Account %28Support%29 Layout` `.layout-meta.xml`), one `<layoutItems><layoutItem>
+   <component>customerduplicates</component>…` in its own section; the layouts otherwise stay byte-identical
+   (house rule from SCRUM-468/469: branch file = master + this ticket's delta, never an org-retrieved file).
+7. **Tests (Developer artefacts, see Test-Scope)** — `SCRUM497DuplicatePairTest.cls` (pure pairing),
+   `SCRUM497DuplicateFlsTest.cls` (negative access under `runAs`), plus
+   `tests/e2e/SCRUM-497-customer-duplicates.spec.ts`.
+
+## Architecture-Entscheidungen (ADR)
+
+- **ADR-1 Apex, no Flow.** The check needs fuzzy string matching (umlaut folding, edit distance),
+  bulk behaviour and a batch summary; Flow has no similarity function, and Flow metadata has
+  repeatedly failed deploy/schema validation on this project. Declarative config cannot express the
+  rule at all. Apex over Flow per house rule.
+- **ADR-2 The check never blocks.** A `beforeSave` trigger cannot paint a non-blocking message, and
+  `ValidationErrorException` / a Validation Rule would block — AC5 and AC7 forbid that. So the
+  platform's non-blocking channels are the record UI (LWC) and the in-app notification
+  (`FeedItem` on the user's feed, house SCRUM-319/428). The warning is therefore *delivered*
+  seconds after the save completed while the *check* runs before it. AC1's "before the new record
+  is saved" is honoured by (a) the `before`-phase check and (b) the pre-save AppPage — the PO
+  confirms this wording in AC1 as "the colleague is informed, nothing is prevented", not as
+  "a dialog interrupts the save" (see Open Points).
+- **ADR-3 No new Permission Set, no Profile edit (PO requirement).** Nothing in this story writes a
+  field or creates an object; the check only Reads `Name`, `BillingCity`, `Website`. Users inherit
+  their current FLS. The guard runs **plain SOQL in the trigger's user mode** — never
+  `SObjectReader`, never `setOwner`/`asUser`, never a system-context read → the found list is by
+  construction a subset of the customers the user can already open (AC10's negative access test).
+- **ADR-4 FLS degradation, never a throw.** If a user cannot read `BillingCity` or `Website`, the
+  query is wrapped: fall back to the fields the user can read (name-only Rule A is dropped, Rule B
+  kept), and any leftover exception is swallowed with `System.debug`. A guard that throws on save
+  would silently turn "warning" into "blocked customer" (AC5 violated, AC7 import aborted).
+- **ADR-5 Notification in a `Queueable`, not inline DML.** `FeedItem` insert inside the trigger
+  transaction would collide with the Account DML (Mixed DML, house 438/442/483). `System.enqueueJob`
+  runs after the commit in its own transaction — the house's proven answer, and it keeps the import
+  path safe.
+- **ADR-6 One guard for all four ACs.** Create, edit, import and cleanup list share
+  `CustomerDuplicateService`; there is no second implementation of the rule anywhere (the tester
+  and the cleanup list must measure the same rule).
+- **ADR-7 Self-exclusion is value-based on insert, Id-based on update.** In `before insert` the new
+  records have no Id, so pairs inside one batch are deduplicated on normalized values; in `before
+  update` the batch's own Ids go into an exclusion Set (AC6: "the customer being edited is never
+  listed as a duplicate of itself"). House pitfall (memory 488/PR #211): bind **`List<Id>`/`List<String>`,
+  never a `Set`**, into SOQL `IN :var` — a bound `Set` from a test class compiles to a missing
+  `tmpVarN` slot.
+- **ADR-8 Import is never interrupted.** No exception may escape the trigger; the report is produced
+  in the `after` phase and in a `Queueable`, so a failing notification can never roll back the import.
+- **ADR-9 Similarity decision (PO left it to the Architect).**
+  `normName`: lowercase, ä→ae ö→oe ü→ue ß→ss, then only `[a-z0-9]` kept (so spaces and punctuation
+  vanish: `Müller GmbH` = `Mueller GmbH` = `MUELLER  GMBH`).
+  Two names are *similar* iff normalized equal, OR (shorter ≥ 4 chars AND Levenshtein ≤ 2).
+  `MAX_EDIT_DISTANCE = 2` is one named constant — the single tuning point.
+  Rule A additionally requires `normCity` equal and both cities non-blank (blank city ⇒ no Rule A
+  hit, PO's definition). Rule B: `normWeb` equal and both non-blank.
+- **ADR-10 Cleanup list is computed, not stored.** "No new object, no new field" (PO) forbids a
+  pair-holder record type, so the list is derived on every opening; it writes nothing (AC9).
+
+## Governor-limit plan (documented risk + mitigation)
+
+- Guard SOQL: **at most 2 queries per invocation** — one `WHERE BillingCity IN :cities` and one
+  `WHERE Website IN :webs` (`List<String>` binds, chunks of ≤ 200 values → `2 × ceil(keys/200)`);
+  skipped when the key list is empty. No SOQL inside a loop. Candidate sets stay small because they
+  are pre-filtered by exact city/website equality; the fuzzy step runs client-side on candidates
+  only (SCRUM-386 one-pass dbMap pattern).
+- Import of N rows fires the trigger **once** with the whole list → SOQL cost stays O(distinct keys),
+  never O(N) queries. Memory: keep only the batch's normalized keys + candidate rows; cap
+  `MAX_CANDIDATES = 2000` and say so in the notification if the cap was hit.
+- `overview()`: 1 query over the Account stock (324 today), O(n) bucketing by `normCity` +
+  O(bucket²) inside a city bucket only, with `MAX_BUCKET = 50` guard; website pairs come from a
+  Map, no quadratic pass. Today's whole-org scan is 324 rows — the cap keeps it linear-safe at 50 k.
+- `System.enqueueJob` (queue) costs one job per save event, not per row.
+- Test-Org runs **one broad Apex test run at a time** (memory 394/CI group `apex-test-org`): the
+  Developer deploys with `--test-level RunSpecifiedTests --tests SCRUM497*`; the full suite belongs
+  to CI.
+- No Validation Rule is added → the "new ValidationRule on a standard object reddens every test class
+  that can SAVE the record" trap (memory 442) does not apply; the guard must therefore be provably
+  throw-free, and the test class that SAVES Accounts must keep working unchanged.
+
+## Org steps (not source — DevOps/Tester read-back)
+
+| Step | Where | Read-back that proves it |
+|---|---|---|
+| Component placed on the 4 Lightning Account record pages | FlexiPage lives in the Org, repo tracks Classic layouts only (house 432/468) | open an Account record in the UI as a Standard User; screenshot in the E2E spec |
+| AppPages activated for the profiles that can read Account | Setup → App Pages | open both pages as that user; count stays = the users who can read Account |
+| OWD `Account` unchanged | Setup → Permission Settings | screenshot + "users who can create Account" count before/after (must be equal, AC10) |
+
+## Test scope (technical acceptance criteria the Architect adds)
+
+- **Pairing unit test** (`SCRUM497DuplicatePairTest`, SOQL/DML-free): `Mueller GmbH` vs
+  `Müller GmbH` in one city → 1 pair; `MUELLER GMBH`, `Mueller  GmbH` → same pair (AC2);
+  different website `mueller.de` with different name+city → Rule B hit (AC3); clearly different
+  name/city/website → **0 rows** (AC4, falsifiable: the assert must be able to fail).
+- **Negative-access test** (`SCRUM497DuplicateFlsTest`): under `System.runAs` of a user that cannot
+  open a specific existing customer, assert that the pair row for that customer is absent —
+  and assert `SObject.describe(...).isAccessible()` state as the falsifiable half (memory 430/470:
+  a probe that cannot fail proves nothing; keep only the SELECT inside the try).
+- **Import criterion** (AC7): a bulk insert of N `TEST-SCRUM497-*` fixtures must save **all N** rows
+  and produce exactly one summary with `N imported / X flagged`, `X > 0` measured.
+- **Notification artefacts cannot be asserted in `@isTest`** — the house guards FeedItem posts with
+  `if (!Test.isRunningTest())` (SCRUM-319). Evidence for AC1/AC6/AC7 is therefore an **org read-back**
+  (`sf data query --query "SELECT Id, ParentId, Body FROM FeedItem"`, house route; note EmailMessage/Task
+  hold 0 rows in Test-Org, memory 471) plus the Playwright E2E. A criterion backed only by a manual
+  run is untested.
+- **AC5/AC9 proof**: read the three attributes of the existing customers before and after the save
+  (byte-equal) and assert the guard wrote nothing (`SELECT Account.Name, BillingCity, Website` diff).
+- **E2E** `tests/e2e/SCRUM-497-customer-duplicates.spec.ts`: frontdoor.jsp session only (Tester skill
+  `salesforce-playwright-session`), no `networkidle` on Lightning pages, probed locators only.
+
+## Offene Punkte (do not block the implementation; owner named)
+
+- [ ] @po-agent AC1's "before the new record is saved": confirm the wording means "the colleague is
+  informed before committing to the record" — a trigger cannot paint a non-blocking message, so
+  the in-app warning lands after the save while the pre-save AppPage covers the literal reading.
+- [ ] @po-agent Rule A needs a non-blank city on both sides (PO definition). 313 of 324 customers
+  carry no city, so the name rule is nearly inert in reality. Decide only if wanted: also treat
+  "both cities blank" as a Rule A candidate (that widens hits; it is **not** in today's scope).
+- [ ] @developer-agent If the org's AppPage activation turns out to need a profile-level Lightning
+  permission for some reader, the fallback surface without any new rights is the `lightning__RecordPage`
+  component on the Account layouts plus the FeedItem notification; state which one you shipped.
+- [ ] @tester-agent AC8's measured pair count on live data is **3** (website rule) and **0** for the
+  name rule — say so in the coverage table instead of marking a zero row PASS.
