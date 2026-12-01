@@ -279,6 +279,32 @@ Everything below is a read-back of a command that ran; the decision reverses ADR
   does not exist on `DmlException` in this org — a UI fact for the Tester).
 - **AC10a stays measurable:** 8 Users before = 8 after; removing branch metadata grants nothing to anyone
   and takes nothing away — no Permission Set is created or deleted.
+- **Corrected org read-backs (measured 2026-12-01 at head `708fb3f`; the earlier wording was wrong):**
+  - `sf project retrieve start --metadata "DuplicateRule:*"` still returns standard rules WITHOUT branch source
+    in both orgs — Test-Org: `Contact.Standard_Rule_for_Contacts_with_Duplicate_Leads`,
+    `Lead.Standard_Rule_for_Leads_with_Duplicate_Contacts`; Prod-Org: its three incl. the standard Account rule.
+    The release expectation is therefore **no `CUST497_*` Account Duplicate Rules in either org**, standard rules
+    stay and must not be counted as missing.
+  - Matching rules have no wildcard read-back: `--metadata "MatchingRule:*"` → `Nothing retrieved` (measured).
+    The working enumeration is an **object-qualified named retrieve**: `--metadata "MatchingRule:Account.CUST497_CITY_NAME"`
+    → `Created | Account | MatchingRules`. A rule that no longer exists answers
+    `Entity of type 'MatchingRule' named '<name>' cannot be found` — that is the falsifiable "deleted" read-back
+    the Tester/Developer must run per rule name, not a wildcard census.
+  - `ruleStatus` in a **branch** file is only ever `Active` or `Inactive`. `ActivationFailed` is an org read-back
+    state; the branch at `708fb3f` committed it twice, and the drift gate reddened with
+    `Account.CUST497_CITY_NAME: The matching rule's status is invalid.`,
+    `Account.CUST497_NAME_CITY: The matching rule's status is invalid.`,
+    `Account.CUST497_NAME_CITY: SortOrder must be in sequential order from 1.` — never commit an org state back.
+  - The committed `matchingRules/Account.matchingRule-meta.xml` holds **three** rules
+    (`CUST497_CITY_NAME`, `CUST497_NAME_CITY` — both `ActivationFailed` — and `CUST497_WEBSITE` `Active`), so the
+    fix is deleting the whole container file, not two entries; `CUST497_CITY_NAME` was the Developer's probe rule
+    and it is in the branch, not only in the org.
+- **Org-state cleanup precedes the test round** (Developer's action, Test-Org only): the WEBSITE rule is still
+  `isActive true` with `Alert`+`Report`, so the Tester would measure a live platform rule that is not in the
+  release — it warns AND blocks Apex inserts. Order, each step named by an org message: set the Duplicate Rule
+  inactive first, deactivate the matching rules (`Before you change a matching rule, you must deactivate it.`),
+  then delete both Duplicate Rules and the matching-rule container; read back `retrieve "DuplicateRule:*"` →
+  only the two standard cross rules, and each named `MatchingRule:Account.<NAME>` retrieve → `cannot be found`.
 
 ## Governor-limit plan (documented risk + mitigation)
 
