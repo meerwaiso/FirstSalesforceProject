@@ -98,3 +98,25 @@ source-retrievable). Because 313 of 324 customers carry no city, AC2/AC6 need
   record page in the org to place a component on; the same call reported
   `Entity type 'NavigationMenu' is not available in this organization`, so the Setup
   Navigation Menu cannot be retrieved or source-deployed from here. Both measured, not assumed.
+
+### Rule C + per-rule live counts (measured 2026-12-01, gate run 707WU00001XjWAJ)
+
+- Gate: `scripts/apex-gate.sh --base origin/master --tests SCRUM497DuplicatePairTest,...ReportTest`
+  -> `APEX GATE: green - validate, in sync, run`, Outcome Passed, Tests Ran 20, Pass Rate 100%,
+  Fail/Skip 0. Coverage: CustomerDuplicateService 87%, AccountDuplicateController 95%,
+  CustomerDuplicateReport 75%, CustomerDuplicateGuardTrigger 90%, CustomerDuplicateRow 0%
+  (no executable lines).
+- Per-rule counts measured with `scripts/apex-probe.sh -f _scratch_probe_counts.apex`
+  (the O(n^2) engine over all 248 non-TEST- records exceeds the Apex CPU limit, so the
+  probe queries each rule's own candidate set, which is what the guard does anyway):
+  248 records not named TEST-*, 11 with a city, 12 with a website, 237 without a city.
+  Rule B (website): 6 rows = 3 pairs (United Oil & Gas Corp. / UK / Singapore) - matches PO 3.
+  Rule A (name+city): 2 rows = 1 pair (United Oil & Gas Corp. <-> United Oil & Gas, Singapore)
+  - PO had 0, the measured number is 1 and is reported as measured.
+  Rule C (both cities blank, identical normalised name): 1 pair (probe384ac2 x2) AFTER
+  excluding every other ticket's fixture family; 3057 pairs if those families are counted
+  (testfirma394*, tempfirma394*, testfirmascrum396* x26, scrum412e2eakte* x37, testfix467*).
+  They are NOT all named TEST-*, so a TEST- filter alone is not a clean fixture filter.
+- AC10a numbers measured: `sf data query -o Test-Org -q "SELECT Id, Username FROM User"` = 8 Users;
+  `SELECT ... FROM PermissionSet WHERE Name LIKE 'Account%'` = 0 rows (again), so Account CRUD
+  still comes from the built-in OWD defaults only - untouched by this branch.
