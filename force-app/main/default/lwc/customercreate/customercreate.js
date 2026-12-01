@@ -48,24 +48,24 @@ export default class NewCustomerChecked extends LightningElement {
     savedName = null;
     saveError = null;
 
-    async checkInput() {
-        await this.runCheck();
+    checkInput() {
+        this.runCheck();
     }
 
-    async runCheck() {
+    // No async/await here (SCRUM-497 round 14): the compiled cmp definition of this component
+    // ships generator regenerator shims, and cmp/c__customercreate never instantiates it
+    // (measured: cmp/c__customerduplicates hosts c-customerduplicates, cmp/c__customercreate
+    // hosts nothing — control probe vs subject, same session, same route form). Promise
+    // chains keep the ordering contract: the check completes BEFORE createRecord runs.
+    runCheck() {
         if (!this.newName) {
             return;
         }
         this.loading = true;
         this.rows = [];
-        try {
-            const platformAlerts = PLATFORM_ALERT_ORIGINS.includes(window.location.origin);
-            this.rows = await precheckDuplicates({
-                name: this.newName,
-                city: this.newCity,
-                website: this.newWebsite,
-                platformAlerts: platformAlerts,
-            });
+        const platformAlerts = PLATFORM_ALERT_ORIGINS.includes(window.location.origin);
+        const applyRows = (rows) => {
+            this.rows = rows || [];
             this.checkState = platformAlerts
                 ? 'This org runs its own duplicate alert at save time; this page adds no warning of its own.'
                 : (this.rows.length
@@ -75,16 +75,23 @@ export default class NewCustomerChecked extends LightningElement {
             this.checkedName = this.newName;
             this.checkedCity = this.newCity;
             this.checkedWebsite = this.newWebsite;
-        } catch (e) {
+            this.loading = false;
+        };
+        const degrade = (e) => {
             // The warning degrades, it never blocks the save (ADR-2).
             this.rows = [];
             this.checkState = 'The duplicate check is not available for this reader — the save still works.';
             this.checkedName = this.newName;
             this.checkedCity = this.newCity;
             this.checkedWebsite = this.newWebsite;
-        } finally {
             this.loading = false;
-        }
+        };
+        return precheckDuplicates({
+            name: this.newName,
+            city: this.newCity,
+            website: this.newWebsite,
+            platformAlerts: platformAlerts,
+        }).then(applyRows, degrade);
     }
 
     get hasRows() {
@@ -101,13 +108,10 @@ export default class NewCustomerChecked extends LightningElement {
         );
     }
 
-    async saveCustomer() {
+    saveCustomer() {
         if (!this.newName) {
             this.saveError = 'Type a customer name first.';
             return;
-        }
-        if (this.needsCheck) {
-            await this.runCheck();
         }
         this.saveError = null;
         const fields = {
@@ -120,14 +124,27 @@ export default class NewCustomerChecked extends LightningElement {
             fields[WEBSITE_FIELD.fieldApiName] = this.newWebsite;
         }
         const recordInput = { apiName: ACCOUNT_OBJECT.objectApiName, fields };
-        try {
-            const created = await createRecord(recordInput);
-            this.savedId = created?.result?.record?.id;
-            this.savedName = this.newName;
-            this.checkState = 'Saved — the probable-duplicate list above was shown BEFORE the save.';
-        } catch (e) {
-            this.savedId = null;
-            this.saveError = e?.message || 'The customer could not be saved.';
+        const doCreate = () => {
+            return createRecord(recordInput).then(
+                (created) => {
+                    this.savedId = created && created.result ? created.result.record && created.result.record.id : null;
+                    this.savedName = this.newName;
+                    this.checkState = 'Saved — the probable-duplicate list above was shown BEFORE the save.';
+                },
+                (e) => {
+                    this.savedId = null;
+                    this.saveError = (e && e.message) || 'The customer could not be saved.';
+                }
+            );
+        };
+        if (this.needsCheck) {
+            const checked = this.runCheck();
+            if (checked) {
+                // The check must finish BEFORE the record is written (AC1a).
+                checked.then(doCreate);
+                return;
+            }
         }
+        doCreate();
     }
 }
