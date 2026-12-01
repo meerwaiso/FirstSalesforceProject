@@ -1,13 +1,14 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- SCRUM-497 / ADR-12: the website Duplicate Rule (PO Rule B). Same Allow/Alert shape as the
-     name+city rule; one matching rule per Duplicate Rule (measured org error). -->
-<DuplicateRule xmlns="http://soap.sforce.com/2006/04/metadata">
+<DuplicateRule xmlns="http://soap.sforce.com/2006/04/metadata" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
     <actionOnInsert>Allow</actionOnInsert>
     <actionOnUpdate>Allow</actionOnUpdate>
     <alertText>Wahrscheinliche Dublettes found for this customer. Use one of these records?</alertText>
+    <description xsi:nil="true"/>
+    <duplicateRuleFilter xsi:nil="true"/>
     <duplicateRuleMatchRules>
         <matchRuleSObjectType>Account</matchRuleSObjectType>
         <matchingRule>CUST497_WEBSITE</matchingRule>
+        <objectMapping xsi:nil="true"/>
     </duplicateRuleMatchRules>
     <isActive>true</isActive>
     <masterLabel>Wahrscheinliche Dublettes: Website</masterLabel>

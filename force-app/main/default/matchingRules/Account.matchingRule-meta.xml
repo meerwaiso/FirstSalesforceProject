@@ -2,7 +2,7 @@
 <MatchingRules xmlns="http://soap.sforce.com/2006/04/metadata">
     <matchingRules>
         <fullName>CUST497_NAME_CITY</fullName>
-        <description>Rule A: customer name very similar (Company Name method) AND Billing City identical and blanks matching blanks (MatchBlanks).</description>
+        <description>Rule A: customer name very similar (Company Name method) AND Billing City identical; blanks match blanks.</description>
         <label>Customer name plus city</label>
         <matchingRuleItems>
             <blankValueBehavior>NullNotAllowed</blankValueBehavior>
