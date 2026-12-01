@@ -52,7 +52,23 @@ private class SCRUM497DuplicateFlsTest {
             }
             System.assert(visible.size() >= 2, 'fixture pair must be visible to this reader');
 
-            List<CustomerDuplicateRow> rows = CustomerDuplicateService.pairsFor(visible, visible, true);
+            // left = the changed record, right = the OTHER visible records — the shape the
+            // guard uses (candidatesFor excludes the changed records themselves).
+            Account changed = null;
+            List<Account> others = new List<Account>();
+            for (Account rec : visible) {
+                if (rec.Name != null && rec.Name.equals('TEST-497FLS-Kestrel GMbH')) {
+                    changed = rec;
+                } else {
+                    others.add(rec);
+                }
+            }
+            System.assert(changed != null, 'fixture naming broken: the twin is not in the visible set');
+            System.assertEquals(1, others.size(), 'one visible anchor beside the twin');
+            List<Account> changedOne = new List<Account>();
+            changedOne.add(changed);
+            List<CustomerDuplicateRow> rows = CustomerDuplicateService.pairsFor(
+                changedOne, others, true);
             for (CustomerDuplicateRow row : rows) {
                 System.assert(visibleIds.contains(row.aId), 'row must not name a customer this reader cannot open');
                 System.assert(visibleIds.contains(row.bId), 'row must not name a customer this reader cannot open');
