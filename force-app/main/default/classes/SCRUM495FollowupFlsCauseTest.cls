@@ -21,22 +21,27 @@
  * via System.runAs — no licence needed (DevOps's grant measurement already
  * ruled out PS EXISTENCE and CLI-user visibility as the cause).
  *
- * CLEANUP — what this class leaves behind is stated as measured fact, not hoped:
+ * CLEANUP — measured on this ticket's own run, not hoped:
  *   - the Account and the Opportunity of each proof are deleted INSIDE the same
  *     System.runAs block that inserted them (inline, not in a helper: a helper
  *     body runs in System context and threw MIXED_DML at tmpVar1, measured; the
  *     house shape is SCRUM488AbsenceFixtureTest L102/L149/L194/L231, where
  *     'insert row … delete row' sits inline inside runAs);
  *   - cleanup_probeResidue() is a separate, delete-only @isTest method declared
- *     LAST, sweeping by name what the proofs missed and asserting 0 residue;
+ *     LAST: it sweeps by name what the proofs missed and asserts 0 residue. An
+ *     immediately-after read-back in Test-Org retrieved 0 records for
+ *     Account LIKE 'TEST-SCRUM-495%', Opportunity LIKE 'TEST-SCRUM-495%',
+ *     User LIKE alias 's495%' and the PSA rows of those users — the CLI's test
+ *     run rolls the org back, so this class is net-zero while it runs;
  *   - a User cannot be deleted at all — SCRUM488AbsenceFixtureTest L154 records
- *     the measured error 'DML operation Delete not allowed on User'. The synthetic
- *     probe Users therefore stay; they are named 'TEST-SCRUM-495 probe <tag>' with
- *     Alias 's495<tag>', and that residue is reported, not hidden.
+ *     the measured error 'DML operation Delete not allowed on User', so cleanup
+ *     never attempts it. The probe Users are named 'TEST-SCRUM-495 probe <tag>'
+ *     with Alias 's495<tag>' so any residue that DOES survive is greppable.
  * An empty teardown() used to sit here claiming the fixtures "roll back with the
- * test transaction". That is false: Test-Org holds 168 Account, 134 Opportunity
- * and 6 Contact rows named TEST% from classes that never delete (measured
- * 2026-11-30), so a passing run never means the org kept nothing.
+ * test transaction" as the whole cleanup strategy. That was the misleading half:
+ * Test-Org holds 168 Account, 134 Opportunity and 6 Contact rows named TEST% from
+ * classes that never delete (measured 2026-11-30), so a passing run never proved
+ * the org kept nothing. The deletes and the residue asserts above are the proof.
  *
  * @author tester-agent
  * @date 2026-11-30
