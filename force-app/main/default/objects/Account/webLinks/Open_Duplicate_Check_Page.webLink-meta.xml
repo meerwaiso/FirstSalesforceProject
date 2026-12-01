@@ -3,9 +3,10 @@
     <fullName>Open_Duplicate_Check_Page</fullName>
     <availability>online</availability>
     <displayType>link</displayType>
+    <encodingKey>ENT</encodingKey>
     <linkType>url</linkType>
     <masterLabel>Open Duplicate-Check Page</masterLabel>
     <openType>replace</openType>
     <protected>false</protected>
-    <url>/lightning/c/new-customer-checked</url>
+    <url>/lightning/c/New_Customer_checked</url>
 </WebLink>
