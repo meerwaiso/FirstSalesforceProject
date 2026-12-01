@@ -224,3 +224,55 @@ etc. - read-back owed.
 - Therefore the branch carries NO QuickAction file: an Apex-backed pre-save action is not
   source-deployable here. The AppPage + RecordActionDeployment are the deployable surfaces.
 - Gate green at head 9bd011a: 21/21 Pass, run 707WU00001XkpA0, coverage 62 percent org-wide.
+
+## Round 6 (2026-12-01) - ADR-12: the platform Duplicate Rule / Matching Rule layer
+
+What went live in Test-Org, all read back after the deploy (house rule: branch file = org's copy):
+
+- `force-app/main/default/matchingRules/Account.matchingRule-meta.xml` (org path is top-level, NOT
+  `objects/Account/matchingRules/`) with `CUST497_NAME_CITY` (Name CompanyName/very similar +
+  BillingCity identical, blanks match blanks) and `CUST497_WEBSITE` (Website identical).
+- `force-app/main/default/duplicateRules/Account.CUST497_NAME_CITY.duplicateRule-meta.xml`
+  and `Account.CUST497_WEBSITE.duplicateRule-meta.xml`, Allow/Allow, Alert+Report insert /
+  Report update, EnforceSharingRules, sortOrder 1 and 2, alertText in German.
+- Validate/deploy jobs: 5/5 components 0 errors (dry run 0AfWU00000daFEz0AM, 0AfWU00000daHbl0AE,
+  deploy 0AfWU00000daHdN0AU). Org added `<blankValueBehavior>NullNotAllowed</blankValueBehavior>`
+  to the `Name` item on its own.
+
+Measured state in the org (retrieve, ret-p7 / ret-p7c / ret-p7d):
+
+- `Account.CUST497_WEBSITE` -> isActive TRUE, matching rule ruleStatus Active.
+- `Account.CUST497_NAME_CITY` -> isActive FALSE, matching rule ruleStatus **ActivationFailed**.
+  Four routes tried and rejected, every message quoted from the org:
+  `Select an account matching rule only once.`;
+  `all associated matching rules must be active and have their fields mapped`;
+  `SortOrder must be in sequential order from 1`;
+  `Change the matching rule status separately from other changes.` (0AfWU00000daHn30AE,
+  0AfWU00000daHof0AE, 0AfWU00000daHrt0AE, deploy 2 failures). Status flip alone, items byte-identical
+  to the org copy, is refused as well. Escalated to the Architect after 2 self-corrections on this
+  artifact, per the house rule.
+
+THE MEASUREMENT THAT ANSWERS THE ARCHITECT'S QUESTION - the native warning is pre-save and non-blocking:
+
+```
+sf data create record -o Test-Org -s Account   -v "Name='TEST-SCRUM497-DUPW A' Website=dupw-test.de BillingCity=Graz"
+errorCode DUPLICATES_DETECTED
+  allowSave: true
+  duplicateRule: 'CUST497_WEBSITE'
+  duplicateRuleEntityType: 'Account'
+  errorMessage: 'Wahrscheinliche Dublettes found for this customer. Use one of these records?'
+  matchResults[0].rule = CUST497_WEBSITE, size 1, partner Account id 001WU00002N2pEfYAJ
+```
+
+That is the API insert path (the import path of AC5), the alert comes from the platform BEFORE the
+save, the match list is in the response, and the save is allowed. Both fixture records deleted
+afterwards; `SELECT Id, Name, Website FROM Account WHERE Website = 'dupw-test.de'` -> 0 rows, and
+`SELECT Id, Name, RecordCount FROM DuplicateRecordSet` -> still 0 rows even though a duplicate was
+detected, so the report-over-DuplicateRecordSets row stays UNTESTED, second route measured.
+
+NOT YET DECIDED (raised for PO/Architect, not decided here): the Apex FeedItem warning layer
+(`CustomerDuplicateFeedItem__c`, its WebLink, the AppPage alert, the FlexiPage component) now
+duplicates the platform alert. The user's instruction "add Apex only for a measured gap" applies,
+but the name-rule warning is exactly the gap that could not be closed at the platform layer in
+Test-Org (ActivationFailed), while Prod-Org has its own active standard rule. Which warning surface
+the story keeps for name duplicates is a product decision, so it stayed untouched this round.
