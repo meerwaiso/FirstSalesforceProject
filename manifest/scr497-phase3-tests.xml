@@ -6,6 +6,8 @@
         <members>SCRUM497DuplicatePairTest</members>
         <members>SCRUM497DuplicateFlsTest</members>
         <members>SCRUM497GuardImportTest</members>
+        <members>SCRUM497ControllerTest</members>
+        <members>SCRUM497ReportTest</members>
         <name>ApexClass</name>
     </types>
     <version>63.0</version>

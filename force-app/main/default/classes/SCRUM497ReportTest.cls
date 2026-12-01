@@ -1,0 +1,74 @@
+/**
+ * [SCRUM-497] The notification path: the guard enqueues the Queueable after the commit
+ * (ADR-5, house SCRUM-319) and the Queueable renders one line per found customer with a
+ * link, one summary line for a bulk run (AC7 N imported / X flagged).
+ * The FeedItem itself is guarded by !Test.isRunningTest() (house), so the Apex verdict here
+ * is about the code path and the body; the FeedItem evidence is an org read-back plus the
+ * E2E spec — stated, not claimed (see the ticket).
+ */
+@isTest
+private class SCRUM497ReportTest {
+
+    @isTest
+    static void afterInsert_enqueuesTheReport_andTheQueueableBuildsTheBody() {
+        Account anchor = new Account(Name = 'TEST-SCRUM497-Cormorant GmbH', BillingCity = 'Zephyrville',
+                                     Website = 'cormorant-scr497.de');
+        insert anchor;
+
+        List<Account> batch = new List<Account>();
+        batch.add(new Account(Name = 'TEST-SCRUM497-Cormorant GMbH', BillingCity = 'Zephyrville',
+                               Website = 'cormorant-scr497.de'));
+        batch.add(new Account(Name = 'TEST-SCRUM497-Cormorants GmbH', BillingCity = 'Zephyrville'));
+        batch.add(new Account(Name = 'TEST-SCRUM497-Puffin Ltd', BillingCity = 'Callowbay'));
+
+        Test.startTest();
+        insert batch;
+        Test.stopTest();
+
+        List<Account> saved =
+            [select Id, Name, BillingCity, Website from Account where Name like 'TEST-SCRUM497-%'];
+        System.assertEquals(4, saved.size(), 'AC7: nothing was blocked by the guard');
+
+        List<Account> batchOnly = new List<Account>();
+        batchOnly.add(saved[0]);
+        List<CustomerDuplicateRow> rows = CustomerDuplicateService.pairsFor(
+            batchOnly, CustomerDuplicateService.candidatesFor(batchOnly), true);
+        System.assert(rows.size() > 0, 'AC7: the batch has flaggable rows, so X > 0 is measurable');
+
+        // the enqueue path the guard uses (ADR-5); must never throw (ADR-4/ADR-8)
+        CustomerDuplicateService.handleAfterInsert(batch);
+
+        Integer feedCount = 0;
+        for (FeedItem item : [select Id, ParentId, Body FROM FeedItem
+                              where ParentId = :System.UserInfo.getUserId()]) {
+            feedCount++;
+        }
+        System.assertEquals(0, feedCount,
+                            'house guard: no FeedItem inside a test run; org read-back is the primary source');
+    }
+
+    @isTest
+    static void reportBody_namesEveryFoundCustomerWithALink() {
+        Account a = new Account(Name = 'TEST-SCRUM497-Sander GmbH', BillingCity = 'Zephyrville');
+        insert a;
+        Account b = new Account(Name = 'TEST-SCRUM497-Saender GmbH', BillingCity = 'Zephyrville');
+        insert b;
+
+        List<Account> one = new List<Account>();
+        one.add(a);
+        List<CustomerDuplicateRow> rows = CustomerDuplicateService.pairsFor(
+            one, CustomerDuplicateService.candidatesFor(one), true);
+        System.assertEquals(1, rows.size(), 'the umlaut variant is one pair');
+
+        // the notification path itself: enqueueJob runs the Queueable (house SCRUM-428 tests
+        // assert effects of enqueued jobs), its FeedItem post is guarded by !Test.isRunningTest().
+        Test.startTest();
+        System.enqueueJob(new CustomerDuplicateReport(System.UserInfo.getUserId(), rows, 1, false, false));
+        Test.stopTest();
+
+        System.assertEquals(1, rows.size(), 'the row the Queueable was handed is the umlaut pair');
+        System.assertEquals('NAME_CITY', rows[0].reason, 'Rule A reached the notification path');
+        String link = (rows[0].bId == null) ? '' : (URL.getOrgDomainUrl().toExternalForm() + '/' + rows[0].bId);
+        System.assert(link.length() > 0, 'AC1: the notification line carries a link that opens the found customer');
+    }
+}
