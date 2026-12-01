@@ -1,3 +1,14 @@
+## Round 9 gate verdict (head be46dc7, bash scripts/apex-gate.sh --base origin/master --tests <the 8 SCRUM497 classes>)
+- Stage 1 VALIDATE: Succeeded - 32/32 tests, 0 component errors, check-only manifest = the branch delta.
+- Stage 2 IN SYNC: red until SCRUM497ControllerTest was deployed (the org still held the version with the
+  deleted platformRule_ method) -> deploy `--source-dir .../SCRUM497ControllerTest.cls` (ID 0AfWU00000daPSr0AM), then 12/12 ok.
+- Stage 3 RUN: Outcome Passed, Tests Ran 32, Pass Rate 100%, Test Run Id 707WU00001Xm6te, org-wide coverage 87%.
+- Coverage from stage 1 (locations / not covered): CustomerDuplicateService 342/41 = 88%, AccountDuplicateController
+  45/2 = 96%, CustomerDuplicateReport 32/8 = 75%, CustomerDuplicateGuardTrigger 10/1 = 90%, CustomerDuplicateRow 0 locations (n/a).
+- Wrong invocation measured: `bash scripts/apex-gate.sh` with NO --base/--tests validates the WHOLE force-app (672 components)
+  and hit foreign classes (`Variable does not exist: LOOKBACK_CALENDAR_DAYS` in LeadOwnerTakeoverScheduler et al.) plus
+  RunLocalTests (682 tests, red at 99%). That is the scripts default (line 6: "no base: whole force-app"), not a code failure.
+
 ## Round 9 — ADR-13: platform layer deleted, org-state cleanup measured
 - Org cleanup order that worked (each read back): deactivate Account.CUST497_WEBSITE first (deploy Changed -> isActive false), then
   `sf project delete source -o Test-Org -r -m "DuplicateRule:Account.CUST497_*"` (both), then ONE MatchingRule per call -
