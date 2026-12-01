@@ -8,5 +8,5 @@
     <masterLabel>Open Kunden-Dublettes-Uebersicht</masterLabel>
     <openType>replace</openType>
     <protected>false</protected>
-    <url>/lightning/c/Customer_Duplicate_Overview</url>
+    <url>/lightning/cmp/c__customerduplicates</url>
 </WebLink>

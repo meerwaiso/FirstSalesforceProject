@@ -35,6 +35,41 @@ private class SCRUM497ControllerTest {
     }
 
     @isTest
+    static void precheck_saysNothing_onACloseMiss_andTheRecordSavesSilently() {
+        Account solo = new Account(Name = 'TEST-497UI-Solo GmbH', BillingCity = 'Zephyrton',
+                                   Website = 'solo-zephyr.de');
+        insert solo;
+
+        Test.startTest();
+        // Candidate: same city, but a different website and a name edit distance far
+        // above maxEditDistance (2) — no rule may call this a probable pair.
+        List<Map<String, Object>> rows = AccountDuplicateController.precheck(
+            'TEST-497UI-Solo Industries GmbH', 'Zephyrton', 'other-site.de');
+        Test.stopTest();
+
+        System.assertEquals(0, rows.size(),
+            'AC1a-prime negative: a non-matching candidate lists no rows — '
+            + 'if rules silently matched everything, this row would not be zero');
+
+        // Saving that candidate must be silent: no exception, exactly one record stored
+        // (AC1/ADR-2: the check warns, it never blocks — and here it does not even warn).
+        Account candidate = new Account(Name = 'TEST-497UI-Solo Industries GmbH',
+                                        BillingCity = 'Zephyrton', Website = 'other-site.de');
+        insert candidate;
+
+        List<Account> stored =
+            [select Id, Name from Account where Name = 'TEST-497UI-Solo Industries GmbH'];
+        System.assertEquals(1, stored.size(),
+            'the non-matching customer saves silently, unwarned and unblocked');
+
+        // the two fixtures belong to no live customer: keep them out of the org.
+        List<Account> fixtures = new List<Account>{ solo, candidate };
+        for (Account rec : fixtures) {
+            delete rec;
+        }
+    }
+
+    @isTest
     static void forRecord_listsTheTwinsOfThatRecord() {
         Account a = new Account(Name = 'TEST-497UI-Wren GmbH', BillingCity = 'Zephyrville');
         insert a;

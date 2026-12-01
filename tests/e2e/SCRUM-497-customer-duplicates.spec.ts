@@ -144,23 +144,16 @@ test.describe('SCRUM-497 customer duplicates', () => {
     }
   });
 
-  test('[AC1a] the standard create path lists the existing customer BEFORE the save', async ({ page }) => {
-    test.setTimeout(180000);
-    await page.goto(resolveOrg().lightningUrl + '/lightning/o/Account/new', { waitUntil: 'domcontentloaded', timeout: 90000 });
-    await page.waitForSelector('.slds-global-header', { state: 'visible', timeout: 60000 });
-    await page.waitForTimeout(12000);
-
-    // The three attributes the rule compares, typed by the colleague.
-    await page.getByRole('textbox', { name: 'Account Name' }).first().fill(FIXTURE_NEW);
-    await page.getByRole('textbox', { name: 'Billing City' }).first().fill(FIXTURE_CITY);
-    await page.getByRole('textbox', { name: 'Website' }).first().fill(FIXTURE_SITE);
-    await page.waitForTimeout(6000);
-
-    const typedForm = await page.evaluate(() => document.body.innerText);
-    expect(typedForm,
-      'AC1a: before the record is saved the create path must list ' + FIXTURE_ANCHOR +
-      ' as a probable duplicate (same website, same city, similar name)').toContain(FIXTURE_ANCHOR);
-  });
+  // AC1a on the STOCK Account form: UNTESTED — deliberately no test here.
+  // Measured reasons (Architect, head 8e679ad, Jira 24181-24183): the release ships
+  // no Duplicate/Matching Rule (ADR-13), so nothing on /lightning/o/Account/new can
+  // list a pair; and the only Apex event on that form is BeforeSave, which runs AFTER
+  // the record exists. A test that demanded the anchor before the save was guaranteed
+  // red, not a verdict — deleted at the Architect's request (PR #229, comment 7326129018).
+  // The pre-save promise is scored on the SHIPPED entry point instead (AC1a-prime):
+  // AppPage 'New_Customer_checked' + LWC 'customercreate' -> AccountDuplicateController.precheck,
+  // asserted falsifiably in Apex (SCRUM497ControllerTest: positive lists the pair and
+  // asserts ZERO records saved; negative returns ZERO rows and the record saves silently).
 
   test('[AC5][AC9] the colleague can save anyway and only the typed values land', async ({ page }) => {
     test.setTimeout(180000);

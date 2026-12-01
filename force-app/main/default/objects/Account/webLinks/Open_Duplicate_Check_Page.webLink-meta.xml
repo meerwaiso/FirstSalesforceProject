@@ -8,5 +8,5 @@
     <masterLabel>Open Duplicate-Check Page</masterLabel>
     <openType>replace</openType>
     <protected>false</protected>
-    <url>/lightning/c/New_Customer_checked</url>
+    <url>/lightning/cmp/c__customercreate</url>
 </WebLink>

@@ -6,5 +6,6 @@
     <description>SCRUM-497: create entry point — probable duplicates are listed before the customer is saved.</description>
     <targets>
         <target>lightning__AppPage</target>
+        <target>lightning__UrlAddressable</target>
     </targets>
 </LightningComponentBundle>

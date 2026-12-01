@@ -6,5 +6,6 @@
     <description>SCRUM-497: probable duplicate customers on the record page and as the hand-cleanup list.</description>
     <targets>
         <target>lightning__AppPage</target>
+        <target>lightning__UrlAddressable</target>
     </targets>
 </LightningComponentBundle>

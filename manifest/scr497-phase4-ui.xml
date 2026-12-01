@@ -1,9 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- SCRUM-497 Phase 4: the UI. LWC bundle first (the FlexiPages reference it),
-     then the AppPages, then the two Custom Links that make the AppPages reachable
+     then the AppPages, then the two Custom Links that make the UI reachable
      from a customer record (R7: no Account RecordPage — a new one would replace the
-     default layout and could hide fields, AC9). Duplicate_Check_Before_Save and its
-     bundle are retired: the create page checks before it saves, so one page per purpose. -->
+     default layout and could hide fields, AC9). SCRUM-498 rework: the Custom Links no
+     longer point at '/lightning/c/<AppPage>' — measured in both orgs those routes land on
+     Seller Home — they carry the documented URL-addressable component routes
+     '/lightning/cmp/c__customercreate' and '/lightning/cmp/c__customerduplicates'
+     (LWC guide 'Navigate to a URL-Addressable Component': the lightning__UrlAddressable
+     target serves exactly those URLs). -->
 <Package xmlns="http://soap.sforce.com/2006/04/metadata">
     <types>
         <members>customerduplicates</members>
