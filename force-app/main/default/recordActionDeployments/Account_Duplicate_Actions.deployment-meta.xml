@@ -1,20 +1,28 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- SCRUM-498/SCRUM-499: the Dynamic Actions panel on Account. Placing an action
-     is separate from deploying it - a WebLink or a Quick Action that is not placed
-     renders nowhere (measured on the layout path). Member type: RecordActionDeployment
-     (SDR suffix "deployment", folder recordActionDeployments). -->
+<!-- SCRUM-498: the Actions and Recommendations panel on Account. This is the org's own
+     retrieved version (house rule: after any metadata deploy, commit what the org holds).
+     The two Custom Links are referenced qualified as Account.<Name> - the bare name is
+     rejected ("no WebLink named ... found"). -->
 <RecordActionDeployment xmlns="http://soap.sforce.com/2006/04/metadata">
     <componentName>ActionsAndRecommendations</componentName>
     <deploymentContexts>
         <entityName>Account</entityName>
     </deploymentContexts>
+    <hasComponents>false</hasComponents>
+    <hasGuidedActions>true</hasGuidedActions>
+    <hasOmniscripts>false</hasOmniscripts>
+    <hasRecommendations>false</hasRecommendations>
     <masterLabel>Duplicate Check Actions</masterLabel>
     <selectableItems>
         <action>Account.Open_Duplicate_Check_Page</action>
+        <frequentActionSequenceNbr>0</frequentActionSequenceNbr>
+        <isFrequentAction>false</isFrequentAction>
         <type>WebLink</type>
     </selectableItems>
     <selectableItems>
         <action>Account.Open_Kunden_Dublettes_Uebersicht</action>
+        <frequentActionSequenceNbr>0</frequentActionSequenceNbr>
+        <isFrequentAction>false</isFrequentAction>
         <type>WebLink</type>
     </selectableItems>
 </RecordActionDeployment>
