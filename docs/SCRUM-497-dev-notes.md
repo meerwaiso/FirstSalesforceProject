@@ -1,3 +1,16 @@
+## Round 9 — ADR-13: platform layer deleted, org-state cleanup measured
+- Org cleanup order that worked (each read back): deactivate Account.CUST497_WEBSITE first (deploy Changed -> isActive false), then
+  `sf project delete source -o Test-Org -r -m "DuplicateRule:Account.CUST497_*"` (both), then ONE MatchingRule per call -
+  deleting the container fails: "Matching Rules have to be deleted individually".
+- Falsifiable read-backs after the cleanup: DuplicateRule:Account.CUST497_WEBSITE / CUST497_NAME_CITY -> cannot be found;
+  MatchingRule:Account.CUST497_WEBSITE / CUST497_NAME_CITY / CUST497_CITY_NAME -> cannot be found;
+  MatchingRule:Account.Standard_Account_Match_Rule_v1_0 -> Created (system rule, no source); DuplicateRule:* -> only the
+  Contact/Lead standard cross rules. A wildcard MatchingRule retrieve returns Nothing retrieved - use the object-qualified name.
+- ruleStatus ActivationFailed is org state, never legal source: a branch file may only say Active or Inactive (drift gate red x3 at 708fb3f).
+- Deleted the platform test method platformRule_alertsBeforeSave_theApexInsertIsRejected: it measured a layer that is no longer in the release.
+- Redundant pre-save surface: customercreate imports AccountDuplicateController.precheck, so Duplicate_Check_Before_Save + duplicatescheck
+  were deleted again from branch AND org (project delete -r) - ONE entry point stays.
+- Census after the round: DuplicateRecordSet 0 rows; 3 Account rows share http://www.uos.com (one pair family, WEBSITE); 0 TEST-497 rows; 8 Users, no Permission Set.
 # SCRUM-497 — Developer notes (measured, not planned)
 
 Author: Developer-Agent, branch `feature/SCRUM-497-customer-duplicate-warning`,
