@@ -1,5 +1,11 @@
 import precheckDuplicates from '@salesforce/apex/AccountDuplicateController.precheck';
 import { createRecord } from 'lightning/uiRecordApi';
+// SCRUM-497 round 16: this was the only component in the repo WITHOUT this import
+// (measured: npm run lint -> "35:49 error 'LightningElement' is not defined" on the shipped file;
+// customerduplicates.js:4, betreuungsuebergabe.js:1 and scr428ContactForm.js:1 all have it).
+// Without it the compiled module evaluates `extends LightningElement` against an unbound name,
+// which matches the measured cmp symptom (definition delivered, 0 host elements).
+import { LightningElement } from 'lwc';
 // No @salesforce/schema/* imports (SCRUM-497 round 14 measurement): cmp/c__customercreate
 // delivered the fully compiled component definition (probe x: the async-free body, 0 generator
 // shims) but never hosted the component element — while cmp/c__customerduplicates (imports:
