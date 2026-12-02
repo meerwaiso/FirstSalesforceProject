@@ -9,11 +9,20 @@
 @isTest
 private class SCRUM497ReportTest {
 
+    // Prod-Org holds an ACTIVE standard Account Duplicate Rule (Alert on insert, Allow on save):
+    // fixtures that collide with it would throw DUPLICATES_DETECTED there. The header says
+    // 'allow the save' — the fixtures are deleted by the test itself (house ADR: warn, never block).
+    private static Database.DMLOptions allowSaveOptions() {
+        Database.DMLOptions dml = new Database.DMLOptions();
+        dml.DuplicateRuleHeader.allowSave = true;
+        return dml;
+    }
+
     @isTest
     static void afterInsert_enqueuesTheReport_andTheQueueableBuildsTheBody() {
         Account anchor = new Account(Name = 'TEST-497REP-Cormorant GmbH', BillingCity = 'Zephyrville',
                                      Website = 'cormorant-scr497.de');
-        insert anchor;
+        Database.insert(anchor, allowSaveOptions());
 
         List<Account> batch = new List<Account>();
         batch.add(new Account(Name = 'TEST-497REP-Cormorant GMbH', BillingCity = 'Zephyrville',
@@ -26,7 +35,7 @@ private class SCRUM497ReportTest {
         // throws DUPLICATES_DETECTED with no Apex bypass (the org rejects 'SaveOptions' as an
         // Invalid type). The pair is carried by the NAME_CITY rule instead, which the Apex guard owns.
         Test.startTest();
-        insert batch;
+        Database.insert(batch, allowSaveOptions());
         Test.stopTest();
 
         List<Account> saved =
@@ -61,9 +70,9 @@ private class SCRUM497ReportTest {
     @isTest
     static void reportBody_namesEveryFoundCustomerWithALink() {
         Account a = new Account(Name = 'TEST-497REP-Sander GmbH', BillingCity = 'Zephyrville');
-        insert a;
+        Database.insert(a, allowSaveOptions());
         Account b = new Account(Name = 'TEST-497REP-Saender GmbH', BillingCity = 'Zephyrville');
-        insert b;
+        Database.insert(b, allowSaveOptions());
 
         List<Account> one = new List<Account>();
         one.add(a);

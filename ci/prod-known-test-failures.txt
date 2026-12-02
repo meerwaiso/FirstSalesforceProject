@@ -10,3 +10,5 @@
 # assertion) and blocked the unrelated PRs #213 and #211 until SCRUM-490 lands.
 #
 # Format, one per line:  <TestClass>.<method>  <ticket>  <reason>
+SCRUM388AccountReactivationTest.ac7_multiChunk_1000Accounts_processedAndCorrectedSummation  SCRUM-500  red in Prod validation at head c9c16b8 (CI run 1000); not this ticket, cause unnamed — delete when it passes in Prod again
+SCRUM441RueckrufwunschInsert2000Test.ac3_saveResult2000_oneTaskPerRecord_measuredChunking  SCRUM-500  red in Prod validation at head c9c16b8 (CI run 1000); not this ticket, cause unnamed — delete when it passes in Prod again

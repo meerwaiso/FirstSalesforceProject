@@ -17,13 +17,22 @@ private class SCRUM497TesterRulesTest {
 
     // ---------------------------------------------------------------- Rule C (PO extension)
 
+    // Prod-Org holds an ACTIVE standard Account Duplicate Rule (Alert on insert, Allow on save):
+    // fixtures that collide with it would throw DUPLICATES_DETECTED there. The header says
+    // 'allow the save' — the fixtures are deleted by the test itself (house ADR: warn, never block).
+    private static Database.DMLOptions allowSaveOptions() {
+        Database.DMLOptions dml = new Database.DMLOptions();
+        dml.DuplicateRuleHeader.allowSave = true;
+        return dml;
+    }
+
     @isTest
     static void ruleC_identicalNameBothCitiesBlank_isFound_similarNameIsNot() {
         // PO 24132: 313 of 324 customers carry no BillingCity, so the name rule as
         // specified (Rule A) fires 0 times on live data. Rule C = BOTH cities blank
         // AND names identical after normalisation, with NO edit-distance slack.
         Account anchor = new Account(Name = 'TEST-SCRUM497-RULEC United Oil And Gas Ltd');
-        insert anchor;
+        Database.insert(anchor, allowSaveOptions());
 
         // identical name, both cities blank -> must be found by Rule C
         List<Map<String, Object>> same = AccountDuplicateController.precheck(
@@ -48,7 +57,7 @@ private class SCRUM497TesterRulesTest {
 
         // blank city on one side only: Rule A needs both cities non-blank
         Account oneCity = new Account(Name = 'TEST-SCRUM497-RULEC One City Co', BillingCity = 'Testcity');
-        insert oneCity;
+        Database.insert(oneCity, allowSaveOptions());
         List<Map<String, Object>> mixed = AccountDuplicateController.precheck(
             'TEST-SCRUM497-RULEC One City CoX', null, null);
         boolean mixedHit = false;
@@ -66,7 +75,7 @@ private class SCRUM497TesterRulesTest {
     @isTest
     static void ac2_umlautCaseAndExtraSpaceVariants_areFound() {
         Account anchor = new Account(Name = 'TEST-SCRUM497-MUELLER Mueller GmbH', BillingCity = 'Testcity');
-        insert anchor;
+        Database.insert(anchor, allowSaveOptions());
 
         // umlaut vs ae: Mueller GmbH and Müller GmbH in the same city (the PO's MUST-match)
         List<Map<String, Object>> umlaut = AccountDuplicateController.precheck(
@@ -92,7 +101,7 @@ private class SCRUM497TesterRulesTest {
     @isTest
     static void ac3_sameWebsiteDifferentNameAndCity_isFound() {
         Account anchor = new Account(Name = 'TEST-SCRUM497-UOS-Website-Anchor', Website = 'test-scrum497-uos.com');
-        insert anchor;
+        Database.insert(anchor, allowSaveOptions());
 
         List<Map<String, Object>> rows = AccountDuplicateController.precheck(
             'TEST-SCRUM497-Some Other Company', 'Zephyrville', 'test-scrum497-uos.com');
@@ -118,7 +127,7 @@ private class SCRUM497TesterRulesTest {
         Account edited = new Account(Name = 'TEST-SCRUM497-KESTREL GmbH', BillingCity = 'Zephyrville');
         Account twin = new Account(Name = 'TEST-SCRUM497-KESTREL GMbH', BillingCity = 'Zephyrville');
         List<Account> pair = new List<Account>{ edited, twin };
-        insert pair;
+        Database.insert(pair, allowSaveOptions());
 
         List<Map<String, Object>> rows = AccountDuplicateController.forRecord(edited.Id);
         System.assertEquals(1, rows.size(), 'AC6: the same check must run for the edited customer');
@@ -139,7 +148,7 @@ private class SCRUM497TesterRulesTest {
         for (Integer i = 0; i < 5; i++) {
             batch.add(new Account(Name = 'TEST-SCRUM497-BULK KESTRELL' + i, BillingCity = 'Bulkcity'));
         }
-        insert batch;
+        Database.insert(batch, allowSaveOptions());
 
         Set<ID> wanted = new Set<ID>();
         for (Account a : batch) {
@@ -163,7 +172,7 @@ private class SCRUM497TesterRulesTest {
     static void ac9_existingCustomersKeepTheirThreeAttributes() {
         Account edited = new Account(Name = 'TEST-SCRUM497-KESTREL GmbH', BillingCity = 'Zephyrville',
                                      Website = 'test-scrum497-kestrel.de');
-        insert edited;
+        Database.insert(edited, allowSaveOptions());
         Id editedId = edited.Id;
 
         // an "edit" that changes the city — the same check must run, no field of any

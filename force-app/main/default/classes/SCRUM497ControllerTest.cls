@@ -7,11 +7,20 @@
 @isTest
 private class SCRUM497ControllerTest {
 
+    // Prod-Org holds an ACTIVE standard Account Duplicate Rule (Alert on insert, Allow on save):
+    // fixtures that collide with it would throw DUPLICATES_DETECTED there. The header says
+    // 'allow the save' — the fixtures are deleted by the test itself (house ADR: warn, never block).
+    private static Database.DMLOptions allowSaveOptions() {
+        Database.DMLOptions dml = new Database.DMLOptions();
+        dml.DuplicateRuleHeader.allowSave = true;
+        return dml;
+    }
+
     @isTest
     static void precheck_findsTheUmlautPair_andSavesNothing() {
         Account anchor = new Account(Name = 'TEST-497UI-Kestrel GmbH', BillingCity = 'Zephyrville',
                                      Website = 'kestrel.de');
-        insert anchor;
+        Database.insert(anchor, allowSaveOptions());
         Id anchorId = anchor.Id;
 
         Test.startTest();
@@ -38,7 +47,7 @@ private class SCRUM497ControllerTest {
     static void precheck_saysNothing_onACloseMiss_andTheRecordSavesSilently() {
         Account solo = new Account(Name = 'TEST-497UI-Solo GmbH', BillingCity = 'Zephyrton',
                                    Website = 'solo-zephyr.de');
-        insert solo;
+        Database.insert(solo, allowSaveOptions());
 
         Test.startTest();
         // Candidate: same city, but a different website and a name edit distance far
@@ -55,7 +64,7 @@ private class SCRUM497ControllerTest {
         // (AC1/ADR-2: the check warns, it never blocks — and here it does not even warn).
         Account candidate = new Account(Name = 'TEST-497UI-Solo Industries GmbH',
                                         BillingCity = 'Zephyrton', Website = 'other-site.de');
-        insert candidate;
+        Database.insert(candidate, allowSaveOptions());
 
         List<Account> stored =
             [select Id, Name from Account where Name = 'TEST-497UI-Solo Industries GmbH'];
@@ -72,11 +81,11 @@ private class SCRUM497ControllerTest {
     @isTest
     static void forRecord_listsTheTwinsOfThatRecord() {
         Account a = new Account(Name = 'TEST-497UI-Wren GmbH', BillingCity = 'Zephyrville');
-        insert a;
+        Database.insert(a, allowSaveOptions());
         Account b = new Account(Name = 'TEST-497UI-Wren GMbH', BillingCity = 'Zephyrville');
-        insert b;
+        Database.insert(b, allowSaveOptions());
         Account c = new Account(Name = 'TEST-497UI-Wren GmbH', BillingCity = 'Riverton');
-        insert c;
+        Database.insert(c, allowSaveOptions());
 
         Test.startTest();
         List<Map<String, Object>> rows = AccountDuplicateController.forRecord(a.Id);
@@ -96,19 +105,19 @@ private class SCRUM497ControllerTest {
     @isTest
     static void cleanupList_listsTheBusinessPair_countsTheFixturePair() {
         Account businessA = new Account(Name = 'ZZ497B Spedition Alpha', BillingCity = 'Zephyrville');
-        insert businessA;
+        Database.insert(businessA, allowSaveOptions());
         Account businessB = new Account(Name = 'ZZ497B Spedition Alph', BillingCity = 'Zephyrville');
-        insert businessB;
+        Database.insert(businessB, allowSaveOptions());
         // ADR-12 measured 2026-12-01: Account.CUST497_WEBSITE is an ACTIVE platform Duplicate Rule
         // with Alert in operationsOnInsert, so an Apex insert of a WEBSITE pair throws
         // DUPLICATES_DETECTED, and there is no Apex bypass ('Invalid type: SaveOptions' from the
         // org). The fixture pair is therefore a NAME_CITY pair: distinct websites, similar names.
         Account fixtureA = new Account(Name = 'TEST-497UI-Harbour Trading',
                                        BillingCity = 'Zephyrville', Website = 'harbour-scr497.de');
-        insert fixtureA;
+        Database.insert(fixtureA, allowSaveOptions());
         Account fixtureB = new Account(Name = 'TEST-497UI-Harbour Tradling',
                                        BillingCity = 'Zephyrville', Website = 'unrelated-scr497.de');
-        insert fixtureB;
+        Database.insert(fixtureB, allowSaveOptions());
 
         Test.startTest();
         Map<String, Object> statsMap = AccountDuplicateController.cleanupList();
@@ -159,7 +168,7 @@ private class SCRUM497ControllerTest {
     static void precheck_flagOnEmitsNothing_forTheSameProbablePair() {
         Account anchor = new Account(Name = 'TEST-497UI-Flag_anchor', BillingCity = 'Flagton',
                                      Website = 'flag-city.de');
-        insert anchor;
+        Database.insert(anchor, allowSaveOptions());
 
         Test.startTest();
         // SAME input the flag-off pair test uses (same city => probable pair by the

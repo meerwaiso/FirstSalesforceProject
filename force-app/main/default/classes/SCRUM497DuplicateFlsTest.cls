@@ -13,6 +13,15 @@
 @isTest
 private class SCRUM497DuplicateFlsTest {
 
+    // Prod-Org holds an ACTIVE standard Account Duplicate Rule (Alert on insert, Allow on save):
+    // fixtures that collide with it would throw DUPLICATES_DETECTED there. The header says
+    // 'allow the save' — the fixtures are deleted by the test itself (house ADR: warn, never block).
+    private static Database.DMLOptions allowSaveOptions() {
+        Database.DMLOptions dml = new Database.DMLOptions();
+        dml.DuplicateRuleHeader.allowSave = true;
+        return dml;
+    }
+
     @isTest
     static void foundList_neverExceedsWhatTheReaderCanOpen() {
         Profile p = [SELECT Id FROM Profile WHERE Name = 'Standard User' LIMIT 1];
@@ -27,13 +36,13 @@ private class SCRUM497DuplicateFlsTest {
             LocaleSidKey = 'en_US',
             TimeZoneSidKey = 'America/Los_Angeles'
         );
-        insert u;
+        Database.insert(u, allowSaveOptions());
 
         // fixture pair, DML strictly before the runAs block (CI MIXED_DML, house SCRUM-442)
         Account anchor = new Account(Name = 'TEST-497FLS-Kestrel GmbH', BillingCity = 'Zephyrville');
         Account twin = new Account(Name = 'TEST-497FLS-Kestrel GMbH', BillingCity = 'Zephyrville');
-        insert anchor;
-        insert twin;
+        Database.insert(anchor, allowSaveOptions());
+        Database.insert(twin, allowSaveOptions());
 
         System.runAs(u) {
             System.assert(Account.SObjectType.getDescribe().isAccessible(),

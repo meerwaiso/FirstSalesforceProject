@@ -31,6 +31,15 @@
  */
 @isTest
 private class SCRUM497TesterCleanupTest {
+    // Prod-Org holds an ACTIVE standard Account Duplicate Rule (Alert on insert, Allow on save):
+    // fixtures that collide with it would throw DUPLICATES_DETECTED there. The header says
+    // 'allow the save' — the fixtures are deleted by the test itself (house ADR: warn, never block).
+    private static Database.DMLOptions allowSaveOptions() {
+        Database.DMLOptions dml = new Database.DMLOptions();
+        dml.DuplicateRuleHeader.allowSave = true;
+        return dml;
+    }
+
     @isTest
     static void ac13_aTrioOnOneWebsite_isThreeDistinctPairs() {
         // Three customers sharing one website: the uos.com shape the PO measured.
@@ -40,7 +49,7 @@ private class SCRUM497TesterCleanupTest {
         Account unrelated = new Account(Name = 'TEST-SCRUM497-LONELY Unicorn', Website = 'lonely-scrum497.de',
                                         BillingCity = 'Solocity');
         List<Account> batch = new List<Account>{ a, b, c, unrelated };
-        insert batch;
+        Database.insert(batch, allowSaveOptions());
 
         // The deployed surface behind the cleanup list, asked per customer. A member
         // that is ALREADY saved also matches itself — precheck(name, city, web) has no

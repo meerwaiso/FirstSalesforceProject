@@ -15,6 +15,15 @@
 @isTest
 private class SCRUM497TesterAccessTest {
 
+    // Prod-Org holds an ACTIVE standard Account Duplicate Rule (Alert on insert, Allow on save):
+    // fixtures that collide with it would throw DUPLICATES_DETECTED there. The header says
+    // 'allow the save' — the fixtures are deleted by the test itself (house ADR: warn, never block).
+    private static Database.DMLOptions allowSaveOptions() {
+        Database.DMLOptions dml = new Database.DMLOptions();
+        dml.DuplicateRuleHeader.allowSave = true;
+        return dml;
+    }
+
     @isTest
     static void ac10a_weblinkActionsAreReadableByAStandardUser() {
         Profile p = [SELECT Id FROM Profile WHERE Name = 'Standard User' LIMIT 1];
@@ -29,12 +38,12 @@ private class SCRUM497TesterAccessTest {
             LocaleSidKey = 'en_US',
             TimeZoneSidKey = 'Europe/Berlin'
         );
-        insert u;
+        Database.insert(u, allowSaveOptions());
 
         // Fixtures are seeded outside runAs (a User insert plus an Account insert in one
         // transaction is a MIXED_DML wall otherwise).
         Account anchor = new Account(Name = 'TEST-SCRUM497-RUNAS KESTREL GmbH', BillingCity = 'Runascity');
-        insert anchor;
+        Database.insert(anchor, allowSaveOptions());
 
         System.runAs(u) {
             System.assertEquals(true, Account.SObjectType.getDescribe().isAccessible(),
@@ -74,7 +83,7 @@ private class SCRUM497TesterAccessTest {
             LocaleSidKey = 'en_US',
             TimeZoneSidKey = 'Europe/Berlin'
         );
-        insert u;
+        Database.insert(u, allowSaveOptions());
 
         // AC10b precondition stated, not claimed: Test-Org has no user with restricted
         // customer visibility, so both readers see the same set. The assertion is

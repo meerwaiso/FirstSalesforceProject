@@ -7,10 +7,19 @@
 @isTest
 private class SCRUM497GuardImportTest {
 
+    // Prod-Org holds an ACTIVE standard Account Duplicate Rule (Alert on insert, Allow on save):
+    // fixtures that collide with it would throw DUPLICATES_DETECTED there. The header says
+    // 'allow the save' — the fixtures are deleted by the test itself (house ADR: warn, never block).
+    private static Database.DMLOptions allowSaveOptions() {
+        Database.DMLOptions dml = new Database.DMLOptions();
+        dml.DuplicateRuleHeader.allowSave = true;
+        return dml;
+    }
+
     @isTest
     static void importOfFixtures_savesEveryRowAndFlagsTheDuplicates() {
         Account anchor = new Account(Name = 'TEST-SCRUM497-Meridian GmbH', BillingCity = 'Zephyrville');
-        insert anchor;
+        Database.insert(anchor, allowSaveOptions());
         String anchorName = anchor.Name;
         String anchorCity = anchor.BillingCity;
         String anchorWeb = anchor.Website;
@@ -24,7 +33,7 @@ private class SCRUM497GuardImportTest {
         batch.add(new Account(Name = 'TEST-SCRUM497-Ridge Supply Co', BillingCity = 'Callowbay'));
 
         // one insert statement = one bulk save event for the trigger
-        insert batch;
+        Database.insert(batch, allowSaveOptions());
 
         List<Account> saved =
             [select Id, Name, BillingCity, Website from Account where Name like 'TEST-SCRUM497-M%'];
@@ -49,10 +58,10 @@ private class SCRUM497GuardImportTest {
     @isTest
     static void editOfNameCityOrWebsite_savesAndRunsTheGuard() {
         Account seed = new Account(Name = 'TEST-SCRUM497-Falcon GmbH', BillingCity = 'Zephyrville');
-        insert seed;
+        Database.insert(seed, allowSaveOptions());
         Id seedId = seed.Id;
         Account twin = new Account(Name = 'TEST-SCRUM497-Faicon GmbH', BillingCity = 'Zephyrville');
-        insert twin;
+        Database.insert(twin, allowSaveOptions());
         Id twinId = twin.Id;
 
         // fresh sObject with only the written field (house SCRUM-459: update rewrites cached fields)
