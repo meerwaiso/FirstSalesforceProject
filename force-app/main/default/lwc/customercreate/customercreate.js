@@ -56,7 +56,24 @@ export default class NewCustomerChecked extends LightningElement {
     savedName = null;
     saveError = null;
 
-    checkInput() {
+    // SCRUM-497 round 16, second finding: the framework does NOT write a typed value back into
+    // the property behind value={newName}. Measured with _probe497fill2.cjs on
+    // cmp/c__customercreate: after fill() the ui-inputs carried the typed values while checkState
+    // stayed 'Nothing checked yet' — because checkInput() read this.newName, which is still '' and
+    // makes runCheck() return early. House pattern (scr428ContactForm.js:26-29): the onchange
+    // handler receives the event and reads e.target.value.
+    handleName(e) {
+        this.newName = e.target.value;
+        this.runCheck();
+    }
+
+    handleCity(e) {
+        this.newCity = e.target.value;
+        this.runCheck();
+    }
+
+    handleWebsite(e) {
+        this.newWebsite = e.target.value;
         this.runCheck();
     }
 

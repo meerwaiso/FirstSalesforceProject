@@ -7,9 +7,9 @@
             <p>{checkState}</p>
         </div>
 
-        <lightning-input label="Customer name" type="text" value={newName} onchange={checkInput}></lightning-input>
-        <lightning-input label="City" type="text" value={newCity} onchange={checkInput}></lightning-input>
-        <lightning-input label="Website" type="text" value={newWebsite} onchange={checkInput}></lightning-input>
+        <lightning-input label="Customer name" type="text" value={newName} onchange={handleName}></lightning-input>
+        <lightning-input label="City" type="text" value={newCity} onchange={handleCity}></lightning-input>
+        <lightning-input label="Website" type="text" value={newWebsite} onchange={handleWebsite}></lightning-input>
 
         <template if:true={hasRows}>
             <table class="slds-table slds-no-row-lines">
