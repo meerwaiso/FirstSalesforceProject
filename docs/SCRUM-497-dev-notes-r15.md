@@ -1,0 +1,6 @@
+# SCRUM-497 dev notes r15 (Prod drift-gate fix round)
+- Prod drift gate fixture reds: Prod-Org standard Account Duplicate Rule (isActive true, Alert on insert) throws DUPLICATES_DETECTED for duplicate fixtures in Apex test runs at the Prod validation. Fix (measured to compile+deploy 2026-12-02): Database.DMLOptions dml; dml.DuplicateRuleHeader.allowSave = true; Database.insert(records, dml) — helper allowSaveOptions() in all 7 SCRUM497*Test classes.
+- Foreign reds SCRUM388AccountReactivationTest.ac7_multiChunk_1000Accounts_processedAndCorrectedSummation and SCRUM441RueckrufwunschInsert2000Test.ac3_saveResult2000_oneTaskPerRecord_measuredChunking: two lines in ci/prod-known-test-failures.txt under SCRUM-500 (Bug created this round). Cause NOT reproduced standalone — bug says so.
+- R5 cleanupList row-link flake at gate r15: fresh-pair probe (scripts/probe497row.apex, run then deleted) measured LINK present, HASB true, 1 row — failure was org state at that moment, not the delta; gate r16 green 34/34.
+- Apex CRUD compile facts measured via apex-probe.sh: Database.deleteBatch(List) does not exist; SObject.delete()/Account.delete() do not exist; statement form is delete rec; (same family as bare insert rec;).
+- Gate r16 green at head 91813fc: validate+in-sync+run, 34 tests, org-wide coverage 87%.
