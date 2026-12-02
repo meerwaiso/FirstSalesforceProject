@@ -179,7 +179,7 @@ test.describe('SCRUM-497 customer duplicates', () => {
     // The component opened — not Seller Home, not a shell. 'Save customer anyway' is the
     // page's own button label; the org's home page has none.
     const openedText = await page.evaluate(() => document.body.innerText);
-    expect(!String(page.url).includes('/lightning/page/home') && (await page.title()) !== 'Home | Salesforce',
+    expect(!String(page.url()).includes('/lightning/page/home') && (await page.title()) !== 'Home | Salesforce',
       'AC12: the cmp route must serve the component, not bounce to a home page').toBe(true);
     expect(openedText, 'AC1a-prime: the customercreate component must have opened').toContain('Save customer anyway');
 
@@ -268,7 +268,7 @@ test.describe('SCRUM-497 customer duplicates', () => {
       await page.goto(resolveOrg().lightningUrl + '/lightning/cmp/c__customerduplicates', { waitUntil: 'domcontentloaded', timeout: 90000 });
       await page.waitForSelector('.slds-global-header', { state: 'visible', timeout: 60000 });
       await page.waitForTimeout(9000);
-      expect(!String(page.url).includes('/lightning/page/home'),
+      expect(!String(page.url()).includes('/lightning/page/home'),
         'AC13: the cleanup AppPage must open for the colleague who works the list').toBe(true);
       const landingUrl = page.url();
       const landingTitle = await page.title();
