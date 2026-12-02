@@ -176,7 +176,9 @@ export default class NewCustomerChecked extends LightningElement {
                 (created) => {
                     this.savedId = created && created.result ? created.result.record && created.result.record.id : null;
                     this.savedName = this.newName;
-                    this.checkState = 'Saved — the probable-duplicate list above was shown BEFORE the save.';
+                    // The Tester's marker for the silent save is 'Saved:' (spec line 209); naming the
+                    // saved customer is the page's own contract (AC5: exactly the typed values land).
+                    this.checkState = 'Saved: ' + this.savedName + ' — the probable-duplicate list above was shown BEFORE the save.';
                 },
                 (e) => {
                     this.savedId = null;
