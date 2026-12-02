@@ -69,3 +69,13 @@ AC1 pre-save warning + name/city/website + link | AC2 name variants Mueller/MUEL
 - e2e-run.sh overrides the reporter (no HTML artefact); plain `npm run test:e2e -- <spec> --reporter=html,json` writes `playwright-report/index.html`.
 - `WebLink` has no `Label`/`Protected` column (`INVALID_FIELD`); `masterLabel` ≠ Name.
 - Board written back this round: SCRUM-497 + 498 + 499 → developer-agent, „In Bearbeitung" (Implementierung); comments SCRUM-497 24162 (coverage table), 498 24160, 499 24161.
+
+## Round 7 — re-check of the four gating criteria at head c9c16b8 (2026-12-02 06:26–06:28)
+- Run: `npm run test:e2e -- tests/e2e/SCRUM-497-customer-duplicates.spec.ts --reporter=html,json` → log `scratch/e2e497j.log`, artefacts `playwright-report/index.html` + `test-results/*.json` (gitignored). **4 passed / 2 failed of 6**, 138.8 s. Failing: `[AC12] …the shipped cmp routes open`, `[AC1a-prime] …`.
+- Measured session facts (non-admin `devo`, storageState from the frontdoor.jsp globalSetup):
+  - `/lightning/cmp/c__customerduplicates` **serves** the cleanup page — body contains headline `Customers that probably belong together`, the pair text `United Oil & Gas`, and the cap `2000`; no `TEST-SCRUM497` row printed → AC13 UI half PASS.
+  - `/lightning/cmp/c__customercreate` lands on **Sales Home chrome** (`Skip to Navigation … Global Actions … To Do List`), no `Save customer anyway`, no `Customer name/City/Website` inputs → AC12 = 1 of 2 routes; AC1a-prime never reached its positive/negative pair → FAIL, negative half NOT COVERED.
+- Engine numbers (`sf apex run --file tests/e2e/probes/SCRUM497CleanupRows.apex`, 07:34): scanned=334, rows=**3**, all reason WEBSITE (UOS↔UK, UOS↔Singapore, UK↔Singapore), truncated=false, limit 2000, maxBucket 50, cpu 2998 ms.
+- LWC meta fact (branch): both bundles carry identical `<targets>` `lightning__AppPage` + `lightning__UrlAddressable`; the working one is `customerduplicates`, so registration works — `customercreate` is the gap. `LightningWebComponent` Tooling query returns 0 rows for the whole org (house bundle `betreungsuebergabe` is live) → that entity holds no source bundles → inconclusive for "deployed vs route", not evidence of absence.
+- Test-artifact weakness to fix in the next push: `String(page.url)` (spec lines 182 and 264) reads the **function source**, never the address bar — that assertion cannot fail. `page.url()` is the measured form.
+- AC14 stays NOT MEASURED by the Tester: its two numbers (platform alert text + `SELECT COUNT()` after one insert) exist only in Prod-Org, which the Tester may not touch; DevOps produces them at release.
