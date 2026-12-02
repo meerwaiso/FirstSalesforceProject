@@ -79,3 +79,14 @@ AC1 pre-save warning + name/city/website + link | AC2 name variants Mueller/MUEL
 - LWC meta fact (branch): both bundles carry identical `<targets>` `lightning__AppPage` + `lightning__UrlAddressable`; the working one is `customerduplicates`, so registration works — `customercreate` is the gap. `LightningWebComponent` Tooling query returns 0 rows for the whole org (house bundle `betreungsuebergabe` is live) → that entity holds no source bundles → inconclusive for "deployed vs route", not evidence of absence.
 - Test-artifact weakness to fix in the next push: `String(page.url)` (spec lines 182 and 264) reads the **function source**, never the address bar — that assertion cannot fail. `page.url()` is the measured form.
 - AC14 stays NOT MEASURED by the Tester: its two numbers (platform alert text + `SELECT COUNT()` after one insert) exist only in Prod-Org, which the Tester may not touch; DevOps produces them at release.
+
+## Tester-Runde 2026-12-02 (head be9338e)
+- smoke `npm run test:e2e:smoke` 2/2 green 15,7 s -> E2E 6 steps: **4 pass / 2 fail** (135,3 s, reporter html+json)
+- NEU FAIL [AC1a-prime] line 184: cmp/c__customercreate: URL stays cmp, title != 'Home | Salesforce', BUT body = Sales Home chrome (URL-check cannot catch it!)
+- NEU FAIL [AC12] line 144: 1 of 2 routes: customerduplicates serves, customercreate serves Home
+- fresh probe SCRUM497CleanupRows.apex (13:34): scanned=335, 3 business rows all WEBSITE edit=2, fixtureRows=3255, limit 2000, maxBucket 50, truncated=false, CPU 2936 ms
+- fresh own Apex SCRUM497TesterAccessTest (deploy RunSpecifiedTests): 2/0 green (ac10a 1184 ms, ac10b 715 ms); SELECT COUNT() FROM User -> totalSize 8 (records leer!)
+- CI own read-back: gh pr checks 229 = 5/5 pass AT be9338e (run 46827515516)
+- SCRUM-498 repro STALE: '0 of 2 routes' measured earlier; today 1 of 2 opens (cleanup cmp fine) -> fix owner Developer
+- Verdict DEFECT FOUND -> SCRUM-497 back to Developer-Agent, column In Bearbeitung (transition id 2), SCRUM-498 carried
+- deploy --json verdict lives in result.success + result.runTestResult (details!), top-level runTestResult empty; Warning line BEFORE the JSON -> cut at first '{'
