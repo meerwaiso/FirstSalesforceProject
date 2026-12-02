@@ -21,7 +21,7 @@ identical byte counts for the two fix attempts).
 
 Fix: add the import (04e1395).
 
-## Measurements after the fix (Test-Org, deploy 0AfWU00000dc8ZC0AY, 20:21)
+## Measurements after the fix (Test-Org, deploy 0AfWU00000dc8ZC0AY
 
 Probe: `npm run test:e2e:smoke` first (fresh storageState), then the route probe
 `_probe497route.cjs` (Playwright, same session form as the house suite):
