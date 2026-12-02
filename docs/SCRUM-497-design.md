@@ -357,6 +357,40 @@ Everything below is a read-back of a command that ran; the decision reverses ADR
   then delete both Duplicate Rules and the matching-rule container; read back `retrieve "DuplicateRule:*"` →
   only the two standard cross rules, and each named `MatchingRule:Account.<NAME>` retrieve → `cannot be found`.
 
+## ADR-15 — The entry point's fill race: one check per event, a bounded retry inside the Apex chain (measured 2026-12-02, round 16)
+
+Both halves of the round-16 fix are measured, not inferred:
+
+- `import { LightningElement } from 'lwc'` was missing on this component only. House: `customerduplicates.js:4`, `betreungsuebergabe.js:1`, `scr428ContactForm.js:1` all carry it; `npm run lint` on the shipped file answered `35:49 error 'LightningElement' is not defined`. Without the import the compiled module evaluates `extends LightningElement` against an unbound name — that is the measured cmp symptom (definition delivered, 0 host elements). At head 915817c every one of the 5 `lwc/**/*.js` files carries the import (loop over `git ls-tree`).
+- The framework does not write a typed value into `this.newName` when the onchange event fires, and `e.target.value` is still EMPTY at event time for the 2nd and 3rd input of a quick fill burst (timed probe at 3/6/9/12 s, page stayed `No probable duplicate found`). House for the event itself: `scr428ContactForm.js:26-29` (`handleName(e) { this.name = e.target.value; }`).
+
+Decision: one handler per input takes the event value when it has one and fires one check; `runCheckPass(name, city, website, attempt)` re-runs on the *current* properties while they moved during the round trip — at most 2 retries — inside the promise chain, so the caller's promise resolves only after the final paint. `createRecord` still waits for the check (AC1a's ordering contract), and no `setTimeout` is needed (no LWC in the house uses one; `@lwc/lwc/no-async-operation` reddens it).
+
+Alternative rejected — one pass reading the DOM: the race sits between the event and the write-back, so at event time neither the property nor the DOM holds the value yet (measured 0 rows for 12 s after three quick fills). A single pass cannot see it wherever it reads; a re-read after a round trip can.
+
+Residual window, stated honestly: if the typed values move during the second retry, the painted list reflects that pass's values, not the last keystroke. Budget for the E2E fill pattern: 3 events × up to 3 passes = 9 precheck round trips ≈ 1 s (measured 134 ms and 110 ms per call), inside the spec's 9 s wait; per-page interaction, no governor limit at stake.
+
+Open consequence for the next entry-point round: the handlers keep the previous value when the event carries an empty one — that is what the write-back race forces — so deliberately clearing a field leaves the list of the old value. No AC covers it and the retry cannot fix it (it compares against the previous pass). "Cleared means re-checked empty" needs the DOM value, and that is a PO decision first.
+
+## Marker contract (production copy ↔ E2E — one contract, both sides)
+
+The E2E asserts the *leading* literal, production prints it. Copy may extend a sentence, it must not rename its start — otherwise every copy change reddens the E2E. Shipped literals read from the file at head 915817c, spec assertions read from the spec at the same head:
+
+| Literal | Printed by (component) | Asserted by the spec |
+|---|---|---|
+| `Nothing checked yet` | `checkState` before any fill | — |
+| `Probable duplicates found` | `checkState` when the engine returned rows | `toContain('Probable duplicates found')` |
+| `No probable duplicate found` | `checkState` when it returned none | `toContain('No probable duplicate found')` |
+| `Saved: <name> — the probable-duplicate list above was shown BEFORE the save.` | `checkState` after a save | `toContain('Saved:')` |
+| `Save customer anyway` | the save button's label | `getByRole('button', { name: 'Save customer anyway' })` |
+| `Type a customer name first.` | `checkState` when no name is typed | — |
+| `The duplicate check is not available for this reader — the save still works.` | FLS degradation (ADR-4) | — |
+| `The customer could not be saved.` | save error | — |
+| `This org runs its own duplicate alert at save time; this page adds no warning of its own.` | ADR-14's platformAlerts branch (Prod orgs only) | — (Prod-only surface) |
+| `Customers that probably belong together` | cleanup page headline | `toContain('Customers that probably belong together')` |
+| `United Oil & Gas` | the PO's business pair on the cleanup page | `toContain('United Oil & Gas')` |
+| `2000` | the cap printed on the cleanup page | `toContain('2000')` |
+
 ## Governor-limit plan (documented risk + mitigation)
 
 - Guard SOQL: **at most 2 queries per invocation** — one `WHERE BillingCity IN :cities` and one
