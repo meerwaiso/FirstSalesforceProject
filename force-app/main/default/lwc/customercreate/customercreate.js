@@ -56,25 +56,50 @@ export default class NewCustomerChecked extends LightningElement {
     savedName = null;
     saveError = null;
 
-    // SCRUM-497 round 16, second finding: the framework does NOT write a typed value back into
-    // the property behind value={newName}. Measured with _probe497fill2.cjs on
-    // cmp/c__customercreate: after fill() the ui-inputs carried the typed values while checkState
-    // stayed 'Nothing checked yet' — because checkInput() read this.newName, which is still '' and
-    // makes runCheck() return early. House pattern (scr428ContactForm.js:26-29): the onchange
-    // handler receives the event and reads e.target.value.
+    // SCRUM-497 round 16, second + third finding (both measured on cmp/c__customercreate):
+    // (2) the framework does NOT write a typed value into the property behind value={newName} at the
+    //     moment the onchange event fires — with the old checkInput() reading this.newName the check
+    //     never ran (checkState stayed 'Nothing checked yet', probe _probe497fill2 at 6 s);
+    // (3) e.target.value is still EMPTY at event time for the second and third input: filling name,
+    //     city and website in quick succession ran three checks and left the page at
+    //     'No probable duplicate found' for 12 s (timed probe, 3/6/9/12 s) — the write-back lands
+    //     later than the event. So each handler takes the event value when it has one, and the check
+    //     runs ONE delayed pass over the burst, reading the properties the framework has written back
+    //     by then. House pattern for the event itself: scr428ContactForm.js:26-29.
     handleName(e) {
-        this.newName = e.target.value;
-        this.runCheck();
+        if (e && e.target && e.target.value) {
+            this.newName = e.target.value;
+        }
+        this.scheduleCheck();
     }
 
     handleCity(e) {
-        this.newCity = e.target.value;
-        this.runCheck();
+        if (e && e.target && e.target.value) {
+            this.newCity = e.target.value;
+        }
+        this.scheduleCheck();
     }
 
     handleWebsite(e) {
-        this.newWebsite = e.target.value;
-        this.runCheck();
+        if (e && e.target && e.target.value) {
+            this.newWebsite = e.target.value;
+        }
+        this.scheduleCheck();
+    }
+
+    pendingTimer = null;
+
+    scheduleCheck() {
+        if (this.pendingTimer !== null) {
+            return;
+        }
+        this.pendingTimer = setTimeout(
+            () => {
+                this.pendingTimer = null;
+                this.runCheck();
+            },
+            2500,
+        );
     }
 
     // No async/await here (SCRUM-497 round 14): the compiled cmp definition of this component
