@@ -70,51 +70,45 @@ export default class NewCustomerChecked extends LightningElement {
         if (e && e.target && e.target.value) {
             this.newName = e.target.value;
         }
-        this.scheduleCheck();
+        this.runCheck();
     }
 
     handleCity(e) {
         if (e && e.target && e.target.value) {
             this.newCity = e.target.value;
         }
-        this.scheduleCheck();
+        this.runCheck();
     }
 
     handleWebsite(e) {
         if (e && e.target && e.target.value) {
             this.newWebsite = e.target.value;
         }
-        this.scheduleCheck();
+        this.runCheck();
     }
 
-    pendingTimer = null;
-
-    scheduleCheck() {
-        if (this.pendingTimer !== null) {
-            return;
-        }
-        this.pendingTimer = setTimeout(
-            () => {
-                this.pendingTimer = null;
-                this.runCheck();
-            },
-            2500,
-        );
-    }
-
-    // No async/await here (SCRUM-497 round 14): the compiled cmp definition of this component
-    // ships generator regenerator shims, and cmp/c__customercreate never instantiates it
-    // (measured: cmp/c__customerduplicates hosts c-customerduplicates, cmp/c__customercreate
-    // hosts nothing — control probe vs subject, same session, same route form). Promise
-    // chains keep the ordering contract: the check completes BEFORE createRecord runs.
+    // One pending check per burst WITHOUT setTimeout (the house has no setTimeout in any LWC and
+    // @lwc/lwc/no-async-operation reddens it): the retry runs inside the Apex round trip. If the
+    // typed values moved while the call was in flight — which is exactly what the timed probe saw
+    // (0 rows for 12 s after three quick fills) — the pass is re-run on the fresh values, up to
+    // twice, before any state is painted.
     runCheck() {
-        if (!this.newName) {
+        return this.runCheckPass(this.newName, this.newCity, this.newWebsite, 0);
+    }
+
+    runCheckPass(name, city, website, attempt) {
+        if (!name) {
             return;
         }
         this.loading = true;
-        this.rows = [];
         const platformAlerts = PLATFORM_ALERT_ORIGINS.includes(window.location.origin);
+        const retry = () => this.runCheckPass(this.newName, this.newCity, this.newWebsite, attempt + 1);
         const applyRows = (rows) => {
+            if (attempt < 2 && (this.newName !== name || this.newCity !== city || this.newWebsite !== website)) {
+                // The typed values moved while this Apex round trip was in flight: chain the
+                // retry so the CALLER's promise only resolves once the final pass has painted.
+                return retry();
+            }
             this.rows = rows || [];
             this.checkState = platformAlerts
                 ? 'This org runs its own duplicate alert at save time; this page adds no warning of its own.'
@@ -122,24 +116,27 @@ export default class NewCustomerChecked extends LightningElement {
                     ? 'Probable duplicates found — review them, then save anyway if they are different customers.'
                     : 'No probable duplicate found — saving this customer touches nothing else.');
             this.headline = 'Wahrscheinliche Dublettes for the typed customer';
-            this.checkedName = this.newName;
-            this.checkedCity = this.newCity;
-            this.checkedWebsite = this.newWebsite;
+            this.checkedName = name;
+            this.checkedCity = city;
+            this.checkedWebsite = website;
             this.loading = false;
         };
         const degrade = (e) => {
+            if (attempt < 2 && (this.newName !== name || this.newCity !== city || this.newWebsite !== website)) {
+                return retry();
+            }
             // The warning degrades, it never blocks the save (ADR-2).
             this.rows = [];
             this.checkState = 'The duplicate check is not available for this reader — the save still works.';
-            this.checkedName = this.newName;
-            this.checkedCity = this.newCity;
-            this.checkedWebsite = this.newWebsite;
+            this.checkedName = name;
+            this.checkedCity = city;
+            this.checkedWebsite = website;
             this.loading = false;
         };
         return precheckDuplicates({
-            name: this.newName,
-            city: this.newCity,
-            website: this.newWebsite,
+            name: name,
+            city: city,
+            website: website,
             platformAlerts: platformAlerts,
         }).then(applyRows, degrade);
     }
