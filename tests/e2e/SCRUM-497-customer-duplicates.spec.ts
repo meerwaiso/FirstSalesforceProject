@@ -254,6 +254,11 @@ test.describe('SCRUM-497 customer duplicates', () => {
     const anchorPage = await page.evaluate(() => document.body.innerText);
     expect(anchorPage, 'AC9: the existing customer keeps its name').toContain(FIXTURE_ANCHOR);
     expect(anchorPage, 'AC9: the existing customer keeps its website').toContain(FIXTURE_SITE);
+
+    // Housekeeping (mine): this UI fixture leaked a record per run — sweep the name, earlier runs included.
+    for (const stale of sfQuery("SELECT Id FROM Account WHERE Name='" + FIXTURE_NEW + "'")) {
+      execSync(`sf data delete record --target-org Test-Org -s Account -i ${String(stale.Id)} --json`);
+    }
   });
 
   test('[AC13] the cleanup list shows the business pairs the PO measured', async ({ page }) => {
