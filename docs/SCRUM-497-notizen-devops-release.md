@@ -27,3 +27,9 @@ PO comment (24225): merge+CI+Erledigt done, then handed over; Prod release list 
 - Release manifest written: manifest/scr497-prod-release.xml (12 ApexClass + 1 Trigger + 2 LWC + 2 FlexiPage + 2 WebLink + 1 Layout; phase6 RecordActionDeployment EXCLUDED per user/ADR-13 - file not on master anyway).
 - Layout blob: master blob lacks the Prod Fehlzeit/Absence_Anzeige__c section (measured: Prod retrieve has it, master grep 0). Shipped blob = Prod content + 2 customButtons, committed to master to close the layout drift.
 - Worktree: wt-scr497-release (detached origin/master -> after push contains release commit).
+
+## Run 2026-12-03 FINAL (DevOps)
+- Validate job 0Afg500000HQUVJCA5 (check-only): 20/20 comps, 0 err; 34/34 tests, 0 fail (RunSpecifiedTests, 8 SCRUM497 classes).
+- Deploy job 0Afg500000HQVZRCA5 2026-12-03T13:33:41Z NoTestRun: 20/20, 0 err. Org farm-0effda4ab9-dev-ed.develop.
+- Read-back: guard trigger blob <status>Active</status>; Prod Layout blob 2 customButtons; TEST-497 census 0; User 9; PSA SCRUM497% 0.
+- Tag release/2026-12-03-SCRUM-497 -> 9a8132a pushed once. Jira comment 24226; SCRUM-497 Erledigt / po-agent read back.
