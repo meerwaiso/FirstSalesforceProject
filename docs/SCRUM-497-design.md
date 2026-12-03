@@ -227,6 +227,62 @@ All three resolve in SOQL (proven by the query above). Nothing in this story wri
   - Governor limits: the platform matcher costs no SOQL on our side; the Apex cleanup scan keeps
     its measured bounds (2000 rows, 50 per bucket) and stays report-only (writes nothing, AC9).
 
+## ADR-15 — One warning on our path, always ours (measured 2026-12-03, round 9; PO decision after 24229)
+
+The PO's third round said: warning per rule, not per org — where the platform alerts stay silent, where it is
+measured silent (website equality) our own warning has to appear and open the found customers; plus a falsifiable
+negative (a customer nobody has → no warning at all); plus the owed number: does the colleague still end up with
+the record for the name pair, since the standard rule refused that save.
+
+**Decision: on the shipped entry point there is exactly one warning source, and it is ours. The org-based
+suppression of ADR-14 is deleted.** The platform's own alert stays where it already works — the stock form — and
+never competes on our path, because our path never lets its header block the save.
+
+The API surface for that is verified by compile probe (`scripts/apex-probe.sh`, Test-Org, no data written):
+
+| verified | probe answer |
+|---|---|
+| `Database.DMLOptions dml = new Database.DMLOptions();` | compiles |
+| `dml.DuplicateRuleHeader.allowSave = true;` | compiles |
+| `Database.insert(recs, dml);` | compiles |
+| `dml.DuplicateRuleHeader.allowOverride` | `Variable does not exist: allowOverride` |
+| `dml.DuplicateRuleHeader.informationalMessage` | `Variable does not exist: informationalMessage` |
+| `dml.DuplicateRuleHeader.message` | `Variable does not exist: message` |
+
+Consequence of the last three: the platform's alert text cannot be carried or re-styled from Apex, so the single
+text on our path is the story's own alertText with the found customers linked. No org content is quoted in code.
+
+**Build plan for the Developer (`AccountDuplicateController.createRecord` path only, order matters):**
+
+```
+rows = matcher(name, city, website)            // existing engine, no DML yet
+if (rows not empty) {
+    render warning(rows)                        // BEFORE any insert; each row a working link
+    Database.DMLOptions dml = new Database.DMLOptions();
+    dml.DuplicateRuleHeader.allowSave = true;   // verified above
+    Database.insert(new List<SObject>{ rec }, dml);
+} else {
+    insert rec                                  // silent, unchanged
+}
+```
+
+Falsifiable measurements this round must return, per org (Test-Org and Prod-Org, one insert each):
+
+1. **website pair** (a new customer carrying the uos.com family's website): our warning lists the family members
+   and each link opens; afterwards `SELECT COUNT() … Name = <created>` = 1. Prod baseline for the trio is real:
+   13 Accounts, 12 with a website, 3 pairs by website equality (PO read-back 24227).
+2. **name pair Mueller GmbH / Müller GmbH, one city**: exactly one warning text (ours), and the record IS saved —
+   that is the PO's owed number; if `allowSave` does not actually save it, the criterion fails and the entry point
+   must route the user to the existing record instead of creating one, which is a PO question, not a code fix.
+3. **negative**: a customer whose website and name nobody has → zero warning rows, record saved. A round that
+   warns on everything passes nothing.
+4. **never-blocking on our path**: after each of 1–3, the colleague's record exists; nothing on our path ends in
+   `DUPLICATES_DETECTED` reaching the user.
+
+`platformAlerts` and the org list from ADR-14 are deleted from `lwc/customercreate/customercreate.js`: hand-keeping
+a list of orgs was its only benefit and this design removes that cost. What remains org-independent is one fact
+the platform itself enforces elsewhere: the stock form keeps its own alert, our path keeps ours, one per path.
+
 ## ADR-14 — Which layer carries the ONE warning in Prod (measured 2026-12-01, round 7; PO decision AC14)
 
 The PO decided AC14: one warning per pair per path; where an active Duplicate Rule already alerts on the insert,
