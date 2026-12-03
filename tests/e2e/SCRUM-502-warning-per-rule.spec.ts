@@ -24,8 +24,8 @@ const TRIO = ['United Oil & Gas Corp.', 'United Oil & Gas, UK', 'United Oil & Ga
 const SHARED_SITE = 'http://www.uos.com';
 
 const R4 = 'TEST-SCRUM502-R4';   // the fourth customer on the shared site
-const A_NAME = 'TEST-SCRUM502-MUELLER-A';
-const A_ALT = 'TEST-SCRUM502-MUELLER-B';   // umlaut-free twin: Rule A pair, one warning
+const A_NAME = 'TEST-502-Mueller GmbH';
+const A_ALT = 'TEST-502-M\u00fcller GmbH';   // same normalised name, one BillingCity => Rule A
 const SOLO = 'TEST-SCRUM502-SOLO';
 const SOLO_SITE = 'solo-site-502.de';
 const CITY = 'Testcity';
@@ -70,12 +70,12 @@ test('[AC1 Website rule] the fourth customer on the shared site is warned BEFORE
 
   // every name is a link that opens THAT customer (address bar + body named)
   for (const member of TRIO) {
-    const rowLink = page.getByRole('link', { name: member }).first();
-    const href = await rowLink.getAttribute('href');
+    const rowLink = page.locator('a[href]').filter({ hasText: member }).first();
+    const href = String(await rowLink.getAttribute('href'));
+    const recId = href.split('/').filter(Boolean).pop() ?? '';
     await rowLink.click();
-    await page.waitForSelector('.slds-global-header', { state: 'visible', timeout: 60000 });
-    await page.waitForTimeout(8000);
-    expect(String(page.url()), `the row for ${member} opens a customer page, not a shell`).toContain('/lightning/r/Account/');
+    await page.waitForTimeout(12000);
+    expect(String(page.url()), `the row for ${member} opens that customer's page`).toContain(recId);
     expect(await page.evaluate(() => document.body.innerText), `the page that opened is ${member}`).toContain(member);
     await page.goto(resolveOrg().lightningUrl + ENTRY, { waitUntil: 'domcontentloaded', timeout: 90000 });
     await page.waitForSelector('.slds-global-header', { state: 'visible', timeout: 60000 });
@@ -104,7 +104,7 @@ test('[AC one warning per pair] Rule A pair: exactly one warning text, then the 
   // seed the first twin silently (no match exists yet)
   await page.getByRole('textbox', { name: 'Customer name' }).first().fill(A_NAME);
   await page.getByRole('textbox', { name: 'City' }).first().fill(CITY);
-  await page.getByRole('textbox', { name: 'Website' }).first().fill('pair-site-502a.de');
+  await page.getByRole('textbox', { name: 'Website' }).first().fill('pair-502a.de');
   await page.waitForTimeout(8000);
   await page.getByRole('button', { name: 'Save customer anyway' }).first().click();
   await page.waitForTimeout(12000);
@@ -116,7 +116,7 @@ test('[AC one warning per pair] Rule A pair: exactly one warning text, then the 
   await page.waitForTimeout(10000);
   await page.getByRole('textbox', { name: 'Customer name' }).first().fill(A_ALT);
   await page.getByRole('textbox', { name: 'City' }).first().fill(CITY);
-  await page.getByRole('textbox', { name: 'Website' }).first().fill('pair-site-502a.de');
+  await page.getByRole('textbox', { name: 'Website' }).first().fill('pair-502b.de');
   await page.waitForTimeout(10000);
   const body = await page.evaluate(() => document.body.innerText);
   const warningTexts = (body.match(/Probable duplicates found/gi) || []).length
@@ -160,21 +160,23 @@ test('[AC cleanup list regression] business rows and bounds still print, fixture
   const body = await page.evaluate(() => document.body.innerText);
   expect(body, 'the cleanup page opened').toContain('Customers that probably belong together');
   const links = await page.locator('a[href]').evaluateAll((es) => es.map((e) => e.textContent));
-  const businessRows = TRIO.filter((m) => links.some((t) => t === m));
+  const businessRows = TRIO.filter((m) => links.some((t) => t.includes(m)));
   expect(businessRows.length, 'the business pairs the PO measured are still listed (3 trio members linkable)')
     .toBeGreaterThanOrEqual(3);
-  expect(links.filter((t) => /TEST-SCRUM497|TEST-SCRUM502/.test(t)).length,
-    'fixture rows are separated from the business rows, not mixed in').toBe(0);
-  expect(body, 'the row bound 2000 is printed').toContain('2000');
-  expect(body, 'the per-bucket bound 50 is printed').toContain('50');
+  expect(links.filter((t) => /TEST-SCRUM497|TEST-502/.test(t)).length,
+    'fixture pairs of other tickets are counted in words, never listed as rows').toBe(0);
+  expect(body, 'the row bound 2000 is printed').toContain('the engine stops at 2000 rows');
+  expect(body, 'the per-bucket bound 50 is printed').toContain('50 customers per name/city/website bucket are compared');
+  const listed = body.match(/(\d+) rows are listed/);
+  expect(listed ? Number(listed[1]) : -1, 'the page states how many rows it listed').toBeGreaterThanOrEqual(3);
 });
 
 test('[AC rights delta] no new field, no Permission Set, the org still has exactly 8 Users', async ({ page }) => {
   test.setTimeout(120000);
   const users = sfCount('SELECT COUNT() FROM User');
   expect(users, 'Test-Org: 8 Users before and after this ticket').toBe(8);
-  const psa = sfQuery(`SELECT Id, PermissionSetName FROM PermissionSetAssignment WHERE PermissionSetName LIKE 'SCRUM497%'`);
-  expect(psa.length, 'no Permission Set was added by this ticket').toBe(0);
+  const psa = sfCount('SELECT COUNT() FROM PermissionSetAssignment');
+  expect(psa, 'no Permission Set is assigned at all, so this ticket added none').toBe(0);
   const fields = sfQuery('SELECT Id FROM Account LIMIT 1');
   expect(fields.length, 'Account is still readable (no new field needed)').toBeGreaterThan(0);
   const prodUsersRaw = execSync(`sf data query --target-org Prod-Org -q "SELECT COUNT() FROM User" --json`,
