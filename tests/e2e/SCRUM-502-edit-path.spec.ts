@@ -31,6 +31,10 @@ function sfQuery(sql: string): any[] {
 function sfCount(sql: string): number {
   return sfQuery(sql.replace('COUNT()', 'Id')).length;
 }
+function parseFixturePairs(body: string): number {
+  const m = body.match(/(\d+) pairs belong to the fixture families/);
+  return m ? Number(m[1]) : 0;
+}
 function sweep(name: string) {
   for (const stale of sfQuery(`SELECT Id FROM Account WHERE Name='${name}'`)) {
     execSync(`sf data delete record --target-org Test-Org -s Account -i ${String(stale.Id)} --json`);
@@ -62,7 +66,8 @@ test('[AC new value on the object home] editing the Website to a taken value fla
   await page.waitForSelector('.slds-global-header', { state: 'visible', timeout: 60000 });
   await page.waitForTimeout(12000);
   const beforeBody = await page.evaluate(() => document.body.innerText);
-  expect(!beforeBody.includes(X_NAME), 'before the edit: X is not paired with anyone').toBe(true);
+  expect(!beforeBody.includes(X_NAME), 'before the edit: X is not listed as a row').toBe(true);
+  const beforeFixtures = parseFixturePairs(beforeBody);
 
   // The edit on the object home: Website -> a value Y already has, saved by the platform.
   await page.goto(origin + '/lightning/r/Account/' + xId + '/edit', { waitUntil: 'domcontentloaded', timeout: 90000 });
@@ -78,6 +83,11 @@ test('[AC new value on the object home] editing the Website to a taken value fla
   }) + '\n');
   await page.getByRole('button', { name: 'Save' }).first().click();
   await page.waitForTimeout(12000);
+  const editAfterSave = await page.evaluate(() => document.body.innerText);
+  appendFileSync('scratch/editpath-dump.txt', JSON.stringify({
+    postSaveListsY: editAfterSave.includes(Y_NAME),
+    postSaveDuplicateWord: /probable duplicate|Dublett|duplicate customer/i.test(editAfterSave),
+  }) + '\n');
 
   // The new value landed.
   const after = sfQuery(`SELECT Id, Website FROM Account WHERE Name='${X_NAME}'`)[0];
@@ -88,8 +98,15 @@ test('[AC new value on the object home] editing the Website to a taken value fla
   await page.waitForSelector('.slds-global-header', { state: 'visible', timeout: 60000 });
   await page.waitForTimeout(15000);
   const afterBody = await page.evaluate(() => document.body.innerText);
-  expect(afterBody, 'after the edit: X appears in the cleanup list').toContain(X_NAME);
-  expect(afterBody, 'after the edit: its partner Y is named in the same row').toContain(Y_NAME);
+  // fixture pairs are counted in words, never listed as rows (SCRUM-497 AC13) — so the
+  // falsifiable measure of "the check ran on the new value" is that fixture-pair count.
+  const afterFixtures = parseFixturePairs(afterBody);
+  expect(afterFixtures, 'after the edit: the new X-Y pair is counted by the cleanup engine')
+    .toBeGreaterThan(beforeFixtures);
+  appendFileSync('scratch/editpath-dump.txt', JSON.stringify({
+    beforeFixtures, afterFixtures,
+    beforeListsX: beforeBody.includes(X_NAME), afterListsX: afterBody.includes(X_NAME),
+  }) + '\n');
 
   // Housekeeping: fixtures are mine to delete — children before parents does not apply here.
   sweep(X_NAME);
