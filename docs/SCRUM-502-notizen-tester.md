@@ -72,3 +72,15 @@ Worktree: `wt-scr502`, branch `feature/SCRUM-502-warning-per-rule` (PR #232, Arc
 - Prod-Org (read-only): 13 Accounts, 3 of them on 'http://www.uos.com' (the trio, PO's number reproduced),
   0 names like Mueller/Müller ⇒ the Prod Rule-A row matches ZERO records ⇒ untested there, covered by the
   Test-Org fixture pair. Prod 9 Users, 211 PSA rows.
+
+## Defect on the create path (probe502g/h, reproduced 3x, story head bc3490e)
+- /lightning/cmp/c__customercreate after 'Save customer anyway' prints
+  "The customer could not be saved." for a warned candidate AND for an unmatched candidate.
+- The record landed every time: SELECT COUNT() FROM Account WHERE Name='TEST-SCRUM502-R4' -> 1
+  (fresh id 001WU00002NK6ChYAL); TEST-SCRUM502-HP-A -> 1; TEST-SCRUM502-HP-B -> 1.
+- Cause at source: AccountDuplicateController.createRecord returns keys rows/id/saved/name
+  (grep classes/AccountDuplicateController.cls -> m['saved']); customercreate.js reads
+  res.created === true (grep lwc/customercreate/customercreate.js -> res.created) -> undefined -> failure branch.
+- Regression for the shipped SCRUM-497 E2E: master tests/e2e/SCRUM-497-customer-duplicates.spec.ts:216
+  asserts toContain('Saved:') -> red on this head.
+- Expected wording: a save confirmation naming the saved record, because the record is stored.
