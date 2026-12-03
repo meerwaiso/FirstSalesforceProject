@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { resolveOrg } from './org';
 import { execSync } from 'child_process';
+import { appendFileSync } from 'fs';
 
 /**
  * SCRUM-502 — "the same per-rule check applies to the new value": a colleague
@@ -70,6 +71,11 @@ test('[AC new value on the object home] editing the Website to a taken value fla
   expect(String(await page.title()), 'the inline editor of that customer opened').toContain('Edit');
   await page.getByRole('textbox', { name: 'Website' }).first().fill(NEW_SITE);
   await page.waitForTimeout(4000);
+  // measurement (not an assertion): what the inline editor itself says about the new value
+  const editBody = await page.evaluate(() => document.body.innerText);
+  appendFileSync('scratch/editpath-dump.txt', JSON.stringify({
+    editText: editBody.slice(0, 1200), namesY: editBody.includes(Y_NAME),
+  }) + '\n');
   await page.getByRole('button', { name: 'Save' }).first().click();
   await page.waitForTimeout(12000);
 

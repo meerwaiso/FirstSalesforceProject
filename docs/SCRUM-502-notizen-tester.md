@@ -9,7 +9,10 @@ Worktree: `wt-scr502`, branch `feature/SCRUM-502-warning-per-rule` (PR #232, Arc
   `mlops-test-…` host from the SCRUM-497 rounds no longer exists — the org was recreated, so every host
   in earlier notes is stale; always resolve from the CLI.
 - Test-Org `SELECT COUNT() FROM Account` = 325 (`totalSize`, records empty). `SELECT COUNT() FROM User` = 8.
-- Test-Org `PermissionSetAssignment` rows: 0.
+- Test-Org `PermissionSetAssignment` census 2026-12-03 18:2x: **182 rows org-wide**; 0 rows whose `AssigneeId`
+  is any of the 8 Users (`WHERE AssigneeId='<id>'` works — `PermissionSetName` is NOT a column, INVALID_FIELD).
+  Prod-Org read-only: 9 Users, 211 PSA rows. `sf data query --use-tooling-api` on PermissionSet/PSA returns
+  0 rows WITHOUT error, so a Tooling-API query is not evidence of absence here.
 
 ## LWC route facts (probe `_probe502b.spec.ts`, 16:5x, one session)
 - `/lightning/cmp/c__customercreate` **opens the component**: body has the page's own button `Save customer anyway`
@@ -45,3 +48,14 @@ Worktree: `wt-scr502`, branch `feature/SCRUM-502-warning-per-rule` (PR #232, Arc
 ## Open items at this point
 - The entry-point E2E (`SCRUM-502-warning-per-rule.spec.ts`) is being run now.
 - Edit-path criterion ("same check applies to a new value edited on the object home") not instrumented yet.
+
+## Create-page DOM dump (probe `_probe502f.spec.ts`, 18:2x, scratch/probe502f-dump.json)
+- Header `Wahrscheinliche Dublettes for the typed customer`; warning sentence
+  `Probable duplicates found — review them, then save anyway if they are different customers.`
+- Rule-B candidate (TEST-SCRUM502-R4 / Testcity / http://www.uos.com) renders THREE rows, one per trio member,
+  each an `<a href="…my.salesforce.com/001WU…">` — 3 distinct record ids. Row columns:
+  `Existing customer | Same normalised name / city / website | Rule`; rule column reads `WEBSITE`.
+- Negative wording on a non-matching candidate: `No probable duplicate found` (probe502d, 17:5x).
+- Locator lesson: `locator('a[href]').filter({hasText: name}).getAttribute('href')` TIMES OUT on these anchors
+  (actionability never settles inside the LWC); `locator('a[href]').evaluateAll(…getAttribute('href')…)` reads
+  them. Navigate with `page.goto(href)` and assert `page.url()` contains that record id.
