@@ -1,0 +1,47 @@
+# SCRUM-502 — Tester notizen (2026-12-03)
+
+Board at start: Testen / tester-agent (read back with jira_get_issue, 16:5x).
+Worktree: `wt-scr502`, branch `feature/SCRUM-502-warning-per-rule` (PR #232, Architect-approved head `5abe971`).
+
+## Org facts (read this round, all read-only)
+- Default org / `resolveOrg()`: Test-Org = `resourceful-bear-6f1u4j-dev-ed.trailblaze.my.salesforce.com`
+  (`sf org list --json`: Test-Org → that host, Prod-Org → `orgfarm-0effda4ab9-dev-ed.develop`). The old
+  `mlops-test-…` host from the SCRUM-497 rounds no longer exists — the org was recreated, so every host
+  in earlier notes is stale; always resolve from the CLI.
+- Test-Org `SELECT COUNT() FROM Account` = 325 (`totalSize`, records empty). `SELECT COUNT() FROM User` = 8.
+- Test-Org `PermissionSetAssignment` rows: 0.
+
+## LWC route facts (probe `_probe502b.spec.ts`, 16:5x, one session)
+- `/lightning/cmp/c__customercreate` **opens the component**: body has the page's own button `Save customer anyway`
+  and textboxes labelled `Customer name`, `City`, `Website`. (This is the SCRUM-497 defect's opposite result in
+  the recreated org — the create entry point works here.)
+- `/lightning/cmp/c__customerduplicates` opens the cleanup page: headline `Customers that probably belong together`,
+  bounds `2000` and `50` printed, `Nothing is merged` present, business pair rows linkable as
+  `United Oil & Gas, UK`, `United Oil & Gas, Singapore` (trio members ⇒ 3 pair rows).
+- Verified locators (one per element): `getByRole('textbox', { name: 'Customer name' })`,
+  `getByRole('textbox', { name: 'City' })`, `getByRole('textbox', { name: 'Website' })`,
+  `getByRole('button', { name: 'Save customer anyway' })`, page texts `Probable duplicates found` /
+  `No probable duplicate found` / `Saved:` — all already proven by the SCRUM-497 spec, reused here.
+
+## Apex gate (mine, 16:53–16:56)
+- `scripts/apex-gate.sh --base origin/master --tests SCRUM497ControllerTest,SCRUM497ReportTest,SCRUM497GuardImportTest,SCRUM497DuplicatePairTest,SCRUM497DuplicateFlsTest,SCRUM497TesterRulesTest,SCRUM497TesterAccessTest,SCRUM497TesterCleanupTest`
+  → `scratch/apex-gate-scr502-tester1.json`: **APEX GATE: green — validate, in sync, run**; Outcome Passed,
+  **36 tests, Pass Rate 100 %, 0 failures**, Test Run Id `707WU00001Y9tDL`, 14 758 ms, org-wide coverage 87 %,
+  `AccountDuplicateController` 97 %.
+- Named methods that carry the SCRUM-502 criteria (`SCRUM497ControllerTest`):
+  `createRecord_websitePair_warnsAndSaves_neverBlocking` 509 ms,
+  `createRecord_namePairMuellerMueller_oneWarningAndSaved` 605 ms,
+  `createRecord_stranger_getsNoWarning_andIsSaved` 553 ms,
+  `cleanupList_printsItsOwnBounds` 82 ms, `cleanupList_listsTheBusinessPair_countsTheFixturePair` 932 ms,
+  `precheck_findsTheUmlautPair_andSavesNothing` — plus `SCRUM497GuardImportTest` (import not interrupted).
+
+## Delta shape (git diff origin/master...5abe971)
+- `AccountDuplicateController`: the 4-arg `precheck(..., platformAlerts)` overload is DELETED, the 3-arg
+  `@AuraEnabled precheck` is now the shipped entry point, and `createRecord(name, city, website)` returns
+  `rows/id/saved/name` with `Database.DMLOptions dml; dml.DuplicateRuleHeader.allowSave = true; Database.insert(one, dml)`.
+- `lwc/customercreate/customercreate.js`: `PLATFORM_ALERT_ORIGINS`/`platformAlerts` deleted; precheck → render → createRecord.
+- No new field, no Permission Set, no layout change ⇒ criterion "rights unchanged" testable by census.
+
+## Open items at this point
+- The entry-point E2E (`SCRUM-502-warning-per-rule.spec.ts`) is being run now.
+- Edit-path criterion ("same check applies to a new value edited on the object home") not instrumented yet.
