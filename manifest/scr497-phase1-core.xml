@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-497 Phase 1: the rule (row shape), the notification (Queueable) and the service
+     that enqueues it — one batch, because the service compiles against the Queueable.
+     Deployed BEFORE the trigger and the controller (house: helper before consumer).
+     No Permission Set: ADR-3 — read-only on Name/BillingCity/Website. -->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>CustomerDuplicateRow</members>
+        <members>CustomerDuplicateRow</members>
+        <members>CustomerDuplicateReport</members>
+        <members>CustomerDuplicateService</members>
+        <name>ApexClass</name>
+    </types>
+    <version>63.0</version>
+</Package>

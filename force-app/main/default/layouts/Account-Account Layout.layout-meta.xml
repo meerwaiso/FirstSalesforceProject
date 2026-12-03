@@ -3,6 +3,8 @@
     <excludeButtons>DataDotComClean</excludeButtons>
     <excludeButtons>OpenSlackRecordChannel</excludeButtons>
     <excludeButtons>Submit</excludeButtons>
+    <customButtons>Open_Duplicate_Check_Page</customButtons>
+    <customButtons>Open_Kunden_Dublettes_Uebersicht</customButtons>
     <layoutSections>
         <customLabel>false</customLabel>
         <detailHeading>false</detailHeading>

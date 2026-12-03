@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-498: the Dynamic Actions panel on Account. The org accepts qualified
+     WebLink references (measured: bare name rejected, Account.<Name> validated with zero
+     failures). The QuickAction of ADR-4 is NOT in this manifest: it fails validation because
+     a type LightningComponent action needs an existing lightning__RecordAction bundle, and
+     QuickActionType has no Apex value (measured in the CLI metadata types). -->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>Account_Duplicate_Actions</members>
+        <name>RecordActionDeployment</name>
+    </types>
+    <version>67.0</version>
+</Package>

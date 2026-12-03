@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<LightningComponentBundle xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>67.0</apiVersion>
+    <isExposed>true</isExposed>
+    <masterLabel>Kunden-Dublettes-Warning</masterLabel>
+    <description>SCRUM-497: probable duplicate customers on the record page and as the hand-cleanup list.</description>
+    <targets>
+        <target>lightning__AppPage</target>
+        <target>lightning__UrlAddressable</target>
+    </targets>
+</LightningComponentBundle>

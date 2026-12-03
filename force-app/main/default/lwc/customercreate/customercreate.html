@@ -1,0 +1,48 @@
+<!-- SCRUM-497 R2: the create entry point. The probable-duplicate list is rendered
+     before the save button can store anything. -->
+<template>
+    <div class="slds-scope" role="region" aria-label="New customer, duplicate check before the save">
+        <div class="slds-box slds-box-round-c">
+            <h2>{headline}</h2>
+            <p>{checkState}</p>
+        </div>
+
+        <lightning-input label="Customer name" type="text" value={newName} onchange={handleName}></lightning-input>
+        <lightning-input label="City" type="text" value={newCity} onchange={handleCity}></lightning-input>
+        <lightning-input label="Website" type="text" value={newWebsite} onchange={handleWebsite}></lightning-input>
+
+        <template if:true={hasRows}>
+            <table class="slds-table slds-no-row-lines">
+                <thead>
+                    <tr>
+                        <th>Existing customer</th>
+                        <th>Same normalised name / city / website</th>
+                        <th>Rule</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <template for:each={rows} for:item="row">
+                        <tr key={row.bName}>
+                            <td><a href={row.link}>{row.bName}</a></td>
+                            <td>{row.bCity} — {row.bWeb}</td>
+                            <td>{row.reason}</td>
+                        </tr>
+                    </template>
+                </tbody>
+            </table>
+        </template>
+        <template if:false={hasRows}>
+            <p>No probable duplicate found.</p>
+        </template>
+
+        <lightning-button label="Save customer anyway" title="Save the typed customer"
+                          onclick={saveCustomer} variant="primary"></lightning-button>
+
+        <template if:true={savedId}>
+            <p>Saved: {savedName} — record {savedId}</p>
+        </template>
+        <template if:true={saveError}>
+            <p>{saveError}</p>
+        </template>
+    </div>
+</template>
