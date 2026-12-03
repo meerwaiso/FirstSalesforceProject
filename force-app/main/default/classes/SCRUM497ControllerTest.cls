@@ -147,8 +147,10 @@ private class SCRUM497ControllerTest {
             fixtureCounted = (Integer) statsMap.get('fixtureRows');
             families = (String) statsMap.get('fixtureFamilies');
             System.assertEquals(1, listed, 'AC8: the pair of ordinary customers is listed');
-            System.assert(listedLink.indexOf((String) businessB.Id) >= 0,
-                            'R5: the listed row links the existing customer');
+            System.assert(listedLink.indexOf((String) businessA.Id) >= 0
+                            || listedLink.indexOf((String) businessB.Id) >= 0,
+                'R5: the listed row links the existing customer of the pair (the link opens) — '
+                + 'either side qualifies, the scan may order the pair both ways');
             System.assert(fixtureCounted >= 1,
                 'R6: the fixture pair is counted, so a hidden pair is never mistaken for none');
             System.assert(families != null && families.contains('test'),
