@@ -59,3 +59,16 @@ Worktree: `wt-scr502`, branch `feature/SCRUM-502-warning-per-rule` (PR #232, Arc
 - Locator lesson: `locator('a[href]').filter({hasText: name}).getAttribute('href')` TIMES OUT on these anchors
   (actionability never settles inside the LWC); `locator('a[href]').evaluateAll(…getAttribute('href')…)` reads
   them. Navigate with `page.goto(href)` and assert `page.url()` contains that record id.
+
+## Census read 2026-12-03 18:2x (read-only, for the coverage table)
+- Test-Org: 325 Accounts, 8 Users, 182 PermissionSetAssignment rows. Per user: Admin 76,
+  devops-agent@cline.test 93, the six system users 1-4 each — sum 182. So `AssigneeId` rows exist
+  for EVERY user; an assertion "0 PSA per user" is wrong, the falsifiable measure is the org-wide census.
+- Test-Org has NO Mueller/Müller Account (LIKE 'Mueller%' = 0, LIKE 'Müller%' = 0) — the Rule A pair
+  is MY fixture (TEST-502-Mueller GmbH + TEST-502-M\u00fcller GmbH, same BillingCity 'Testcity'),
+  not business data. The Apex pair test builds its own pair the same way.
+- Test-Org HAS the uos.com trio: 3 Accounts with Website 'http://www.uos.com' (United Oil & Gas Corp. New York,
+  , UK no city, , Singapore) = 3 pairs by Rule B — the create page warns all three (probe502f dump, 3 anchors).
+- Prod-Org (read-only): 13 Accounts, 3 of them on 'http://www.uos.com' (the trio, PO's number reproduced),
+  0 names like Mueller/Müller ⇒ the Prod Rule-A row matches ZERO records ⇒ untested there, covered by the
+  Test-Org fixture pair. Prod 9 Users, 211 PSA rows.

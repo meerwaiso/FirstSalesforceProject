@@ -181,6 +181,9 @@ test('[AC cleanup list regression] business rows and bounds still print, fixture
 
 test('[AC rights delta] no new field, no Permission Set, the org still has exactly 8 Users', async ({ page }) => {
   test.setTimeout(180000);
+  // the session has to be somewhere measurable before the census runs
+  await page.goto(resolveOrg().lightningUrl + '/lightning/welcome/home', { waitUntil: 'domcontentloaded', timeout: 90000 });
+  await page.waitForSelector('.slds-global-header', { state: 'visible', timeout: 60000 });
   const userRows = sfQuery('SELECT Id, Username FROM User');
   expect(userRows.length, 'Test-Org: 8 Users before and after this ticket').toBe(8);
   // every User keeps a Permission Set count that this story did not move (measured per user 2026-12-03,
@@ -203,5 +206,5 @@ test('[AC rights delta] no new field, no Permission Set, the org still has exact
     { encoding: 'utf-8', stdio: ['pipe', 'pipe', 'pipe'] });
   const prodPsa = JSON.parse(prodPsaRaw.replace(/\x1b\[[0-9;]*[a-zA-Z]/g, '')).result.totalSize;
   expect(prodPsa, 'Prod-Org read-only census: PermissionSetAssignment stayed at the measured 211').toBe(211);
-  expect(page.url().includes('lightning.force.com'), 'the session stayed on the Lightning host').toBe(true);
+  expect(String(page.url()), 'the session stayed on the resolved Lightning host of this org').toContain(resolveOrg().lightningUrl);
 });
