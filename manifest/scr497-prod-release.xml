@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-497 Prod-Release manifest: diff to previous release tag, force-app only.
+     Union of scr497-phase1..phase5 + phase7; phase6 (RecordActionDeployment Account_Duplicate_Actions)
+     deliberately EXCLUDED (ADR-13: placement is the Layout's customButtons, the org carried the
+     file only on a never-merged branch commit).
+     Layout blob shipped = Prod-Org retrieve content + the two customButtons
+     (Prod carries the Fehlzeit / Absence_Anzeige__c section of SCRUM-457 - master does not;
+     overwriting with the master blob would delete it). -->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>AccountDuplicateController</members>
+        <members>CustomerDuplicateRow</members>
+        <members>CustomerDuplicateReport</members>
+        <members>CustomerDuplicateService</members>
+        <members>SCRUM497ControllerTest</members>
+        <members>SCRUM497DuplicateFlsTest</members>
+        <members>SCRUM497DuplicatePairTest</members>
+        <members>SCRUM497GuardImportTest</members>
+        <members>SCRUM497ReportTest</members>
+        <members>SCRUM497TesterAccessTest</members>
+        <members>SCRUM497TesterCleanupTest</members>
+        <members>SCRUM497TesterRulesTest</members>
+        <name>ApexClass</name>
+    </types>
+    <types>
+        <members>CustomerDuplicateGuardTrigger</members>
+        <name>ApexTrigger</name>
+    </types>
+    <types>
+        <members>customercreate</members>
+        <members>customerduplicates</members>
+        <name>LightningComponentBundle</name>
+    </types>
+    <types>
+        <members>Customer_Duplicate_Overview</members>
+        <members>New_Customer_checked</members>
+        <name>FlexiPage</name>
+    </types>
+    <types>
+        <members>Account.Open_Duplicate_Check_Page</members>
+        <members>Account.Open_Kunden_Dublettes_Uebersicht</members>
+        <name>WebLink</name>
+    </types>
+    <types>
+        <members>Account-Account Layout</members>
+        <name>Layout</name>
+    </types>
+    <version>67.0</version>
+</Package>

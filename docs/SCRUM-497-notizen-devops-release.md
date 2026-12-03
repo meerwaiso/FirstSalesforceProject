@@ -19,3 +19,11 @@ PO comment (24225): merge+CI+Erledigt done, then handed over; Prod release list 
 ## Test classes / Prod caution (measured by reading the sources on master)
 - delete-statements: SCRUM497ControllerTest 3; DuplicateFlsTest 0; DuplicatePairTest 0; GuardImportTest 0; ReportTest 0; TesterAccessTest 0; TesterCleanupTest 0; TesterRulesTest 0.
 - House rule from memory: a test class that inserts records and never deletes must not be RUN in Prod (permanent inserts). Deploying the class is fine; running it is the risk.
+
+
+## Run 2026-12-03 (DevOps, this session)
+- Authorization read back: SCRUM-497 Release / devops-agent. PR #229 MERGED c0819d2; master head c6b6d17.
+- Clean-start proof: ApexClass query 'CustomerDuplicate%|SCRUM497%|AccountDuplicateController' in Prod-Org -> 0 rows. No tag release/2026-12-03-SCRUM-497 yet.
+- Release manifest written: manifest/scr497-prod-release.xml (12 ApexClass + 1 Trigger + 2 LWC + 2 FlexiPage + 2 WebLink + 1 Layout; phase6 RecordActionDeployment EXCLUDED per user/ADR-13 - file not on master anyway).
+- Layout blob: master blob lacks the Prod Fehlzeit/Absence_Anzeige__c section (measured: Prod retrieve has it, master grep 0). Shipped blob = Prod content + 2 customButtons, committed to master to close the layout drift.
+- Worktree: wt-scr497-release (detached origin/master -> after push contains release commit).
