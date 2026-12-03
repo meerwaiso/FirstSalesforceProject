@@ -36,6 +36,32 @@ Was in der Prod-Org angekommen ist — neueste Auslieferung oben.
 
 <!-- Neue Eintraege hier oben einfueegen, direkt unter dieser Zeile. -->
 
+## 03.12.2026 — A new customer is now shown next to the customers that look like the same company (SCRUM-497)
+
+**What changes for you**
+- When you save a new or changed customer whose name is very similar to an existing one **in the same city**, the screen asks once: „Use one of these records?" and shows the existing records. Measured in the production org on 03.12.2026: for the pair Mueller / Mueller in one city exactly **one** warning appeared, with that text.
+- There is now one list of customers that probably belong together, for you to clean up by hand. In the production org it shows **3** pairs today: the three United Oil & Gas records (New York, UK without a city, Singapore) that share the website http://www.uos.com. The list prints its own limits (**2000** rows, **50** per group), so a cut-off family cannot be mistaken for a complete one.
+- Nothing is merged, renamed or deleted because of this check, and no field of a customer was touched.
+
+**Where you see it**
+- The warning appears on the screens that were released with this ticket: the checked new-customer screen and the duplicate list. The plain standard „new customer" button still shows no warning.
+- On a customer record **2** buttons and **2** links to these pages were released; they exist in the production org (read back: two links on the customer object, linkType url, and both buttons in the customer layout).
+
+**What is consciously not in it**
+- **A customer that is only recognisable by an identical website gets no warning at all** in the production org. Measured: inserting a fourth customer carrying www.uos.com produced no warning from any side, and the record was saved. So the list knows these three, the warning does not. Carried by **SCRUM-502** („warn per rule, not per org"), which the user opened on 03.12.2026.
+- The one warning that fires is the platform's own, and in the measured insert the record was **not** saved. This release does not promise what you do after that question; the promise that nobody gets blocked is still open on that path.
+- **Nobody has ever opened these two pages in a real session.** The buttons and links exist, no session proved they land on the pages. If a colleague cannot open them, that is a new ticket for the user to decide, not something to patch around.
+- The negative test (a colleague with fewer rights must not see a wider list) was never run: the test org has no such colleague (9 Users, **0** assignments). That row stays untested.
+- One defect of the check itself is not fixed here: when a colleague clears a typed field, the list of the previous input is still shown — **SCRUM-501**.
+
+**Deploy-ID**
+Prod deploy `0Afg500000HQVZRCA5` at 2026-12-03T13:33:41Z (20 components, 0 errors); check-only validate job `0Afg500000HQUVJCA5`, **34 of 34** tests green. Release tag `release/2026-12-03-SCRUM-497`. Merge c0819d2 on master, CI green at head 2c92d2e.
+
+**Live-Beleg (PO read-back in Prod-Org, 03.12.2026)**
+- `sf data query -o Prod-Org --use-tooling-api` on ApexClass Name = 'AccountDuplicateController' → **1** record; CustomerDuplicateService, CustomerDuplicateReport, CustomerDuplicateRow and the 8 SCRUM497 test classes all present. FlexiPage → **2** AppPages live (New_Customer_checked, Customer_Duplicate_Overview). WebLink WHERE EntityDefinitionId = 'Account' → **3** records: the two story links plus one older link.
+- Account census **13**, BillingCity not null **11**, Website not null **12**; the three uos.com rows above are in the org, so the list has content — an empty list would have been the trap, it is not. Fixture census TEST-497 → **0**.
+- Read back by DevOps, not by me: the guard trigger's Active state (SOQL has no Trigger entity, my query answered unexpected token), the layout's two buttons (Layout is no sObject), and the controller's own output of 3 business pairs / 0 fixture rows.
+
 ## 01.12.2026 — Die production org now runs the same test code the repository does (SCRUM-496)
 
 **What changes for you**
