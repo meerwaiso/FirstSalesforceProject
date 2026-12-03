@@ -38,6 +38,13 @@ function sfQuery(sql: string): any[] {
   return sfRun(`sf data query --target-org Test-Org -q "${sql}" --json`);
 }
 
+/** SELECT COUNT() answers with totalSize at result level and records EMPTY — read totalSize, never records[0]. */
+function sfCount(sql: string): number {
+  const raw = execSync(`sf data query --target-org Test-Org -q "${sql}" --json`, { encoding: 'utf-8', stdio: ['pipe', 'pipe', 'pipe'] });
+  const parsed = JSON.parse(raw.replace(/\x1b\[[0-9;]*[a-zA-Z]/g, ''));
+  return Number(parsed.result.totalSize ?? 0);
+}
+
 /** Tooling-API entity (FlexiPage, WebLink): only reachable with --use-tooling-api. */
 function sfToolingQuery(sql: string): any[] {
   return sfRun(`sf data query --target-org Test-Org --use-tooling-api -q "${sql}" --json`);
@@ -192,8 +199,8 @@ test.describe('SCRUM-497 customer duplicates', () => {
     expect(listed, `AC1a-prime: the anchor '${FIXTURE_ANCHOR}' must be LISTED on the page`).toContain(FIXTURE_ANCHOR);
     expect(listed, 'AC1a-prime: the listing says probable duplicates were found').toContain('Probable duplicates found');
     // BEFORE the save: the typed record must not exist in the org yet.
-    const beforeSave = sfQuery('SELECT COUNT() FROM Account WHERE Name=\'' + LWC_PROSPECT + '\'');
-    expect(Number(beforeSave[0].totalSize ?? 0), 'AC1a-prime: zero records for the typed name before any save').toBe(0);
+    const beforeSave = sfCount('SELECT COUNT() FROM Account WHERE Name=\'' + LWC_PROSPECT + '\'');
+    expect(beforeSave, 'AC1a-prime: zero records for the typed name before any save').toBe(0);
 
     // (2) NEGATIVE: a non-matching candidate lists nothing and saves silently, unwarned.
     await page.getByRole('textbox', { name: 'Customer name' }).first().fill(LWC_SOLO);
@@ -207,12 +214,12 @@ test.describe('SCRUM-497 customer duplicates', () => {
     await page.waitForTimeout(12000);
     const savedText = await page.evaluate(() => document.body.innerText);
     expect(savedText, 'AC1a-prime negative: the save must go through with no warning (AC1/ADR-2 never blocks)').toContain('Saved:');
-    const landed = sfQuery('SELECT COUNT() FROM Account WHERE Name=\'' + LWC_SOLO + '\'');
-    expect(Number(landed[0].totalSize ?? 0), 'AC1a-prime negative: exactly the silent save stored the record').toBe(1);
+    const landed = sfCount('SELECT COUNT() FROM Account WHERE Name=\'' + LWC_SOLO + '\'');
+    expect(landed, 'AC1a-prime negative: exactly the silent save stored the record').toBe(1);
 
-    // Keep the census clean: this record belongs to no live customer.
+    // Keep the census clean: this record belongs to no live customer. -s is the object, -t the tooling BOOLEAN.
     const probeId = sfQuery("SELECT Id FROM Account WHERE Name='" + LWC_SOLO + "'")[0];
-    execSync(`sf data delete record --target-org Test-Org -t Account -i ${String(probeId.Id)} --json`);
+    execSync(`sf data delete record --target-org Test-Org -s Account -i ${String(probeId.Id)} --json`);
   });
 
   test('[AC5][AC9] the colleague can save anyway and only the typed values land', async ({ page }) => {
