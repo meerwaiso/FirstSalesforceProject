@@ -62,3 +62,32 @@ Design: `docs/SCRUM-504-design.md`, Architect-Befunde: `docs/SCRUM-504-notizen.m
     (Haus 418/421/428). Beide erhalten Read-PS UND `_System`-PS: der Nachtlauf läuft
     als CLI-User und der Tester fährt die UI-Session als Test-Account — Trigger-
     Writes brauchen Edit-FLS (Haus-Messung 436/437).
+
+## Befunde Runde 3 (2026-12-05, Validate-Schleifen — je einer Pro-Zyklus)
+
+14. **Plattform-/Sprach-Fakten (Test-Org, gemessen):**
+    - Apex hat KEINEN `%`-Operator → Rest über `Math.mod()` („Found punctuation
+      symbol or operator '%' that isn't valid in Apex" — auch im einfachsten
+      `i % 30` reproduziert).
+    - `System.assertNull` existiert NICHT → `System.assertEquals(null, x, msg)`.
+    - `Schema.SObjectType.Account.fields.F` IST bereits DescribeFieldResult →
+      `.getDescribe()` daneben falsch; Token-Form `Account.F.getDescribe()` gut.
+    - Variablenname `list` vom Parser abgelehnt („Unexpected token 'list'")
+      → `listOut`.
+    - Event-Insert: `ActivityDateTime` PFLICHT (describe sagt nillable=true —
+      Record-Type-Durchsetzung) UND `DurationInMinutes` PFLICHT UND das
+      Zeit-Dreieck konsistent: ActivityDateTime = Start = EndDateTime −
+      DurationInMinutes („Duration and EndDateTime must match" / „Event duration
+      cannot be negative"). All-Day (EndDateTime=null) ohne Dreieck-Prüfung.
+    - TZ-Falle: `Date.today()` im Test-Rumpf (Org-User Europe/Berlin) vs. im
+      runAs-Block (Fixture: America/Los_Angeles) — CET-Morgen = LA-Vortag →
+      Grenzttests (90/91) schlugen um einen Tag fehl. Fix: `closerToday()`
+      (runAs closer). DateTime-Vergleiche sind absolute Instants → TZ-sicher.
+    - LIMIT-1-Einzelzuweisung wirft bei 0 Zeilen QueryException → Listenform
+      für NOT_FOUND-Pfade.
+    - Coverage-Regel greift PRO Komponente: EventTrigger 45,8 % (Dezimal-Komma
+      im CLI-Output!) weil der after-UPDATE-Pfad ungetestet → 2 Tests ergänzt
+      (Event-Update, Task-Delete) → 27/27.
+15. **CLI 2.150.6 `--tests`:** kommagetrennte Liste = EIN Name → Tests Ran: 0 →
+    „coverage 0%" auf allen Komponenten. Leergetrennt oder Flag wiederholen
+    funktioniert (alt Memory „comma-list" war für ältere CLI — korrigiert).

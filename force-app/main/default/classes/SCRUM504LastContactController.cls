@@ -36,10 +36,10 @@ public with sharing class SCRUM504LastContactController {
      * sichtbar? Eines false → NO_ACCESS-Wand, keine Query.
      */
     private static Boolean fieldsAccessible() {
-        return Schema.SObjectType.Account.fields.Last_Contact_Date__c.getDescribe().isAccessible()
-            && Schema.SObjectType.Account.fields.Last_Contact_Channel__c.getDescribe().isAccessible()
-            && Schema.SObjectType.Account.fields.Last_Contact_By__c.getDescribe().isAccessible()
-            && Schema.SObjectType.Account.fields.Is_Inactive__c.getDescribe().isAccessible();
+        return Account.Last_Contact_Date__c.getDescribe().isAccessible()
+            && Account.Last_Contact_Channel__c.getDescribe().isAccessible()
+            && Account.Last_Contact_By__c.getDescribe().isAccessible()
+            && Account.Is_Inactive__c.getDescribe().isAccessible();
     }
 
     /** Attention-Regel — einzige Quelle (AC2/AC6). */
@@ -66,16 +66,19 @@ public with sharing class SCRUM504LastContactController {
             out.put('status', 'NO_ACCESS');
             return out;
         }
-        Account a = [
+        // LIMIT-1-Einzelzuweisung wirft bei 0 Zeilen eine QueryException
+        // (gemessen 2026-12-05, getLastContact_notFound) → Listenform.
+        List<Account> found = [
             SELECT Id, Last_Contact_Date__c, Last_Contact_Channel__c, Last_Contact_By__c
             FROM Account
             WHERE Id = :accountId
             LIMIT 1
         ];
-        if (a == null) {
+        if (found.isEmpty()) {
             out.put('status', 'NOT_FOUND');
             return out;
         }
+        Account a = found[0];
         out.put('status', 'OK');
         out.put('neverContacted', a.Last_Contact_Date__c == null);
         out.put('needsAttention', needsAttention(a.Last_Contact_Date__c));

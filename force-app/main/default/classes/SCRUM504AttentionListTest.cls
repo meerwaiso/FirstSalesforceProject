@@ -36,19 +36,45 @@ private class SCRUM504AttentionListTest {
         return (List<Map<String, Object>>) out.get('rows');
     }
 
+    /** Date.today() unter derselben Perspektive wie der Controller unter Test
+     *  (runAs closer). Gemessen 2026-12-05: Test-Rumpf (Europe/Berlin) und
+     *  runAs-Controller (America/Los_Angeles) koennen einen Tag auseinander-
+     *  liegen — Grenz-Tests duerfen das nicht ausschlachten. */
+    private static Date closerToday() {
+        Date d;
+        System.runAs(closer) { d = Date.today(); }
+        return d;
+    }
+
     // ---------------------------------------------------------------- AC2 Grenzen
 
     @isTest
     static void ac2_boundary_exactly90No_91Yes_neverYes() {
         initCloser('ac2');
-        Account d90 = newAccountUnderCloser('TEST-504-AC2-90', Date.today().addDays(-90), false);
-        Account d91 = newAccountUnderCloser('TEST-504-AC2-91', Date.today().addDays(-91), false);
+        Account d90 = newAccountUnderCloser('TEST-504-AC2-90', closerToday().addDays(-90), false);
+        Account d91 = newAccountUnderCloser('TEST-504-AC2-91', closerToday().addDays(-91), false);
         Account never = newAccountUnderCloser('TEST-504-AC2-NEVER', null, false);
 
         Map<String, Object> out = listAsCloser();
         System.assertEquals('OK', out.get('status'), 'Status OK');
+        // TEMPORAERE DEBUG-INSTRUMENTIERUNG (2026-12-05): bei Fehlschlag zeigt
+        // die Meldung die gelisteten Zeilen UND die gespeicherten Werte aller
+        // drei Konten (Datum + Is_Inactive__c) — Aufklaerung der Count-Differenz.
+        String dbg = 'listed=[';
+        for (Map<String, Object> r : rowsOf(out)) {
+            dbg += r.get('name') + '|d=' + r.get('date') + '|days=' + r.get('daysSince') + ' ';
+        }
+        dbg += '] stored=[';
+        List<Id> probeIds = new List<Id>{ d90.Id, d91.Id, never.Id };
+        System.runAs(closer) {
+            for (Account a : [SELECT Name, Last_Contact_Date__c, Is_Inactive__c
+                              FROM Account WHERE Id IN :probeIds ORDER BY Name]) {
+                dbg += a.Name + '|d=' + a.Last_Contact_Date__c + '|inact=' + a.Is_Inactive__c + ' ';
+            }
+        }
+        dbg += ']';
         System.assertEquals(2, (Integer) out.get('count'),
-            'AC2: genau 90 Tage = kein Handlungsbedarf; 91 + nie-kontaktiert = ja');
+            'AC2: genau 90 Tage = kein Handlungsbedarf; 91 + nie-kontaktiert = ja :: ' + dbg);
         Set<String> ids = new Set<String>();
         for (Map<String, Object> r : rowsOf(out)) {
             ids.add(String.valueOf(r.get('accountId')));
@@ -106,10 +132,10 @@ private class SCRUM504AttentionListTest {
         initCloser('ac6');
         // Bewusst in falscher Reihenfolge angelegt — die Sortierung muss sie ordnen.
         Account never = newAccountUnderCloser('TEST-504-AC6-Never', null, false);
-        Account d120 = newAccountUnderCloser('TEST-504-AC6-D120', Date.today().addDays(-120), false);
-        Account tieZ = newAccountUnderCloser('TEST-504-AC6-ZTie', Date.today().addDays(-91), false);
-        Account d95 = newAccountUnderCloser('TEST-504-AC6-D95', Date.today().addDays(-95), false);
-        Account tieA = newAccountUnderCloser('TEST-504-AC6-ATie', Date.today().addDays(-91), false);
+        Account d120 = newAccountUnderCloser('TEST-504-AC6-D120', closerToday().addDays(-120), false);
+        Account tieZ = newAccountUnderCloser('TEST-504-AC6-ZTie', closerToday().addDays(-91), false);
+        Account d95 = newAccountUnderCloser('TEST-504-AC6-D95', closerToday().addDays(-95), false);
+        Account tieA = newAccountUnderCloser('TEST-504-AC6-ATie', closerToday().addDays(-91), false);
 
         Map<String, Object> out = listAsCloser();
         System.assertEquals(5, (Integer) out.get('count'), 'AC6: alle fünf in der Liste');
@@ -147,13 +173,13 @@ private class SCRUM504AttentionListTest {
         insert plain; // Setup-DML allein in dieser Methode → kein MIXED_DML
 
         Map<String, Object> widget;
-        Map<String, Object> list;
+        Map<String, Object> listOut;
         System.runAs(plain) {
             widget = SCRUM504LastContactController.getLastContact('001500000000001');
-            list = SCRUM504LastContactController.getAttentionList();
+            listOut = SCRUM504LastContactController.getAttentionList();
         }
         System.assertEquals('NO_ACCESS', widget.get('status'), 'AC8: Widget — Wand statt halbleerer Antwort');
-        System.assertEquals('NO_ACCESS', list.get('status'), 'AC8: Liste — Wand');
+        System.assertEquals('NO_ACCESS', listOut.get('status'), 'AC8: Liste — Wand');
     }
 
     // ---------------------------------------------------------------- Datenfelder / Labels

@@ -40,8 +40,21 @@ private class SCRUM504LastContactTest {
     }
 
     private static Id insertMeeting(Id accountId, Date activityDate, DateTime endDt) {
+        // DurationInMinutes ist Pflicht bei Event-Insert in dieser Org
+        // (REQUIRED_FIELD_MISSING, gemessen 2026-12-05).
+        // Zeit-Dreieck konsistent (gemessen 2026-12-05: "Duration and EndDateTime
+        // must match" / "Event duration cannot be negative"): ActivityDateTime =
+        // Start = EndDateTime - DurationInMinutes. All-Day (endDt = null) hat
+        // keine Dreieck-Pruefung (gemessen: akzeptiert). ActivityDateTime wird
+        // von dieser Org verlangt, obwohl describe nillable=true zeigt.
+        Integer duration = 60;
+        DateTime start = (endDt == null)
+            ? DateTime.newInstance(activityDate, Time.newInstance(0, 0, 0, 0))
+            : endDt.addMinutes(-duration);
         Event e = new Event(WhatId = accountId, ActivityDate = activityDate,
-                            EndDateTime = endDt, OwnerId = closer.Id);
+                            ActivityDateTime = start,
+                            EndDateTime = endDt, OwnerId = closer.Id,
+                            DurationInMinutes = duration);
         System.runAs(closer) { insert e; }
         return e.Id;
     }
@@ -58,6 +71,16 @@ private class SCRUM504LastContactTest {
     private static String closerName() {
         User cu = [SELECT Name FROM User WHERE Id = :closer.Id LIMIT 1];
         return cu.Name;
+    }
+
+    /** Date.today() unter derselben Perspektive wie der Controller unter Test
+     *  (runAs closer). Gemessen 2026-12-05: Test-Rumpf (Europe/Berlin) und
+     *  runAs-Controller (America/Los_Angeles) koennen einen Tag auseinander-
+     *  liegen — Grenz-Tests duerfen das nicht ausschlachten. */
+    private static Date closerToday() {
+        Date d;
+        System.runAs(closer) { d = Date.today(); }
+        return d;
     }
 
     // ---------------------------------------------------------------- AC1
@@ -89,7 +112,9 @@ private class SCRUM504LastContactTest {
         initCloser('ac1m');
         Account a = newAccountUnderCloser('TEST-504-AC1M');
         Date d = Date.today().addDays(-2);
-        insertMeeting(a.Id, d, DateTime.now().addHours(-5));
+        // Ende MUSS auf dem ActivityDate-Tag liegen, sonst widerspricht das
+        // dem Zeit-Dreieck (gemessen 2026-12-05).
+        insertMeeting(a.Id, d, DateTime.newInstance(d, Time.newInstance(17, 0, 0, 0)));
         Account after = readAccount(a.Id);
         System.assertEquals(d, after.Last_Contact_Date__c, 'AC1: Datum = ActivityDate des Termins');
         System.assertEquals('Meeting', after.Last_Contact_Channel__c, 'AC1: Kanal = Meeting');
@@ -104,9 +129,9 @@ private class SCRUM504LastContactTest {
         Account a = newAccountUnderCloser('TEST-504-AC3');
         insertCall(a.Id, Date.today(), 'Not Started'); // existiert, zaehlt aber nicht
         Account after = readAccount(a.Id);
-        System.assertNull(after.Last_Contact_Date__c, 'AC3: kein zaehlender Kontakt → Datum null');
-        System.assertNull(after.Last_Contact_Channel__c, 'AC3: Kanal null');
-        System.assertNull(after.Last_Contact_By__c, 'AC3: von null');
+        System.assertEquals(null, after.Last_Contact_Date__c, 'AC3: kein zaehlender Kontakt → Datum null');
+        System.assertEquals(null, after.Last_Contact_Channel__c, 'AC3: Kanal null');
+        System.assertEquals(null, after.Last_Contact_By__c, 'AC3: von null');
     }
 
     // ---------------------------------------------------------------- AC4
@@ -119,7 +144,7 @@ private class SCRUM504LastContactTest {
         Date tomorrow = Date.today().addDays(1);
         insertMeeting(a.Id, tomorrow, DateTime.newInstance(tomorrow, Time.newInstance(10, 0, 0, 0)));
         Account after = readAccount(a.Id);
-        System.assertNull(after.Last_Contact_Date__c, 'AC4: offener Task + zukünftiger Termin zählen nicht');
+        System.assertEquals(null, after.Last_Contact_Date__c, 'AC4: offener Task + zukünftiger Termin zählen nicht');
     }
 
     @isTest
@@ -127,11 +152,11 @@ private class SCRUM504LastContactTest {
         initCloser('ad');
         Account aToday = newAccountUnderCloser('TEST-504-ADAY');
         Account aFuture = newAccountUnderCloser('TEST-504-AFUT');
-        insertMeeting(aToday.Id, Date.today(), null);            // All-Day, heute → zählt
-        insertMeeting(aFuture.Id, Date.today().addDays(2), null); // All-Day, Zukunft → zählt nicht
+        insertMeeting(aToday.Id, closerToday(), null);            // All-Day, heute → zählt
+        insertMeeting(aFuture.Id, closerToday().addDays(2), null); // All-Day, Zukunft → zählt nicht
         System.assertEquals('Meeting', readAccount(aToday.Id).Last_Contact_Channel__c,
             'AC4: All-Day zaehlt ab ActivityDate');
-        System.assertNull(readAccount(aFuture.Id).Last_Contact_Date__c,
+        System.assertEquals(null, readAccount(aFuture.Id).Last_Contact_Date__c,
             'AC4: zukuenftiger All-Day zaehlt nicht');
     }
 
@@ -141,9 +166,12 @@ private class SCRUM504LastContactTest {
     static void ac6_sameDay_eventWinsTieBreak() {
         initCloser('tie');
         Account a = newAccountUnderCloser('TEST-504-TIE');
-        Date d = Date.today();
+        //estern statt heute: Ein "bereits beendetes" Event ist in der ersten
+        // Stunde des Tages nur auf VORGestern platzierbar — gestern 23:00 ist
+        // immer beendet und deterministisch (kein Mitternachts-Flaking).
+        Date d = closerToday().addDays(-1);
         insertCall(a.Id, d, 'Completed');
-        insertMeeting(a.Id, d, DateTime.now().addHours(-1));
+        insertMeeting(a.Id, d, DateTime.newInstance(d, Time.newInstance(23, 0, 0, 0)));
         Account after = readAccount(a.Id);
         System.assertEquals(d, after.Last_Contact_Date__c, 'AC6: Gleichstand beim Datum');
         System.assertEquals('Meeting', after.Last_Contact_Channel__c,
@@ -159,7 +187,7 @@ private class SCRUM504LastContactTest {
         Date today = Date.today();
         List<Task> tasks = new List<Task>();
         for (Integer i = 0; i < 600; i++) {
-            tasks.add(new Task(WhatId = a.Id, ActivityDate = today.addDays(-(i % 30)),
+            tasks.add(new Task(WhatId = a.Id, ActivityDate = today.addDays(-Math.mod(i, 30)),
                                Type = 'Call', Status = 'Completed'));
         }
         System.runAs(closer) { insert tasks; } // Trigger-Durchlauf ausserhalb des Messfensters
@@ -253,24 +281,25 @@ private class SCRUM504LastContactTest {
             update t;
         }
         Account after = readAccount(a.Id);
-        System.assertNull(after.Last_Contact_Date__c, 'Reopen faellt auf null zurueck');
-        System.assertNull(after.Last_Contact_Channel__c, 'Kanal zurueckgesetzt');
-        System.assertNull(after.Last_Contact_By__c, 'Von zurueckgesetzt');
+        System.assertEquals(null, after.Last_Contact_Date__c, 'Reopen faellt auf null zurueck');
+        System.assertEquals(null, after.Last_Contact_Channel__c, 'Kanal zurueckgesetzt');
+        System.assertEquals(null, after.Last_Contact_By__c, 'Von zurueckgesetzt');
     }
 
     @isTest
     static void trigger_deleteEvent_rebuildsToNull() {
         initCloser('edel');
         Account a = newAccountUnderCloser('TEST-504-EDEL');
-        Id eid = insertMeeting(a.Id, Date.today(), DateTime.now().addHours(-2));
+        Date d = closerToday().addDays(-1);
+        Id eid = insertMeeting(a.Id, d, DateTime.newInstance(d, Time.newInstance(23, 0, 0, 0)));
         System.assertEquals('Meeting', readAccount(a.Id).Last_Contact_Channel__c, 'Termin gesetzt');
         System.runAs(closer) {
             Event e = [SELECT Id FROM Event WHERE Id = :eid LIMIT 1];
             delete e;
         }
         Account after = readAccount(a.Id);
-        System.assertNull(after.Last_Contact_Date__c, 'Event-Löschung recomputed auf null');
-        System.assertNull(after.Last_Contact_Channel__c, 'Kanal zurueckgesetzt');
+        System.assertEquals(null, after.Last_Contact_Date__c, 'Event-Löschung recomputed auf null');
+        System.assertEquals(null, after.Last_Contact_Channel__c, 'Kanal zurueckgesetzt');
     }
 
     @isTest
@@ -286,8 +315,48 @@ private class SCRUM504LastContactTest {
             tt.WhatId = a2.Id;
             update tt;
         }
-        System.assertNull(readAccount(a1.Id).Last_Contact_Date__c, 'a1 faellt zurueck (Quelle weg)');
+        System.assertEquals(null, readAccount(a1.Id).Last_Contact_Date__c, 'a1 faellt zurueck (Quelle weg)');
         System.assertEquals(Date.today(), readAccount(a2.Id).Last_Contact_Date__c, 'a2 wurde gesetzt (Ziel)');
+    }
+
+    @isTest
+    static void trigger_updateEvent_endedCounts() {
+        initCloser('eupd');
+        Account a = newAccountUnderCloser('TEST-504-EUPD');
+        // Termin endet morgen → zaehlt noch nicht.
+        Date tm = closerToday().addDays(1);
+        Id eid = insertMeeting(a.Id, tm, DateTime.newInstance(tm, Time.newInstance(10, 0, 0, 0)));
+        System.assertEquals(null, readAccount(a.Id).Last_Contact_Date__c,
+            'Zuenftiger Termin zaehlt nicht');
+        // EndDateTime in der Vergangenheit (absoluter Instant — DateTime-
+        // Vergleiche sind TZ-unabhaengig) → Trigger-UPDATE-Pfad rechnet neu.
+        DateTime ended = DateTime.now().addMinutes(-30);
+        System.runAs(closer) {
+            Event e = [SELECT Id FROM Event WHERE Id = :eid LIMIT 1];
+            e.ActivityDate = Date.newInstance(ended.year(), ended.month(), ended.day());
+            e.ActivityDateTime = ended.addMinutes(-60);
+            e.EndDateTime = ended;
+            update e;
+        }
+        Account after = readAccount(a.Id);
+        System.assertEquals('Meeting', after.Last_Contact_Channel__c,
+            'Update: beendeter Termin zaehlt');
+        System.assert(after.Last_Contact_Date__c != null, 'Update: Datum gesetzt');
+    }
+
+    @isTest
+    static void trigger_deleteTask_rebuildsToNull() {
+        initCloser('tdel');
+        Account a = newAccountUnderCloser('TEST-504-TDEL');
+        Id tid = insertCall(a.Id, closerToday(), 'Completed');
+        System.assertEquals('Call', readAccount(a.Id).Last_Contact_Channel__c,
+            'Nach Completion gesetzt');
+        System.runAs(closer) {
+            Task t = [SELECT Id FROM Task WHERE Id = :tid LIMIT 1];
+            delete t;
+        }
+        System.assertEquals(null, readAccount(a.Id).Last_Contact_Date__c,
+            'Task-Löschung recomputed auf null');
     }
 
     // ---------------------------------------------------------------- Guards
