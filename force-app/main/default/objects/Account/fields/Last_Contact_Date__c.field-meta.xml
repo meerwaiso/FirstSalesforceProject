@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Last_Contact_Date__c</fullName>
+    <description>Datum der neuesten ZAEHLENDEN Aktivitaet (abgeschlossener Call-/E-Mail-Task oder beendeter Termin) auf dem Account, gemessen an der ActivityDate (SCRUM-504). Ausschliesslich systemgepflegt (AccountLastContactHandler/Rebuilder); von Hand nicht aenderbar. Blank = nie kontaktiert. Nicht zu verwechseln mit dem Standardfeld LastActivityDate (jeder Aktivitaetstyp, platform-eigen).</description>
+    <label>Letzter Kontakt</label>
+    <required>false</required>
+    <trackHistory>false</trackHistory>
+    <trackTrending>false</trackTrending>
+    <type>Date</type>
+    <unique>false</unique>
+</CustomField>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<LightningComponentBundle xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>67.0</apiVersion>
+    <isExposed>true</isExposed>
+    <masterLabel>SCRUM-504 Kunden mit Handlungsbedarf</masterLabel>
+    <description>Listet die eigenen Kunden ohne Kontakt in den letzten 90 Tagen (SCRUM-504), nie-kontaktierte zuerst. Zeile führt auf den Account. Zugang als Tab/AppPage (Org-Schritt, Haus-Muster).</description>
+    <targets>
+        <target>lightning__Tab</target>
+        <target>lightning__AppPage</target>
+    </targets>
+</LightningComponentBundle>

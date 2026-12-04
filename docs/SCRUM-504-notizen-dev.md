@@ -1,0 +1,48 @@
+# SCRUM-504 Notizen (Developer) — harterkämpfte Befunde
+
+Arbeitsstand: Branch `feature/SCRUM-504-last-contact`, Worktree `/home/fino/Desktop/SoftwareProjects/Salesforce/scr504-wt`.
+Design: `docs/SCRUM-504-design.md`, Architect-Befunde: `docs/SCRUM-504-notizen.md` (zuerst lesen!).
+
+## Org-Schritte (Reihenfolge aus Design)
+1. Shapes check-only validieren → Deploy (Felder VOR referenzierenden Klassen)
+2. Rebuilder runOnce() (Erwartung ~0 Änderungen, 325 Accounts / 1 Task / 0 Events)
+3. Scheduler `0 0 3 * * ?` registrieren + CronTrigger-Readback
+4. PS `SCRUM504_LastContact` zuweisen (CLI-User + menschlicher Test-Account) + Readback
+5. FlexiPage/Placement (Account-Recordpage + Liste) vor "Testen"
+
+## Befunde
+- MAX(ActivityDate) wird von der Org abgelehnt (Probe 2026-12-04, wörtlich: "field ActivityDate does not support aggregate operator MAX") → designte Phase-A-Aggregat-Query unmöglich. Ersatz = 413-Muster (ORDER BY ActivityDate DESC, Id DESC + erster Eintrag pro Account in Apex); 413-ADR-1 dokumentiert dieselbe Schranke. Bound bleibt eingehalten: 4 SOQL (Task+Event+Account+User) + 1 DML ≤ 6+1.
+- String.valueOf(Date) = ISO '2026-12-04'; Date.format() = lokal '04.12.2026' (Probe A) → Controller nimmt String.valueOf für ISO.
+- Date-Relationaloperator (<) kompiliert und wirkt (Probe A); SOQL 'EndDateTime = null' kompiliert (Probe B, 0 Events im Org wie erwartet).
+- sf apex run hat KEIN -q-Flag → nur -f <datei> (Probe-Fehlschlag 2026-12-04, dann --help gelesen).
+- FieldDefinition hat keine Spalte 'EntityDefinition' (Probe-Fehler) — Feld-Existenz hat der Architekt bereits per Tooling-API belegt, kein Re-Probe nötig.
+- Jira-Stand 2026-12-04: SCRUM-504 Assignee developer-agent, Status 'In Bearbeitung' ✓ (Ticket angenommen).
+- Account-Update-Trigger-Overhead: CustomerDuplicateService.handleBeforeUpdate → candidatesFor queryt NUR wenn BillingCity/Website gefüllt; handleAfterUpdate enqueued nur bei pendingPairs (leer ohne Duplikate) → Limits-Fenster bleibt sauber, wenn Test-Accounts ohne City/Web angelegt werden. AccountLockClearHandler tut nur bei Lock-Release.
+- 413-Templates gelesen (Kommandos in git history): Handler = mustWrite-Guard, frische sObjects (Explicit-Null schreibt NULL), gibt Integer zurück; Rebuilder = runOnce()/QueryLocator/finish no-op/Chunk 200; Scheduler 388 = global, execute startet nur Batch; FlsTest 413 = runAs-Describe-Muster (Standard User ohne PS: isAccessible=false; PSA; mit PS: true + isUpdateable=false); PS-Form 476/413 = fieldPermissions editable=false readable=true.
+- fls-gate.py (scripts/): Testklasse, die neue Felder anfasst, MUSS 'System.runAs(' enthalten (runas_luecke, Zeile ~119) → alle drei Testklassen bekommen runAs. PS muss fieldPermissions für alle 4 Felder führen (A-Check).
+- 497-Muster (SCRUM497DuplicateFlsTest): Account-/User-Fixtures via Database.insert(rec, allowSave=true) (Prod-Duplicate-Rule), User-Insert + Fixture-DML STRIKT vor runAs-Block (CI MIXED_DML, Haus 442).
+- LWC-Haus-Stil (betreuungsuebergabe): import Apex-Methode aus '@salesforce/apex/...', @api recordId, imperatives await in try/catch; Tab-Target existiert in scr428ContactForm.js-meta.xml.
+## Befunde Runde 2 (2026-12-05, Tests + PS-Abweichung)
+
+7. **Design-Abweichung: zweite PS `SCRUM504_LastContact_System` (Edit-FLS).**
+   Haus-Messung SCRUM-436/437 (2026-10-11): ein Trigger-/Handler-Write auf ein Feld
+   wird von `editable=false` NICHT abgedeckt. Der Handler schreibt die drei
+   Rollup-Felder bei jedem Aktivitäts-Speichern, und die Fixtures setzen Testwerte
+   (stale Daten, `Is_Inactive__c`) in eigener DML. Fixture-User erhalten deshalb
+   Read-PS + `_System`-PS (Muster SCRUM-442 / SCRUM-449). Der released Read-Scope
+   bleibt unverändert read-only. → Architect im Review zustimmen oder auf
+   apexClassAccess-Fallback umstellen.
+8. **FlsTest nutzt einen eigenen Nur-Read-PS-User, nicht `rollupUser`.**
+   `rollupUser` weist beide PS zu (Read + System/Edit) → `isUpdateable()` wäre true
+   und die Read-only-Assertions wären falsch. FlsTest erzeugt die User inline
+   (413-Vorlage) und weist nur `SCRUM504_LastContact` zu.
+9. **Risiko Profil-Auto-Grant (Memory: 421 Read+Edit, 430 0 rows — unzuverlässig):**
+   nach Batch 1 (Felder) mit `scripts/fls-check.sh Account Last_Contact_Date__c`
+   messen, ob das Standard-User-Profil die neuen Felder automatisch granted. Falls
+   ja → Negativ-Assertions im FlsTest falsch und die AC8-Wand neu denken
+   (Eskalation an Architect).
+10. **Deploy-Split (Haus-Regel „Helper allein"):** Batch 1 Felder → Batch 2 Handler
+    allein → Batch 3 Rest (Trigger/Rebuilder/Scheduler/Controller/Fixtures/PS/LWC/
+    Tests). Batches 1–2 validieren mit dem bestehenden grünen
+    `SCRUM413LastRealContactDateFlsTest` als harmlosem `--tests`-Platzhalter
+    (RunSpecifiedTests; eine Validate hat kein NoTestRun).
