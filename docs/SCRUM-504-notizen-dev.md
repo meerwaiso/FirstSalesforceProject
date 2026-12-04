@@ -46,3 +46,19 @@ Design: `docs/SCRUM-504-design.md`, Architect-Befunde: `docs/SCRUM-504-notizen.m
     Tests). Batches 1–2 validieren mit dem bestehenden grünen
     `SCRUM413LastRealContactDateFlsTest` als harmlosem `--tests`-Platzhalter
     (RunSpecifiedTests; eine Validate hat kein NoTestRun).
+11. **Profil-Auto-Grant gemessen: NEIN** (fls-check nach Batch 1, 2026-12-05): das
+    Standard-User-Profil grants die drei neuen Felder NICHT → FlsTest-Negativ-
+    Assertions gültig. Kuriosum: das PS `AncCrmIntegrationUser` zeigt read=true auf
+    den neuen Feldern, ist aber niemandem zugewiesen (wirkungslos).
+12. **Batch 2 (Handler allein) gescheitert:** Validate verlangt „Test coverage of
+    selected Apex Class is 0%, at least 75%" — der Platzhalter-Test deckt den Handler
+    nicht ab. Die „Helper allein"-Regel gilt für GEÄNDERTE Helper mit alter live
+    Version; der Handler ist NEU → in Batch 3 vereinigt (Handler + alle Verbraucher
+    in einem Deploy). Standalone-Manifest `scr504-last-contact-handler.xml` entfernt.
+    Lehre: `sf … | tail` verschluckt den Exit-Code → `&&`-Ketten lügen; Logs in
+    Datei schreiben und Exit-Code getrennt prüfen.
+13. **Org-Schritt-4-Konten:** CLI-User `devops-agent@cline.test` (fls-check-Live-
+    Ausgabe) + menschlicher Test-Account `meerwais.osmani@resourceful-bear-6f1u4j.com`
+    (Haus 418/421/428). Beide erhalten Read-PS UND `_System`-PS: der Nachtlauf läuft
+    als CLI-User und der Tester fährt die UI-Session als Test-Account — Trigger-
+    Writes brauchen Edit-FLS (Haus-Messung 436/437).
