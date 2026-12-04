@@ -154,7 +154,7 @@ export default class NewCustomerChecked extends LightningElement {
                 website: this.newWebsite,
             }).then(
                 (res) => {
-                    if (res && res.created === true) {
+                    if (res && res.saved === true) {
                         this.savedId = res.id;
                         this.savedName = res.name;
                         // The Tester's marker for the silent save is 'Saved:' (spec line 209); naming the
@@ -162,7 +162,9 @@ export default class NewCustomerChecked extends LightningElement {
                         this.checkState = 'Saved: ' + this.savedName + ' — the probable-duplicate list above was shown BEFORE the save.';
                     } else {
                         this.savedId = null;
-                        this.saveError = (res && res.firstError) || 'The customer could not be saved.';
+                        // the controller answers Map{rows,id,saved,name} — there is no firstError key,
+                        // so the wording names what the reader can actually act on
+                        this.saveError = 'The customer could not be saved.';
                     }
                 },
                 (e) => {
