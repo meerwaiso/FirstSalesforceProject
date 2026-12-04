@@ -21,6 +21,8 @@ mehr als 90 Tage keinen abgeschlossenen Kontakt hatten oder nie kontaktiert wurd
   User-Relationship-Anzeige (git grep `__r.Name` über lwc/ und classes/ = 0 Treffer) und
   die User-FLS für Standard-User ist nicht bewiesen. Trade-off: Name altert bei Rename —
   akzeptiert (Kontakthistorie = Snapshot-Semantik, „wer hat damals kontaktiert").
+- **Kunde = Account**: bestätigt — Haus-Präzedenz: `Company_Size__c` (SCRUM-476) beschreibt das Account-Feld als „Employee-size band of **the customer**“; der Inaktiv-Marker sitzt ebenfalls auf Account (SCRUM-388). Ein separates Kunden-Objekt existiert nicht.
+- **Keine Aktivitäts-Details im Overview**: Betreff/Body von Task/Event werden nirgends gelesen oder gerendert — nur Datum, Kanal, „von“ (PO-Kommentar 24258: keine neue Kunden-PII).
 - **Inaktiv-Marker** (Ticket: „Architect finds the exact field, never guesses"):
   **`Account.Is_Inactive__c`** — verifiziert via Tooling-API in beiden Orgs + Prod-Readback
   + `scripts/fls-check.sh` (Befund-Notizen #1–2). Bestehendes Feld, unverändert.
@@ -255,7 +257,7 @@ probingter Locator. Scope:
    AC5 scoped die Liste über Account-Ownership.
 8. **FLS/Sharing:** PS read-only für 4 Felder, kein Profil-Edit, kein apexClass (428-Muster;
    Fallback dokumentiert bei #6). Sharing: **kein Impact** — Felder erben Account-Sharing
-   (OWD Public Read/Write, 467 gemessen), Controller `with sharing`, keine neuen Sharing Rules.
+   (OWD Public Read/Write, 467 gemessen), Controller `with sharing`, keine neuen Sharing Rules. **Role hierarchy: kein Impact** — AC5 filtert direkt auf OwnerId (= UserInfo.getUserId()), keine rollenbasierte Logik (PO-Kommentar 24258: keine neuen Sharing Rules angenommen — bestätigt).
 9. **apiVersion:** LWC 67.0 (Haus `customerduplicates`), Apex/Trigger 63.0 (Haus neueste,
    SCRUM497); CI-Lint ist maßgeblich.
 10. **Governor-Limits:** zweistufige Queries begrenzen Zeilenvolumen (Aggregat 1 Zeile/Account;
@@ -278,8 +280,7 @@ probingter Locator. Scope:
    (AppPage-Placement oder Tab) — vor Spaltenwechsel nach „Review"→„Testen" fertig, sonst
    kann der Tester (a)–(e) nicht fahren. Placement-Readback (FlexiPage-Query) mitliefern.
 
-**Prod-Org (DevOps, im Release-Schritt):** deployen → PS zuweisen (Account-Manager +
-Readback) → Rebuilder runOnce → Scheduler 3 Uhr registrieren (CronTrigger-Readback) →
+**Prod-Org (DevOps, im Release-Schritt):** deployen → PS zuweisen an alle Nutzer, die Accounts sehen dürfen (PO-Vorgabe Kommentar 24258: „Read for every user who can see the account“) + Readback → Rebuilder runOnce → Scheduler 3 Uhr registrieren (CronTrigger-Readback) →
 FlexiPage/Placement.
 
 ## Offene Entscheidungen
