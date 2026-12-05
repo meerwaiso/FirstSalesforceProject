@@ -34,7 +34,44 @@ Was in der Prod-Org angekommen ist — neueste Auslieferung oben.
 
 ---
 
-<!-- Neue Eintraege hier oben einfueegen, direkt unter dieser Zeile. -->
+<!-- Neue Eintraege hier oben einfuegen, direkt unter dieser Zeile. -->
+
+## 05.12.2026 — The duplicate warning now follows each rule, not the org (SCRUM-502)
+
+**What changes for you**
+- A new customer whose **website** matches an existing one now gets the same warning as the name-similar duplicates — previously only the name rule warned in Prod. Measured in the production org on 05.12.2026 after the deploy: a candidate carrying `http://www.uos.com` produced exactly **3** warning rows (the United Oil & Gas Corp. / UK / Singapore trio), each naming the existing record and carrying a link to it; a candidate with a unique name and website produced **0** rows.
+- This closes the gap the 03.12.2026 entry (SCRUM-497) left open: „a customer that is only recognisable by an identical website gets no warning at all“.
+- The warning never blocks the save — the record is saved and confirmed afterwards (see the SCRUM-503 entry below).
+
+**Where you see it**
+- The checked new-customer screen and the duplicate list, same as SCRUM-497. One warning text per pair, in Test-Org and Prod alike.
+
+**What is consciously not in it**
+- The read-back was exercised against the **deployed controller and the bundle retrieved from the org** (the same entry points the form calls) — no live browser click-through was run by DevOps; UI test execution belongs to the Tester.
+- The standard „new customer“ button still shows no warning — unchanged, by design.
+
+**Deploy-ID**
+Prod deploy `0Afg500000HUsduCAD` (3 components, 0 errors); check-only validate job `0Afg500000HUsZ3CAL`, **20 of 20** tests green. Merge `32e4e44` on master (PR #232, head `ba6391b`, CI run 47386737708 5/5 green, Architect approval pinned to that head). Release tag `release/2026-12-05-SCRUM-502`.
+
+---
+
+## 05.12.2026 — The new-customer screen now confirms a save that actually saved (SCRUM-503)
+
+**What changes for you**
+- Before this fix, the create path printed „The customer could not be saved.“ on **every** save — including the ones that landed, so a colleague either lost a customer silently or created a second one by retrying. The screen now reads the confirmation the controller actually returns and prints „**Saved: <name>**“ when the record is in the org.
+- Measured in the production org on 05.12.2026 after the deploy: a save returned `saved=true` with the new record's name and Id; the record was confirmed present (count 1), then deleted again by the read-back itself (0 leftovers). The bundle retrieved **from the org** carries the fixed reader (`res.saved === true`, the „Saved: “ wording, zero reads of the old wrong keys).
+
+**Where you see it**
+- The new-customer screen, after saving — the confirmation names the stored record.
+
+**What is consciously not in it**
+- Same scope note as above: controller-contract and org-retrieved-bundle read-back, not a live browser session.
+- The full E2E guard spec for this fix (`SCRUM-503-save-confirmation.spec.ts`) lives on the Tester's branch `tester/SCRUM-503-save-confirmation`, not on master — the fix itself is verified by the org read-back.
+
+**Deploy-ID**
+Same Prod deploy `0Afg500000HUsduCAD` as the SCRUM-502 entry above; validate job `0Afg500000HUsZ3CAL` (20/20 tests green).
+
+---
 
 ## 03.12.2026 — A new customer is now shown next to the customers that look like the same company (SCRUM-497)
 

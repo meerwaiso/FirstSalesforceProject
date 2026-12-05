@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-502 + SCRUM-503 Prod-Release delta (PR #232, merge 32e4e44, head ba6391b).
+     Delta vs previous master e4a54bb under force-app is exactly these components.
+     SCRUM-504 content is already in Prod (tag release/2026-12-05-SCRUM-504) and is NOT part of this release. -->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>AccountDuplicateController</members>
+        <members>SCRUM497ControllerTest</members>
+        <name>ApexClass</name>
+    </types>
+    <types>
+        <members>customercreate</members>
+        <name>LightningComponentBundle</name>
+    </types>
+    <version>67.0</version>
+</Package>
