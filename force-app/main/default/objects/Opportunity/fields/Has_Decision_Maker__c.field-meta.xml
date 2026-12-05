@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Has_Decision_Maker__c</fullName>
+    <defaultValue>false</defaultValue>
+    <description>SCRUM-506: True on OPEN Opportunities iff at least one OpportunityContactRole with Role "Decision Maker" exists (measured active picklist value; "Economic Decision Maker" is a distinct value and does NOT count - one-constant change in DecisionMakerService if Sales wants it). Threshold-independent: this is the AC1 visibility fact, computed even when no rule record exists. Closed deals: always false (AC10). Written by Apex only (Opportunity before-trigger in-memory, OCR-trigger queueable recompute, config-trigger recompute, backfill batch) - no human edit in normal use, so the Read Permission Set grants read only.</description>
+    <label>Hat Decision Maker</label>
+    <trackTrending>false</trackTrending>
+    <type>Checkbox</type>
+</CustomField>

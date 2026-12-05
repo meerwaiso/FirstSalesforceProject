@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Start_Stage__c</fullName>
+    <description>SCRUM-506: The open Opportunity stage from which the rule applies - a deal may not move INTO a stage at or above this one (process order, measured 2026-12-05) without a recorded decision maker when the amount threshold is met. Exactly the 8 OPEN stage values; no Closed values because closed deals are never evaluated. Default Negotiation/Review (PO). If Sales adds a stage later, this picklist needs a metadata update - until then that stage is "no rule value, not evaluated" (graceful, 505 precedent). Required field - therefore no fieldPermissions entry is possible; access comes from the object-level CRUD grant of SCRUM506_DecisionMaker_Rule.</description>
+    <label>Regel gilt ab Stage</label>
+    <required>true</required>
+    <trackTrending>false</trackTrending>
+    <type>Picklist</type>
+    <valueSet>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>Prospecting</fullName>
+                <default>false</default>
+                <label>Prospecting</label>
+            </value>
+            <value>
+                <fullName>Qualification</fullName>
+                <default>false</default>
+                <label>Qualification</label>
+            </value>
+            <value>
+                <fullName>Needs Analysis</fullName>
+                <default>false</default>
+                <label>Needs Analysis</label>
+            </value>
+            <value>
+                <fullName>Value Proposition</fullName>
+                <default>false</default>
+                <label>Value Proposition</label>
+            </value>
+            <value>
+                <fullName>Id. Decision Makers</fullName>
+                <default>false</default>
+                <label>Id. Decision Makers</label>
+            </value>
+            <value>
+                <fullName>Perception Analysis</fullName>
+                <default>false</default>
+                <label>Perception Analysis</label>
+            </value>
+            <value>
+                <fullName>Proposal/Price Quote</fullName>
+                <default>false</default>
+                <label>Proposal/Price Quote</label>
+            </value>
+            <value>
+                <fullName>Negotiation/Review</fullName>
+                <default>true</default>
+                <label>Negotiation/Review</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

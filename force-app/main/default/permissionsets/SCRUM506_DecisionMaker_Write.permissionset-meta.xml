@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>SCRUM-506: edit on the three Apex-written decision-maker fields. Assign to the backfill-batch runner (CLI user, Org-Setup S3) and to Sales-Ops users (the config-trigger recompute runs in the editing user's context - house 459). NEVER to regular reps: the queueable path needs no grant because it runs in system context, and the PO CRUD spec gives reps Read only. Shape = SCRUM505_StalledDeals_Write.</description>
+    <hasActivationRequired>false</hasActivationRequired>
+    <label>SCRUM-506 Decision Maker (Write)</label>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Opportunity.Has_Decision_Maker__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Opportunity.Decision_Maker_Names__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Opportunity.Is_Decision_Maker_Missing__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+</PermissionSet>

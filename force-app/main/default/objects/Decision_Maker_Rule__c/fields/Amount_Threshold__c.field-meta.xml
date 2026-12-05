@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Amount_Threshold__c</fullName>
+    <description>SCRUM-506: The amount from which the decision-maker rule applies. Compared numerically against Opportunity.Amount; Currency(18,2) so the scale is identical to Opportunity.Amount (measured 2026-12-05). A deal AT the threshold IS covered (&gt;=). Validation rule Amount_Threshold_Positive keeps the value &gt; 0. Required field - therefore no fieldPermissions entry is possible (platform rejects FLS on required fields, measured in 505); access comes from the object-level CRUD grant of SCRUM506_DecisionMaker_Rule.</description>
+    <label>Schwellwert</label>
+    <precision>18</precision>
+    <required>true</required>
+    <scale>2</scale>
+    <trackTrending>false</trackTrending>
+    <type>Currency</type>
+</CustomField>

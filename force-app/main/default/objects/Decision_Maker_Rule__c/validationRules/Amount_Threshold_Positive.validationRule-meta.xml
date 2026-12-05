@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Amount_Threshold_Positive</fullName>
+    <active>true</active>
+    <description>SCRUM-506: A threshold of 0 or less would gate every deal with an amount (and a negative threshold makes the "&gt;= threshold" comparison degenerate). Blocks non-positive values on every path, including Sales-Ops record edits. Custom object only - a VR on Opportunity would redden unrelated test classes (house 442); this one cannot.</description>
+    <errorConditionFormula>Amount_Threshold__c &lt;= 0</errorConditionFormula>
+    <errorMessage>Der Schwellwert muss groesser als 0 sein (Wert &gt; 0).</errorMessage>
+</ValidationRule>

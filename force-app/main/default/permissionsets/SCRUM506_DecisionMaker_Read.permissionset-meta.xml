@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>SCRUM-506: Read-only FLS for the three decision-maker fields on Opportunity (readable for everyone who can see the deal, editable by nobody - the Apex recompute paths write in system context / hold the Write PS) PLUS read-only object access to Decision_Maker_Rule__c: the gate's config SOQL runs in EVERY user's context, and the PO requires the automation to read the configuration even for users without Edit rights. Assign to all users who can read an Opportunity (Org-Setup S1). Deploy is half the work.</description>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Opportunity.Has_Decision_Maker__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Opportunity.Decision_Maker_Names__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Opportunity.Is_Decision_Maker_Missing__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <hasActivationRequired>false</hasActivationRequired>
+    <label>SCRUM506_DecisionMaker_Read</label>
+    <objectPermissions>
+        <allowCreate>false</allowCreate>
+        <allowDelete>false</allowDelete>
+        <allowEdit>false</allowEdit>
+        <allowRead>true</allowRead>
+        <modifyAllRecords>false</modifyAllRecords>
+        <object>Decision_Maker_Rule__c</object>
+        <viewAllRecords>false</viewAllRecords>
+    </objectPermissions>
+</PermissionSet>
