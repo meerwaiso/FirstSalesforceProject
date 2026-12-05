@@ -16,6 +16,34 @@ Was in der Prod-Org angekommen ist — neueste Auslieferung oben.
 
 <!-- Neue Eintraege hier oben einfuegen, direkt unter dieser Zeile. -->
 
+## 05.12.2026 — High-value deals now say whether a decision maker is on the deal, and block the late stage without one (SCRUM-506)
+
+**What changes for you**
+- Every open opportunity now carries three read-only fields: **Hat Decision Maker** (yes/no), **Decision Maker(s)** (the names, sorted) and **Decision Maker fehlt** (this deal is open, above the configured amount, and has no decision maker recorded). They follow the contact links automatically — linking a contact with the role *Decision Maker* fills them, unlinking empties them.
+- A deal **at or above the configured amount** can no longer be moved into a late stage (from the configured start stage onwards) while no decision maker is recorded. The save is refused with a German message that names the reason and how to fix it; the stage stays where it was. Below the amount, or before the start stage, nothing is blocked.
+- Removing the decision maker again does **not** push the stage back — the deal is simply marked *Decision Maker fehlt*.
+- **Sales Ops changes the rules without IT and without a deploy:** one record on the new object *Decision-Maker-Regel* holds the amount threshold and the start stage. Editing it immediately re-evaluates every open deal.
+- A manager gets the list **Chancen Ohne Decision Maker** (Sales folder): their own team's open deals above the amount without a decision maker, largest amount first, Won/Lost excluded, and only the deals the viewer is allowed to see.
+
+**Measured in the production org on 05.12.2026 after the deploy**
+- 31 opportunities, **13 open**. **4** are marked *Decision Maker fehlt*: United Oil Plant Standby Generators (675 000, Needs Analysis), United Oil Refinery Generators (270 000, Proposal/Price Quote), United Oil Installations (270 000, Negotiation/Review), Grand Hotels Guest Portable Generators (250 000, Value Proposition).
+- **0** decision-maker contacts exist in Prod yet, so **0** deals show *Hat Decision Maker* — that is the correct result, not a failure: an independent recount over all 31 opportunities agrees with the stored flags on every single one (**0 mismatches**), and **0** closed deals carry a flag.
+- The rule record exists exactly once (threshold 250 000, start stage Negotiation/Review). The one-shot backfill finished **Completed, 1/1 items, 0 errors**. All three permission sets are assigned to both business users (**6 of 6** assignments read back), and all three new fields read back through a real session with field-level security enforced.
+
+**Where you see it**
+- The opportunity record (three new read-only fields), the report *Chancen Ohne Decision Maker* in the Sales folder, and the single *Decision-Maker-Regel* record for the threshold and start stage.
+
+**What is consciously not in it**
+- The two test classes are deployed (so the org and the repository hold the same code) but were **never run in Prod** — they create user fixtures, and a Prod run would keep those users permanently. Their green verdict comes from Test-Org (16/16) and from the CI Prod-Org Drift Gate, which validates the whole source against Prod with all local tests.
+- **No nightly job.** The backfill is a deliberate one-shot; the flags are maintained by triggers afterwards.
+- **No Lightning record-page placement.** The fields are covered by the Classic layout from the repository; putting them on the Lightning record page is an App Builder step and a product decision, not a deploy.
+- The pre-deploy validation was **red on six test methods, none of them from this ticket** — two are on the reviewed known-red list (`ci/prod-known-test-failures.txt`, SCRUM-500) and four fail on fields that this same session confirmed **do exist** in Prod (`Account.Contacts_Without_Mark__c`, `Opportunity.Followup_Required__c`), which is the documented "field not yet visible to the test user" pattern. The validation reported **zero component failures**, i.e. all 20 components resolved. Recorded here rather than waived silently.
+
+**Deploy-ID**
+Prod deploy `0Afg500000HVLUbCAP` — **Succeeded, 20/20 components, 0 errors** (Prod-Org `00Dg500000DkTtzEAF`). Pre-deploy validation `0Afg500000HVKrtCAH` (RunRelevantTests, 0 component failures). Merge `8321faa` on master (PR #235, head `db1f3ad`, CI run 47549637158 — 5/5 checks green including the Prod-Org Drift Gate; the merged tree is byte-identical to that head). Release manifest `manifest/scr506-prod-release.xml`. Release tag `release/2026-12-05-SCRUM-506`.
+
+---
+
 ## 05.12.2026 — The duplicate warning now follows each rule, not the org (SCRUM-502)
 
 **What changes for you**
