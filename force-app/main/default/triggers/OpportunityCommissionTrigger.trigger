@@ -6,6 +6,6 @@
  * @author developer-agent
  * @date 2026-12-05
  */
-trigger OpportunityCommissionTrigger on Opportunity (after update) {
-    OpportunityCommissionHandler.handleWonDeals(Trigger.new, Trigger.oldMap);
+trigger OpportunityCommissionTrigger on Opportunity(after update) {
+  OpportunityCommissionHandler.handleWonDeals(Trigger.new, Trigger.oldMap);
 }

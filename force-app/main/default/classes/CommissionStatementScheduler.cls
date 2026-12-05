@@ -21,12 +21,13 @@
  * @date 2026-12-05
  */
 global class CommissionStatementScheduler implements Schedulable {
-
-    global void execute(SchedulableContext ctx) {
-        // the month that just ended: first day of the previous month
-        Date today = Date.today();
-        Date previousMonth = today.toStartOfMonth().addDays(-1);
-        Id batchId = CommissionStatementRebuilder.runOnce(previousMonth);
-        System.debug('CommissionStatementScheduler: Batch gestartet, Id=' + batchId);
-    }
+  global void execute(SchedulableContext ctx) {
+    // the month that just ended: first day of the previous month
+    Date today = Date.today();
+    Date previousMonth = today.toStartOfMonth().addDays(-1);
+    Id batchId = CommissionStatementRebuilder.runOnce(previousMonth);
+    System.debug(
+      'CommissionStatementScheduler: Batch gestartet, Id=' + batchId
+    );
+  }
 }

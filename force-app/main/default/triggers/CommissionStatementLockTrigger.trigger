@@ -22,24 +22,30 @@
  * @author developer-agent
  * @date 2026-12-05
  */
-trigger CommissionStatementLockTrigger on Commission_Statement__c (before update, before delete) {
+trigger CommissionStatementLockTrigger on Commission_Statement__c(
+  before update,
+  before delete
+) {
+  if (CommissionLockGuard.isBypassed()) {
+    return;
+  }
 
-    if (CommissionLockGuard.isBypassed()) {
-        return;
+  // Trigger.new is NULL in a before-delete trigger (see the line trigger).
+  List<Commission_Statement__c> rows = Trigger.isDelete
+    ? Trigger.old
+    : Trigger.new;
+
+  for (Commission_Statement__c s : rows) {
+    Commission_Statement__c old = Trigger.oldMap.get(s.Id);
+    // was already approved -> nothing may change it any more, and
+    // is being set to approved now -> only the guard's own write may do that
+    Boolean wasApproved =
+      old != null &&
+      old.Status__c == CommissionStatementService.STATUS_APPROVED;
+    Boolean becomingApproved =
+      s.Status__c == CommissionStatementService.STATUS_APPROVED;
+    if (wasApproved || becomingApproved) {
+      s.addError(CommissionStatementService.MSG_LOCKED);
     }
-
-    // Trigger.new is NULL in a before-delete trigger (see the line trigger).
-    List<Commission_Statement__c> rows =
-        Trigger.isDelete ? Trigger.old : Trigger.new;
-
-    for (Commission_Statement__c s : rows) {
-        Commission_Statement__c old = Trigger.oldMap.get(s.Id);
-        // was already approved -> nothing may change it any more, and
-        // is being set to approved now -> only the guard's own write may do that
-        Boolean wasApproved = old != null && old.Status__c == CommissionStatementService.STATUS_APPROVED;
-        Boolean becomingApproved = s.Status__c == CommissionStatementService.STATUS_APPROVED;
-        if (wasApproved || becomingApproved) {
-            s.addError(CommissionStatementService.MSG_LOCKED);
-        }
-    }
+  }
 }

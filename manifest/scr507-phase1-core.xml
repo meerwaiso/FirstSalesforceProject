@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="UTF-8"?>
+<?xml version="1.0" encoding="UTF-8" ?>
 <Package xmlns="http://soap.sforce.com/2006/04/metadata">
     <!-- SCRUM-507 Phase 1: the six new objects + their fields + the two new
          Opportunity fields + the AC6 ListView. No Apex, no Permission Sets yet,

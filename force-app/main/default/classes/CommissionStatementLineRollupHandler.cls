@@ -15,47 +15,47 @@
  * @date 2026-12-05
  */
 public without sharing class CommissionStatementLineRollupHandler {
-
-    /**
-     * Rechnet die Gesamtprovision fuer alle uebergebenen Abrechnungen neu.
-     * Eine Abrechnung ohne Zeilen steht auf 0,00.
-     */
-    public static void rollup(Set<Id> statementIds) {
-        if (statementIds == null || statementIds.isEmpty()) {
-            return;
-        }
-
-        Map<Id, Decimal> sums = new Map<Id, Decimal>();
-        for (AggregateResult ar : [
-            SELECT Statement__c stmtId, SUM(Commission_Amount__c) total
-            FROM Commission_Statement_Line__c
-            WHERE Statement__c IN :statementIds
-            GROUP BY Statement__c
-        ]) {
-            Id stmtId = (Id) ar.get('stmtId');
-            Decimal total = (Decimal) ar.get('total');
-            sums.put(stmtId, total == null ? 0 : total);
-        }
-
-        List<Commission_Statement__c> toUpdate = new List<Commission_Statement__c>();
-        for (Commission_Statement__c s : [
-            SELECT Id, Total_Commission__c
-            FROM Commission_Statement__c
-            WHERE Id IN :statementIds
-        ]) {
-            Decimal target = sums.containsKey(s.Id) ? sums.get(s.Id) : 0;
-            Decimal current = s.Total_Commission__c == null ? 0 : s.Total_Commission__c;
-            // only write when the value really changes -> repeated runs stay quiet
-            if (current.setScale(2) != target.setScale(2)) {
-                toUpdate.add(new Commission_Statement__c(
-                    Id = s.Id,
-                    Total_Commission__c = target
-                ));
-            }
-        }
-
-        if (!toUpdate.isEmpty()) {
-            update toUpdate;
-        }
+  /**
+   * Rechnet die Gesamtprovision fuer alle uebergebenen Abrechnungen neu.
+   * Eine Abrechnung ohne Zeilen steht auf 0,00.
+   */
+  public static void rollup(Set<Id> statementIds) {
+    if (statementIds == null || statementIds.isEmpty()) {
+      return;
     }
+
+    Map<Id, Decimal> sums = new Map<Id, Decimal>();
+    for (AggregateResult ar : [
+      SELECT Statement__c stmtId, SUM(Commission_Amount__c) total
+      FROM Commission_Statement_Line__c
+      WHERE Statement__c IN :statementIds
+      GROUP BY Statement__c
+    ]) {
+      Id stmtId = (Id) ar.get('stmtId');
+      Decimal total = (Decimal) ar.get('total');
+      sums.put(stmtId, total == null ? 0 : total);
+    }
+
+    List<Commission_Statement__c> toUpdate = new List<Commission_Statement__c>();
+    for (Commission_Statement__c s : [
+      SELECT Id, Total_Commission__c
+      FROM Commission_Statement__c
+      WHERE Id IN :statementIds
+    ]) {
+      Decimal target = sums.containsKey(s.Id) ? sums.get(s.Id) : 0;
+      Decimal current = s.Total_Commission__c == null
+        ? 0
+        : s.Total_Commission__c;
+      // only write when the value really changes -> repeated runs stay quiet
+      if (current.setScale(2) != target.setScale(2)) {
+        toUpdate.add(
+          new Commission_Statement__c(Id = s.Id, Total_Commission__c = target)
+        );
+      }
+    }
+
+    if (!toUpdate.isEmpty()) {
+      update toUpdate;
+    }
+  }
 }

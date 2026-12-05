@@ -18,40 +18,48 @@
  * @date 2026-12-05
  */
 public without sharing class CommissionConfigKeyHandler {
-
-    public static void fillTargetKeys(List<Rep_Quarterly_Target__c> rows) {
-        if (rows == null || rows.isEmpty()) {
-            return;
-        }
-        for (Rep_Quarterly_Target__c r : rows) {
-            if (r.Rep__c == null) {
-                continue;
-            }
-            r.Unique_Key__c = r.Rep__c
-                + '-' + text(r.Quarter_Year__c)
-                + '-Q' + text(r.Quarter_Number__c);
-        }
+  public static void fillTargetKeys(List<Rep_Quarterly_Target__c> rows) {
+    if (rows == null || rows.isEmpty()) {
+      return;
     }
-
-    public static void fillRateKeys(List<Commission_Rate__c> rows) {
-        if (rows == null || rows.isEmpty()) {
-            return;
-        }
-        for (Commission_Rate__c r : rows) {
-            if (r.Rep__c == null) {
-                continue;
-            }
-            r.Unique_Key__c = r.Rep__c
-                + '-' + text(r.Quarter_Year__c)
-                + '-Q' + text(r.Quarter_Number__c)
-                + '-' + (String.isBlank(r.Product_Family__c)
-                          ? CommissionStatementService.STANDARD_FAMILY
-                          : r.Product_Family__c.trim());
-        }
+    for (Rep_Quarterly_Target__c r : rows) {
+      if (r.Rep__c == null) {
+        continue;
+      }
+      r.Unique_Key__c =
+        r.Rep__c +
+        '-' +
+        text(r.Quarter_Year__c) +
+        '-Q' +
+        text(r.Quarter_Number__c);
     }
+  }
 
-    /** Number fields arrive as Decimal; 2026 must read as "2026", not "2026.00". */
-    private static String text(Decimal value) {
-        return value == null ? '' : value.setScale(0, RoundingMode.HALF_UP).toPlainString();
+  public static void fillRateKeys(List<Commission_Rate__c> rows) {
+    if (rows == null || rows.isEmpty()) {
+      return;
     }
+    for (Commission_Rate__c r : rows) {
+      if (r.Rep__c == null) {
+        continue;
+      }
+      r.Unique_Key__c =
+        r.Rep__c +
+        '-' +
+        text(r.Quarter_Year__c) +
+        '-Q' +
+        text(r.Quarter_Number__c) +
+        '-' +
+        (String.isBlank(r.Product_Family__c)
+          ? CommissionStatementService.STANDARD_FAMILY
+          : r.Product_Family__c.trim());
+    }
+  }
+
+  /** Number fields arrive as Decimal; 2026 must read as "2026", not "2026.00". */
+  private static String text(Decimal value) {
+    return value == null
+      ? ''
+      : value.setScale(0, RoundingMode.HALF_UP).toPlainString();
+  }
 }

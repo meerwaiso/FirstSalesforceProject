@@ -17,27 +17,30 @@
  * @author developer-agent
  * @date 2026-12-5
  */
-trigger CommissionStatementLineRollupTrigger on Commission_Statement_Line__c (
-    after insert, after update, after delete, after undelete
+trigger CommissionStatementLineRollupTrigger on Commission_Statement_Line__c(
+  after insert,
+  after update,
+  after delete,
+  after undelete
 ) {
-    Set<Id> statementIds = new Set<Id>();
+  Set<Id> statementIds = new Set<Id>();
 
-    // Trigger.new is NULL in an after-delete trigger — iterating it throws a
-    // NullPointerException. Only Trigger.old carries the removed rows there.
-    if (!Trigger.isDelete) {
-        for (Commission_Statement_Line__c l : Trigger.new) {
-            if (l.Statement__c != null) {
-                statementIds.add(l.Statement__c);
-            }
-        }
+  // Trigger.new is NULL in an after-delete trigger — iterating it throws a
+  // NullPointerException. Only Trigger.old carries the removed rows there.
+  if (!Trigger.isDelete) {
+    for (Commission_Statement_Line__c l : Trigger.new) {
+      if (l.Statement__c != null) {
+        statementIds.add(l.Statement__c);
+      }
     }
-    if (Trigger.isDelete || Trigger.isUndelete) {
-        for (Commission_Statement_Line__c l : Trigger.old) {
-            if (l.Statement__c != null) {
-                statementIds.add(l.Statement__c);
-            }
-        }
+  }
+  if (Trigger.isDelete || Trigger.isUndelete) {
+    for (Commission_Statement_Line__c l : Trigger.old) {
+      if (l.Statement__c != null) {
+        statementIds.add(l.Statement__c);
+      }
     }
+  }
 
-    CommissionStatementLineRollupHandler.rollup(statementIds);
+  CommissionStatementLineRollupHandler.rollup(statementIds);
 }

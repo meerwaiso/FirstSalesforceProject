@@ -19,61 +19,69 @@
  * @author developer-agent
  * @date 2026-12-05
  */
-public without sharing class CommissionStatementRebuilder
-        implements Database.Batchable<SObject>, Database.Stateful {
+public without sharing class CommissionStatementRebuilder implements Database.Batchable<SObject>, Database.Stateful {
+  public static final Integer DEFAULT_BATCH_SIZE = 200;
 
-    public static final Integer DEFAULT_BATCH_SIZE = 200;
+  private final Date monthStart;
 
-    private final Date monthStart;
+  public CommissionStatementRebuilder(Date monthStart) {
+    this.monthStart = (monthStart == null ? Date.today() : monthStart)
+      .toStartOfMonth();
+  }
 
-    public CommissionStatementRebuilder(Date monthStart) {
-        this.monthStart = (monthStart == null ? Date.today() : monthStart).toStartOfMonth();
+  /**
+   * Runs the generation for the month that starts at monthFirst.
+   *
+   * @return the batch id, or null when no rep has splits to calculate
+   */
+  public static String runOnce(Date monthFirst) {
+    Date monthStart = (monthFirst == null ? Date.today() : monthFirst)
+      .toStartOfMonth();
+    if (repsWithSplits().isEmpty()) {
+      return null;
     }
+    return Database.executeBatch(
+      new CommissionStatementRebuilder(monthStart),
+      DEFAULT_BATCH_SIZE
+    );
+  }
 
-    /**
-     * Runs the generation for the month that starts at monthFirst.
-     *
-     * @return the batch id, or null when no rep has splits to calculate
-     */
-    public static String runOnce(Date monthFirst) {
-        Date monthStart = (monthFirst == null ? Date.today() : monthFirst).toStartOfMonth();
-        if (repsWithSplits().isEmpty()) {
-            return null;
-        }
-        return Database.executeBatch(new CommissionStatementRebuilder(monthStart), DEFAULT_BATCH_SIZE);
+  /**
+   * The reps that have at least one split — the calculation scope.
+   * A SOQL bind only accepts a variable, never a method call, so the set is
+   * resolved here and passed into the QueryLocator as a local.
+   */
+  private static Set<Id> repsWithSplits() {
+    Set<Id> reps = new Set<Id>();
+    for (Deal_Commission_Split__c s : [
+      SELECT Rep__c
+      FROM Deal_Commission_Split__c
+      WHERE Rep__c != NULL
+    ]) {
+      reps.add(s.Rep__c);
     }
+    return reps;
+  }
 
-    /**
-     * The reps that have at least one split — the calculation scope.
-     * A SOQL bind only accepts a variable, never a method call, so the set is
-     * resolved here and passed into the QueryLocator as a local.
-     */
-    private static Set<Id> repsWithSplits() {
-        Set<Id> reps = new Set<Id>();
-        for (Deal_Commission_Split__c s : [
-            SELECT Rep__c FROM Deal_Commission_Split__c WHERE Rep__c != null
-        ]) {
-            reps.add(s.Rep__c);
-        }
-        return reps;
+  public Database.QueryLocator start(Database.BatchableContext ctx) {
+    Set<Id> reps = repsWithSplits();
+    if (reps.isEmpty()) {
+      // an empty locator is legal and runs zero batches
+      return Database.getQueryLocator(
+        'SELECT Id FROM User WHERE Id != null LIMIT 0'
+      );
     }
+    return Database.getQueryLocator('SELECT Id FROM User WHERE Id IN :reps');
+  }
 
-    public Database.QueryLocator start(Database.BatchableContext ctx) {
-        Set<Id> reps = repsWithSplits();
-        if (reps.isEmpty()) {
-            // an empty locator is legal and runs zero batches
-            return Database.getQueryLocator('SELECT Id FROM User WHERE Id != null LIMIT 0');
-        }
-        return Database.getQueryLocator('SELECT Id FROM User WHERE Id IN :reps');
+  public void execute(Database.BatchableContext ctx, List<User> scope) {
+    Set<Id> repIds = new Set<Id>();
+    for (User u : scope) {
+      repIds.add(u.Id);
     }
+    CommissionStatementService.calculate(repIds, monthStart);
+  }
 
-    public void execute(Database.BatchableContext ctx, List<User> scope) {
-        Set<Id> repIds = new Set<Id>();
-        for (User u : scope) {
-            repIds.add(u.Id);
-        }
-        CommissionStatementService.calculate(repIds, monthStart);
-    }
-
-    public void finish(Database.BatchableContext ctx) {}
+  public void finish(Database.BatchableContext ctx) {
+  }
 }

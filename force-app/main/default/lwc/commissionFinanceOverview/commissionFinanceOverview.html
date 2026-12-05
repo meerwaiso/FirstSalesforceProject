@@ -1,63 +1,69 @@
 <template>
-    <lightning-card title="Provision je Team und Monat" icon-name="standard:chart">
-        <template if:true={isLoading}>
-            <div class="s-padded s-align-center">
-                <lightning-spinner alternative-text="Lädt" size="small"></lightning-spinner>
-            </div>
-        </template>
+  <lightning-card
+    title="Provision je Team und Monat"
+    icon-name="standard:chart"
+  >
+    <template if:true={isLoading}>
+      <div class="s-padded s-align-center">
+        <lightning-spinner
+          alternative-text="Lädt"
+          size="small"
+        ></lightning-spinner>
+      </div>
+    </template>
 
-        <template if:true={isNoAccess}>
-            <div class="s-padded s-align-center">
-                Keine Berechtigung für die Finanzübersicht.
-            </div>
-        </template>
+    <template if:true={isNoAccess}>
+      <div class="s-padded s-align-center">
+        Keine Berechtigung für die Finanzübersicht.
+      </div>
+    </template>
 
-        <template if:true={isError}>
-            <div class="s-padded s-align-center">
-                <div class="s-error">{errorMessage}</div>
-                <lightning-button
-                    label="Erneut versuchen"
-                    onclick={handleLoadClick}
-                    class="s-var-top"
-                ></lightning-button>
-            </div>
-        </template>
+    <template if:true={isError}>
+      <div class="s-padded s-align-center">
+        <div class="s-error">{errorMessage}</div>
+        <lightning-button
+          label="Erneut versuchen"
+          onclick={handleLoadClick}
+          class="s-var-top"
+        ></lightning-button>
+      </div>
+    </template>
 
-        <template if:true={isEmpty}>
-            <div class="s-padded s-align-center">
-                Keine Abrechnungen in den letzten 12 Monaten für die sie sehen dürfen.
-            </div>
-        </template>
+    <template if:true={isEmpty}>
+      <div class="s-padded s-align-center">
+        Keine Abrechnungen in den letzten 12 Monaten für die sie sehen dürfen.
+      </div>
+    </template>
 
-        <template if:true={hasTeams}>
-            <div class="s-scroll">
-                <table class="s-table">
-                    <thead>
-                        <tr>
-                            <th scope="col" class="s-team-col">Team</th>
-                            <template for:each={monthHeaders} for:item="m">
-                                <th key={m.key} scope="col" class="s-num-col">{m.label}</th>
-                            </template>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <template for:each={teamRows} for:item="row">
-                            <tr key={row.key}>
-                                <th scope="row" class="s-team-col">{row.team}</th>
-                                <template for:each={row.cells} for:item="cell">
-                                    <td key={cell.key} class="s-num-col">
-                                        <div>{cell.totalDisplay}</div>
-                                        <div class={cell.deltaClass}>{cell.deltaDisplay}</div>
-                                    </td>
-                                </template>
-                            </tr>
-                        </template>
-                    </tbody>
-                </table>
-            </div>
-            <div class="s-padded s-legend">
-                Delta zum Vormonat in Klammern; rote Klammern = Rückgang.
-            </div>
-        </template>
-    </lightning-card>
+    <template if:true={hasTeams}>
+      <div class="s-scroll">
+        <table class="s-table">
+          <thead>
+            <tr>
+              <th scope="col" class="s-team-col">Team</th>
+              <template for:each={monthHeaders} for:item="m">
+                <th key={m.key} scope="col" class="s-num-col">{m.label}</th>
+              </template>
+            </tr>
+          </thead>
+          <tbody>
+            <template for:each={teamRows} for:item="row">
+              <tr key={row.key}>
+                <th scope="row" class="s-team-col">{row.team}</th>
+                <template for:each={row.cells} for:item="cell">
+                  <td key={cell.key} class="s-num-col">
+                    <div>{cell.totalDisplay}</div>
+                    <div class={cell.deltaClass}>{cell.deltaDisplay}</div>
+                  </td>
+                </template>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+      </div>
+      <div class="s-padded s-legend">
+        Delta zum Vormonat in Klammern; rote Klammern = Rückgang.
+      </div>
+    </template>
+  </lightning-card>
 </template>

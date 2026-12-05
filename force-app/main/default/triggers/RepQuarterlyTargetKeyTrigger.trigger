@@ -18,6 +18,9 @@
  * @author developer-agent
  * @date 2026-12-05
  */
-trigger RepQuarterlyTargetKeyTrigger on Rep_Quarterly_Target__c (before insert, before update) {
-    CommissionConfigKeyHandler.fillTargetKeys(Trigger.new);
+trigger RepQuarterlyTargetKeyTrigger on Rep_Quarterly_Target__c(
+  before insert,
+  before update
+) {
+  CommissionConfigKeyHandler.fillTargetKeys(Trigger.new);
 }

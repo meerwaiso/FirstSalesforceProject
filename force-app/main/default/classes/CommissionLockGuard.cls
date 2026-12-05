@@ -16,21 +16,20 @@
  * @date 2026-12-05
  */
 public without sharing class CommissionLockGuard {
+  private static Boolean bypass = false;
 
-    private static Boolean bypass = false;
+  /** True while the approval service is writing (trigger reads this). */
+  public static Boolean isBypassed() {
+    return bypass;
+  }
 
-    /** True while the approval service is writing (trigger reads this). */
-    public static Boolean isBypassed() {
-        return bypass;
-    }
+  /** Opens the guard. Callers must pair this with clear() in a finally block. */
+  public static void begin() {
+    bypass = true;
+  }
 
-    /** Opens the guard. Callers must pair this with clear() in a finally block. */
-    public static void begin() {
-        bypass = true;
-    }
-
-    /** Closes the guard again. */
-    public static void clear() {
-        bypass = false;
-    }
+  /** Closes the guard again. */
+  public static void clear() {
+    bypass = false;
+  }
 }
