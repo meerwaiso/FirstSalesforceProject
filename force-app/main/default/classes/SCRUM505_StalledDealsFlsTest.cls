@@ -78,8 +78,9 @@ public class SCRUM505_StalledDealsFlsTest {
             System.assertEquals(true, Opportunity.Stage_Entry_Since__c.getDescribe().isAccessible(),
                 'F1: the Read-PS makes Stage_Entry_Since__c readable');
             System.assertEquals(false, Opportunity.Is_Stalled__c.getDescribe().isUpdateable(),
-                'F1: the flags are writable by nobody by hand (editable=false in the PS; '
-                + 'the service writes in system mode)');
+                'F1: the flags are not editable by hand for a Read-only holder '
+                + '(house 459: trigger/service DML runs in user mode — the Write PS '
+                + 'carries the edit grant for automation/Sales-Ops, never for UI edits)');
         }
     }
 
@@ -137,7 +138,11 @@ public class SCRUM505_StalledDealsFlsTest {
     // F3 — the Sales-Ops-PS holder has full CUD on the limit object (AC4 positive path).
     @isTest
     static void salesOpsPsHolder_hasFullCudOnTheLimitObject() {
-        User ops = mkUser('ops', new List<String>{ 'SCRUM505_StageStallLimit' });
+        // Production Sales-Ops assignment (S1) is Limit + Read + Write: inserting
+        // a limit fires StageStallLimitTrigger -> recomputeForStage, whose
+        // SELECT+UPDATE of the Opportunity flags runs in THIS user's mode
+        // (house 459, measured: "No such column 'Is_Stalled__c'" with Limit-PS alone).
+        User ops = mkUser('ops', new List<String>{ 'SCRUM505_StageStallLimit', 'SCRUM505_StalledDeals_Read', 'SCRUM505_StalledDeals_Write' });
         System.runAs(ops) {
             System.assertEquals(true, Stage_Stall_Limit__c.SObjectType.getDescribe().isAccessible(),
                 'F3 precondition: the Sales-Ops-PS makes the limit object accessible');

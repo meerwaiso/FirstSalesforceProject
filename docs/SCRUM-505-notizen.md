@@ -58,3 +58,11 @@
 - `Test.executeBatch` existiert NICHT → `Database.executeBatch(new X()); Test.stopTest();`
 - SOQL-Ergebnis in Einzelvariable (`Opportunity x = [SELECT...]`) ist legal, aber Indexierung `x[0]` NICHT → bei `[0]`-Zugriff `List<Opportunity>` deklarieren.
 - Kaskadenfehler: "Variable does not exist: OpportunityStallService" im Trigger = Service selbst kompilierte nicht (reserviertes Wort).
+
+### Phase-4-Testlauf-Befunde (run 707WU00001YYPqh, 2026-12-05, gemessen)
+- FLS-BEHINDUNG: Trigger-/Service-DML laufen im USER-MODE (house 459, gemessen). Die Design-Aussage "Apex writes bypass FLS (436)" ist WIDERSPRUCHEN -> dafuer neu: SCRUM505_StalledDeals_Write (2 Flags editable=true, Formula fehlt wie house 449). Braucht den Grant, wer die Flags in seiner Transaktion schreibt: Nachtjobs-Scheduler-User, Sales-Ops (Limit-Trigger-Pfad), Batch-Runner.
+- T1/T2/T3/T4/T6/T7: "fields being inaccessible on Sobject Opportunity" beim recomputeScope-update -> Fix: Fixture-User bekommt WRITE_PS.
+- T3-Insert: Loss_Reason__c fuer ops nicht editierbar -> SCRUM381_LeadFollowUp grant (449-ac7-Muster).
+- F3: "No such column Is_Stalled__c" — der Limit-Trigger recomputed im Kontext des agierenden Users -> Sales-Ops-Fixture (und Produktion S1!) = Limit+Read+Write.
+- T5: "Testing has not started" — Test.startTest() VOR Database.executeBatch Pflicht.
+- T8: in-memory CreatedDate ist nach Insert null — Vergleich nur DB-seitig (freshRow.CreatedDate, house 477-T2).

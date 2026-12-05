@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <!-- SCRUM-505 Phase 4b: test classes after the run-707WU00001YYPqh fixes
+         (FLS user-mode grants per house 459, Test.startTest, DB-side CreatedDate). -->
+    <types>
+        <members>SCRUM505_StalledDealsTest</members>
+        <members>SCRUM505_StalledDealsFlsTest</members>
+        <name>ApexClass</name>
+    </types>
+    <version>67.0</version>
+</Package>

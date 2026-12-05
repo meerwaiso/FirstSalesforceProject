@@ -45,18 +45,28 @@ public class SCRUM505_StalledDealsTest {
 
     private static final String READ_PS = 'SCRUM505_StalledDeals_Read';
     private static final String LIMIT_PS = 'SCRUM505_StageStallLimit';
+    // 459/449 house pattern: trigger/service DML runs in USER mode, so the
+    // acting user needs edit FLS on the written flags (measured: "fields
+    // being inaccessible on Sobject Opportunity" without it).
+    private static final String WRITE_PS = 'SCRUM505_StalledDeals_Write';
 
     // ---- Setup ---------------------------------------------------------------
     private static User mkOpsUser() {
+        // Ops fixture mirrors the PRODUCTION Sales-Ops assignment (S1): limit
+        // object CRUD + Read/Write on the flags. The service's explicit DML runs
+        // in the acting user's mode (house 459, measured), so without WRITE_PS
+        // every recomputeAll/recomputeForStage throws "fields being inaccessible".
+        // SCRUM381_LeadFollowUp: T3 sets Loss_Reason__c on a Closed Lost deal (449 ac7).
         return mkUser('Scr505Ops', 's505ops',
-                   new List<String>{ READ_PS, LIMIT_PS });
+                   new List<String>{ READ_PS, LIMIT_PS, WRITE_PS, 'SCRUM381_LeadFollowUp' });
     }
 
     // T7 needs the 449 Read-PS as well: it reads Last_User_Change__c (foreign
     // custom field) under runAs, and the CI executing user may lack FLS on it.
+    // WRITE_PS: T7 calls recomputeAll() under this user.
     private static User mkUserWith449Read() {
         return mkUser('Scr505T7', 's505t7',
-                   new List<String>{ READ_PS, LIMIT_PS, 'SCRUM449OpportunityRisk' });
+                   new List<String>{ READ_PS, LIMIT_PS, WRITE_PS, 'SCRUM449OpportunityRisk' });
     }
 
     private static User mkUser(String lastName, String alias, List<String> psNames) {
@@ -289,6 +299,9 @@ public class SCRUM505_StalledDealsTest {
             // The ONE-TIME backfill (Org-Setup S3), synchronously in the test:
             // Database.executeBatch + Test.stopTest runs the batch to completion
             // (there is NO Test.executeBatch method — measured compile error).
+            // Test.startTest() first is mandatory: stopTest() without it throws
+            // "System.FinalException: Testing has not started" (measured).
+            Test.startTest();
             Database.executeBatch(new OpportunityStallBatch());
             Test.stopTest();
 
@@ -373,7 +386,9 @@ public class SCRUM505_StalledDealsTest {
             age(aged.Id, 40);
 
             Opportunity freshRow = readBack(fresh.Id);
-            System.assertEquals(fresh.CreatedDate, freshRow.Stage_Entry_Since__c,
+            // DB-side CreatedDate: the in-memory `fresh` never gets one back
+            // (house 477-T2 — expectation always from the record).
+            System.assertEquals(freshRow.CreatedDate, freshRow.Stage_Entry_Since__c,
                 'T8: a new open deal shows its CreatedDate as the stage-entry timestamp');
 
             Opportunity agedRow = readBack(aged.Id);
