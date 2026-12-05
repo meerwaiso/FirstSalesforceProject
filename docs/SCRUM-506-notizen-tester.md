@@ -102,3 +102,26 @@ Gemessen in Test-Org am 2026-12-05, Branch-Head `fd11725`.
 | FLS neg | 3 PS | Apex F0–F4 (16/16 Run 707WU00001Yb6xo) | | |
 
 E2E-Voll-Lauf: f886911, Start 18:26, e2e-run.sh --all (Background proc_8a3023fa35fc).
+Ergebnis Lauf 1: **7/9 grün** (AC1, AC2, AC3, AC4, AC6, AC9, AC10), 2 mechanische Fehler:
+
+- **AC5 (Run 1+2):** (a) `getByLabel('Schwellwert')` = 0 — das Currency-Feld hat KEINE
+  Label-Assoziation; Input heißt `input[name="Amount_Threshold__c"]` (Shadow-Root,
+  Locator pierced sie; fill works, Wert unformatiert "250000"). House-Helper
+  `startInlineEdit()` nutzlos hier. (b) `saveInlineEdit()` (record-page.ts) nutzt
+  `locator.isVisible({timeout})` — ein **point-in-time-Check, der NICHT pollt**:
+  direkt nach fill gab er false zurück, obwohl der Save-Button ~10 s später im
+  Screenshot voll gerendert war (test-failed-1.png, Run 2). Fix: 505-Muster
+  `expect(save).toBeVisible({timeout:15000})` + click — das pollt. Probe replayt:
+  isVisible direkt nach fill = true (6 ms) — die Spec-Timing-Luck war andersrum.
+  MERKWEISE: saveInlineEdit hat diesen Race für JEDE Nutzung — nicht nur hier.
+- **AC7/AC8 (Run 1+2):** Test-Timeout 30 s (Default) — Report-Frame + Lazy-Grid
+  brauchen mehr; Fix `test.setTimeout(240000)` (House: _probe502g 240 s, 417: 660 s).
+  Caption-Wordlaut gemessen: `"AmountSorted by Amount, largest-to-smallestDescendingAMOUNT…"`
+  — Sortierung DESCENDING korrekt, aber mein `includes('descending')` matchte das
+  capitalized "Descending" nicht. Fix: `/largest-to-smallest|descending/i`.
+  Total==truth und captions.length==4 hatten schon bestanden.
+- **Probe-Falle:** Probe-Script mit alter Rule-Id → Redirect ohne Edit-Button
+  (E2E-beforeAll hat die Rule gesweepet + neu angelegt: DMR-0004, neue Id).
+  Ids zur Laufzeit queryen, nie aus der Erinnerung.
+
+Re-Lauf der 2 Fixes: proc_349f5c5c15bf (Start nach Commit 202453b).
