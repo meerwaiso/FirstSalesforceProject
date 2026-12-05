@@ -78,7 +78,7 @@ function sessionUser(): { id: string; username: string } {
   const out = shell('sf org display --target-org Test-Org --json');
   const clean = out.replace(/\u001b\[[0-9;]*[a-z]/gi, '');
   const r = JSON.parse(clean.slice(clean.indexOf('{'), clean.lastIndexOf('}') + 1)).result;
-  const rows = soql(`SELECT Id FROM User WHERE Username = ${JSON.stringify(r.username)}`);
+  const rows = soql(`SELECT Id FROM User WHERE Username = '${r.username}'`);
   if (rows.length !== 1) {
     throw new Error(`session user '${r.username}' not found in the org — cannot resolve OwnerId`);
   }
@@ -104,7 +104,7 @@ function markUsed(id: string) {
 /* =========================== report grid (477 shape) ====================== */
 
 function reportId(): string {
-  const rows = soql(`SELECT Id FROM Report WHERE DeveloperName = ${JSON.stringify(REPORT_DEV_NAME)}`);
+  const rows = soql(`SELECT Id FROM Report WHERE DeveloperName = '${REPORT_DEV_NAME}'`);
   expect(rows.length, `report ${REPORT_DEV_NAME} not found in Test-Org`).toBe(1);
   return rows[0].Id;
 }
