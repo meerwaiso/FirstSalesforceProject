@@ -1,40 +1,27 @@
-// [SCRUM-504][tester] E2E-Seed (idempotent): loescht vorhandene TEST-504-E2E-Fixtures,
-// legt sie neu an + 501-Event-Konto fuer AC9. Laeuft als CLI-User => OwnerId = UI-Session-User.
-// Kinder vor Eltern. Test-Artefakt (nicht deployt — liegt ausserhalb force-app/).
-User me = [SELECT Id FROM User WHERE Username = 'devops-agent@cline.test' LIMIT 1];
-List<Account> foreign = [SELECT Id FROM Account WHERE Name = 'TEST-504-E2E-FOREIGN'];
-for (Account a : foreign) { a.OwnerId = me.Id; }
-if (!foreign.isEmpty()) { update foreign; }
-List<Event> oldEvts = [SELECT Id FROM Event WHERE WhatId IN
-    (SELECT Id FROM Account WHERE Name LIKE 'TEST-504-E2E%')];
-if (!oldEvts.isEmpty()) { delete oldEvts; }
-List<Account> oldAccs = [SELECT Id FROM Account WHERE Name LIKE 'TEST-504-E2E%'];
-if (!oldAccs.isEmpty()) { delete oldAccs; }
-
-List<Account> fixtures = new List<Account>();
-Date t = Date.today();
-fixtures.add(new Account(Name = 'TEST-504-E2E-NEVER'));
-fixtures.add(new Account(Name = 'TEST-504-E2E-D120', Last_Contact_Date__c = t.addDays(-120)));
-fixtures.add(new Account(Name = 'TEST-504-E2E-D95',  Last_Contact_Date__c = t.addDays(-95)));
-fixtures.add(new Account(Name = 'TEST-504-E2E-D91',  Last_Contact_Date__c = t.addDays(-91)));
-fixtures.add(new Account(Name = 'TEST-504-E2E-D90',  Last_Contact_Date__c = t.addDays(-90)));
-fixtures.add(new Account(Name = 'TEST-504-E2E-INACT', Is_Inactive__c = true));
-fixtures.add(new Account(Name = 'TEST-504-E2E-CHAN', Last_Contact_Date__c = t.addDays(-100),
-                         Last_Contact_Channel__c = 'Email', Last_Contact_By__c = 'Tester Seed Name'));
-insert fixtures;
-
-User other = [SELECT Id FROM User WHERE Username = 'meerwais.osmani@resourceful-bear-6f1u4j.com' LIMIT 1];
-insert new Account(Name = 'TEST-504-E2E-FOREIGN', OwnerId = other.Id);
-
-Account big = new Account(Name = 'TEST-504-E2E-BIG-501');
-insert big;
-List<Event> evts = new List<Event>();
-DateTime startDt = DateTime.newInstance(t.addDays(-91), Time.newInstance(0, 0, 0, 0));
-DateTime endDt = startDt.addHours(1);
-for (Integer i = 0; i < 501; i++) {
-    evts.add(new Event(WhatId = big.Id, Subject = 'AC9 meeting ' + i,
-                       ActivityDate = t.addDays(-91), ActivityDateTime = startDt,
-                       EndDateTime = endDt, DurationInMinutes = 60));
+// [SCRUM-504][tester] E2E-Seed v3 (idempotent, KLEIN): nur Account-Fixtures mit direkt
+// gesetzten Daten — KEINE 501-Events. Grund: STORAGE_LIMIT_EXCEEDED beim Re-Seed
+// (gelöschte Fixtures liegen im Papierenkorb und belegen weiter Storage; 501 Events
+// passten einmal, nicht doppelt). AC9-Grenze (500+ Aktivitäten, <=6 SOQL <=1 DML)
+// beweist SCRUM504LastContactTest (Apex); der E2E-Render misst die echte 317-Zeilen-Liste.
+// Ensure-Semantik: existieren TEST-504-E2E-Konten, wird nichts angelegt (Re-Runs sicher).
+List<Account> existing = [SELECT Id FROM Account WHERE Name LIKE 'TEST-504-E2E%' LIMIT 1];
+if (!existing.isEmpty()) {
+    System.debug('SEED_SKIP bereits vorhanden');
+    return;
 }
-insert evts;
-System.debug('SEED_DONE fixtures=' + (fixtures.size() + 2) + ' events=' + evts.size());
+User other = [SELECT Id FROM User WHERE Username = 'meerwais.osmani@resourceful-bear-6f1u4j.com' LIMIT 1];
+Date t = Date.today();
+List<Account> fixtures = new List<Account>{
+    new Account(Name = 'TEST-504-E2E-NEVER'),                                          // nie kontaktiert -> zuerst
+    new Account(Name = 'TEST-504-E2E-D120', Last_Contact_Date__c = t.addDays(-120)),  // 120 Tage
+    new Account(Name = 'TEST-504-E2E-CHAN', Last_Contact_Date__c = t.addDays(-100),   // 100 Tage + Kanal/Von
+                 Last_Contact_Channel__c = 'Email', Last_Contact_By__c = 'Tester Seed Name'),
+    new Account(Name = 'TEST-504-E2E-D95',  Last_Contact_Date__c = t.addDays(-95)),   // 95 Tage
+    new Account(Name = 'TEST-504-E2E-D91A', Last_Contact_Date__c = t.addDays(-91)),   // 91 (Tie, Name A)
+    new Account(Name = 'TEST-504-E2E-D91B', Last_Contact_Date__c = t.addDays(-91)),   // 91 (Tie, Name B)
+    new Account(Name = 'TEST-504-E2E-D90',  Last_Contact_Date__c = t.addDays(-90)),   // Grenze: NICHT in Liste
+    new Account(Name = 'TEST-504-E2E-INACT', Is_Inactive__c = true),                   // AC7: nie in Liste
+    new Account(Name = 'TEST-504-E2E-FOREIGN', OwnerId = other.Id)                     // AC5: nicht in Liste
+};
+insert fixtures;
+System.debug('SEED_DONE accounts=' + fixtures.size());
