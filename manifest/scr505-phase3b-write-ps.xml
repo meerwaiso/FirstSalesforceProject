@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <!-- SCRUM-505 Phase 3b: Write-PS nach dem 459-Muster (449/459: Trigger- und
+         Service-DML laufen im User-Mode, FLS gilt fuer writes -> edit-Grant noetig). -->
+    <types>
+        <members>SCRUM505_StalledDeals_Write</members>
+        <name>PermissionSet</name>
+    </types>
+    <version>67.0</version>
+</Package>

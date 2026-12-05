@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>SCRUM-505: One record per open Opportunity stage - the number of days a deal may sit in that stage before it counts as stalled. Maintained by Sales Operations through a Permission Set (SCRUM505_StageStallLimit), no IT involved. No record for a stage = that stage is not evaluated (PO decision, no implicit default).</description>
+    <label>Stall-Limit je Stage</label>
+    <nameField>
+        <displayFormat>STALL-{0000}</displayFormat>
+        <label>Stall-Limit Nr.</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Stall-Limits je Stage</pluralLabel>
+    <sharingModel>ReadWrite</sharingModel>
+</CustomObject>

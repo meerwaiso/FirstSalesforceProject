@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <!-- SCRUM-505 Phase 6: der Report Chancen_Stilllegend (Sales-Ordner, scope team).
+         Muss NACH den Feldern deployt werden (Referenz auf Is_Stalled__c + Tag-Zähler). -->
+    <types>
+        <members>Sales/Chancen_Stilllegend</members>
+        <name>Report</name>
+    </types>
+    <version>67.0</version>
+</Package>

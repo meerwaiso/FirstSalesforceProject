@@ -82,6 +82,21 @@
                 <behavior>Readonly</behavior>
                 <field>Stage_Days_In_Current_Stage__c</field>
             </layoutItems>
+            <!-- SCRUM-505: stage-entry timestamp + the two stall flags, next to the
+                 477 day counter (AC1). All three are systemcomputed: behavior=Readonly,
+                 FLS editable=false in SCRUM505_StalledDeals_Read. -->
+            <layoutItems>
+                <behavior>Readonly</behavior>
+                <field>Stage_Entry_Since__c</field>
+            </layoutItems>
+            <layoutItems>
+                <behavior>Readonly</behavior>
+                <field>Is_Stalled__c</field>
+            </layoutItems>
+            <layoutItems>
+                <behavior>Readonly</behavior>
+                <field>Is_Early_Warning__c</field>
+            </layoutItems>
             <layoutItems>
                 <behavior>Edit</behavior>
                 <field>Rueckruf_desired__c</field>

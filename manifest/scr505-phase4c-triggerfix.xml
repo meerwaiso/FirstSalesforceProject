@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <!-- SCRUM-505 Phase 4c: StageStallLimitTrigger after-delete NPE fix
+         (Trigger.new is null in after-delete) + test-class fixture grants
+         (459 Read/Write for the IsClosed flip in T3/T8). -->
+    <types>
+        <members>StageStallLimitTrigger</members>
+        <name>ApexTrigger</name>
+    </types>
+    <types>
+        <members>SCRUM505_StalledDealsTest</members>
+        <name>ApexClass</name>
+    </types>
+    <version>67.0</version>
+</Package>

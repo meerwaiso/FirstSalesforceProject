@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Is_Stalled__c</fullName>
+    <defaultValue>false</defaultValue>
+    <description>SCRUM-505: True = open AND days in current stage strictly above the Sales-Ops limit for that stage (Stage_Stall_Limit__c). Single source of truth: OpportunityStallService. A stage without a limit record is NOT evaluated (PO decision, no implicit default); Won/Lost are never marked. Written by Apex only (stage-change trigger reset, limit-change recompute, nightly scheduler, one-time backfill batch) - no human edit in normal use, so the Permission Set grants Read only.</description>
+    <label>Stillstand</label>
+    <trackTrending>false</trackTrending>
+    <type>Checkbox</type>
+</CustomField>

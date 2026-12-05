@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-505 AC4/AC9: Sales Operations maintains the per-stage stall limits
+     themselves, no IT role. Object CRUD only, NO fieldPermissions: both limit
+     fields are required=true, and the platform rejects FLS entries on required
+     fields ("You cannot deploy to a required field", measured 2026-12-05 on
+     this deploy; house findings SCRUM-417/SCRUM-451). A required field is
+     readable and editable through the object-level CRUD grant alone, and
+     scripts/fls-gate.py exempts required fields (is_fls_settable) - the gate
+     stays green. Regular reps get no grant anywhere -> the AC9 negative test
+     passes by absence. No viewAll/editAll: ReadWrite OWD covers cross-record
+     access. Shape = SCRUM483_Fallback_Config (objectPermissions block). -->
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>SCRUM505_StageStallLimit</fullName>
+    <description>SCRUM-505 Sales-Ops permission: create/edit/delete the per-stage stall limits (Stage_Stall_Limit__c); applies immediately to open deals of the touched stage. Deploy is half the work: assign to Sales-Ops users (Org-Setup S1).</description>
+    <hasActivationRequired>false</hasActivationRequired>
+    <label>SCRUM505_StageStallLimit</label>
+    <objectPermissions>
+        <allowCreate>true</allowCreate>
+        <allowDelete>true</allowDelete>
+        <allowEdit>true</allowEdit>
+        <allowRead>true</allowRead>
+        <modifyAllRecords>false</modifyAllRecords>
+        <object>Stage_Stall_Limit__c</object>
+        <viewAllRecords>false</viewAllRecords>
+    </objectPermissions>
+</PermissionSet>

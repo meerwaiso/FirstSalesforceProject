@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <!-- SCRUM-505 Phase 1: Limit-Objekt Stage_Stall_Limit__c + 2 Felder + ValidationRule.
+         Opportunity-Felder, PS, Apex, Layout und Report folgen in separalen Phasen. -->
+    <types>
+        <members>Stage_Stall_Limit__c</members>
+        <name>CustomObject</name>
+    </types>
+    <types>
+        <members>Stage_Stall_Limit__c.StageName__c</members>
+        <members>Stage_Stall_Limit__c.Limit_Days__c</members>
+        <name>CustomField</name>
+    </types>
+    <types>
+        <members>Stage_Stall_Limit__c.Limit_Days_Positive</members>
+        <name>ValidationRule</name>
+    </types>
+    <version>67.0</version>
+</Package>
