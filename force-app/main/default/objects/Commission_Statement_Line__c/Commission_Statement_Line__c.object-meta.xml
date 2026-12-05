@@ -9,5 +9,5 @@
         <type>AutoNumber</type>
     </nameField>
     <pluralLabel>Provisionspositionen</pluralLabel>
-    <sharingModel>ControlledByParent</sharingModel>
+    <sharingModel>Private</sharingModel>
 </CustomObject>

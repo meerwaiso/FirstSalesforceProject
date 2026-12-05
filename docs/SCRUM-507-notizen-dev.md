@@ -123,3 +123,31 @@ Vorher: **0 Zeilen** in PermissionSetAssignment fuer SCRUM507%.
    Nicht_Abrechenbare_Deals filtert STAGE_NAME = 'Closed Won' UND
    Commission_Issue_Reason__c contains 'Split'. Exact, weil der Trigger
    alleiniger Schreiber ist und jede Ursache mit "Split" beginnt.
+
+### 2026-12-05 Phase 3 — MasterDetail → Lookup (vom User gewaehlt)
+
+**Warum:** Das FLS-Gate fordert fuer `Commission_Statement_Line__c.Statement__c`
+und `Deal_Commission_Split__c.Opportunity__c` einen `fieldPermissions`-Eintrag.
+Die Org lehnt den fuer Master-Detail ab — gemessen zweimal:
+`0AfWU00000dhqjG0AQ` (editable+readable) und `0AfWU00000dhx1Z0AQ` (nur
+readable), beide "You cannot deploy to a required field". Das Gate ueberspringt
+nur Felder mit explizitem `<required>true</required>`; Master-Detail-Felder
+tragen dieses Tag nicht, sind aber permanents required → Forderung fuer diese
+zwei Felder nicht erfuellbar.
+
+**Was geaendert wurde:**
+- Beide Felder: `<type>MasterDetail</type>` → `<type>Lookup</type>`
+  (`relationshipOrder`, `reparentableMasterDetail`, `writeRequiresMasterRead`
+  entfallen damit.)
+- Beide Kind-Objekte: `sharingModel` `ControlledByParent` → `Private` —
+  ControlledByParent ist ohne Master-Detail-Parent nicht mehr gueltig.
+- `CommissionStatementService`: Zeilen bekommen jetzt `OwnerId = Rep` (bisher
+  nur das Statement). Ohne das waere der Scheduler-User EIGENTUEMER der Zeilen,
+  und der Rep koennte seine eigenen Positionen unter Private OWD nicht lesen.
+- Deploy `0AfWU00000dhyyX0AQ`: **18/18 Komponenten, 0 Fehler**.
+- `fieldPermissions` fuer `Statement__c` deployt jetzt (`0AfWU00000dhyKD0AY`) —
+  der Lookup-Typ macht den Eintrag deploybar.
+
+**Vorab gemessen (darum nicht destruktiv):** 0 Datensaetze in allen vier
+Provisions-Objekten, und `Commission_Statement__c` hat keine
+Rollup-Summary-Felder (`Total_Commission__c` ist plain currency).

@@ -3,6 +3,11 @@
     <description>SCRUM-507 Admin: full CRUD + View All on the six commission objects, full FLS on every new field, via Permission Set - never a Profile edit. The AC9 lock still binds this role (ADR-5).</description>
     <fieldPermissions>
         <editable>true</editable>
+        <field>Commission_Statement_Line__c.Statement__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
         <field>Commission_Statement__c.Rep__c</field>
         <readable>true</readable>
     </fieldPermissions>

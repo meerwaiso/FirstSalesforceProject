@@ -9,5 +9,5 @@
         <type>AutoNumber</type>
     </nameField>
     <pluralLabel>Deal-Aufteilungen</pluralLabel>
-    <sharingModel>ControlledByParent</sharingModel>
+    <sharingModel>Private</sharingModel>
 </CustomObject>

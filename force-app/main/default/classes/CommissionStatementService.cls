@@ -131,6 +131,11 @@ public without sharing class CommissionStatementService {
     for (Plan plan : plans) {
       for (Commission_Statement_Line__c l : plan.lines) {
         l.Statement__c = plan.statement.Id;
+        // Statement__c is a Lookup, not master-detail, so the line no longer
+        // inherits the statement's sharing. Handing it the same owner the
+        // statement already gets keeps the rep able to read their own positions
+        // under the line object's Private OWD.
+        l.OwnerId = plan.statement.OwnerId;
         fresh.add(l);
       }
     }
