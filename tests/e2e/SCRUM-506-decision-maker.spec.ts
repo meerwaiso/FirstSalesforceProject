@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { execSync } from 'node:child_process';
 import * as fs from 'fs';
-import { openRecordPage, openDetailsTab, expectFieldVisible, saveInlineEdit } from './record-page';
+import { openRecordPage, openDetailsTab, expectFieldVisible } from './record-page';
 import { requireData } from './preflight';
 
 /**
@@ -350,7 +350,14 @@ test.describe('[SCRUM-506] AC5 — Sales-Ops edits the rule in the UI: immediate
     const input = page.locator('input[name="Amount_Threshold__c"]');
     await expect(input, 'the threshold input did not open').toBeVisible({ timeout: 15000 });
     await input.fill(value);
-    await saveInlineEdit(page);
+    // 505-verified pattern (SCRUM-505 spec, stage-change flow): POLL for the
+    // button. The house saveInlineEdit() uses locator.isVisible() — a
+    // point-in-time check — which returned false right after fill while the
+    // button was still rendering; the failure screenshot (test-results,
+    // AC5 run 2026-12-05) shows Save fully painted ~10 s later.
+    const save = page.getByRole('button', { name: 'Save', exact: true });
+    await expect(save, 'the inline-edit Save button did not render after fill').toBeVisible({ timeout: 15000 });
+    await save.click();
     await page.waitForTimeout(3000);
   }
 
@@ -484,10 +491,12 @@ test.describe('[SCRUM-506] AC7/AC8 — the manager gap list (report)', () => {
     expect(grid.total, `Report "Total Records ${grid.total}" != SOQL ${truth.length} viewer-visible Missing+open deals`).toBe(truth.length);
     expect(grid.rows.length > 0, 'no detail row rendered at all').toBe(true);
 
-    // AC7 "largest first": the platform's own sort caption + the first group's count
+    // AC7 "largest first": the platform's own sort caption + the first group's count.
+    // Measured wording (run 2026-12-05): "Sorted by Amount, largest-to-smallest" +
+    // "Descending" — case-insensitive, either phrase proves the sort direction.
     const captions = grid.headerRow.filter((c: string) => c.length > 0);
     expect(captions.length, `caption row has ${captions.length} cells (${JSON.stringify(captions)}) — four expected (group + three detail columns)`).toBe(4);
-    expect(captions[0].includes('descending'), `the amount group is not sorted descending (${captions[0]})`).toBe(true);
+    expect(captions[0].match(/largest-to-smallest|descending/i), `the amount group is not sorted largest-first (${captions[0]})`).toBeTruthy();
     expect(grid.groups.length > 0, 'no group header rendered').toBe(true);
     expect(grid.groups[0].count, `first group shows ${grid.groups[0].count} (${grid.groups[0].header}), org max-amount group has ${maxCount}`).toBe(maxCount);
     const groupSum = grid.groups.reduce((s, g) => s + g.count, 0);
