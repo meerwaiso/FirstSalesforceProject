@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Stage_Entry_Since__c</fullName>
+    <description>SCRUM-505: When the open Opportunity entered its CURRENT stage - the visible timestamp behind SCRUM-477's day counter. Anchor is LastStageChangeDate (platform-maintained, re-stamped on ANY stage change, forward or backward); records whose stage never changed fall back to CreatedDate, because 85 of 104 open deals have no LastStageChangeDate (measured 2026-12-05) - without the fallback the pre-existing stock would show nothing from day one (AC8). Closed Won / Closed Lost return NULL, consistent with the released 477 day counter. Formula field: system-computed, nobody maintains it by hand.</description>
+    <formula>IF(OR(ISPICKVAL(StageName, "Closed Won"), ISPICKVAL(StageName, "Closed Lost")), NULL, IF(ISBLANK(LastStageChangeDate), CreatedDate, LastStageChangeDate))</formula>
+    <label>Standzeit seit (Zeitpunkt)</label>
+    <type>DateTime</type>
+</CustomField>

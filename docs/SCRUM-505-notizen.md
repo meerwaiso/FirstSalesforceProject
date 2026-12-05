@@ -31,6 +31,7 @@
 
 ### Manifest/Deploy
 - Manifest-Version 67.0 (neueste House-Dateien).
+- **Formel-Feld-Typ: NIEMALS `<type>Formula</type>`** — Deploy-Fehler "'Formula' is not a valid value for the enum 'FieldType'". Formelfelder tragen den DATENTYP (477: `<type>Number</type>` + `<formula>`; DateTime-Formel hier: `<type>DateTime</type>`). Gemessen 2026-12-05, Phase 2.
 - Apex-Phase: `--test-level RunSpecifiedTests --tests SCRUM505_StalledDealsTest SCRUM505_StalledDealsFlsTest` (Leerzeichen, Komma = EIN Name → Tests Ran 0).
 - Metadata-only-Phasen: deploy start mit `--test-level NoTestRun` (validate verbietet NoTestRun).
 

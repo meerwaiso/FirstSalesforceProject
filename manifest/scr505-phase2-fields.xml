@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <!-- SCRUM-505 Phase 2: drei Opportunity-Felder (Zeitpunkt-Formel + zwei gespeicherte Flags).
+         FLS kommt in Phase 3 (Permission Sets), Apex in Phase 4. -->
+    <types>
+        <members>Opportunity.Stage_Entry_Since__c</members>
+        <members>Opportunity.Is_Stalled__c</members>
+        <members>Opportunity.Is_Early_Warning__c</members>
+        <name>CustomField</name>
+    </types>
+    <version>67.0</version>
+</Package>
