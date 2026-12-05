@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <FlexiPage xmlns="http://soap.sforce.com/2006/04/metadata">
-    <description>SCRUM-504: Handlungsbedarf-Liste — Accounts ohne Kontakt in den letzten 90 Tagen, nie-kontaktierte zuerst (Sortierung aus Apex, ADR-3). Zugang auch ueber den WebLink Open_LastContact_Attention_List (Route /lightning/cmp/c__scr504AttentionList, Haus-Muster SCRUM-497).</description>
+    <description>SCRUM-504: Handlungsbedarf-Liste — Accounts ohne Kontakt in den letzten 90 Tagen, nie-kontaktierte zuerst (Sortierung aus Apex, ADR-3). Zugang ueber WebLink Open_LastContact_Attention_List (Haus-Muster 497).</description>
     <flexiPageRegions>
         <itemInstances>
             <componentInstance>

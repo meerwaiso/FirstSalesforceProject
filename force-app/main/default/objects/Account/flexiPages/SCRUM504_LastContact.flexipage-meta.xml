@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <FlexiPage xmlns="http://soap.sforce.com/2006/04/metadata">
-    <description>SCRUM-504: Account-Recordpage mit Last-Contact-Widget (Datum, Kanal, von, Handlungsbedarf-Badge). Feld-frei wie das Haus-Template SCRUM-411: RecordPage+fieldInstance ist ein Deploy-Engine-Limit (Matrix SCRUM-411 #18389) — das Widget bezieht seine Daten per Apex. Achtung SCRUM-460 (gemessen 2026-11-01): eine deployte FlexiPage RecordPage wird NICHT automatisch als Recordpage aktiv; Aktivierung = Setup-UI-Zuweisung.</description>
+    <description>SCRUM-504: Account-Recordpage mit Last-Contact-Widget (Datum, Kanal, von, Handlungsbedarf-Badge). Feld-frei (Deploy-Engine-Limit, Matrix 411 #18389); Daten per Apex. 460: Aktivierung = Setup-UI-Zuweisung.</description>
     <flexiPageRegions>
         <itemInstances>
             <componentInstance>
