@@ -120,7 +120,12 @@ public class SCRUM505_StalledDealsFlsTest {
 
             boolean queryRejected = false;
             try {
-                [SELECT Id, Is_Stalled__c FROM Opportunity WHERE Id = :fixtureId];
+                // Eine nackte SOQL-Anweisung ohne Zuweisung ist kein gültiger
+                // Statement ("Expression cannot be a statement") — in eine Liste binden.
+                List<Opportunity> blindRead =
+                    [SELECT Id, Is_Stalled__c FROM Opportunity WHERE Id = :fixtureId];
+                System.assert(blindRead.isEmpty() == false,
+                    'F2: unreachable — the query must throw for a blind user');
             } catch (Exception e) {
                 queryRejected = true;
             }
