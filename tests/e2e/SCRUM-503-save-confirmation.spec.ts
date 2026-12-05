@@ -132,8 +132,11 @@ test('[SCRUM-503 contract] the deployed bundle reads the key the controller puts
   expect(existsSync(jsPath), `the retrieved bundle carries customercreate.js at ${jsPath}`).toBe(true);
   const js = readFileSync(jsPath, 'utf-8');
   expect(js, 'the DEPLOYED reader tests res.saved — the key the controller puts').toContain('res.saved === true');
-  expect(js, 'the DEPLOYED reader no longer tests the key that never existed').not.toContain('res.created');
-  expect(js, 'the DEPLOYED reader no longer reads the dead firstError key').not.toContain('firstError');
+  // Code, not prose: the word "firstError" legitimately survives in the comment that records
+  // WHY the dead read was dropped (measured 2026-12-05: a bare not.toContain('firstError') went
+  // red on that comment while the deployed code was correct). Assert the reads, not the word.
+  expect(js, 'the DEPLOYED reader makes no res.firstError read').not.toContain('res.firstError');
+  expect(js, 'the DEPLOYED reader makes no res.created read — the key that never existed').not.toContain('res.created');
   // and the Apex side really puts that key, read from the branch under test
   const apex = readFileSync('force-app/main/default/classes/AccountDuplicateController.cls', 'utf-8');
   expect(apex, 'the controller puts the key the reader now tests').toMatch(/put\('saved'/);
