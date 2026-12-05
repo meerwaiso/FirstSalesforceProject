@@ -192,15 +192,18 @@ private class SCRUM507CommissionClawbackTest {
     static void op3_unapprovedOriginalMonth_producesNoClawbackLine() {
         Actors a = mkActors('cb4');
 
-        Test.startTest();
+        // setCreatedDate is only legal BEFORE Test.startTest()
         Opportunity deal;
         System.runAs(a.rep) {
             deal = mkSetup(a.rep);
             mkJanuaryStatement(a.rep);   // stays Draft — deliberately NOT approved
-            Commission_Event__c ev = SCRUM507CommissionFixtures.mkEvent(
-                deal.Id, a.rep.Id, 'Cancelled', 10000.00, 0.00);
-            Test.setCreatedDate(ev.Id, Date.newInstance(2026, 4, 14));
+        }
+        Commission_Event__c ev = SCRUM507CommissionFixtures.mkEvent(
+            deal.Id, a.rep.Id, 'Cancelled', 10000.00, 0.00);
+        Test.setCreatedDate(ev.Id, Date.newInstance(2026, 4, 14));
 
+        Test.startTest();
+        System.runAs(a.rep) {
             List<Commission_Statement__c> april =
                 CommissionStatementService.calculate(new Set<Id>{ a.rep.Id }, APR);
             List<Commission_Statement_Line__c> lines =

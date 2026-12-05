@@ -28,7 +28,11 @@ trigger CommissionStatementLockTrigger on Commission_Statement__c (before update
         return;
     }
 
-    for (Commission_Statement__c s : Trigger.new) {
+    // Trigger.new is NULL in a before-delete trigger (see the line trigger).
+    List<Commission_Statement__c> rows =
+        Trigger.isDelete ? Trigger.old : Trigger.new;
+
+    for (Commission_Statement__c s : rows) {
         Commission_Statement__c old = Trigger.oldMap.get(s.Id);
         // was already approved -> nothing may change it any more, and
         // is being set to approved now -> only the guard's own write may do that

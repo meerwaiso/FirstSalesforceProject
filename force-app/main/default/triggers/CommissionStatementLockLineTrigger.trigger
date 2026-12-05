@@ -19,8 +19,14 @@ trigger CommissionStatementLockLineTrigger on Commission_Statement_Line__c (befo
         return;
     }
 
+    // Trigger.new is NULL in a before-delete trigger — iterating it throws a
+    // NullPointerException, which took down every line delete including the
+    // engine's own stale-line replace. Trigger.old is the delete-side list.
+    List<Commission_Statement_Line__c> lines =
+        Trigger.isDelete ? Trigger.old : Trigger.new;
+
     Set<Id> statementIds = new Set<Id>();
-    for (Commission_Statement_Line__c l : Trigger.new) {
+    for (Commission_Statement_Line__c l : lines) {
         if (l.Statement__c != null) {
             statementIds.add(l.Statement__c);
         }
@@ -42,7 +48,7 @@ trigger CommissionStatementLockLineTrigger on Commission_Statement_Line__c (befo
         return;
     }
 
-    for (Commission_Statement_Line__c l : Trigger.new) {
+    for (Commission_Statement_Line__c l : lines) {
         if (locked.contains(l.Statement__c)) {
             l.addError(CommissionStatementService.MSG_LOCKED);
         }
