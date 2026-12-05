@@ -3,7 +3,7 @@
     <apiVersion>67.0</apiVersion>
     <isExposed>true</isExposed>
     <masterLabel>SCRUM-507 Finance-Übersicht</masterLabel>
-    <description>Provisionsuebersicht pro Team und Monat der letzten 12 Monate inklusive Delta zum Vormonat (AC11). Zeigt ausschliesslich Abrechnungen, fur die der angemeldete Nutzer Lesezugriff hat — mit sharing, die Leere ist das korrekte Ergebnis fuer Nutzer ohne Sicht.</description>
+    <description>Provision je Team und Monat, letzte 12 Monate, mit Delta zum Vormonat (AC11). Mit sharing: ohne Sicht auf Abrechnungen bleibt die Ansicht leer.</description>
     <targets>
         <target>lightning__Tab</target>
         <target>lightning__AppPage</target>
