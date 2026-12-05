@@ -79,16 +79,17 @@ private class SCRUM507CommissionClawbackTest {
         // only the calculate() call runs inside it.
         Id statementId;
         Opportunity deal;
+        Commission_Event__c ev;
         System.runAs(a.rep) {
             deal = mkSetup(a.rep);
             statementId = mkJanuaryStatement(a.rep);
+            // day 89: 2026-01-15 + 89 days = 2026-04-14
+            ev = SCRUM507CommissionFixtures.mkEvent(
+                deal.Id, a.rep.Id, 'Cancelled', 10000.00, 0.00);
         }
         System.runAs(a.manager) {
             CommissionStatementService.approve(statementId);
         }
-        // day 89: 2026-01-15 + 89 days = 2026-04-14
-        Commission_Event__c ev = SCRUM507CommissionFixtures.mkEvent(
-            deal.Id, a.rep.Id, 'Cancelled', 10000.00, 0.00);
         Test.setCreatedDate(ev.Id, Date.newInstance(2026, 4, 14));
 
         Test.startTest();
@@ -118,16 +119,17 @@ private class SCRUM507CommissionClawbackTest {
 
         Id statementId;
         Opportunity deal;
+        Commission_Event__c ev;
         System.runAs(a.rep) {
             deal = mkSetup(a.rep);
             statementId = mkJanuaryStatement(a.rep);
+            // day 91: 2026-01-15 + 91 days = 2026-04-16
+            ev = SCRUM507CommissionFixtures.mkEvent(
+                deal.Id, a.rep.Id, 'Cancelled', 10000.00, 0.00);
         }
         System.runAs(a.manager) {
             CommissionStatementService.approve(statementId);
         }
-        // day 91: 2026-01-15 + 91 days = 2026-04-16
-        Commission_Event__c ev = SCRUM507CommissionFixtures.mkEvent(
-            deal.Id, a.rep.Id, 'Cancelled', 10000.00, 0.00);
         Test.setCreatedDate(ev.Id, Date.newInstance(2026, 4, 16));
 
         Test.startTest();
@@ -159,14 +161,17 @@ private class SCRUM507CommissionClawbackTest {
             deal = mkSetup(a.rep);
             statementId = mkJanuaryStatement(a.rep);
         }
+        Commission_Event__c ev;
+        System.runAs(a.rep) {
+            // previous 10000, current 4000 → struck = 10000 - 4000 = 6000 at 5 % = -300.
+            // Argument order is (previous, next) — the reverse would make `struck`
+            // negative and the engine would silently skip the event.
+            ev = SCRUM507CommissionFixtures.mkEvent(
+                deal.Id, a.rep.Id, 'Reduced', 10000.00, 4000.00);
+        }
         System.runAs(a.manager) {
             CommissionStatementService.approve(statementId);
         }
-        // previous 10000, current 4000 → struck = 10000 - 4000 = 6000 at 5 % = -300.
-        // Argument order is (previous, next) — the reverse would make `struck`
-        // negative and the engine would silently skip the event.
-        Commission_Event__c ev = SCRUM507CommissionFixtures.mkEvent(
-            deal.Id, a.rep.Id, 'Reduced', 10000.00, 4000.00);
         Test.setCreatedDate(ev.Id, Date.newInstance(2026, 4, 14));
 
         Test.startTest();
@@ -194,12 +199,13 @@ private class SCRUM507CommissionClawbackTest {
 
         // setCreatedDate is only legal BEFORE Test.startTest()
         Opportunity deal;
+        Commission_Event__c ev;
         System.runAs(a.rep) {
             deal = mkSetup(a.rep);
             mkJanuaryStatement(a.rep);   // stays Draft — deliberately NOT approved
+            ev = SCRUM507CommissionFixtures.mkEvent(
+                deal.Id, a.rep.Id, 'Cancelled', 10000.00, 0.00);
         }
-        Commission_Event__c ev = SCRUM507CommissionFixtures.mkEvent(
-            deal.Id, a.rep.Id, 'Cancelled', 10000.00, 0.00);
         Test.setCreatedDate(ev.Id, Date.newInstance(2026, 4, 14));
 
         Test.startTest();

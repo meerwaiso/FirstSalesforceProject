@@ -42,13 +42,23 @@ private class SCRUM507CommissionLockTest {
         return ps;
     }
 
-    /** SETUP DML — must run before any business DML. */
+    /** SETUP DML — must run before any business DML.
+     *
+     *  The three users form ONE hierarchy: admin -> manager -> rep. Without it
+     *  the admin cannot see the rep's User record, and an update on a statement
+     *  that references the rep is rejected with
+     *  INSUFFICIENT_ACCESS_ON_CROSS_REFERENCE_ENTITY — i.e. the platform stops
+     *  the write BEFORE the lock trigger ever runs, so AC9 would be "proven" by
+     *  an access rule instead of by the lock. The hierarchy makes the admin a
+     *  genuine administrator of the rep's data, which is what AC9 means.
+     */
     private static Actors mkActors(String tag) {
         Actors a = new Actors();
-        a.manager = SCRUM507CommissionFixtures.mkUser(
-            tag + 'm', new List<String>{ 'SCRUM507_CommissionManager' });
-        a.rep = SCRUM507CommissionFixtures.mkUser(tag + 'r', adminPs(), a.manager.Id);
         a.admin = SCRUM507CommissionFixtures.mkUser(tag + 'a', adminPs());
+        a.manager = SCRUM507CommissionFixtures.mkUser(
+            tag + 'm', new List<String>{ 'SCRUM507_CommissionManager' }, a.admin.Id);
+        a.rep = SCRUM507CommissionFixtures.mkUser(
+            tag + 'r', adminPs(), a.manager.Id);
         return a;
     }
 

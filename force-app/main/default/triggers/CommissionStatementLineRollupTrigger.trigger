@@ -22,9 +22,13 @@ trigger CommissionStatementLineRollupTrigger on Commission_Statement_Line__c (
 ) {
     Set<Id> statementIds = new Set<Id>();
 
-    for (Commission_Statement_Line__c l : Trigger.new) {
-        if (l.Statement__c != null) {
-            statementIds.add(l.Statement__c);
+    // Trigger.new is NULL in an after-delete trigger — iterating it throws a
+    // NullPointerException. Only Trigger.old carries the removed rows there.
+    if (!Trigger.isDelete) {
+        for (Commission_Statement_Line__c l : Trigger.new) {
+            if (l.Statement__c != null) {
+                statementIds.add(l.Statement__c);
+            }
         }
     }
     if (Trigger.isDelete || Trigger.isUndelete) {
