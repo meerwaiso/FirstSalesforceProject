@@ -68,12 +68,21 @@ function soql(q: string): any[] {
   return JSON.parse(clean.slice(clean.indexOf('{'), clean.lastIndexOf('}') + 1)).result.records;
 }
 
-/** The session user the suite authenticates as (sf org display — never a hardcoded id). */
+/**
+ * The session user the suite authenticates as. sf org display's result.id is
+ * the ORG id (measured 2026-12-05: 00DWU00000oibVJ2AY), NOT the user id —
+ * an org id in an OwnerId filter matches 0 rows and reddened every preflight
+ * entry. Resolve the user by Username instead.
+ */
 function sessionUser(): { id: string; username: string } {
   const out = shell('sf org display --target-org Test-Org --json');
   const clean = out.replace(/\u001b\[[0-9;]*[a-z]/gi, '');
   const r = JSON.parse(clean.slice(clean.indexOf('{'), clean.lastIndexOf('}') + 1)).result;
-  return { id: r.id, username: r.username };
+  const rows = soql(`SELECT Id FROM User WHERE Username = ${JSON.stringify(r.username)}`);
+  if (rows.length !== 1) {
+    throw new Error(`session user '${r.username}' not found in the org — cannot resolve OwnerId`);
+  }
+  return { id: rows[0].Id, username: r.username };
 }
 const ME = sessionUser();
 
