@@ -900,8 +900,7 @@ public without sharing class CommissionStatementService {
       return;
     }
 
-    List<Commission_Statement_Line__Share> lineShares =
-      new List<Commission_Statement_Line__Share>();
+    List<Commission_Statement_Line__Share> lineShares = new List<Commission_Statement_Line__Share>();
     for (Commission_Statement_Line__c l : lines) {
       Id managerId = statementToManager.get(l.Statement__c);
       if (managerId != null) {
