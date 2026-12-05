@@ -49,11 +49,13 @@ public without sharing class OpportunityStallService {
         Boolean warning = false;
 
         if (!o.IsClosed) {
-            Integer limit = limits.get(o.StageName);
-            if (limit != null) {
+            // 'limit' ist ein reserviertes Apex-Identifikator (SOQL-LIMIT) —
+            // Haus-Notiz: reservierte Wörter nie als Variablennamen.
+            Integer stageLimit = limits.get(o.StageName);
+            if (stageLimit != null) {
                 Integer days = daysInStage(o);
-                stalled = days > limit;
-                warning = !stalled && (days * 5 >= limit * 4);
+                stalled = days > stageLimit;
+                warning = !stalled && (days * 5 >= stageLimit * 4);
             }
             // limit == null -> both stay false (PO: no implicit default)
         }

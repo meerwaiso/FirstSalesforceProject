@@ -233,15 +233,16 @@ public class SCRUM505_StalledDealsTest {
 
             // INSERT: the after-insert trigger recomputes the stage in the
             // same transaction — no manual service call (AC4 "immediately").
-            Stage_Stall_Limit__c limit = mkLimit('Negotiation/Review', 10);
-            insert limit;
+            // Variable named limitRec: 'limit' is a RESERVED Apex identifier.
+            Stage_Stall_Limit__c limitRec = mkLimit('Negotiation/Review', 10);
+            insert limitRec;
             System.assertEquals(true, readBack(aged.Id).Is_Stalled__c,
                 'T4: creating the limit marks the aged deal stalled immediately');
 
             // EDIT: raising the limit above the days clears the flag just as
             // immediately (11 days vs limit 20 -> neither band).
-            limit.Limit_Days__c = 20;
-            update limit;
+            limitRec.Limit_Days__c = 20;
+            update limitRec;
             Opportunity afterEdit = readBack(aged.Id);
             System.assertEquals(false, afterEdit.Is_Stalled__c,
                 'T4: editing the limit to 20 days clears stalled immediately');
@@ -249,14 +250,14 @@ public class SCRUM505_StalledDealsTest {
                 'T4: 11 of 20 days is below 80% -> no warning');
 
             // STAGE VALUE CHANGE on the limit record: old AND new stage recompute.
-            limit.StageName__c = 'Proposal/Price Quote';
-            update limit;
+            limitRec.StageName__c = 'Proposal/Price Quote';
+            update limitRec;
             Opportunity afterMove = readBack(aged.Id);
             System.assertEquals(false, afterMove.Is_Stalled__c,
                 'T4: moving the limit to another stage clears the old stage (recomputed)');
 
             // DELETE: the stage loses its limit -> not evaluated -> flags false.
-            delete limit;
+            delete limitRec;
             System.assertEquals(false, readBack(aged.Id).Is_Stalled__c,
                 'T4: deleting the limit leaves the stage unevaluated (PO: no implicit default)');
 
@@ -285,8 +286,11 @@ public class SCRUM505_StalledDealsTest {
             System.assertEquals(false, readBack(preExisting.Id).Is_Stalled__c,
                 'T5 precondition: nothing is marked before the backfill runs');
 
-            // The ONE-TIME backfill (Org-Setup S3), synchronously in the test.
-            Test.executeBatch(new OpportunityStallBatch());
+            // The ONE-TIME backfill (Org-Setup S3), synchronously in the test:
+            // Database.executeBatch + Test.stopTest runs the batch to completion
+            // (there is NO Test.executeBatch method — measured compile error).
+            Database.executeBatch(new OpportunityStallBatch());
+            Test.stopTest();
 
             Opportunity marked = readBack(preExisting.Id);
             System.assertEquals(true, marked.Is_Stalled__c,
@@ -337,7 +341,7 @@ public class SCRUM505_StalledDealsTest {
             insert new List<Stage_Stall_Limit__c>{ mkLimit('Proposal/Price Quote', 10) };
             age(o.Id, 11);
 
-            Opportunity before = [
+            List<Opportunity> before = [
                 SELECT Id, Last_User_Change__c, Is_Stalled__c
                 FROM Opportunity WHERE Id = :o.Id
             ];
@@ -346,7 +350,7 @@ public class SCRUM505_StalledDealsTest {
 
             OpportunityStallService.recomputeAll();
 
-            Opportunity after = [
+            List<Opportunity> after = [
                 SELECT Id, Last_User_Change__c, Is_Stalled__c
                 FROM Opportunity WHERE Id = :o.Id
             ];

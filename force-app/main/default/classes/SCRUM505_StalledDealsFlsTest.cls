@@ -137,27 +137,28 @@ public class SCRUM505_StalledDealsFlsTest {
             System.assertEquals(true, Stage_Stall_Limit__c.SObjectType.getDescribe().isAccessible(),
                 'F3 precondition: the Sales-Ops-PS makes the limit object accessible');
 
-            Stage_Stall_Limit__c limit = new Stage_Stall_Limit__c(
+            // Variable named limitRec: 'limit' is a RESERVED Apex identifier.
+            Stage_Stall_Limit__c limitRec = new Stage_Stall_Limit__c(
                 StageName__c = 'Prospecting',
                 Limit_Days__c = 7
             );
-            insert limit; // CREATE
+            insert limitRec; // CREATE
             System.assertEquals(true, Stage_Stall_Limit__c.SObjectType.getDescribe().isCreateable(),
                 'F3: create is granted');
 
-            limit.Limit_Days__c = 14;
-            update limit; // UPDATE
+            limitRec.Limit_Days__c = 14;
+            update limitRec; // UPDATE
             List<Stage_Stall_Limit__c> found = [
                 SELECT Id, StageName__c, Limit_Days__c
                 FROM Stage_Stall_Limit__c
-                WHERE Id = :limit.Id
+                WHERE Id = :limitRec.Id
             ];
             System.assertEquals(1, found.size(), 'F3: READ works for the holder');
             System.assertEquals(14.0, found[0].Limit_Days__c, 'F3: the holder edited the limit');
 
-            delete limit; // DELETE
+            delete limitRec; // DELETE
             List<Stage_Stall_Limit__c> afterDelete = [
-                SELECT Id FROM Stage_Stall_Limit__c WHERE Id = :limit.Id
+                SELECT Id FROM Stage_Stall_Limit__c WHERE Id = :limitRec.Id
             ];
             System.assertEquals(0, afterDelete.size(), 'F3: the holder deleted the limit');
         }
