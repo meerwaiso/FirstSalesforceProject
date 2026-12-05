@@ -14,3 +14,36 @@
 - House rules applied: no .field marker files (never existed); PS never Profile; deploy≠assign (6 tickets shipped unassigned PS); layout = master delta never org-retrieved copy (468/469); scheduled jobs are runtime, deploy doesn't create them; CreatedDate not backdatable via UI → age ACs are Apex-constructed.
 - fls-gate.py: new fields must name a PS or CI reddens; Sales-Ops PS needs fieldPermissions on BOTH limit fields (FLS never inherited from object CRUD).
 - Jira comment markup mangles __c names even in backticks → comment points to this doc as authoritative.
+
+## Developer-Notizen (ab 2026-12-05, Worktree scr505-wt)
+
+### Org-Fakten (gemessen)
+- **Oracle-Check scope=team: ERLEDIGT 2026-12-05.** `sf api request rest /services/data/v62.0/analytics/reportTypes/Opportunity -o Test-Org` → `reportTypeMetadata.scopeInfo.values` enthält `team` ("My team's opportunities"). KEINE PO-Eskalation nötig. Wertemenge: user, team, organization, scopingRule.
+- `sf data query -t -q "SELECT ... FROM CronTrigger" -o Test-Org` → Fehler "sObject type 'CronTrigger' is not supported" (Architect bekam leer, exit 0 — beide Wege unbrauchbar). S4-Readback über Tooling-REST: `sf api request rest /services/data/v62.0/tooling/query?q=SELECT+CronExpression,NextFireTime+FROM+CronTrigger`.
+- Test-Org ist Default-Org (🍁), Alias `Test-Org`.
+
+### Test-Konstruktion (Haus-Präzedenz 477/482/493)
+- Fixture altern: `Test.setCreatedDate(id, (Datetime)agedDay.addHours(12))`; LastStageChangeDate ist COMPILE-TIME nicht schreibbar → Stage-Wechsel kann nicht gealtert werden, Alterung nur bei LastStageChangeDate=null.
+- Erwartungstage aus dem RECORD ableiten (`old.CreatedDate.date().daysBetween(Date.today())`), nie aus Datetime.now() (493: Mitternachts-Bug Prod GMT-8).
+- Formel-Felder nach DML nur per SOQL read-back (Haus 403).
+- 477-Tag-Zahl-Form: `(Double) anchor.date().daysBetween(Date.today())`.
+- FLS-Test-Form (482): User+PSA-Setup AUßerhalb runAs (MIXED_DML), Business-DML/SOQL INNERHALB eines runAs; Negativtest = getDescribe().isAccessible() + abgelehnter SOQL-Read, KEin "refused Apex update" (Apex läuft on the inside).
+
+### Manifest/Deploy
+- Manifest-Version 67.0 (neueste House-Dateien).
+- Apex-Phase: `--test-level RunSpecifiedTests --tests SCRUM505_StalledDealsTest SCRUM505_StalledDealsFlsTest` (Leerzeichen, Komma = EIN Name → Tests Ran 0).
+- Metadata-only-Phasen: deploy start mit `--test-level NoTestRun` (validate verbietet NoTestRun).
+
+### Status-Tracker
+- [x] Worktree /home/fino/Desktop/SoftwareProjects/Salesforce/scr505-wt auf feature/SCRUM-505-stalled-deals @ 9cd08c9; Ticket read-back: Assignee developer-agent, Status "In Bearbeitung"
+- [x] Oracle scope=team: vorhanden → Report mit scope team bauen
+- [ ] Phase 1 Objekt+felder+VR deployt
+- [ ] Phase 2 Opportunity-Felder (Stage_Entry_Since__c, Is_Stalled__c, Is_Early_Warning__c)
+- [ ] Phase 3 PS (SCRUM505_StalledDeals_Read, SCRUM505_StageStallLimit)
+- [ ] Phase 4 Apex+Tests grün
+- [ ] Phase 5 Layout-Delta (3 Readonly-Items nach dem 477-Block ~Zeile 81-84)
+- [ ] Phase 6 Report Chancen_Stilllegend (scope team, Filter Is_Stalled__c equals True + STAGE_NAME notEqual Closed Won,Closed Lost, groupingsDown Tag-Zähler Desc)
+- [ ] S1 PS-Zuweisungen + Read-back (CLI-User, menschlicher Test-Account, Sales-Ops-Testuser)
+- [ ] S3 Backfill-Batch einmal + Read-back
+- [ ] S4 Schedule 05:00 + Tooling-Read-back (Slot-Konflikt vorher prüfen)
+- [ ] Push + PR + Jira-Handoff (4 Aktionen)

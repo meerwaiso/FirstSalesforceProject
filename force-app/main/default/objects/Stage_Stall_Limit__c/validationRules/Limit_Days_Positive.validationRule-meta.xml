@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Limit_Days_Positive</fullName>
+    <active>true</active>
+    <description>SCRUM-505: A stall limit of 0 or fewer days is meaningless - every deal would be stalled on day one (0 days &gt; 0 is false, but a 0 limit makes the 80% band degenerate). Blocks non-positive values on every path, including Sales-Ops record edits.</description>
+    <errorConditionFormula>Limit_Days__c &lt;= 0</errorConditionFormula>
+    <errorMessage>Das Stall-Limit muss mindestens 1 Tag betragen (Wert &gt; 0).</errorMessage>
+</ValidationRule>
