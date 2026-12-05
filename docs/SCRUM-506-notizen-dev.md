@@ -24,6 +24,44 @@ Design-Referenz: docs/SCRUM-506-design.md (Architect, Commit e3f9588).
   (Regressionstest sichert das ab, wie 505 T7).
 - apiVersion der Trigger-Meta: 67.0 (Haus-Stand).
 
+## Messwerte Runde 2/3 (validate 0AfWU00000dhdFl0AI, 2026-12-05) — KORRIGIERT
+
+- **F0-PROBE war ROT — Ursache NICHT die P1-Insert-Zuweisung** (Erstverdacht
+  war FLS-Erzwingung auf Trigger-Zuweisungen beim INSERT; WIDERSPROCHEN:
+  F1 insertet GRUEN unter dem READ-only-Holder mit P1-Zuweisung).
+  ECHTE Ursache (Deploy-Report 0AfWU00000dhdFl0AI, stackTrace):
+  DecisionMakerRecomputeQueueable.execute:28 -> recomputeForOppIds:211 ->
+  recomputeScope:269 (update buffer). Der QUEUEABLE-FLUSH am Methodenende
+  lief im Rep-Kontext (READ-only: SOQL gruen weil lesbar, UPDATE rot weil
+  nicht editierbar). T6 blieb gruen, weil sein Flush nicht-dirty war.
+- **Plattform-Faktum (Apex Developer Guide, offiziell)**: Ab API 67.0 laeuft
+  Apex im USER-Context-Default — FLS wird erzwungen. 'Async Apex = System
+  Context' (ADR-6-Praemisse) gilt NUR bis API 66. System-Mode muss EXPLIZIT:
+  WITH SYSTEM_MODE (statische SOQL), Database.query(str, AccessLevel.SYSTEM_MODE),
+  Database.update(list, true, AccessLevel.SYSTEM_MODE),
+  Database.getQueryLocator([..], AccessLevel.SYSTEM_MODE). Alle vier Overloads
+  via apexref-Seite verifiziert (curl+grep), nicht geraten.
+- **Fix (Runde 3)**: DecisionMakerService (loadRule, dmContactNames,
+  recomputeForOppIds, recomputeAllOpen, beide update-Statements) +
+  DecisionMakerBackfillBatch.start() explizit SYSTEM_MODE. Service/Queueable/
+  Batch waren bereits without sharing. KEINE Rechteaenderung: Rep bleibt
+  READ-only (PO-Spez intact); Probe-Intent (System-Kontext schreibt Flags)
+  jetzt explizit erfuellt. ADR-6-Praemisse war falsch — im Handoff an den
+  Architect dokumentieren (Review ist die Konsultation).
+- Trigger-Zuweisung (P1, Before-Context) erzwingt KEINE FLS — gemessen:
+  F1-Holder (READ-only) insertet, Flag gesetzt, gruen. Das 436/505-Hausfaktum
+  bleibt fuer Trigger-Zuweisungen gueltig.
+- Alle uebrigen 15 Tests gruene (T1-T11, F1-F4) — inkl. T3 nach Fix
+  (BEIDE DM-OCRs aendern, LIMIT-1 liess einen DM stehen) und F1 (Regel-Fixture
+  unter Ops-User: der VALIDATE-Running-User hat keine FLS auf neue Felder).
+- Test-Fakten: Test.startTest-ZWEITPAAR in einer Methode -> 'Testing already
+  started' (gemessen); Limits-Delta ohne Window funktioniert. loadRule als
+  Single-SObject-Zuweisung wirft bei 0 Zeilen -> List-Query. Geleertes
+  Textfeld liest sich als null zurueck (nicht '') -> computeFlags gibt null.
+  Queueable OHNE Test.stopTest() laeuft trotzdem (Flush am Methodenende);
+  der Fehler wird dem enqueueenden Test zugerechnet, stackTrace zeigt nur
+  Job-Frames. Deploy-Report holt stackTrace: `sf project deploy report -i <id>`.
+
 ## Implementierungs-Entscheidungen (Abweichungen/Veraendernungen zum Design)
 
 - P2-Probe (System-Kontext des Queueable): Queueables laufen in Tests NICHT synchron.

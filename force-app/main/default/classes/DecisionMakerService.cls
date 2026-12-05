@@ -56,9 +56,15 @@ public without sharing class DecisionMakerService {
             // List query, NOT a single-SObject assignment: zero rows throws
             // "List has no rows for assignment to SObject" (measured — the
             // no-rule state is a legal state, the gate must run with it).
+            // WITH SYSTEM_MODE (measured 2026-12-05, validate 0AfWU00000dhdFl0AI
+            // + Apex Developer Guide): from API 67.0 Apex runs in USER context
+            // by default — FLS is enforced. The gate calls loadRule() in EVERY
+            // user's context; without system mode a user without the Read PS
+            // would get a QueryException and could not save Opportunities at
+            // all. The rule is system policy, not user data.
             List<Decision_Maker_Rule__c> rules = [
                 SELECT Id, Amount_Threshold__c, Start_Stage__c
-                FROM Decision_Maker_Rule__c
+                FROM Decision_Maker_Rule__c WITH SYSTEM_MODE
                 LIMIT 1
             ];
             cachedRule = rules.isEmpty() ? null : rules[0];
@@ -84,9 +90,12 @@ public without sharing class DecisionMakerService {
         if (oppIds == null || oppIds.isEmpty()) {
             return result;
         }
+        // WITH SYSTEM_MODE: the DM contact may sit outside the running user's
+        // sharing/FLS; the indicator flags are system-maintained (ADR-6 intent,
+        // explicit since API 67 defaults to user context).
         for (OpportunityContactRole ocr : [
                 SELECT OpportunityId, Contact.Name
-                FROM OpportunityContactRole
+                FROM OpportunityContactRole WITH SYSTEM_MODE
                 WHERE OpportunityId IN :oppIds AND Role IN :DM_ROLES]) {
             if (!result.containsKey(ocr.OpportunityId)) {
                 result.put(ocr.OpportunityId, new List<String>());
@@ -207,7 +216,8 @@ public without sharing class DecisionMakerService {
         if (oppIds == null || oppIds.isEmpty()) {
             return 0;
         }
-        List<Opportunity> opps = Database.query(OPP_QUERY + 'Id IN :oppIds');
+        List<Opportunity> opps = Database.query(
+            OPP_QUERY + 'Id IN :oppIds', AccessLevel.SYSTEM_MODE);
         return recomputeScope(opps);
     }
 
@@ -217,7 +227,8 @@ public without sharing class DecisionMakerService {
      * @return number of records saved
      */
     public static Integer recomputeAllOpen() {
-        List<Opportunity> open = Database.query(OPP_QUERY + 'IsClosed = false');
+        List<Opportunity> open = Database.query(
+            OPP_QUERY + 'IsClosed = false', AccessLevel.SYSTEM_MODE);
         return recomputeScope(open);
     }
 
@@ -260,13 +271,16 @@ public without sharing class DecisionMakerService {
         for (Opportunity o : dirty) {
             buffer.add(o);
             if (buffer.size() >= DML_CHUNK_SIZE) {
-                update buffer;
+                // Explicit system mode: from API 67.0 DML runs in USER context
+                // by default; the queueable path must write the flags even when
+                // the enqueueing rep is READ-only (PO CRUD spec, ADR-6 intent).
+                Database.update(buffer, true, AccessLevel.SYSTEM_MODE);
                 saved += buffer.size();
                 buffer = new List<Opportunity>();
             }
         }
         if (!buffer.isEmpty()) {
-            update buffer;
+            Database.update(buffer, true, AccessLevel.SYSTEM_MODE);
             saved += buffer.size();
         }
         return saved;

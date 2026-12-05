@@ -20,12 +20,15 @@
 global without sharing class DecisionMakerBackfillBatch implements Database.Batchable<SObject> {
 
     global Database.QueryLocator start(Database.BatchableContext bc) {
+        // AccessLevel.SYSTEM_MODE (verified overload getQueryLocator(sObject[],
+        // System.AccessLevel)): the batch starter (CLI user) has no FLS on the
+        // three indicator fields; from API 67.0 the default is user context.
         return Database.getQueryLocator([
             SELECT Id, StageName, IsClosed, Amount,
                    Has_Decision_Maker__c, Decision_Maker_Names__c, Is_Decision_Maker_Missing__c
             FROM Opportunity
             WHERE IsClosed = false
-        ]);
+        ], AccessLevel.SYSTEM_MODE);
     }
 
     global void execute(Database.BatchableContext bc, List<SObject> scope) {
