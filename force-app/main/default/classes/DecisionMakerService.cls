@@ -106,36 +106,35 @@ public without sharing class DecisionMakerService {
 
     // ---- Pure rule evaluation over records already in hand --------------------
     /**
-     * Sets the three flags on the record per the contract above.
-     * @return true when at least one flag changed (record must be saved)
+     * The three computed flag values for one record.
      */
-    public static Boolean evaluate(Opportunity o, Decision_Maker_Rule__c rule,
-                                   Map<Id, List<String>> namesMap) {
-        List<String> names = (namesMap == null || o.Id == null)
-            ? null : namesMap.get(o.Id);
-        Boolean has = !o.IsClosed && names != null && !names.isEmpty();
-        String namesTxt = has ? namesText(names) : '';
+    public class FlagResult {
+        @TestVisible public Boolean has;
+        @TestVisible public String names;
+        @TestVisible public Boolean missing;
+    }
 
+    /**
+     * Computes the three flags from plain values — NO synthetic Opportunity
+     * sObject: Opportunity.IsClosed is NOT writeable in Apex (validator:
+     * "Field is not writeable", measured 2026-12-05), so the trigger passes
+     * effective values (partial-update fallback to Trigger.oldMap) instead of
+     * building a record.
+     */
+    public static FlagResult computeFlags(Boolean isClosed, Decimal amount,
+                                          List<String> dmNames,
+                                          Decision_Maker_Rule__c rule) {
+        FlagResult f = new FlagResult();
+        Boolean hasDm = !isClosed && dmNames != null && !dmNames.isEmpty();
+        f.has = hasDm;
+        f.names = hasDm ? namesText(dmNames) : '';
         Boolean missing = false;
-        if (!o.IsClosed && rule != null && o.Amount != null
+        if (!isClosed && rule != null && amount != null
                 && rule.Amount_Threshold__c != null) {
-            missing = o.Amount >= rule.Amount_Threshold__c && !has;
+            missing = amount >= rule.Amount_Threshold__c && !hasDm;
         }
-
-        Boolean changed = false;
-        if (o.Has_Decision_Maker__c != has) {
-            o.Has_Decision_Maker__c = has;
-            changed = true;
-        }
-        if (o.Decision_Maker_Names__c != namesTxt) {
-            o.Decision_Maker_Names__c = namesTxt;
-            changed = true;
-        }
-        if (o.Is_Decision_Maker_Missing__c != missing) {
-            o.Is_Decision_Maker_Missing__c = missing;
-            changed = true;
-        }
-        return changed;
+        f.missing = missing;
+        return f;
     }
 
     // ---- Stage order (describe = process order, measured 2026-12-05) ----------
@@ -234,12 +233,16 @@ public without sharing class DecisionMakerService {
 
         List<Opportunity> dirty = new List<Opportunity>();
         for (Opportunity o : scope) {
-            if (evaluate(o, rule, names)) {
+            List<String> dmNames = names.get(o.Id);
+            FlagResult f = computeFlags(o.IsClosed, o.Amount, dmNames, rule);
+            if (o.Has_Decision_Maker__c != f.has
+                    || o.Decision_Maker_Names__c != f.names
+                    || o.Is_Decision_Maker_Missing__c != f.missing) {
                 dirty.add(new Opportunity(
                     Id = o.Id,
-                    Has_Decision_Maker__c = o.Has_Decision_Maker__c,
-                    Decision_Maker_Names__c = o.Decision_Maker_Names__c,
-                    Is_Decision_Maker_Missing__c = o.Is_Decision_Maker_Missing__c
+                    Has_Decision_Maker__c = f.has,
+                    Decision_Maker_Names__c = f.names,
+                    Is_Decision_Maker_Missing__c = f.missing
                 ));
             }
         }

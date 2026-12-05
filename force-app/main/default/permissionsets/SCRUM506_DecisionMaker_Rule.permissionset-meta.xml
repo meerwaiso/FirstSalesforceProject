@@ -10,7 +10,7 @@
      Shape = SCRUM505_StageStallLimit. -->
 <PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>SCRUM506_DecisionMaker_Rule</fullName>
-    <description>SCRUM-506 Sales-Ops permission: create/edit/delete the single Decision-Maker rule record (Decision_Maker_Rule__c - amount threshold + start stage); a change applies immediately to all open deals. Deploy is half the work: assign to Sales-Ops users (Org-Setup S1).</description>
+    <description>SCRUM-506 Sales-Ops permission: CRUD the single Decision-Maker rule record (Decision_Maker_Rule__c); changes apply immediately to open deals. Assign to Sales-Ops users (Org-Setup S1).</description>
     <hasActivationRequired>false</hasActivationRequired>
     <label>SCRUM506_DecisionMaker_Rule</label>
     <objectPermissions>
