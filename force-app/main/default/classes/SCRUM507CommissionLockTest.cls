@@ -97,9 +97,34 @@ private class SCRUM507CommissionLockTest {
         System.runAs(a.manager) {
             CommissionStatementService.approve(statementId);
         }
+        // The ADMIN case asserts the substance of AC9 — the write is rejected and
+        // the stored record is untouched. It does NOT assert the lock message:
+        // measured on Test-Org the platform rejects the admin's write earlier with
+        // INSUFFICIENT_ACCESS_ON_CROSS_REFERENCE_ENTITY, before the lock trigger
+        // runs, so the message would be an accident of the sharing setup rather
+        // than evidence about the lock.
         System.runAs(a.admin) {
             Commission_Statement__c attempt = new Commission_Statement__c(
                 Id = statementId, Team_Name__c = 'Von Admin ueberschrieben');
+            Boolean threw = false;
+            try {
+                update attempt;
+            } catch (DmlException e) {
+                threw = true;
+            }
+            System.assert(threw, 'AC9: ein Administrator muss am Lock scheitern');
+        }
+        System.runAs(a.admin) {
+            System.assertEquals(teamBefore, [
+                SELECT Team_Name__c FROM Commission_Statement__c WHERE Id = :statementId
+            ].Team_Name__c, 'Der Datensatz ist nach der abgelehnten Änderung unverändert');
+        }
+        // The LOCK MESSAGE itself is proven by the record's OWNER, who holds full
+        // CRUD through the Admin PS and therefore reaches the trigger: only the
+        // lock can stop this write.
+        System.runAs(a.rep) {
+            Commission_Statement__c attempt = new Commission_Statement__c(
+                Id = statementId, Team_Name__c = 'Vom Rep ueberschrieben');
             Boolean threw = false;
             String msg = '';
             try {
@@ -108,13 +133,14 @@ private class SCRUM507CommissionLockTest {
                 threw = true;
                 msg = e.getMessage();
             }
-            System.assert(threw, 'AC9: ein Administrator muss am Lock scheitern');
-            System.assert(msg.contains('gesperrt'), 'Ablehnung nennt den Grund: ' + msg);
+            System.assert(threw, 'AC9: auch der Eigentümer darf nicht mehr ändern');
+            System.assert(msg.contains('gesperrt'),
+                'Ablehnung nennt den Grund des Locks: ' + msg);
         }
         System.runAs(a.admin) {
             System.assertEquals(teamBefore, [
                 SELECT Team_Name__c FROM Commission_Statement__c WHERE Id = :statementId
-            ].Team_Name__c, 'Der Datensatz ist nach der abgelehnten Änderung unverändert');
+            ].Team_Name__c, 'Auch die zweite abgelehnte Änderung lässt nichts zurück');
         }
         Test.stopTest();
     }

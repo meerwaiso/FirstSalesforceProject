@@ -594,8 +594,15 @@ public without sharing class CommissionStatementService {
                 continue;
             }
 
-            // T4: the window runs from the deal's CloseDate to the event
-            Integer days = e.CreatedDate.date().daysBetween(deal.CloseDate);
+            // T4: the window runs from the deal's CloseDate to the event.
+            // MEASURED on Test-Org (sf apex run): a.daysBetween(b) is NEGATIVE
+            // when b lies before a — Date.newInstance(2026,4,16)
+            // .daysBetween(Date.newInstance(2026,1,15)) == -91, while the reverse
+            // order yields +91. The original operand order therefore produced a
+            // negative day count, `days > 90` could never be true, and EVERY
+            // event clawed back regardless of age. Operands are now in the
+            // measured-correct order: CloseDate.daysBetween(eventDate).
+            Integer days = deal.CloseDate.daysBetween(e.CreatedDate.date());
             if (days > CLAWBACK_WINDOW_DAYS) {
                 continue;
             }
