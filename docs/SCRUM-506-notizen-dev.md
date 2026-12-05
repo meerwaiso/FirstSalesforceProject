@@ -62,6 +62,23 @@ Design-Referenz: docs/SCRUM-506-design.md (Architect, Commit e3f9588).
   der Fehler wird dem enqueueenden Test zugerechnet, stackTrace zeigt nur
   Job-Frames. Deploy-Report holt stackTrace: `sf project deploy report -i <id>`.
 
+## Report-Form (gemessen 2026-12-05, phase-2 validates)
+
+- `groupingsDown` auf `AMOUNT` (Sort Desc) wird von der Plattform ALS Gruppierung
+  AKZEPTIERT (der Design-Eskalations-Trigger 'Platform rejects AMOUNT as a
+  grouping field' ist NICHT eingetreten).
+- ABER: ein Feld darf NICHT gleichzeitig in `<columns>` (selected columns) und
+  in `groupingsDown` stehen — Validator: 'columns-field: You can't include
+  groupings in the selected columns list: AMOUNT'. Das Design (Zeile 105-106)
+  forderte beides; die Plattform erzwingt die Entscheidung.
+- Fix: AMOUNT aus `<columns>` entfernt (OPPORTUNITY_NAME/FULL_NAME/STAGE_NAME
+  bleiben). Der Betrag bleibt sichtbar — als Gruppen-Header (jede verschiedene
+  Summe = eine Gruppe, absteigend = 'largest first', AC7 erhalten); mit
+  showDetails=true stehen die Deals unter ihrer Betragsgruppe (Design Zeile 105
+  beschreibt genau diesen Modus). KEIN Sort-Ersatz, KEIN stiller Verzicht.
+- Report-`<description>`: max 255 chars (zweiter 255er-Fund nach PS/VR —
+  auch Report-Metadata unterliegt dem Limit).
+
 ## Implementierungs-Entscheidungen (Abweichungen/Veraendernungen zum Design)
 
 - P2-Probe (System-Kontext des Queueable): Queueables laufen in Tests NICHT synchron.

@@ -9,9 +9,6 @@
     <columns>
         <field>STAGE_NAME</field>
     </columns>
-    <columns>
-        <field>AMOUNT</field>
-    </columns>
     <description>Open deals above the DM threshold WITHOUT a recorded decision maker, largest first. Team scope (AC7/AC8); Won/Lost excluded. Rationale: docs/SCRUM-506-design.md.</description>
     <filter>
         <criteriaItems>
