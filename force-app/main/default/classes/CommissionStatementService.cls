@@ -569,6 +569,17 @@ public without sharing class CommissionStatementService {
         if (existing == null) {
             statement.Status__c = STATUS_DRAFT;
         }
+        // The total is written HERE and not left to the rollup trigger alone: the
+        // rollup fires on LINE dml, so a statement whose lines are all empty (a
+        // month with no commissionable deal and no clawback) would never trigger it and
+        // would keep Total_Commission__c = null. Summing the already-rounded lines
+        // is exactly what T6 requires. The rollup still runs afterwards and finds
+        // nothing to change, so the two writers agree instead of competing.
+        Decimal total = 0;
+        for (Commission_Statement_Line__c l : lines) {
+            total += l.Commission_Amount__c == null ? 0 : l.Commission_Amount__c;
+        }
+        statement.Total_Commission__c = total.setScale(SCALE);
 
         Plan plan = new Plan();
         plan.statement = statement;
