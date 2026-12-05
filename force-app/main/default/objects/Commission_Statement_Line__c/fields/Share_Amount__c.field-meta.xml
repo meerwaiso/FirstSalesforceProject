@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Share_Amount__c</fullName>
+    <label>Antilsbetrag</label>
+    <description>SCRUM-507: Qualified sales of this line = deal amount x share percent / 100 (AC3: the rep&apos;s own share counts toward the rep&apos;s own target, not toward the deal owner). Negative on a clawback line.</description>
+    <precision>16</precision>
+    <scale>2</scale>
+    <type>Currency</type>
+</CustomField>

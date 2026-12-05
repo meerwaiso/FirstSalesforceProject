@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Opportunity__c</fullName>
+    <label>Deal</label>
+    <description>SCRUM-507: The deal this split row belongs to. Master-detail on Opportunity: sharing follows the deal and deleting a deal removes its splits.</description>
+    <referenceTo>Opportunity</referenceTo>
+    <relationshipLabel>Deal-Aufteilungen</relationshipLabel>
+    <relationshipName>Deal_Commission_Splits</relationshipName>
+    <relationshipOrder>0</relationshipOrder>
+    <reparentableMasterDetail>false</reparentableMasterDetail>
+    <type>MasterDetail</type>
+    <writeRequiresMasterRead>false</writeRequiresMasterRead>
+</CustomField>

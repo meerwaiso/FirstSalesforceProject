@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Rep_Period_Key__c</fullName>
+    <label>Rep-Monat-Key</label>
+    <description>SCRUM-507: Upsert token written by CommissionStatementService as Rep__c &amp; &apos;-&apos; &amp; YEAR &amp; &apos;-&apos; &amp; MONTH of Period_Month__c. Plain Text and NOT a formula, because the platform rejects unique on formula fields (measured 2026-12-05, deploy 0AfWU00000dhpGv0AI). External ID + Unique: the database itself enforces &quot;exactly one statement per rep and month&quot; (AC1/AC12) and makes overlapping generation runs collision-free. House pattern: OpenOpportunityHistory__c.History_Key__c.</description>
+    <externalId>true</externalId>
+    <length>80</length>
+    <type>Text</type>
+    <unique>true</unique>
+</CustomField>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Share_Percent__c</fullName>
+    <label>Anteil in %</label>
+    <description>SCRUM-507: Share of the deal in percent, &gt; 0. All splits of one deal must add up to exactly 100 - CommissionSplitTrigger rejects the save otherwise and names the deal and the sum in the message (AC6). AC5 test data: 60 and 40.</description>
+    <precision>5</precision>
+    <scale>2</scale>
+    <required>true</required>
+    <type>Percent</type>
+</CustomField>

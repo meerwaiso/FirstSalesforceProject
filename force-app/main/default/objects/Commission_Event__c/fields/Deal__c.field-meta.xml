@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Deal__c</fullName>
+    <label>Deal</label>
+    <description>SCRUM-507: The won deal that was cancelled or reduced.</description>
+    <referenceTo>Opportunity</referenceTo>
+    <relationshipLabel>Provisions-Ereignisse</relationshipLabel>
+    <relationshipName>Commission_Events</relationshipName>
+    <deleteConstraint>Restrict</deleteConstraint>
+    <required>true</required>
+    <type>Lookup</type>
+</CustomField>

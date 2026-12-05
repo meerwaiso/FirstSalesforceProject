@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ListView xmlns="http://soap.sforce.com/2006/04/metadata">
+    <!-- SCRUM-507 AC6: "A won deal with no valid split is not silently dropped, it is
+         listed for Sales Operations as not commissionable with the reason."
+         DEVIATION FROM THE DESIGN WORDING, measured: ListView metadata has no
+         "is not null" operator (allowed set: contains, equals, excl, greater,
+         greaterOrEqual, less, lessOrEqual, notEqual, startsWith, within) and
+         OPPORTUNITY.IS_WON is not a list-view field token in this org. Therefore:
+           - won deals are selected by OPPORTUNITY.STAGE_NAME = 'Closed Won'
+             (house token, used by 3 existing Opportunity list views; measured
+             2026-12-05: IsWon=true rows all carry StageName 'Closed Won'),
+           - the reason is selected by Commission_Issue_Reason__c contains 'Split'.
+         That filter is exact, not approximate: CommissionSplitTrigger is the ONLY
+         writer of Commission_Issue_Reason__c and every reason string it writes
+         begins with "Split" ("Split fehlt", "Split ergibt 80 %"). The trigger is
+         also the only clearer (it blanks the field when the split becomes valid),
+         so no stale row can appear here. -->
+    <fullName>Nicht_Abrechenbare_Deals</fullName>
+    <columns>OPPORTUNITY.NAME</columns>
+    <columns>ACCOUNT.NAME</columns>
+    <columns>OPPORTUNITY.AMOUNT</columns>
+    <columns>OPPORTUNITY.CLOSE_DATE</columns>
+    <columns>Commission_Issue_Reason__c</columns>
+    <columns>Commission_Product_Family__c</columns>
+    <columns>CORE.USERS.ALIAS</columns>
+    <filterScope>Everything</filterScope>
+    <filters>
+        <field>OPPORTUNITY.STAGE_NAME</field>
+        <operation>equals</operation>
+        <value>Closed Won</value>
+    </filters>
+    <filters>
+        <field>Commission_Issue_Reason__c</field>
+        <operation>contains</operation>
+        <value>Split</value>
+    </filters>
+    <label>Nicht abrechenbare Deals</label>
+</ListView>

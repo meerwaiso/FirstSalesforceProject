@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Product_Family__c</fullName>
+    <label>Produktfamilie</label>
+    <description>SCRUM-507: Family of the deal at generation time; empty means the rep&apos;s &apos;Standard&apos; rate row applied. Drives which Commission_Rate__c row was used (AC4).</description>
+    <length>40</length>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

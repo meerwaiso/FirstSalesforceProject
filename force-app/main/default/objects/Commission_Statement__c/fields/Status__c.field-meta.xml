@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Status__c</fullName>
+    <label>Status</label>
+    <description>SCRUM-507: Draft = the statement still follows the current state of its deals and may be regenerated (AC8). Approved = locked for every user including an administrator, enforced by CommissionStatementLockTrigger as a business rule and not through FLS (AC9/ADR-5); a later correction is booked in the following month.</description>
+    <externalId>false</externalId>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Picklist</type>
+    <valueSet>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>Draft</fullName>
+                <default>true</default>
+                <label>Offen</label>
+            </value>
+            <value>
+                <fullName>Approved</fullName>
+                <default>false</default>
+                <label>Freigegeben</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

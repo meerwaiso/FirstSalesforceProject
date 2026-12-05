@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Rep__c</fullName>
+    <label>Vertriebler</label>
+    <description>SCRUM-507: The rep this statement belongs to. The engine also sets OwnerId to this user (OWD Private, ADR-3), so the rep sees their own statement and the manager reaches the team statements through the share rows the engine inserts. Required field - the platform rejects FLS entries on required fields (house finding 505/506), access comes from the object-level CRUD grant.</description>
+    <referenceTo>User</referenceTo>
+    <relationshipLabel>Provisionsabrechnungen</relationshipLabel>
+    <relationshipName>Commission_Statement_Reps</relationshipName>
+    <type>Lookup</type>
+</CustomField>

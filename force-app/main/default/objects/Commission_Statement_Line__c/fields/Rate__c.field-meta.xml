@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Rate__c</fullName>
+    <label>Angewandter Satz</label>
+    <description>SCRUM-507: The single rate applied on this line (AC1). A deal that crosses the quarterly target yields TWO lines - below and above the threshold - so that &quot;the applied rate&quot; stays singular per line and the AC2 breakdown (20.000 @ 5 % + 30.000 @ 8 %) is directly representable.</description>
+    <precision>5</precision>
+    <scale>2</scale>
+    <type>Percent</type>
+</CustomField>

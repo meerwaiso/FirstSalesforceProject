@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>SCRUM-507: Percentage split of one deal over several reps (AC5). All splits of a deal must add up to exactly 100 percent - enforced by CommissionSplitTrigger, whose message names the deal and the sum (AC6). A won deal without a valid split is not silently dropped: the trigger flags it on the deal (Commission_Issue_Reason__c) and the ListView &quot;Nicht abrechenbare Deals&quot; lists it for Sales Operations. Master-detail on Opportunity: sharing follows the deal.</description>
+    <label>Deal-Aufteilung</label>
+    <nameField>
+        <displayFormat>DCS-{000000}</displayFormat>
+        <label>Aufteilungs-Nr.</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Deal-Aufteilungen</pluralLabel>
+    <sharingModel>ControlledByParent</sharingModel>
+</CustomObject>

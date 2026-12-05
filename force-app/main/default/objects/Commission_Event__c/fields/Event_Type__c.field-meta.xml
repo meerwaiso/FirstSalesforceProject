@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Event_Type__c</fullName>
+    <label>Ereignistyp</label>
+    <description>SCRUM-507: Cancelled = the deal left Closed Won (stage moved away, or IsWon false). Reduced = the deal amount went down while it stayed won.</description>
+    <externalId>false</externalId>
+    <required>true</required>
+    <trackTrending>false</trackTrending>
+    <type>Picklist</type>
+    <valueSet>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>Cancelled</fullName>
+                <default>false</default>
+                <label>Storniert</label>
+            </value>
+            <value>
+                <fullName>Reduced</fullName>
+                <default>false</default>
+                <label>Gekuerzt</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

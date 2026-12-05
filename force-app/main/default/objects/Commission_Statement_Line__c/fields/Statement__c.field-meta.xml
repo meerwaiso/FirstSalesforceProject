@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Statement__c</fullName>
+    <label>Abrechnung</label>
+    <description>SCRUM-507: The statement this line belongs to. Master-detail: lines inherit the statement&apos;s sharing, so no own share rows are needed (design Sharing-Modell). Recalculated by delete+insert.</description>
+    <referenceTo>Commission_Statement__c</referenceTo>
+    <relationshipLabel>Provisionspositionen</relationshipLabel>
+    <relationshipName>Commission_Statement_Lines</relationshipName>
+    <relationshipOrder>0</relationshipOrder>
+    <reparentableMasterDetail>false</reparentableMasterDetail>
+    <type>MasterDetail</type>
+    <writeRequiresMasterRead>false</writeRequiresMasterRead>
+</CustomField>

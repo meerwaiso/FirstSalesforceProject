@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>SCRUM-507 (ADR-6, technical object): the current state of an Opportunity carries no cancellation or reduction DATE, and the 90-day clawback window (AC7) needs an event timestamp. Written exclusively by OpportunityCommissionHandler - no user has Create, Edit or Delete on it (PO condition, comment 24330). Read by Sales Operations and Finance; the rep sees the consequence on their statement, not the raw event. CreatedDate is the event time; the window runs from the event, not from the deal close date.</description>
+    <label>Provisions-Ereignis</label>
+    <nameField>
+        <displayFormat>CE-{000000}</displayFormat>
+        <label>Ereignis-Nr.</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Provisions-Ereignisse</pluralLabel>
+    <sharingModel>Private</sharingModel>
+</CustomObject>

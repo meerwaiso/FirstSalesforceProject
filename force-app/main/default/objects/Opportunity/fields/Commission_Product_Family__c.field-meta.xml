@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Commission_Product_Family__c</fullName>
+    <label>Produktfamilie (Provision)</label>
+    <description>SCRUM-507 (OP1 main path, ADR-2): the product family of the deal, maintained by Sales Operations. Decides which Commission_Rate__c row applies (AC4); empty = the rep&apos;s &apos;Standard&apos; rate row. Chosen over OpportunityLineItem because the Test-Org measured 0 line items on 177 opportunities, so a line-item path would be neither testable nor production-relevant. Read for reps, managers, Sales Ops and Finance; Edit for Sales Ops only (PO comment 24328).</description>
+    <externalId>false</externalId>
+    <length>40</length>
+    <required>false</required>
+    <trackHistory>false</trackHistory>
+    <trackTrending>false</trackTrending>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Approved_By__c</fullName>
+    <label>Freigegeben von</label>
+    <description>SCRUM-507: Set only by CommissionStatementService.approve, which is the single write path that passes the lock guard. The field stays editable in the Manager permission set because DML runs in the FLS mode of the acting user (house 505/459) - the &quot;never as a normal field edit&quot; semantics is enforced by CommissionStatementLockTrigger, not by FLS (ADR-5).</description>
+    <referenceTo>User</referenceTo>
+    <relationshipLabel>Freigegeben von</relationshipLabel>
+    <relationshipName>Commission_Statement_Approvals</relationshipName>
+    <type>Lookup</type>
+</CustomField>

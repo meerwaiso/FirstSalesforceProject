@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>SCRUM-507: Monthly commission statement, exactly one per rep per calendar month (Rep_Period_Key__c is the upsert token, AC1/AC12). Built by CommissionStatementService from the rep&apos;s won deals of the month, with tiered rates against the quarterly target, product-family rates, rep splits, clawbacks inside 90 days and a manager approval lock. System-generated: no user has Create (PO CRUD spec). Owner is the rep; the manager reaches the statement through a share row the engine inserts (OWD Private, ADR-3).</description>
+    <label>Provisionsabrechnung</label>
+    <nameField>
+        <displayFormat>CS-{000000}</displayFormat>
+        <label>Abrechnungs-Nr.</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Provisionsabrechnungen</pluralLabel>
+    <sharingModel>Private</sharingModel>
+</CustomObject>
