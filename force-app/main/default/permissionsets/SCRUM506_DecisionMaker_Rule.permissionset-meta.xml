@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-506 AC5: Sales Operations maintains the decision-maker rule themselves,
+     no IT role. Object CRUD only, NO fieldPermissions: both rule fields are
+     required=true, and the platform rejects FLS entries on required fields
+     ("You cannot deploy to a required field", measured 2026-12-05 in 505's
+     deploy; scripts/fls-gate.py exempts required fields - is_fls_settable).
+     A required field is readable/editable through the object-level CRUD grant
+     alone. Regular reps get no grant anywhere -> the negative test passes by
+     absence. No viewAll/editAll: ReadWrite OWD covers cross-record access.
+     Shape = SCRUM505_StageStallLimit. -->
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>SCRUM506_DecisionMaker_Rule</fullName>
+    <description>SCRUM-506 Sales-Ops permission: CRUD the single Decision-Maker rule record (Decision_Maker_Rule__c); changes apply immediately to open deals. Assign to Sales-Ops users (Org-Setup S1).</description>
+    <hasActivationRequired>false</hasActivationRequired>
+    <label>SCRUM506_DecisionMaker_Rule</label>
+    <objectPermissions>
+        <allowCreate>true</allowCreate>
+        <allowDelete>true</allowDelete>
+        <allowEdit>true</allowEdit>
+        <allowRead>true</allowRead>
+        <modifyAllRecords>false</modifyAllRecords>
+        <object>Decision_Maker_Rule__c</object>
+        <viewAllRecords>false</viewAllRecords>
+    </objectPermissions>
+</PermissionSet>

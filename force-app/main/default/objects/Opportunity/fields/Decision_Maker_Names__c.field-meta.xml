@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Decision_Maker_Names__c</fullName>
+    <description>SCRUM-506: The Contact names of ALL decision makers on the deal (OpportunityContactRole Role "Decision Maker"), sorted alphabetically, joined "; ", truncated at 255 chars. Open deals only - closed deals are blank (AC10). Maintained by the same paths as Has_Decision_Maker__c. Known accepted limitation: a Contact RENAME does not re-fire the recompute; the authoritative "who" is the OCR related list, this field is the at-a-glance copy. Written by Apex only, Read Permission Set grants read only.</description>
+    <label>Decision Maker(s)</label>
+    <length>255</length>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

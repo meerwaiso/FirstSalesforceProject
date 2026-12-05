@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>SCRUM-506: Exactly one record - the amount threshold and the start stage from which an open Opportunity may not move into a late stage without a recorded decision maker (OpportunityContactRole with Role "Decision Maker"). Maintained by Sales Operations through Permission Set SCRUM506_DecisionMaker_Rule, no IT involved; a change applies immediately (after-trigger recompute). Rule OFF = delete the record. Singleton enforced in Apex (DecisionMakerRuleTrigger) because a single-record config has no platform unique constraint.</description>
+    <label>Decision-Maker-Regel</label>
+    <nameField>
+        <displayFormat>DMR-{0000}</displayFormat>
+        <label>Decision-Maker-Regel Nr.</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Decision-Maker-Regeln</pluralLabel>
+    <sharingModel>ReadWrite</sharingModel>
+</CustomObject>

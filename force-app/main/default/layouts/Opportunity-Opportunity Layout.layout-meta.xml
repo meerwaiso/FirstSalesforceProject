@@ -97,6 +97,21 @@
                 <behavior>Readonly</behavior>
                 <field>Is_Early_Warning__c</field>
             </layoutItems>
+            <!-- SCRUM-506: decision-maker indicator fields, next to the 505 block
+                 (AC1). All three are systemcomputed: behavior=Readonly, FLS
+                 editable=false in SCRUM506_DecisionMaker_Read. -->
+            <layoutItems>
+                <behavior>Readonly</behavior>
+                <field>Has_Decision_Maker__c</field>
+            </layoutItems>
+            <layoutItems>
+                <behavior>Readonly</behavior>
+                <field>Decision_Maker_Names__c</field>
+            </layoutItems>
+            <layoutItems>
+                <behavior>Readonly</behavior>
+                <field>Is_Decision_Maker_Missing__c</field>
+            </layoutItems>
             <layoutItems>
                 <behavior>Edit</behavior>
                 <field>Rueckruf_desired__c</field>

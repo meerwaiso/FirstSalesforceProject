@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Is_Decision_Maker_Missing__c</fullName>
+    <defaultValue>false</defaultValue>
+    <description>SCRUM-506: True iff OPEN AND Amount &gt;= the configured Decision_Maker_Rule__c.Amount_Threshold__c AND no decision maker recorded. No rule record, blank Amount (null = below threshold) or closed deal -> false. This is the AC6 removal-mark AND the AC7 manager-report filter in ONE flag - no threshold literal anywhere in the report. Written by Apex only (config-trigger recompute makes a threshold change apply immediately), Read Permission Set grants read only.</description>
+    <label>Decision Maker fehlt</label>
+    <trackTrending>false</trackTrending>
+    <type>Checkbox</type>
+</CustomField>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <!-- SCRUM-506 Phase 2: the manager gap list, AFTER phase 1 created
+         Is_Decision_Maker_Missing__c (house 505 note: a report referencing a
+         not-yet-deployed field fails validation). Deploy with NoTestRun —
+         report metadata runs no tests. scope=team verified via the analytics
+         oracle 2026-12-05; AMOUNT grouping is decided by the validator (the
+         oracle exposes no grouping list for Opportunity — see notizen-dev). -->
+    <types>
+        <members>Sales/Chancen_Ohne_Decision_Maker</members>
+        <name>Report</name>
+    </types>
+    <version>67.0</version>
+</Package>
