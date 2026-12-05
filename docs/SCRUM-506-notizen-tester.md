@@ -125,3 +125,33 @@ Ergebnis Lauf 1: **7/9 grün** (AC1, AC2, AC3, AC4, AC6, AC9, AC10), 2 mechanisc
   Ids zur Laufzeit queryen, nie aus der Erinnerung.
 
 Re-Lauf der 2 Fixes: proc_349f5c5c15bf (Start nach Commit 202453b).
+Ergebnis: **2/2 grün** (1m23s).
+
+## finales Verdict
+
+- **Voll-Lauf `--all` (Commit 202453b): 9/9 passed, 0 failed (2m41s)** — proc_17f66d0eba60,
+  Log .e2e-run/logs/SCRUM-506-decision-maker-20261205-183855.log.
+  Zweite vollständige Sequenz nach den Fixes → Flake-Double-Check erfüllt
+  (Re-Lauf 2/2 + frischer Voll-Lauf 9/9).
+- HTML-Report-Lauf (`npm run test:e2e -- <spec>`, config-Reporter → test-report/index.html):
+  läuft nach dem Verdict (zweiter Durchlauf desselben Specs gegen Test-Org).
+- CI auf 202453b (Run 47548914527): Apex-independent PASS, Lint PASS, README PASS,
+  Smoke + Drift Gate pending zum Checkzeitpunkt; frühere Runs wurden durch Pushes
+  gecancelt (erwartet). Final-Check nach dem Notizen-Push auf dem letzten Head.
+
+## Ist-Werte aus dem 9/9-Lauf (Belege für die Coverage-Tabelle)
+
+- AC5: baseline Missing=6 == open>=250000; UI-Edit auf 300000 → Missing=3 == erwartet(3);
+  Revert → 6. (Recompute im Save transaction, ohne IT/Deploy.)
+- AC2: Inline-Fehler am Stage-Feld: „Die Decision-Maker-Regel blockiert diesen Stagenwechsel:
+  Die Chance liegt ab dem konfigurierten Schwellwert (250000.00) und die Regel gilt ab St…"
+  (+ Lösungsteil); Stage blieb Proposal/Price Quote.
+- AC1: nach OCR-Link: Has=true, Names="Max TEST-SCRUM-506-DM", Missing=false;
+  UI rendert „Decision Maker(s) Max TEST-SCRUM-506-DM". Attribution 1==1 live.
+- AC6: nach OCR-Löschung: Has=false, Missing=true, Stage=Negotiation/Review (kein Pushback).
+- AC10: nach Won-Close: IsClosed=true, Has=false, Names=null, Missing=false.
+- AC7/AC8: viewer-visible=1 vs org-wide=5 (scope=team ohne UserRole = eigene Deals —
+  505-Präzedenz; die 4 Fremd-Deals sind unsichtbar = AC8-Nachweis durch Sharing);
+  UI total=1; Gruppe "600.000,00 €(1)"; Caption "Sorted by Amount, largest-to-smallest
+  Descending" + 3 Spalten (OPPORTUNITY_NAME/FULL_NAME/STAGE_NAME); keine Closed-Zeile.
+- AC9: Has=true=0 == withDm=0; Kontrolle Missing=true=5 (>0).
