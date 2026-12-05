@@ -3,31 +3,6 @@
     <description>SCRUM-507 Rep: READ only on own statement, lines and events. No CUD - statements are system generated (PO 24328). Row access via OWD Private + OwnerId = rep (AC10).</description>
     <fieldPermissions>
         <editable>false</editable>
-        <field>Commission_Statement__c.Period_Month__c</field>
-        <readable>true</readable>
-    </fieldPermissions>
-    <fieldPermissions>
-        <editable>false</editable>
-        <field>Commission_Statement_Line__c.Deal__c</field>
-        <readable>true</readable>
-    </fieldPermissions>
-    <fieldPermissions>
-        <editable>false</editable>
-        <field>Commission_Statement_Line__c.Statement__c</field>
-        <readable>true</readable>
-    </fieldPermissions>
-    <fieldPermissions>
-        <editable>false</editable>
-        <field>Commission_Event__c.Deal__c</field>
-        <readable>true</readable>
-    </fieldPermissions>
-    <fieldPermissions>
-        <editable>false</editable>
-        <field>Commission_Event__c.Event_Type__c</field>
-        <readable>true</readable>
-    </fieldPermissions>
-    <fieldPermissions>
-        <editable>false</editable>
         <field>Commission_Statement__c.Rep__c</field>
         <readable>true</readable>
     </fieldPermissions>
