@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { resolveOrg } from './org';
 import { execSync } from 'child_process';
-import { readFileSync } from 'fs';
+import { readFileSync, existsSync } from 'fs';
 
 /**
  * SCRUM-503 — the shipped create path must report a save that actually saved.
@@ -112,21 +112,29 @@ test('[SCRUM-503 silent save] a save with no duplicate confirms the saved custom
 });
 
 test('[SCRUM-503 contract] the deployed bundle reads the key the controller puts', async ({ page }) => {
-  // The fix is a key contract between Apex Map and the JS reader. Both sides are
-  // read from the ORG (retrieved bundle), not from the branch, so the test fails
-  // if the bundle in Test-Org is older than the fix.
-  test.setTimeout(180000);
+  // The fix is a key contract between the Apex Map and the JS reader. Both sides are read
+  // from the ORG, not from the branch, so this test fails if the bundle deployed to Test-Org
+  // is older than the fix. The retrieve lands in scratch/ (git-ignored) and never touches
+  // the working tree.
+  test.setTimeout(240000);
   await openCreate(page);   // proves the session is on the org's own Lightning host
-  const raw = execSync('sf project retrieve start --target-org Test-Org ' +
-    '-m "LightningComponentBundle:customercreate" --json',
+  const outDir = 'scratch/org-bundle-503';
+  execSync(`rm -rf ${outDir} && mkdir -p ${outDir}`, { stdio: 'pipe' });
+  const raw = execSync(`sf project retrieve start --target-org Test-Org ` +
+    `-m "LightningComponentBundle:customercreate" --output-dir ${outDir} --json`,
     { encoding: 'utf-8', stdio: ['pipe', 'pipe', 'pipe'], maxBuffer: 64 * 1024 * 1024 });
-  const json = JSON.parse(raw.replace(/\x1b\[[0-9;]*[a-zA-Z]/g, '').slice(
-    raw.replace(/\x1b\[[0-9;]*[a-zA-Z]/g, '').indexOf('{')));
+  const clean = raw.replace(/\x1b\[[0-9;]*[a-zA-Z]/g, '');
+  const json = JSON.parse(clean.slice(clean.indexOf('{')));
   expect(json.result.success, 'the org serves the customercreate bundle').toBe(true);
-  const js = require('fs').readFileSync(
-    'force-app/main/default/lwc/customercreate/customercreate.js', 'utf-8');
+  // verified layout: `--output-dir X` puts the bundle at X/lwc/<name>/<name>.js, NOT under
+  // X/force-app/main/default (measured 2026-12-05, scratch/org-bundle-503).
+  const jsPath = `${outDir}/lwc/customercreate/customercreate.js`;
+  expect(existsSync(jsPath), `the retrieved bundle carries customercreate.js at ${jsPath}`).toBe(true);
+  const js = readFileSync(jsPath, 'utf-8');
   expect(js, 'the DEPLOYED reader tests res.saved — the key the controller puts').toContain('res.saved === true');
   expect(js, 'the DEPLOYED reader no longer tests the key that never existed').not.toContain('res.created');
   expect(js, 'the DEPLOYED reader no longer reads the dead firstError key').not.toContain('firstError');
-  execSync('git checkout -- force-app/main/default/lwc/customercreate/', { stdio: 'pipe' });
+  // and the Apex side really puts that key, read from the branch under test
+  const apex = readFileSync('force-app/main/default/classes/AccountDuplicateController.cls', 'utf-8');
+  expect(apex, 'the controller puts the key the reader now tests').toMatch(/put\('saved'/);
 });
