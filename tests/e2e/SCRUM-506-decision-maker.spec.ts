@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { execSync } from 'node:child_process';
 import * as fs from 'fs';
-import { openRecordPage, openDetailsTab, expectFieldVisible, startInlineEdit, saveInlineEdit } from './record-page';
+import { openRecordPage, openDetailsTab, expectFieldVisible, saveInlineEdit } from './record-page';
 import { requireData } from './preflight';
 
 /**
@@ -334,6 +334,26 @@ test.afterAll(() => {
 /* ============================ the acceptance tests ======================== */
 
 test.describe('[SCRUM-506] AC5 — Sales-Ops edits the rule in the UI: immediate effect, no IT', () => {
+  /**
+   * Probe-verified 2026-12-05 (scratch/probe506-edit.js): the currency field's
+   * inline-edit input carries NO label association — getByLabel('Schwellwert')
+   * resolves 0 — it is reached by name: input[name="Amount_Threshold__c"],
+   * inside the record page's shadow root (Playwright locators pierce it).
+   * Value renders unformatted ("250000"); fill('300000') lands clean; Cancel
+   * exits the edit mode. The house startInlineEdit() helper cannot be used
+   * here (it asserts a single label-bound input).
+   */
+  async function editThreshold(page: any, value: string) {
+    const editBtn = page.getByRole('button', { name: 'Edit Schwellwert' });
+    await expect(editBtn, `no 'Edit Schwellwert' button on rule ${ruleId}`).toBeVisible({ timeout: 15000 });
+    await editBtn.click();
+    const input = page.locator('input[name="Amount_Threshold__c"]');
+    await expect(input, 'the threshold input did not open').toBeVisible({ timeout: 15000 });
+    await input.fill(value);
+    await saveInlineEdit(page);
+    await page.waitForTimeout(3000);
+  }
+
   test('AC5: threshold edit through the record UI recomputes every open deal in the same save', async ({ page }) => {
     const baseline = soqlCount(`SELECT COUNT() FROM Opportunity WHERE IsClosed = false AND Is_Decision_Maker_Missing__c = true`);
     const expected250 = soqlCount(`SELECT COUNT() FROM Opportunity WHERE IsClosed = false AND Amount >= ${THRESHOLD}`);
@@ -341,10 +361,7 @@ test.describe('[SCRUM-506] AC5 — Sales-Ops edits the rule in the UI: immediate
     console.log(`[AC5] baseline Missing=${baseline} == open>=${THRESHOLD} (no DM OCRs yet) — recompute landed on rule creation`);
 
     await openRecordPage(page, `/lightning/r/Decision_Maker_Rule__c/${ruleId}/view`);
-    const input = await startInlineEdit(page, 'Schwellwert');
-    await input.fill('300000');
-    await saveInlineEdit(page);
-    await page.waitForTimeout(3000);
+    await editThreshold(page, '300000');
 
     const after300 = soqlCount(`SELECT COUNT() FROM Opportunity WHERE IsClosed = false AND Is_Decision_Maker_Missing__c = true`);
     const expected300 = soqlCount(`SELECT COUNT() FROM Opportunity WHERE IsClosed = false AND Amount >= 300000`);
@@ -353,10 +370,7 @@ test.describe('[SCRUM-506] AC5 — Sales-Ops edits the rule in the UI: immediate
     expect(expected300, 'sanity: 300000 must exclude the 250000/270000 deals').toBeLessThan(expected250);
 
     // revert through the UI — later tests assume 250000
-    const input2 = await startInlineEdit(page, 'Schwellwert');
-    await input2.fill('250000');
-    await saveInlineEdit(page);
-    await page.waitForTimeout(3000);
+    await editThreshold(page, '250000');
     const after250 = soqlCount(`SELECT COUNT() FROM Opportunity WHERE IsClosed = false AND Is_Decision_Maker_Missing__c = true`);
     expect(after250, 'revert must restore the baseline').toBe(expected250);
   });
@@ -450,6 +464,10 @@ test.describe('[SCRUM-506] AC10 — closing is never gated and resets the flags'
 });
 
 test.describe('[SCRUM-506] AC7/AC8 — the manager gap list (report)', () => {
+  // The report frame (iframe lookup + lazy grid stabilisation) needs far more
+  // than the 30 s default — house precedent: _probe502g uses 240 s, SCRUM-417
+  // 660 s under org load. First run died AT 30 s while the grid was still loading.
+  test.setTimeout(240000);
   test('AC7/AC8: Total = viewer-visible truth, amount groups descending, largest group first, Won/Lost excluded', async ({ page }) => {
     const truth = soql(
       `SELECT Id, Name, StageName, Amount FROM Opportunity WHERE Is_Decision_Maker_Missing__c = true AND IsClosed = false AND OwnerId = '${ME.id}'`
