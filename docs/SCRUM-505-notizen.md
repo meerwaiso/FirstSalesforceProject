@@ -66,3 +66,8 @@
 - F3: "No such column Is_Stalled__c" — der Limit-Trigger recomputed im Kontext des agierenden Users -> Sales-Ops-Fixture (und Produktion S1!) = Limit+Read+Write.
 - T5: "Testing has not started" — Test.startTest() VOR Database.executeBatch Pflicht.
 - T8: in-memory CreatedDate ist nach Insert null — Vergleich nur DB-seitig (freshRow.CreatedDate, house 477-T2).
+
+### Run 2 (707WU00001YZEu0): 8/12 — Restfehler 2, beide gemessen
+- StageStallLimitTrigger AfterDelete NPE: `Trigger.new` ist im after-delete-Kontext NULL (Zeile `for (... : Trigger.new)`). Fix: `if (!Trigger.isDelete)`. Prod-Bug, nicht nur Test-Bug — Limit-Loeschen haette in Prod genickt.
+- T3/T8: IsClosed-Flip loest OpportunityFollowupMonitorTrigger (459) aus -> Handler.recalculate SOQL selectet die 6 Fields UNGEPRUEFT -> "No such column 'Followup_Required__c'" fuer User ohne 459-Grant (FLS, house-Regel). Fix: mkOpsUser bekommt SCRUM459_FollowupMonitoring_Read + _Write (genau was die 459-House-Tests ihren Fixture-Usern geben).
+- ApexTestResult-Spalte heisst MethodName (nicht TestMethodName); Query ueber ApexTestRunResultId/AsyncApexJobId mit Run-Id lieferte 0 Zeilen — Details aus `sf apex get test -i <runId>` lesen (Tabelle mit MESSAGE).

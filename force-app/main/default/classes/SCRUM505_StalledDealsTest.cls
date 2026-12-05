@@ -57,8 +57,17 @@ public class SCRUM505_StalledDealsTest {
         // in the acting user's mode (house 459, measured), so without WRITE_PS
         // every recomputeAll/recomputeForStage throws "fields being inaccessible".
         // SCRUM381_LeadFollowUp: T3 sets Loss_Reason__c on a Closed Lost deal (449 ac7).
+        // SCRUM459 Read+Write: T3/T8 flip IsClosed (open -> Closed Won), which fires
+        // OpportunityFollowupMonitorTrigger -> FollowupMonitoringHandler.recalculate,
+        // whose SOQL selects the six 459 fields UNGUARDED (measured run
+        // 707WU00001YZEu0: "No such column 'Followup_Required__c'" for a user
+        // without the grant). The 459 house tests give their fixture users the
+        // same two PSs — mirror that.
         return mkUser('Scr505Ops', 's505ops',
-                   new List<String>{ READ_PS, LIMIT_PS, WRITE_PS, 'SCRUM381_LeadFollowUp' });
+                   new List<String>{ READ_PS, LIMIT_PS, WRITE_PS,
+                                     'SCRUM381_LeadFollowUp',
+                                     'SCRUM459_FollowupMonitoring_Read',
+                                     'SCRUM459_FollowupMonitoring_Write' });
     }
 
     // T7 needs the 449 Read-PS as well: it reads Last_User_Change__c (foreign

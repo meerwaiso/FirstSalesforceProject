@@ -54,8 +54,13 @@ trigger StageStallLimitTrigger on Stage_Stall_Limit__c (
             touched.add(old.StageName__c);
         }
     }
-    for (Stage_Stall_Limit__c l : Trigger.new) {
-        touched.add(l.StageName__c);
+    // Trigger.new is NULL in the after-delete context — measured NPE at this
+    // exact line in run 707WU00001YZEu0 (T4 + F3). Delete collects from
+    // Trigger.old only.
+    if (!Trigger.isDelete) {
+        for (Stage_Stall_Limit__c l : Trigger.new) {
+            touched.add(l.StageName__c);
+        }
     }
     for (String stage : touched) {
         OpportunityStallService.recomputeForStage(stage);
