@@ -64,3 +64,41 @@ Gemessen in Test-Org am 2026-12-05, Branch-Head `fd11725`.
 - `sf data query … GROUP BY Amount ORDER BY SUM(Amount)` → CLI-Fehler (KeyError result) —
   Verteilung stattdessen über COUNT()-Buckets gemessen (funktioniert, totalSize).
 - AsyncApexJob-Id-Match per Präfix ok ('707WU00001Yb6xo' → '707WU00001Yb6xoYAB').
+- `sf apex run -q "<code>"` → Fehler-JSON (KeyError result bei fehlgeschlagenem Call);
+  house-weg ist `--file` (Spec-Helper apex() schreibt .e2e-run/apex506-<tag>.apex).
+- `sf apex run --file` success-Check: result.success + result.exceptions[].message/stackTrace.
+
+## Zweite Messrunde (nach Seed, alle eigenen Reads)
+
+- S3-Backfill-Job 707WU00001YbDNQYA3: Completed, 0 Errors, 1/1 Items (eigener Read).
+- Report-Artefakt `force-app/main/default/reports/Sales/Chancen_Ohne_Decision_Maker.report-meta.xml`:
+  `<scope>team</scope>`, groupingsDown sortOrder Desc (eigener Read — AC8-Form).
+- Nach Rule-Insert in EIGENER Transaktion: `DecisionMakerService.recomputeAllOpen()` →
+  recomputed=**6**; Missing=true exakt auf: United Oil Refinery (270000), Grand Hotels (250000),
+  United Oil Installations (270000), United Oil Plant Standby (675000), TEST-GATE (600000),
+  TEST-CLOSE (300000). BELOW (1000) korrekt excluded. Alle Has=false, Names=null (0 DM-OCRs).
+- **Cache-Befund härten:** Rule-Insert + Fixture-Insert in EINER Transaktion → Missing bleibt 0
+  (loadRule cache'd null vor Rule-Existenz). Getrennte Transaktionen → 6. Über UI unerreichbar
+  (Regel-Anlegen = eigene Transaktion). Nicht Defekt, aber im Seed + Spec-Kommentar dokumentiert.
+- Rule-Record-Page rendert (kein Lightning-Record-Page → Classic-Layout): Inline-Edit-Buttons
+  „Edit Schwellwert" / „Edit Regel gilt ab Stage" vorhanden (probe-verified) → AC5-UI-Test machbar.
+- /lightning/o/Decision_Maker_Rule__c/list/view → Redirect auf Home (kein Tab) — UI-New-Form
+  nicht erreichbar; 505-Präzedenz (Apex-DML-Seed) + UI-EDIT-Test decken AC5 ab.
+
+## Coverage-Gerüst (Resultate trägt der Handoff-Kommentar)
+
+| AC | Artefakt | Test | Observed | Result |
+|---|---|---|---|---|
+| AC1 | 3 Felder + Layout | Apex T4 + E2E AC1-Test (Hop+UI) | | |
+| AC2 | Gate addError | Apex T1 + E2E AC2 (Meldungs-Dump) | | |
+| AC3 | Grenzen | Apex T2 + E2E AC3 (below succeeds) | | |
+| AC4 | DM → erlaubt | Apex T4 + E2E AC4 | | |
+| AC5 | Config self-service | Apex T7/F3 + E2E AC5 (UI-Edit) + S2-Readback | | |
+| AC6 | Removal-Markierung | Apex T6 + E2E AC6 | | |
+| AC7 | Manager-Liste | E2E AC7/AC8-Report | | |
+| AC8 | Sharing | Report-XML scope=team + E2E (viewer-truth) | | |
+| AC9 | Backfill | Apex T9 + S3-Job + E2E Invariant | | |
+| AC10 | Won/Lost | Apex T5 + E2E AC10 | | |
+| FLS neg | 3 PS | Apex F0–F4 (16/16 Run 707WU00001Yb6xo) | | |
+
+E2E-Voll-Lauf: f886911, Start 18:26, e2e-run.sh --all (Background proc_8a3023fa35fc).
