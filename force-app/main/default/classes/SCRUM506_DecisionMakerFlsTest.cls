@@ -64,14 +64,34 @@ public class SCRUM506_DecisionMakerFlsTest {
         return u;
     }
 
+    // The FOREIGN PSs every fixture user that inserts an Opportunity needs:
+    // the 381/449/459 Opportunity triggers write and SOQL their own fields
+    // UNGUARDED (house 505 mkOpsUser; measured run 707WU00001YZEu0 "No such
+    // column 'Followup_Required__c'"). None grants edit on a 506 field — the
+    // 506 boundary assertions stay valid.
+    private static List<String> foreignPs() {
+        return new List<String>{
+            'SCRUM381_LeadFollowUp',
+            'SCRUM459_FollowupMonitoring_Read', 'SCRUM459_FollowupMonitoring_Write',
+            'SCRUM449OpportunityRisk' };
+    }
+
     // F0 — THE MANDATORY PROBE (design ADR-6/P2), first method of the class.
     @isTest
     static void probe_repWithoutWritePs_recordsDmOcr_noFlsException_jobEnqueued() {
         DecisionMakerService.clearCache();
-        // The rep holds ONLY the Read PS — no Write grant anywhere (PO CRUD
-        // spec: the rep records the decision maker through the normal contact/
-        // role flow and stays read-only on the indicator fields).
-        User rep = mkUser('f0probe', new List<String>{ READ_PS });
+        // The rep holds ONLY the Read PS among the 506 grants — SCRUM506_
+        // DecisionMaker_WRITE is deliberately absent (PO CRUD spec: the rep
+        // records the decision maker through the normal contact/role flow and
+        // stays read-only on the indicator fields). The FOREIGN PSs are house
+        // necessity, not 506 grants: the Opportunity triggers of 381/449/459
+        // write and SOQL their own fields UNGUARDED (measured: 505's fixture
+        // users needed them; run 707WU00001YZEu0 "No such column
+        // 'Followup_Required__c'"). None of them grants edit on a 506 field,
+        // so the probe stays valid.
+        List<String> repPs = new List<String>{ READ_PS };
+        repPs.addAll(foreignPs());
+        User rep = mkUser('f0probe', repPs);
         System.runAs(rep) {
             // The rep creates the whole fixture — sharing cannot skew the probe.
             Opportunity o = new Opportunity(
@@ -109,7 +129,9 @@ public class SCRUM506_DecisionMakerFlsTest {
     @isTest
     static void readPsHolder_readsFieldsAndRule_cannotWriteAnything() {
         DecisionMakerService.clearCache();
-        User holder = mkUser('f1holder', new List<String>{ READ_PS });
+        List<String> holderPs = new List<String>{ READ_PS };
+        holderPs.addAll(foreignPs());
+        User holder = mkUser('f1holder', holderPs);
         User ops = mkUser('f1ops', new List<String>{ RULE_PS, READ_PS, WRITE_PS });
         // The rule fixture is created by an OPS fixture user, NOT by the test's
         // running user: the config-trigger recompute SOQLs the three NEW fields,
@@ -280,7 +302,9 @@ public class SCRUM506_DecisionMakerFlsTest {
     @isTest
     static void writePsHolder_canEditTheFlags() {
         DecisionMakerService.clearCache();
-        User writer = mkUser('f4writer', new List<String>{ READ_PS, WRITE_PS });
+        List<String> writerPs = new List<String>{ READ_PS, WRITE_PS };
+        writerPs.addAll(foreignPs());
+        User writer = mkUser('f4writer', writerPs);
         System.runAs(writer) {
             Opportunity o = new Opportunity(
                 Name = 'TEST-506-F4',

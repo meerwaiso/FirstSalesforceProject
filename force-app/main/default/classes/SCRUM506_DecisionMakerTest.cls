@@ -258,19 +258,26 @@ public class SCRUM506_DecisionMakerTest {
             System.assertEquals('Negotiation/Review', readBack(o.Id).StageName,
                 'T3/AC4: with a DM recorded the late-stage move succeeds');
 
-            // Role changed away -> the gate blocks again (live OCR check, ADR-5)
-            OpportunityContactRole ocr = [
+            // Role changed away -> the gate blocks again (live OCR check, ADR-5).
+            // BOTH DM OCRs must change — a LIMIT-1 change would leave one DM
+            // behind and has stays true (my own first-run bug, measured).
+            List<OpportunityContactRole> dms = [
                 SELECT Id, Role FROM OpportunityContactRole
-                WHERE OpportunityId = :o.Id AND Role = 'Decision Maker' LIMIT 1
+                WHERE OpportunityId = :o.Id AND Role = 'Decision Maker'
             ];
-            ocr.Role = 'Other';
-            update ocr;
+            System.assertEquals(2, dms.size(),
+                'T3 precondition: both DM OCRs are found before the role change');
+            for (OpportunityContactRole d : dms) {
+                d.Role = 'Other';
+            }
+            update dms;
             // Prove the role change really landed before judging the recompute.
             List<OpportunityContactRole> ocrAfter = [
-                SELECT Id, Role FROM OpportunityContactRole WHERE Id = :ocr.Id
+                SELECT Id, Role FROM OpportunityContactRole
+                WHERE OpportunityId = :o.Id AND Role = 'Decision Maker'
             ];
-            System.assertEquals('Other', ocrAfter[0].Role,
-                'T3 precondition: the role change is committed in the DB');
+            System.assertEquals(0, ocrAfter.size(),
+                'T3 precondition: no DM-role OCR is left in the DB');
             Integer saved = DecisionMakerService.recomputeForOppIds(new Set<Id>{ o.Id });
             System.assertEquals(1, saved,
                 'T3: the recompute saved exactly the one deal whose flags changed');
