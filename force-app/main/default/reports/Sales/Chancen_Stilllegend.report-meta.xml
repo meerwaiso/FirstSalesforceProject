@@ -12,18 +12,14 @@
     <columns>
         <field>AMOUNT</field>
     </columns>
-    <!-- SCRUM-505 AC7 (longest waiting first): groupingsDown on the 477 day counter
-         with sortOrder Desc — the SAME mechanism as Chancen_Over_30_Tage (477): the
-         day count is the GROUP LABEL, not a detail column (the org rejects the same
-         field in both lists). Shape frozen to the deploy-verified 477 template. -->
-    <description>SCRUM-505: Open Opportunities marked stalled (Is_Stalled__c = True) — days in the current stage above the Sales-Ops limit for that stage, longest waiting first. Team scope: managers see their team via the role hierarchy, reps see their own deals (PO single-list decision; scope=team verified against the analytics oracle on 2026-12-05). Won/Lost are excluded twice: the flag is false when closed AND the STAGE_NAME filter makes the list correct even for a stale flag.</description>
+    <description>SCRUM-505: stalled open deals (Is_Stalled__c = True), longest wait first. Team scope per PO single-list decision; Won/Lost excluded. Full rationale: docs/SCRUM-505-design.md.</description>
     <filter>
         <criteriaItems>
             <column>Opportunity.Is_Stalled__c</column>
             <columnToColumn>false</columnToColumn>
             <isUnlocked>false</isUnlocked>
             <operator>equals</operator>
-            <value>True</value>
+            <value>1</value>
         </criteriaItems>
         <criteriaItems>
             <column>STAGE_NAME</column>
@@ -41,14 +37,23 @@
         <sortOrder>Desc</sortOrder>
     </groupingsDown>
     <name>Chancen_Stilllegend</name>
+    <params>
+        <name>open</name>
+        <value>all</value>
+    </params>
+    <params>
+        <name>probability</name>
+        <value>&gt;0</value>
+    </params>
+    <params>
+        <name>co</name>
+        <value>1</value>
+    </params>
     <reportType>Opportunity</reportType>
     <scope>team</scope>
     <showDetails>true</showDetails>
     <showGrandTotal>true</showGrandTotal>
     <showSubTotals>true</showSubTotals>
-    <!-- Record-independent time frame, 477-proven: CREATED_DATE would silently drop
-         nothing here, but CLOSE_DATE drops open deals (measured in the 449 oracle
-         run); the explicit custom span covers every CreatedDate in the org. -->
     <timeFrameFilter>
         <dateColumn>CREATED_DATE</dateColumn>
         <endDate>2099-12-31</endDate>
