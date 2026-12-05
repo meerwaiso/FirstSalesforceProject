@@ -88,3 +88,29 @@ Branch `feature/SCRUM-504-last-contact`, Worktree `/home/fino/Desktop/SoftwarePr
 - Spec + Seed/Cleanup-Apex: `tests/e2e/SCRUM-504-last-contact.spec.ts`,
   `tests/e2e/scr504-seed.apex` (idempotent: delete-then-insert), `tests/e2e/scr504-cleanup.apex`.
   Cleanup nicht schlucken (Fixture-Leck = Haus 497-Lektion).
+
+## Befunde Runde 2 (2026-12-05, E2E-Lauf + Storage-Pivot + Apex-Re-Run)
+
+- **E2E GRÜN 2/2** (`npx playwright test … --reporter=json`, stats expected:2 unexpected:0
+  flaky:0, Dauer 18,3 s): Listen-Semantik (Fixture-Reihenfolge NEVER<D120<CHAN<D95<D91A<D91B,
+  D90/INACT/FOREIGN fehlen, CHAN=E-Mail/„Tester Seed Name"/100, NEVER=—/—, Tage
+  [120,100,95,91,91]) + AC9-Timing. **AC9 gemessen: Render 926 ms, 317 Zeilen** (< 3000 ms
+  Vorschlag). Annotationen ac9-render-ms / ac9-row-count im JSON-Report.
+- **Storage-Pivot (wichtig):** der 501-Event-Fixture sprengte beim RE-Seed den Org-Storage
+  (`STORAGE_LIMIT_EXCEEDED`) — gelöschte Fixtures liegen im Papierenkorb und belegen weiter
+  Storage; 501 Events passten einmal, nicht doppelt. **Lösung:** Seed v3 = 9 kleine Accounts
+  mit direkt gesetzten Daten (keine Events), Ensure-Semantik (skip if exist) — passt neben
+  Papierenkorb-Daten. AC9-Grenze (500+ Aktivitäten, <=6 SOQL <=1 DML) → Apex-Test
+  `SCRUM504LastContactTest` (600 Aktivitäten, Limits-Delta); E2E-Timing misst die echte
+  317-Zeilen-Liste (Rollup O(1), ADR-2 → Render aktivitätsmengen-unabhängig). Tie-Break
+  D91A/D91B (Name aufsteigend) ersetzt den BIG-501-Tie in der Liste.
+- **Seed-Verifikation:** v3 small seed läuft (SEED_DONE accounts=9, 9 aktiv); `return` in
+  Anonymous-Apex funktioniert (Ensure-Skip-Pfad). Cleanup (afterAll) löscht wieder (0 aktiv
+  nach Lauf — kein Leck).
+- **Apex-Re-Run (own, fresh):** `sf apex run test --tests <3 Klassen> --json` ist ASYNCHRON —
+  gibt nur `testRunId` zurück (707WU00001YWRdu, volles AsyncApexJobId 707WU00001YWRduYAH,
+  Status Processing). Ergebnisse per Tooling-`ApexTestResult`/`AsyncApexJob` pollen, NICHT
+  aus dem Sofort-JSON lesen. (Deploy-RunSpecifiedTests aus 497 war synchron — hier anders.)
+- **Wand Task.Type bestätigt (2. Route):** CLI-SOQL `SELECT Type FROM Task` →
+  `No such column 'Type' on entity 'Task'`; `Status` ok. Anonymous-Compile walls + CLI-SOQL
+  wall, aber Runtime-Wand fehlt (runOnce 0 Errors, Event-Seed-Trigger lief durch).
