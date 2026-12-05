@@ -62,6 +62,29 @@ Design-Referenz: docs/SCRUM-506-design.md (Architect, Commit e3f9588).
   der Fehler wird dem enqueueenden Test zugerechnet, stackTrace zeigt nur
   Job-Frames. Deploy-Report holt stackTrace: `sf project deploy report -i <id>`.
 
+## Org-Setup S1/S3 Read-backs (2026-12-05, nach Deploy 0AfWU00000dheTZ0AY + 0AfWU00000dheq90AA)
+
+- **S1 PermissionSetAssignment** (4 Zeilen, IDsAufgelöst):
+  - SCRUM506_DecisionMaker_Read (0PSWU00000YYAJ74AP) -> devops-agent@cline.test
+    (005WU000017tEKLYA2) UND meerwais.osmani@resourceful-bear-6f1u4j.com (005WU000017tBhRYAU)
+  - SCRUM506_DecisionMaker_Rule (0PSWU00000YYAJ84AP) -> meerwais.osmani (Sales-Ops)
+  - SCRUM506_DecisionMaker_Write (0PSWU00000YYAJ94AP) -> meerwais.osmani (Sales-Ops)
+  - Befehlsform: `sf org assign permset -n <PS> -b <username> -o Test-Org` (mehrfaches -b ok)
+- **S1 Feld-Read-back durch echte Session** (REST als CLI-User, FLS erzwungen):
+  `SELECT Id, Has_Decision_Maker__c, Decision_Maker_Names__c, Is_Decision_Maker_Missing__c
+   FROM Opportunity LIMIT 1` -> OK: false / null / false.
+- **S3 Backfill**: Job 707WU00001YbDNQYA3 Completed, 0 Errors, 1/1 Items.
+  Read-backs: Has=true -> 0 (erwartet bei 0 DM-OCRs), DM-OCR-Count -> 0,
+  Missing=true -> 0 (erwartet: NOCH KEIN Regelrecord — S2 ist der Sales-Ops-UI-Schritt),
+  offene Opportunities -> 104 (unverändert).
+- **S2 offen** (Sales-Ops UI: Regelrecord anlegen — AC5-Positivpfad, durch den
+  After-Trigger die sofortige Recompute-Wirkung; nicht Developer-Schritt).
+- **S4 offen** (Prod bei Release, DevOps: S1-S3 + Read-PS an ALLE Opportunity-
+  lesenden User + Rule/Write an Sales-Ops).
+- CLI-Faktum: `SELECT COUNT() c FROM` — Alias nach COUNT() wird abgelehnt
+  ('unexpected token'); ohne Alias funktioniert es, CLI zeigt den Count-Wert
+  als 'Total number of records retrieved'.
+
 ## Report-Form (gemessen 2026-12-05, phase-2 validates)
 
 - `groupingsDown` auf `AMOUNT` (Sort Desc) wird von der Plattform ALS Gruppierung
