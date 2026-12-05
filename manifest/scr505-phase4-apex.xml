@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <!-- SCRUM-505 Phase 4: Apex (Service, 2 Trigger, Batch, Scheduler) + die zwei Testklassen
+         imSELBEN Deploy (Haus-Regel: Tests shipped mit dem Code). -->
+    <types>
+        <members>OpportunityStallService</members>
+        <members>OpportunityStallBatch</members>
+        <members>OpportunityStallScheduler</members>
+        <members>SCRUM505_StalledDealsTest</members>
+        <members>SCRUM505_StalledDealsFlsTest</members>
+        <name>ApexClass</name>
+    </types>
+    <types>
+        <members>OpportunityStallTrigger</members>
+        <members>StageStallLimitTrigger</members>
+        <name>ApexTrigger</name>
+    </types>
+    <version>67.0</version>
+</Package>

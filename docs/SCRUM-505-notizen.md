@@ -35,12 +35,16 @@
 - Apex-Phase: `--test-level RunSpecifiedTests --tests SCRUM505_StalledDealsTest SCRUM505_StalledDealsFlsTest` (Leerzeichen, Komma = EIN Name → Tests Ran 0).
 - Metadata-only-Phasen: deploy start mit `--test-level NoTestRun` (validate verbietet NoTestRun).
 
+### Phase 3 Befund (Design-Abweichung, messbar)
+- **Platform lehnt FLS-Einträge auf required-Feldern ab**: "You cannot deploy to a required field: Stage_Stall_Limit__c.StageName__c" (Deploy 2026-12-05). Haus-Befund 417/451 bestätigt: required-Felder sind über Objekt-CRUD les/bar, fls-gate.py exemptiert sie (`is_fls_settable`). → SCRUM505_StageStallLimit trägt NUR objectPermissions, keine fieldPermissions. Im Jira-Handoff vermerken.
+- PS-Description max 255 Zeichen (zweiter Deploy-Fehler, Haus-Befund bestätigt).
+
 ### Status-Tracker
 - [x] Worktree /home/fino/Desktop/SoftwareProjects/Salesforce/scr505-wt auf feature/SCRUM-505-stalled-deals @ 9cd08c9; Ticket read-back: Assignee developer-agent, Status "In Bearbeitung"
 - [x] Oracle scope=team: vorhanden → Report mit scope team bauen
-- [ ] Phase 1 Objekt+felder+VR deployt
-- [ ] Phase 2 Opportunity-Felder (Stage_Entry_Since__c, Is_Stalled__c, Is_Early_Warning__c)
-- [ ] Phase 3 PS (SCRUM505_StalledDeals_Read, SCRUM505_StageStallLimit)
+- [x] Phase 1 Objekt+felder+VR deployt (validate 0Af...BN0A2, start Created x4)
+- [x] Phase 2 Opportunity-Felder (Typ-Fix Formula→DateTime, 9d93947, deploy Created x3)
+- [x] Phase 3 PS (ee315be+amend, deploy Created x2; StageStallLimit ohne fieldPermissions s.o.)
 - [ ] Phase 4 Apex+Tests grün
 - [ ] Phase 5 Layout-Delta (3 Readonly-Items nach dem 477-Block ~Zeile 81-84)
 - [ ] Phase 6 Report Chancen_Stilllegend (scope team, Filter Is_Stalled__c equals True + STAGE_NAME notEqual Closed Won,Closed Lost, groupingsDown Tag-Zähler Desc)
