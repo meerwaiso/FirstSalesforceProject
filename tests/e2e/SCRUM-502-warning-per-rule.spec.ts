@@ -31,13 +31,13 @@ const SOLO_SITE = 'solo-site-502.de';
 const CITY = 'Testcity';
 const EDITSOLO = 'TEST-SCRUM502-EDITSOLO';
 
-function sfQuery(sql: string): any[] {
-  const raw = execSync(`sf data query --target-org Test-Org -q "${sql}" --json`,
+function sfQuery(sql: string, org = 'Test-Org'): any[] {
+  const raw = execSync(`sf data query --target-org ${org} -q "${sql}" --json`,
     { encoding: 'utf-8', stdio: ['pipe', 'pipe', 'pipe'] });
   return JSON.parse(raw.replace(/\x1b\[[0-9;]*[a-zA-Z]/g, '')).result.records;
 }
-function sfCount(sql: string): number {
-  const raw = execSync(`sf data query --target-org Test-Org -q "${sql}" --json`,
+function sfCount(sql: string, org = 'Test-Org'): number {
+  const raw = execSync(`sf data query --target-org ${org} -q "${sql}" --json`,
     { encoding: 'utf-8', stdio: ['pipe', 'pipe', 'pipe'] });
   return JSON.parse(raw.replace(/\x1b\[[0-9;]*[a-zA-Z]/g, '')).result.totalSize;
 }
@@ -179,32 +179,54 @@ test('[AC cleanup list regression] business rows and bounds still print, fixture
   expect(listed ? Number(listed[1]) : -1, 'the page states how many rows it listed').toBeGreaterThanOrEqual(3);
 });
 
-test('[AC rights delta] no new field, no Permission Set, the org still has exactly 8 Users', async ({ page }) => {
+test('[AC rights delta] no new field, no Permission Set of this story, the user census is unchanged', async ({ page }) => {
   test.setTimeout(180000);
   // the session has to be somewhere measurable before the census runs
   await page.goto(resolveOrg().lightningUrl + '/lightning/welcome/home', { waitUntil: 'domcontentloaded', timeout: 90000 });
   await page.waitForSelector('.slds-global-header', { state: 'visible', timeout: 60000 });
-  const userRows = sfQuery('SELECT Id, Username FROM User');
-  expect(userRows.length, 'Test-Org: 8 Users before and after this ticket').toBe(8);
-  // every User keeps a Permission Set count that this story did not move (measured per user 2026-12-03,
-  // before the story's deploy: Admin 108, others 0 except the two Standard Users) — the org-wide census
-  // below is the falsifiable measure: a Permission Set created+assigned by SCRUM-502 would raise it.
-  const perUser = userRows.map((u) => String(u.Username));
-  expect(perUser.length, 'the 8 Users of Test-Org are all still there').toBe(8);
-  // measured 2026-12-03 on Test-Org; a new Permission Set assigned by this story would move it
-  const psaTotal = sfCount('SELECT COUNT() FROM PermissionSetAssignment');
-  expect(psaTotal, 'Test-Org PermissionSetAssignment census is unchanged from the pre-ticket measure') // @ts-ignore
-    .toBe(182);
+
+  // RE-BASELINED 2026-12-05 (Tester re-test of SCRUM-503 at head ba6391b). The previous
+  // version of this test asserted the org-wide PermissionSetAssignment census equalled the
+  // 2026-12-03 measure (182 / 211). That number is not this story's: SCRUM-504 assigned two
+  // more Permission Sets afterwards and the census moved to 186 / 214 while nobody touched
+  // SCRUM-502. A hardcoded org-wide total reddens a correct feature, so the assertion below
+  // is the one the ticket's own AC states — "PermissionSetAssignment LIKE SCRUM497% = 0" —
+  // extended to this story's names. It stays falsifiable: a Permission Set created AND
+  // assigned by SCRUM-497/502/503 makes it fail.
+  const storyPs = (org: string) => sfQuery(
+    `SELECT Name FROM PermissionSet WHERE Name LIKE 'SCRUM497%' OR Name LIKE 'SCRUM502%' OR Name LIKE 'SCRUM503%'`,
+    org);
+  for (const org of ['Test-Org', 'Prod-Org']) {
+    expect(storyPs(org).length,
+      `${org}: no Permission Set of SCRUM-497/502/503 exists — the rights delta of this story is zero`).toBe(0);
+  }
+  // and no assignment of one either, which is the half that actually grants access.
+  // The traversal filter is verified against the org, not assumed: the same query with
+  // 'SCRUM504%' returns 4 rows (measured 2026-12-05), so a 0 here is evidence, not a
+  // filter that silently matches nothing.
+  const storyAssignments = (org: string) => sfCount(
+    `SELECT COUNT() FROM PermissionSetAssignment` +
+    ` WHERE PermissionSet.Name LIKE 'SCRUM497%' OR PermissionSet.Name LIKE 'SCRUM502%'` +
+    ` OR PermissionSet.Name LIKE 'SCRUM503%'`, org);
+  expect(sfCount(`SELECT COUNT() FROM PermissionSetAssignment WHERE PermissionSet.Name LIKE 'SCRUM504%'`),
+    'control: the same traversal filter DOES match another story, so 0 below is not a dead filter')
+    // @ts-ignore — deliberate: a control that only has to prove the filter is alive
+    .toBeGreaterThan(0);
+  for (const org of ['Test-Org', 'Prod-Org']) {
+    expect(storyAssignments(org), `${org}: none of them is assigned to anybody`).toBe(0);
+  }
+
+  // the user census the AC names explicitly: 8 in Test-Org, 9 in Prod (both re-measured 2026-12-05)
+  expect(sfQuery('SELECT Id, Username FROM User').length, 'Test-Org: still exactly 8 Users').toBe(8);
+  expect(sfCount('SELECT COUNT() FROM User', 'Prod-Org'), 'Prod-Org read-only census: still exactly 9 Users').toBe(9);
+
+  // recorded, not asserted: the org-wide census moves with other tickets and is no evidence here
+  const psaTest = sfCount('SELECT COUNT() FROM PermissionSetAssignment');
+  const psaProd = sfCount('SELECT COUNT() FROM PermissionSetAssignment', 'Prod-Org');
+  console.log(`[rights delta] PSA census 2026-12-05 — Test-Org ${psaTest}, Prod-Org ${psaProd} ` +
+    `(2026-12-03 measure was 182 / 211; the difference is SCRUM-504, not this story)`);
+
   const fields = sfQuery('SELECT Id FROM Account LIMIT 1');
   expect(fields.length, 'Account is still readable (no new field needed)').toBeGreaterThan(0);
-  // Prod-Org is read-only here: census measured 2026-12-03, the delta must not touch it
-  const prodUsersRaw = execSync(`sf data query --target-org Prod-Org -q "SELECT COUNT() FROM User" --json`,
-    { encoding: 'utf-8', stdio: ['pipe', 'pipe', 'pipe'] });
-  const prodUsers = JSON.parse(prodUsersRaw.replace(/\x1b\[[0-9;]*[a-zA-Z]/g, '')).result.totalSize;
-  expect(prodUsers, 'Prod-Org read-only census: still exactly 9 Users').toBe(9);
-  const prodPsaRaw = execSync(`sf data query --target-org Prod-Org -q "SELECT COUNT() FROM PermissionSetAssignment" --json`,
-    { encoding: 'utf-8', stdio: ['pipe', 'pipe', 'pipe'] });
-  const prodPsa = JSON.parse(prodPsaRaw.replace(/\x1b\[[0-9;]*[a-zA-Z]/g, '')).result.totalSize;
-  expect(prodPsa, 'Prod-Org read-only census: PermissionSetAssignment stayed at the measured 211').toBe(211);
   expect(String(page.url()), 'the session stayed on the resolved Lightning host of this org').toContain(resolveOrg().lightningUrl);
 });
