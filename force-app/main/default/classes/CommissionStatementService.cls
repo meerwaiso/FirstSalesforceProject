@@ -144,6 +144,7 @@ public without sharing class CommissionStatementService {
     }
 
     injectManagerShares(written, model);
+    injectLineManagerShares(fresh, written, model);
 
     return written;
   }
@@ -870,6 +871,54 @@ public without sharing class CommissionStatementService {
     if (!shares.isEmpty()) {
       // a share row that already exists must not break a regeneration run
       Database.insert(shares, false);
+    }
+  }
+
+  /**
+   * Statement__c ist ein Lookup und keine Master-Detail-Beziehung: die Zeilen
+   * erben die Freigabe der Abrechnung nicht mehr. Der Manager braucht darum
+   * eigene Share-Zeilen auf den Positionen — sonst sieht er die Abrechnung
+   * zwar, aber keine ihrer Zeilen (AC10 / ADR-3). Read genuegt: freigegeben
+   * wird die Abrechnung, nicht die Positionen.
+   */
+  private static void injectLineManagerShares(
+    List<Commission_Statement_Line__c> lines,
+    List<Commission_Statement__c> statements,
+    Model model
+  ) {
+    if (lines.isEmpty()) {
+      return;
+    }
+    Map<Id, Id> statementToManager = new Map<Id, Id>();
+    for (Commission_Statement__c s : statements) {
+      User rep = model.reps.get(s.Rep__c);
+      if (rep != null && rep.ManagerId != null) {
+        statementToManager.put(s.Id, rep.ManagerId);
+      }
+    }
+    if (statementToManager.isEmpty()) {
+      return;
+    }
+
+    List<Commission_Statement_Line__Share> lineShares =
+      new List<Commission_Statement_Line__Share>();
+    for (Commission_Statement_Line__c l : lines) {
+      Id managerId = statementToManager.get(l.Statement__c);
+      if (managerId != null) {
+        lineShares.add(
+          new Commission_Statement_Line__Share(
+            ParentId = l.Id,
+            UserOrGroupId = managerId,
+            AccessLevel = 'Read',
+            RowCause = 'Manual'
+          )
+        );
+      }
+    }
+    if (!lineShares.isEmpty()) {
+      // Neuberechnung ersetzt Zeilen per delete+insert; eine bereits existente
+      // Zeile darf einen Lauf nicht abbrechen lassen
+      Database.insert(lineShares, false);
     }
   }
 
