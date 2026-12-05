@@ -90,13 +90,16 @@ public without sharing class DecisionMakerService {
         if (oppIds == null || oppIds.isEmpty()) {
             return result;
         }
-        // WITH SYSTEM_MODE: the DM contact may sit outside the running user's
-        // sharing/FLS; the indicator flags are system-maintained (ADR-6 intent,
-        // explicit since API 67 defaults to user context).
+        // WITH SYSTEM_MODE (AFTER the WHERE clause — the compiler rejects it
+        // before WHERE, measured; grammar probe 2026-12-05): the DM contact
+        // may sit outside the running user's sharing/FLS; the indicator flags
+        // are system-maintained (ADR-6 intent, explicit since API 67 defaults
+        // to user context).
         for (OpportunityContactRole ocr : [
                 SELECT OpportunityId, Contact.Name
-                FROM OpportunityContactRole WITH SYSTEM_MODE
-                WHERE OpportunityId IN :oppIds AND Role IN :DM_ROLES]) {
+                FROM OpportunityContactRole
+                WHERE OpportunityId IN :oppIds AND Role IN :DM_ROLES
+                WITH SYSTEM_MODE]) {
             if (!result.containsKey(ocr.OpportunityId)) {
                 result.put(ocr.OpportunityId, new List<String>());
             }
