@@ -315,4 +315,90 @@ private class SCRUM507CommissionLockTest {
         }
         Test.stopTest();
     }
+
+    /**
+     * T2 / AC9 — the lock binds the LINES too, not just the header. "Read only
+     * from the moment of approval" has to hold for every row of the statement,
+     * otherwise the total could be rewritten line by line while the header still
+     * says Approved.
+     */
+    @isTest
+    static void t3_lineOfApprovedStatement_cannotBeUpdated() {
+        Actors a = mkActors('lk6');
+
+        Test.startTest();
+        Id statementId;
+        Id lineId;
+        System.runAs(a.rep) {
+            statementId = mkDraftStatement(a.rep);
+            lineId = [
+                SELECT Id FROM Commission_Statement_Line__c
+                WHERE Statement__c = :statementId LIMIT 1
+            ].Id;
+        }
+        System.runAs(a.manager) {
+            CommissionStatementService.approve(statementId);
+        }
+        System.runAs(a.rep) {
+            Commission_Statement_Line__c attempt = new Commission_Statement_Line__c(
+                Id = lineId, Commission_Amount__c = 999999.00);
+            Boolean threw = false;
+            String msg = '';
+            try {
+                update attempt;
+            } catch (DmlException e) {
+                threw = true;
+                msg = e.getMessage();
+            }
+            System.assert(threw, 'AC9: eine Position einer freigegebenen Abrechnung ist gesperrt');
+            System.assert(msg.contains('gesperrt'),
+                'Ablehnung nennt den Grund des Locks: ' + msg);
+            System.assertEquals(2500.00, [
+                SELECT Commission_Amount__c FROM Commission_Statement_Line__c
+                WHERE Id = :lineId
+            ].Commission_Amount__c, 'Der Betrag ist unverändert (50000 × 5 %)');
+        }
+        Test.stopTest();
+    }
+
+    /**
+     * T2 / AC9 — a line of an Approved statement may not be DELETED either. The
+     * delete path is a separate trigger context (Trigger.old, not Trigger.new),
+     * so it is tested on its own rather than assumed to behave like the update.
+     */
+    @isTest
+    static void t3b_lineOfApprovedStatement_cannotBeDeleted() {
+        Actors a = mkActors('lk7');
+
+        Test.startTest();
+        Id statementId;
+        Id lineId;
+        System.runAs(a.rep) {
+            statementId = mkDraftStatement(a.rep);
+            lineId = [
+                SELECT Id FROM Commission_Statement_Line__c
+                WHERE Statement__c = :statementId LIMIT 1
+            ].Id;
+        }
+        System.runAs(a.manager) {
+            CommissionStatementService.approve(statementId);
+        }
+        System.runAs(a.rep) {
+            Boolean threw = false;
+            String msg = '';
+            try {
+                delete [SELECT Id FROM Commission_Statement_Line__c WHERE Id = :lineId];
+            } catch (DmlException e) {
+                threw = true;
+                msg = e.getMessage();
+            }
+            System.assert(threw, 'AC9: eine Position einer freigegebenen Abrechnung kann nicht gelöscht werden');
+            System.assert(msg.contains('gesperrt'),
+                'Ablehnung nennt den Grund des Locks: ' + msg);
+            System.assertEquals(1, [
+                SELECT COUNT() FROM Commission_Statement_Line__c WHERE Id = :lineId
+            ], 'Die Position ist noch da');
+        }
+        Test.stopTest();
+    }
 }

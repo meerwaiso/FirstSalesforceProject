@@ -33,6 +33,7 @@
         <members>SCRUM507CommissionFixtures</members>
         <members>SCRUM507CommissionClawbackTest</members>
         <members>SCRUM507CommissionEngineTest</members>
+        <members>SCRUM507CommissionEventTest</members>
         <members>SCRUM507CommissionFlsTest</members>
         <members>SCRUM507CommissionLockTest</members>
         <members>SCRUM507CommissionSplitTest</members>
