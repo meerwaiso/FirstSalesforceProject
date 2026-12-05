@@ -1,5 +1,10 @@
 import precheckDuplicates from '@salesforce/apex/AccountDuplicateController.precheck';
-import { createRecord } from 'lightning/uiRecordApi';
+// ADR-16 (SCRUM-502): the save goes through our own Apex entry point, NOT lightning/uiRecordApi —
+// uiRecordApi.createRecord lets the platform duplicate header block the save (measured: the cmp
+// route threw DUPLICATES_DETECTED for a website pair in Test-Org). AccountDuplicateController.createRecord
+// runs the matcher first and ALWAYS inserts with DuplicateRuleHeader.allowSave = true,
+// so our path never ends in a duplicate error reaching the user (AC10a, never-blocking).
+import createCustomerRecord from '@salesforce/apex/AccountDuplicateController.createRecord';
 // SCRUM-497 round 16: this was the only component in the repo WITHOUT this import
 // (measured: npm run lint -> "35:49 error 'LightningElement' is not defined" on the shipped file;
 // customerduplicates.js:4, betreuungsuebergabe.js:1 and scr428ContactForm.js:1 all have it).
@@ -13,22 +18,11 @@ import { LightningElement } from 'lwc';
 // difference is the schema-import block, so the field/object names are the read-back
 // literals ('Account', 'Name', 'BillingCity', 'Website' — all confirmed against the org).
 
-/**
- * ADR-14: orgs that hold an ACTIVE Account Duplicate Rule alerting on insert —
- * read back from the org (Prod-Org: isActive true, sortOrder 1, operationsOnInsert
- * Alert + Report). The switch lives here, in the entry point, because Apex cannot
- * read or suppress the platform rule (measured compile failures: DuplicateRuleOptions,
- * SaveOptions, System.Savepoint, setSavePoint). platformAlerts=true => this org's own
- * alert is the single warning for a pair (AC14); our engine computes the pairs but
- * emits no create-path text. Test-Org is NOT in this list — our engine is the only
- * warning source there, and AC1a-prime is scored on that flag-off path.
- * EXACT origin comparison: /lightning/cmp/c__customercreate is identical in both orgs,
- * a substring match would silently flip the flag on a custom domain or --dev variant.
- * Origins read back twice via `sf org display --json` (instanceUrl only).
- */
-const PLATFORM_ALERT_ORIGINS = [
-    'https://orgfarm-0effda4ab9-dev-ed.develop.my.salesforce.com',
-];
+// ADR-16 (SCRUM-502): the ADR-14 org switch is DELETED — the warning follows each rule,
+// Warning per rule, not per org: on OUR path exactly one warning source, always ours —
+// the engine's own rows, rendered before the save, with every found customer linked.
+// The platform's own alert stays on the stock form and never competes here, because our
+// path never lets its duplicate header block the save. No org list, no flag.
 
 /**
  * [SCRUM-497] R2: this is the CREATE ENTRY POINT, not a page where the colleague
@@ -101,7 +95,6 @@ export default class NewCustomerChecked extends LightningElement {
             return;
         }
         this.loading = true;
-        const platformAlerts = PLATFORM_ALERT_ORIGINS.includes(window.location.origin);
         const retry = () => this.runCheckPass(this.newName, this.newCity, this.newWebsite, attempt + 1);
         const applyRows = (rows) => {
             if (attempt < 2 && (this.newName !== name || this.newCity !== city || this.newWebsite !== website)) {
@@ -110,11 +103,9 @@ export default class NewCustomerChecked extends LightningElement {
                 return retry();
             }
             this.rows = rows || [];
-            this.checkState = platformAlerts
-                ? 'This org runs its own duplicate alert at save time; this page adds no warning of its own.'
-                : (this.rows.length
-                    ? 'Probable duplicates found — review them, then save anyway if they are different customers.'
-                    : 'No probable duplicate found — saving this customer touches nothing else.');
+            this.checkState = this.rows.length
+                ? 'Probable duplicates found — review them, then save anyway if they are different customers.'
+                : 'No probable duplicate found — saving this customer touches nothing else.';
             this.headline = 'Wahrscheinliche Dublettes for the typed customer';
             this.checkedName = name;
             this.checkedCity = city;
@@ -133,12 +124,7 @@ export default class NewCustomerChecked extends LightningElement {
             this.checkedWebsite = website;
             this.loading = false;
         };
-        return precheckDuplicates({
-            name: name,
-            city: city,
-            website: website,
-            platformAlerts: platformAlerts,
-        }).then(applyRows, degrade);
+        return precheckDuplicates({ name: name, city: city, website: website }).then(applyRows, degrade);
     }
 
     get hasRows() {
@@ -161,24 +147,25 @@ export default class NewCustomerChecked extends LightningElement {
             return;
         }
         this.saveError = null;
-        const fields = {
-            'Name': this.newName,
-        };
-        if (this.newCity) {
-            fields['BillingCity'] = this.newCity;
-        }
-        if (this.newWebsite) {
-            fields['Website'] = this.newWebsite;
-        }
-        const recordInput = { apiName: 'Account', fields };
         const doCreate = () => {
-            return createRecord(recordInput).then(
-                (created) => {
-                    this.savedId = created && created.result ? created.result.record && created.result.record.id : null;
-                    this.savedName = this.newName;
-                    // The Tester's marker for the silent save is 'Saved:' (spec line 209); naming the
-                    // saved customer is the page's own contract (AC5: exactly the typed values land).
-                    this.checkState = 'Saved: ' + this.savedName + ' — the probable-duplicate list above was shown BEFORE the save.';
+            return createCustomerRecord({
+                name: this.newName,
+                city: this.newCity,
+                website: this.newWebsite,
+            }).then(
+                (res) => {
+                    if (res && res.saved === true) {
+                        this.savedId = res.id;
+                        this.savedName = res.name;
+                        // The Tester's marker for the silent save is 'Saved:' (spec line 209); naming the
+                        // saved customer is the page's own contract (AC5: exactly the typed values land).
+                        this.checkState = 'Saved: ' + this.savedName + ' — the probable-duplicate list above was shown BEFORE the save.';
+                    } else {
+                        this.savedId = null;
+                        // the controller answers Map{rows,id,saved,name} — there is no firstError key,
+                        // so the wording names what the reader can actually act on
+                        this.saveError = 'The customer could not be saved.';
+                    }
                 },
                 (e) => {
                     this.savedId = null;

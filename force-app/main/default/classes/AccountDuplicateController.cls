@@ -40,8 +40,10 @@ public with sharing class AccountDuplicateController {
     // Pre-save surface: the record is never inserted here, the check runs on a
     // transient sObject (AC1 literal reading, ADR-2).
     // AURA RULE (measured: "Overload of AuraEnabled method: precheck overload is not
-    // permitted"): one @AuraEnabled name per class — the 3-arg form is the internal
-    // helper, the shipped entry point is the 4-arg overload below.
+    // permitted"): one @AuraEnabled name per class. ADR-16 deleted the 4-arg platformAlerts
+    // overload — the warning follows each rule, not the org, so no org configuration
+    // is passed in; this 3-arg form IS the shipped entry point now.
+    @AuraEnabled
     public static List<Map<String, Object>> precheck(String name, String city, String website) {
         Account candidate = new Account();
         candidate.Name = (name == null) ? '' : name;
@@ -53,18 +55,44 @@ public with sharing class AccountDuplicateController {
         return flatten(CustomerDuplicateService.pairsFor(recs, cand, false));
     }
 
-    // ADR-14 (SCRUM-497 round 10): Prod-Org holds an ACTIVE Account Duplicate Rule that
-    // alerts on insert (read back: isActive true, sortOrder 1, operationsOnInsert Alert +
-    // Report). Apex cannot read or suppress that rule — measured compile failures on
-    // DuplicateRuleOptions, SaveOptions, System.Savepoint, setSavePoint, Environment —
-    // so the switch is configuration the entry point passes in: platformAlerts=true means
-    // this org's own platform alert is the SINGLE warning for the pair (AC14). The pairs
-    // are still computed — the cleanup report and the release detector need them — but the
-    // create path emits no rows, i.e. no second warning text from this engine.
+    // ADR-16 (SCRUM-502): the shipped save path — one warning source per RULE, in both orgs.
+    // Order per the Architect's build plan — matcher FIRST (no DML), then the insert.
+    // The page renders the warning from these rows BEFORE calling this method; the
+    // rows are returned with the Id so the confirmation can name what landed.
+    // DuplicateRuleHeader.allowSave = true (compile-verified by the Architect's apex-probe):
+    // Prod-Org holds an ACTIVE standard Account Duplicate Rule that alerts on insert (release
+    // read-back), so on OUR entry point the platform's duplicate header is answered by us,
+    // not shown — exactly one warning text per pair in Test-Org and Prod alike (SCRUM-502
+    // measurement 4 picks variant B, bare insert inside try/catch (DmlException) + re-insert,
+    // only if the Prod number shows the platform's text next to ours). Never-blocking promise
+    // (AC10a): no duplicate error reaches a colleague on our path; the stock form keeps its
+    // own alert. Measured compile: Database.insert(...) answers a LIST of Database.SaveResult
+    // — the bare name "SaveResult" is not declarable ("Invalid type: SaveResult"); its members
+    // stay unread, the save is proven by reading the new Id back from the org.
     @AuraEnabled
-    public static List<Map<String, Object>> precheck(String name, String city, String website, Boolean platformAlerts) {
+    public static Map<String, Object> createRecord(String name, String city, String website) {
         List<Map<String, Object>> rows = precheck(name, city, website);
-        return platformAlerts ? new List<Map<String, Object>>() : rows;
+        Account rec = new Account();
+        rec.Name = (name == null) ? '' : name;
+        rec.BillingCity = (city == null) ? '' : city;
+        rec.Website = (website == null) ? '' : website;
+        List<Account> one = new List<Account>();
+        one.add(rec);
+        Database.DMLOptions dml = new Database.DMLOptions();
+        dml.DuplicateRuleHeader.allowSave = true;
+        List<Database.SaveResult> srs = Database.insert(one, dml);
+        Boolean saved = false;
+        if (rec.Id != null) {
+            Id newId = rec.Id;
+            List<Account> verify = [select Id from Account where Id = :newId];
+            saved = (verify.size() == 1);
+        }
+        Map<String, Object> out = new Map<String, Object>();
+        out.put('rows', rows);
+        out.put('id', saved ? (String) rec.Id : '');
+        out.put('saved', saved);
+        out.put('name', rec.Name);
+        return out;
     }
 
     @AuraEnabled

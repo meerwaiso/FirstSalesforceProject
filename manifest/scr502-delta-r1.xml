@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-502 (ADR-16) delta round 1: the ADR-14 org switch deleted, the save moved
+     from lightning/uiRecordApi to our own Apex createRecord (matcher-first, always
+     DuplicateRuleHeader.allowSave=true) and the pair tests. Test-Org deploy only —
+     this branch is the round; the components sit in the org so the gate below
+     measures THIS code, not the merged ADR-14 one. -->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <classes>
+        <members>AccountDuplicateController</members>
+        <members>SCRUM497ControllerTest</members>
+    </classes>
+    <digitalSignature>
+        <members>customercreate</members>
+    </digitalSignature>
+    <version>67.0</version>
+</Package>
