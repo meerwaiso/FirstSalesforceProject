@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <!-- SCRUM-505 Prod release: exactly the force-app delta of squash 73ce3b5
+         (f8639df..73ce3b5), member forms copied from the phase manifests
+         scr505-phase1/2/3/3b/4/5/6 (the 4b/4c fix manifests were intermediate
+         Test-Org deploys; their final content is in the branch head).
+         Deployed with test-level NoTestRun (house 3-phase release: deploy,
+         then PS assignment + S2 seed + S3 backfill + S4 schedule, then the
+         Prod test run separately). Test classes deploy with the code (house
+         rule) but are NEVER run in Prod: SCRUM505_StalledDealsTest inserts
+         Users (System.runAs fixtures) - runs would persist them permanently.
+         Pre-deploy validation: CI Prod-Org Drift Gate green on 73ce3b5
+         (validate source-dir force-app against Prod-Org, RunLocalTests) plus the
+         scoped RunRelevantTests validate recorded in the release notes doc. -->
+    <types>
+        <members>Stage_Stall_Limit__c</members>
+        <name>CustomObject</name>
+    </types>
+    <types>
+        <members>Stage_Stall_Limit__c.StageName__c</members>
+        <members>Stage_Stall_Limit__c.Limit_Days__c</members>
+        <members>Opportunity.Stage_Entry_Since__c</members>
+        <members>Opportunity.Is_Stalled__c</members>
+        <members>Opportunity.Is_Early_Warning__c</members>
+        <name>CustomField</name>
+    </types>
+    <types>
+        <members>Stage_Stall_Limit__c.Limit_Days_Positive</members>
+        <name>ValidationRule</name>
+    </types>
+    <types>
+        <members>SCRUM505_StalledDeals_Read</members>
+        <members>SCRUM505_StageStallLimit</members>
+        <members>SCRUM505_StalledDeals_Write</members>
+        <name>PermissionSet</name>
+    </types>
+    <types>
+        <members>Opportunity-Opportunity Layout</members>
+        <name>Layout</name>
+    </types>
+    <types>
+        <members>Sales/Chancen_Stilllegend</members>
+        <name>Report</name>
+    </types>
+    <types>
+        <members>OpportunityStallService</members>
+        <members>OpportunityStallBatch</members>
+        <members>OpportunityStallScheduler</members>
+        <members>SCRUM505_StalledDealsTest</members>
+        <members>SCRUM505_StalledDealsFlsTest</members>
+        <name>ApexClass</name>
+    </types>
+    <types>
+        <members>OpportunityStallTrigger</members>
+        <members>StageStallLimitTrigger</members>
+        <name>ApexTrigger</name>
+    </types>
+    <version>67.0</version>
+</Package>
