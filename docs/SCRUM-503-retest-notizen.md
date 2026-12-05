@@ -61,13 +61,47 @@ total is now logged, not asserted.
      and not a tautology.
 - `tests/e2e/SCRUM-502-warning-per-rule.spec.ts` — rights-delta test re-baselined (`441c74f`).
 
-## Run
+## RESULT — both tickets PASS (2026-12-05, head ba6391b)
 
-`scratch/rerun-503b.sh`, sequential (the SCRUM-497/502 specs sweep the same `TEST-SCRUM502-*`
-fixtures — two overlapping runs produce false reds), log in `.e2e-run/logs/rerun-503-*.txt`.
-First launch of the runner was a script bug of mine: it did `cd "$(dirname "$0")"`, which is
-`scratch/`, so all three specs died in 1 s with "playwright.config.ts does not exist". Fixed by
-pinning ROOT; no test result came from that launch and none is claimed from it.
+| run | spec | result | log |
+|---|---|---|---|
+| smoke | session-smoke | **2/2 (16.4 s)** | — |
+| 1 | SCRUM-503-save-confirmation | 2 passed / **1 failed — my own assertion** | `rerun-503-20261205-114103.txt` |
+| 1 | SCRUM-502-warning-per-rule | **5/5 (4.4 m)** | same |
+| 1 | SCRUM-502-edit-path | **1/1 (2.4 m)** | same |
+| 2 | SCRUM-503-save-confirmation (after `e070bc2`) | **3/3 (1.8 m)** | `rerun2-20261205-114958.txt` |
+| 2 | SCRUM-497-customer-duplicates (regression) | **6/6 (3.0 m)** | same |
+| 3 | consolidated, one invocation | **9/9, 0 skipped, 0 flaky (8.3 m)** | `final-*.txt`, report `scratch/report-final/` |
+| 4 | Apex gate (mine, after the sweeps) | **green — validate, in sync, run; 36/36, 0 fail, 0 skip**, run `707WU00001YY8s4`, 16 152 ms, org coverage 88 %, controller 97 % | `scratch/apex-gate-scr503-tester-retest.json` |
+| 5 | import AC, named methods | `importOfFixtures_savesEveryRowAndFlagsTheDuplicates` Pass 307 ms, `editOfNameCityOrWebsite_savesAndRunsTheGuard` Pass 348 ms, run `707WU00001YXcGT` | `scratch/guard502.txt` |
+
+Jira: SCRUM-503 comment **24299**, SCRUM-502 comment **24300**. No handover (user instruction).
+
+### The one failure, and why it was mine
+`expect(js).not.toContain('firstError')` went red on the **comment** that records why the dead
+read was dropped (line 165 of the deployed bundle). The deployed code was correct:
+`grep -c "res.firstError"` → 0. Fixed in `e070bc2` by asserting the reads
+(`res.firstError`, `res.created`) instead of the word. **Lesson for the next spec: `not.toContain`
+matches prose — assert the code construct, never the identifier as a bare substring.**
+
+### Second lesson: a hardcoded org-wide census is not this story's evidence
+The rights-delta test asserted PSA `182`/`211` (the 03.12 measure). Today: `186`/`214` —
+SCRUM-504 assigned `SCRUM504_LastContact` + `SCRUM504_LastContact_System` (4 assignments in
+Test-Org) in between. Re-baselined in `441c74f` onto the measure the AC names, with a
+**live-filter control** (`PermissionSet.Name LIKE 'SCRUM504%'` > 0) so that a 0 for
+SCRUM497/502/503 is evidence and not a query that matches nothing.
+
+### Fixture state at the end
+`TEST-SCRUM502*` / `TEST-502*` / `TEST-SCRUM503*` → **0 left**. `TEST-SCRUM497-UI-ANCHOR` →
+left in place on purpose: it is that spec's own seed fixture and its AC9 asserts exactly one
+exists. 77 `TEST-*` accounts remain org-wide from earlier tickets — not mine to sweep.
+
+### Runner-script bug worth not repeating
+`scratch/rerun-503.sh` did `cd "$(dirname "$0")"`, which is `scratch/`, so all three specs died
+in 1 s with "playwright.config.ts does not exist" and the launcher reported exit 0. A runner
+that lives in `scratch/` must pin ROOT explicitly. **Check the per-spec `E2E RESULT … duration=`
+line, not the launcher's exit code** — a 1 s duration means no test ran.
+
 
 Smoke first, as always: `npm run test:e2e:smoke` → **2 passed (16.4 s)**, session bound to
 `resourceful-bear-6f1u4j-dev-ed.trailblaze.my.salesforce.com`.
