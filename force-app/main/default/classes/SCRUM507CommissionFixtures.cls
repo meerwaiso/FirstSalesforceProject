@@ -117,7 +117,6 @@ public class SCRUM507CommissionFixtures {
             StageName = isWon ? 'Closed Won' : 'Negotiation/Review',
             Amount = amount,
             CloseDate = closeDate,
-            IsWon = isWon,
             Commission_Product_Family__c = family
         );
         insert o;
@@ -132,6 +131,26 @@ public class SCRUM507CommissionFixtures {
         );
         insert s;
         return s;
+    }
+
+    /**
+     * A deal's splits MUST be inserted in ONE statement: the BEFORE trigger sums
+     * the persisted rows plus the rows of the current transaction, so inserting a
+     * 60 % row on its own is rejected (60 != 100) and the deal can never be built.
+     * This helper is the only correct way to create a multi-rep deal.
+     */
+    public static List<Deal_Commission_Split__c> mkSplits(
+        Id dealId, List<Id> repIds, List<Decimal> percents) {
+        List<Deal_Commission_Split__c> rows = new List<Deal_Commission_Split__c>();
+        for (Integer i = 0; i < repIds.size(); i++) {
+            rows.add(new Deal_Commission_Split__c(
+                Opportunity__c = dealId,
+                Rep__c = repIds[i],
+                Share_Percent__c = percents[i]
+            ));
+        }
+        insert rows;
+        return rows;
     }
 
     public static Commission_Event__c mkEvent(

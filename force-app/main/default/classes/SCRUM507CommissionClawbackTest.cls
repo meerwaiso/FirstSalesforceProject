@@ -74,7 +74,9 @@ private class SCRUM507CommissionClawbackTest {
     static void t4_eventOnDay89_producesNegativeClawbackLine() {
         Actors a = mkActors('cb1');
 
-        Test.startTest();
+        // Test.setCreatedDate() is only legal BEFORE Test.startTest(), so the
+        // fixture and the event date are set up outside the measured window and
+        // only the calculate() call runs inside it.
         Id statementId;
         Opportunity deal;
         System.runAs(a.rep) {
@@ -84,12 +86,13 @@ private class SCRUM507CommissionClawbackTest {
         System.runAs(a.manager) {
             CommissionStatementService.approve(statementId);
         }
-        System.runAs(a.rep) {
-            // day 89: 2026-01-15 + 89 days = 2026-04-14
-            Commission_Event__c ev = SCRUM507CommissionFixtures.mkEvent(
-                deal.Id, a.rep.Id, 'Cancelled', 10000.00, 0.00);
-            Test.setCreatedDate(ev.Id, Date.newInstance(2026, 4, 14));
+        // day 89: 2026-01-15 + 89 days = 2026-04-14
+        Commission_Event__c ev = SCRUM507CommissionFixtures.mkEvent(
+            deal.Id, a.rep.Id, 'Cancelled', 10000.00, 0.00);
+        Test.setCreatedDate(ev.Id, Date.newInstance(2026, 4, 14));
 
+        Test.startTest();
+        System.runAs(a.rep) {
             List<Commission_Statement__c> april =
                 CommissionStatementService.calculate(new Set<Id>{ a.rep.Id }, APR);
             System.assertEquals(1, april.size(), 'Eine April-Abrechnung');
@@ -113,7 +116,6 @@ private class SCRUM507CommissionClawbackTest {
     static void t4_eventOnDay91_producesNoClawbackLine() {
         Actors a = mkActors('cb2');
 
-        Test.startTest();
         Id statementId;
         Opportunity deal;
         System.runAs(a.rep) {
@@ -123,12 +125,13 @@ private class SCRUM507CommissionClawbackTest {
         System.runAs(a.manager) {
             CommissionStatementService.approve(statementId);
         }
-        System.runAs(a.rep) {
-            // day 91: 2026-01-15 + 91 days = 2026-04-16
-            Commission_Event__c ev = SCRUM507CommissionFixtures.mkEvent(
-                deal.Id, a.rep.Id, 'Cancelled', 10000.00, 0.00);
-            Test.setCreatedDate(ev.Id, Date.newInstance(2026, 4, 16));
+        // day 91: 2026-01-15 + 91 days = 2026-04-16
+        Commission_Event__c ev = SCRUM507CommissionFixtures.mkEvent(
+            deal.Id, a.rep.Id, 'Cancelled', 10000.00, 0.00);
+        Test.setCreatedDate(ev.Id, Date.newInstance(2026, 4, 16));
 
+        Test.startTest();
+        System.runAs(a.rep) {
             List<Commission_Statement__c> april =
                 CommissionStatementService.calculate(new Set<Id>{ a.rep.Id }, APR);
             System.assertEquals(1, april.size(), 'Eine April-Abrechnung');
@@ -150,7 +153,6 @@ private class SCRUM507CommissionClawbackTest {
     static void ac7_reducedDealClawsBackOnlyTheDifference() {
         Actors a = mkActors('cb3');
 
-        Test.startTest();
         Id statementId;
         Opportunity deal;
         System.runAs(a.rep) {
@@ -160,14 +162,15 @@ private class SCRUM507CommissionClawbackTest {
         System.runAs(a.manager) {
             CommissionStatementService.approve(statementId);
         }
-        System.runAs(a.rep) {
-            // previous 10000, current 4000 → struck = 10000 - 4000 = 6000 at 5 % = -300.
-            // Argument order is (previous, next) — the reverse would make `struck`
-            // negative and the engine would silently skip the event.
-            Commission_Event__c ev = SCRUM507CommissionFixtures.mkEvent(
-                deal.Id, a.rep.Id, 'Reduced', 10000.00, 4000.00);
-            Test.setCreatedDate(ev.Id, Date.newInstance(2026, 4, 14));
+        // previous 10000, current 4000 → struck = 10000 - 4000 = 6000 at 5 % = -300.
+        // Argument order is (previous, next) — the reverse would make `struck`
+        // negative and the engine would silently skip the event.
+        Commission_Event__c ev = SCRUM507CommissionFixtures.mkEvent(
+            deal.Id, a.rep.Id, 'Reduced', 10000.00, 4000.00);
+        Test.setCreatedDate(ev.Id, Date.newInstance(2026, 4, 14));
 
+        Test.startTest();
+        System.runAs(a.rep) {
             List<Commission_Statement__c> april =
                 CommissionStatementService.calculate(new Set<Id>{ a.rep.Id }, APR);
             List<Commission_Statement_Line__c> lines =
