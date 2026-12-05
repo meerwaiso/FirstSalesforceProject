@@ -3,6 +3,31 @@
     <description>SCRUM-507 Finance: READ on all statements, lines and events plus View All on statement and event. No Edit. View All is what lets the AC11 overview aggregate across teams under OWD Private.</description>
     <fieldPermissions>
         <editable>false</editable>
+        <field>Commission_Statement__c.Period_Month__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Commission_Statement_Line__c.Deal__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Commission_Statement_Line__c.Statement__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Commission_Event__c.Deal__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Commission_Event__c.Event_Type__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
         <field>Commission_Statement__c.Rep__c</field>
         <readable>true</readable>
     </fieldPermissions>

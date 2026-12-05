@@ -95,8 +95,15 @@ public without sharing class CommissionStatementService {
             return written;
         }
 
-        // ---- write the statements: upsert fills the id on both paths ----
-        upsert written;
+        // ---- write the statements ----
+        // The field token is NOT optional here. `upsert written;` matches on the
+        // record's Id (Apex Reference, "upsert DML operation"), which for a new
+        // statement is null — so a second run for the same rep and month would
+        // INSERT a duplicate instead of updating, and AC1/AC12 would fail.
+        // Matching on the External ID + Unique token Rep_Period_Key__c is what
+        // makes the run idempotent; because the field is Unique, no View All
+        // permission is needed for the match to be safe.
+        upsert written Commission_Statement__c.Rep_Period_Key__c;
 
         Set<Id> statementIds = new Set<Id>();
         for (Commission_Statement__c s : written) {
@@ -199,18 +206,23 @@ public without sharing class CommissionStatementService {
     }
 
     /** SCRUM-476 lesson: Id order is NOT creation order, so the tie-break is
-     *  stated explicitly — higher Id wins (design T5). */
+     *  stated explicitly. Design T5: with two deals on the same CloseDate the
+     *  HIGHER Id is allocated first — hence DESCENDING by Id here. (An earlier
+     *  revision of this comparator sorted ascending, which contradicted both the
+     *  design and its own comment.) */
     private class DealOrder implements Comparator<Opportunity> {
         public Integer compare(Opportunity a, Opportunity b) {
             if (a.CloseDate != b.CloseDate) {
                 return a.CloseDate < b.CloseDate ? -1 : 1;
             }
-            return String.valueOf(a.Id) < String.valueOf(b.Id) ? -1 : 1;
+            return String.valueOf(a.Id) > String.valueOf(b.Id) ? -1 : 1;
         }
     }
 
     private class Model {
         Map<Id, List<SplitRow>> splitsByRep = new Map<Id, List<SplitRow>>();
+        // clawback originals that may sit in an EARLIER quarter (AC7 window)
+        Map<Id, Opportunity> clawbackDeals = new Map<Id, Opportunity>();
         Map<Id, Decimal> dealTotals = new Map<Id, Decimal>();
         Map<Id, Map<Id, Decimal>> pctByDealRep = new Map<Id, Map<Id, Decimal>>();
         Map<Id, Opportunity> deals = new Map<Id, Opportunity>();
@@ -340,6 +352,49 @@ public without sharing class CommissionStatementService {
             m.eventsByRep.get(e.Rep__c).add(e);
         }
 
+        // ---- clawback originals, which the 90-day window can pull out of an
+        //      earlier quarter. One query each, still outside any loop.
+        Set<Id> eventDealIds = new Set<Id>();
+        Set<Id> eventRepIds = new Set<Id>();
+        for (Commission_Event__c e : allEvents(m)) {
+            if (e.Deal__c != null) {
+                eventDealIds.add(e.Deal__c);
+                eventRepIds.add(e.Rep__c);
+            }
+        }
+        if (!eventDealIds.isEmpty()) {
+            for (Opportunity o : [
+                SELECT Id, Name, OrderNumber__c, Amount, CloseDate, IsWon, StageName,
+                       Commission_Product_Family__c
+                FROM Opportunity
+                WHERE Id IN :eventDealIds
+                  AND CloseDate != null
+            ]) {
+                m.clawbackDeals.put(o.Id, o);
+            }
+            // the original month's statement is the clawback base (OP3: it must
+            // be Approved, otherwise that month is simply recalculated)
+            Set<Date> originalMonths = new Set<Date>();
+            for (Opportunity o : m.clawbackDeals.values()) {
+                originalMonths.add(o.CloseDate.toStartOfMonth());
+            }
+            for (Commission_Statement__c s2 : [
+                SELECT Id, Rep__c, Period_Month__c, Status__c, Rep_Period_Key__c, OwnerId,
+                       Team_Name__c, Total_Commission__c
+                FROM Commission_Statement__c
+                WHERE Rep__c IN :eventRepIds
+                  AND Period_Month__c IN :originalMonths
+            ]) {
+                m.statementsByKey.put(statementKey(s2.Rep__c, s2.Period_Month__c), s2);
+            }
+            // NOTE: the lines of these originals are deliberately NOT loaded here.
+            // The block below builds its id set from statementsByKey.values(), which
+            // by now already contains the originals — querying them twice would
+            // append every line a second time and double the clawback allocation
+            // base (the containsKey guard only stops the list from being recreated,
+            // not the append).
+        }
+
         // statements of the reps for the whole quarter: the current month is the
         // one being written, the earlier months are the clawback originals
         for (Commission_Statement__c s : [
@@ -378,6 +433,16 @@ public without sharing class CommissionStatementService {
         Id repId;
         Id dealId;
         Decimal pct;
+    }
+
+    /** Flat list of every loaded event — the clawback deal lookup needs one pass
+     *  over all reps, not a loop of queries. */
+    private static List<Commission_Event__c> allEvents(Model m) {
+        List<Commission_Event__c> out = new List<Commission_Event__c>();
+        for (List<Commission_Event__c> per : m.eventsByRep.values()) {
+            out.addAll(per);
+        }
+        return out;
     }
 
     private static List<SplitRowHolder> buildSplitRows(List<Deal_Commission_Split__c> splits) {
@@ -522,7 +587,9 @@ public without sharing class CommissionStatementService {
             : new List<Commission_Event__c>();
 
         for (Commission_Event__c e : events) {
-            Opportunity deal = model.deals.get(e.Deal__c);
+            Opportunity deal = model.deals.containsKey(e.Deal__c)
+                ? model.deals.get(e.Deal__c)
+                : model.clawbackDeals.get(e.Deal__c);
             if (deal == null || deal.CloseDate == null) {
                 continue;
             }
