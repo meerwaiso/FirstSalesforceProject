@@ -208,8 +208,12 @@ public class SCRUM506_DecisionMakerTest {
             System.assertEquals('Id. Decision Makers', readBack(d.Id).StageName,
                 'T2/AC3: a stage below the configured start is not evaluated');
 
-            // No rule record -> gate off entirely
+            // No rule record -> gate off entirely. The static rule cache lives
+            // across DML statements in one test method (production: one
+            // transaction per DML statement, cache is per-transaction) — it
+            // MUST be cleared or the deleted rule stays "alive" in the cache.
             delete [SELECT Id FROM Decision_Maker_Rule__c];
+            DecisionMakerService.clearCache();
             Opportunity e = mkOpp('TEST-506-T2e', 'Proposal/Price Quote', 5000);
             insert e;
             e.StageName = 'Negotiation/Review';
@@ -261,7 +265,15 @@ public class SCRUM506_DecisionMakerTest {
             ];
             ocr.Role = 'Other';
             update ocr;
-            DecisionMakerService.recomputeForOppIds(new Set<Id>{ o.Id });
+            // Prove the role change really landed before judging the recompute.
+            List<OpportunityContactRole> ocrAfter = [
+                SELECT Id, Role FROM OpportunityContactRole WHERE Id = :ocr.Id
+            ];
+            System.assertEquals('Other', ocrAfter[0].Role,
+                'T3 precondition: the role change is committed in the DB');
+            Integer saved = DecisionMakerService.recomputeForOppIds(new Set<Id>{ o.Id });
+            System.assertEquals(1, saved,
+                'T3: the recompute saved exactly the one deal whose flags changed');
             System.assertEquals(false, readBack(o.Id).Has_Decision_Maker__c,
                 'T3: after the role change the flag is false again');
 
@@ -317,8 +329,9 @@ public class SCRUM506_DecisionMakerTest {
             System.assertEquals(true, closed.IsClosed, 'T5: the deal closed');
             System.assertEquals(false, closed.Has_Decision_Maker__c,
                 'T5/AC10: a closed deal carries no flags');
-            System.assertEquals('', closed.Decision_Maker_Names__c,
-                'T5/AC10: names blank on a closed deal');
+            System.assertEquals(null, closed.Decision_Maker_Names__c,
+                'T5/AC10: names blank on a closed deal (the platform stores a cleared '
+                + 'text field as null — measured, computeFlags returns null for that reason)');
             System.assertEquals(false, closed.Is_Decision_Maker_Missing__c,
                 'T5/AC10: no missing-mark on a closed deal');
 
@@ -472,9 +485,11 @@ public class SCRUM506_DecisionMakerTest {
             for (Integer i = 0; i < 200; i++) {
                 batch.add(mkOpp('TEST-506-T10-' + i, 'Prospecting', 2000));
             }
-            Test.startTest();
+            // No startTest window: 200 records are far below the limits, and a
+            // SECOND window after this one was rejected with "Testing already
+            // started" (measured, validate run 0AfWU00000dhcWc0AI) — the Limits
+            // delta below works without any window.
             insert batch; // ONE insert = ONE trigger invocation (house bulk rule)
-            Test.stopTest();
 
             Integer missingCount = [
                 SELECT COUNT() FROM Opportunity
@@ -485,14 +500,15 @@ public class SCRUM506_DecisionMakerTest {
                 'T10: all 200 deals of the ONE bulk insert are evaluated (P1, in-memory)');
 
             // Governor design claim: recomputeAllOpen = config + opps + DM OCRs
-            // = 3 SOQL, independent of the record count. Idempotency: the bulk
-            // insert already set the flags, so a fresh recompute saves 0.
+            // = 3 SOQL, independent of the record count. Measured as a Limits
+            // delta WITHOUT a second startTest window (the platform rejected
+            // "Testing already started" for the nested pair — measured).
+            // Idempotency: the bulk insert already set the flags, so a fresh
+            // recompute saves 0.
             DecisionMakerService.clearCache();
-            Test.startTest();
             Integer q0 = Limits.getQueries();
             Integer saved = DecisionMakerService.recomputeAllOpen();
             Integer qUsed = Limits.getQueries() - q0;
-            Test.stopTest();
             System.assertEquals(true, qUsed <= 4,
                 'T10: recomputeAllOpen spent ' + qUsed + ' SOQL for 200 records — '
                 + 'the design claims 3 (config cached read + 2 scope queries), never per record');

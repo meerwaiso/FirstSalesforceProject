@@ -53,11 +53,15 @@ public without sharing class DecisionMakerService {
 
     public static Decision_Maker_Rule__c loadRule() {
         if (!ruleLoaded) {
-            cachedRule = [
+            // List query, NOT a single-SObject assignment: zero rows throws
+            // "List has no rows for assignment to SObject" (measured — the
+            // no-rule state is a legal state, the gate must run with it).
+            List<Decision_Maker_Rule__c> rules = [
                 SELECT Id, Amount_Threshold__c, Start_Stage__c
                 FROM Decision_Maker_Rule__c
                 LIMIT 1
             ];
+            cachedRule = rules.isEmpty() ? null : rules[0];
             ruleLoaded = true;
         }
         return cachedRule;
@@ -127,7 +131,10 @@ public without sharing class DecisionMakerService {
         FlagResult f = new FlagResult();
         Boolean hasDm = !isClosed && dmNames != null && !dmNames.isEmpty();
         f.has = hasDm;
-        f.names = hasDm ? namesText(dmNames) : '';
+        // null, NOT '': the platform stores a cleared text field as null
+        // (measured T5: assigning '' reads back null) — comparing against ''
+        // would mark every record dirty on every recompute (idempotency).
+        f.names = hasDm ? namesText(dmNames) : null;
         Boolean missing = false;
         if (!isClosed && rule != null && amount != null
                 && rule.Amount_Threshold__c != null) {

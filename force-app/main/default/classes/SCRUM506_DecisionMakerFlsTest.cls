@@ -110,11 +110,16 @@ public class SCRUM506_DecisionMakerFlsTest {
     static void readPsHolder_readsFieldsAndRule_cannotWriteAnything() {
         DecisionMakerService.clearCache();
         User holder = mkUser('f1holder', new List<String>{ READ_PS });
-        // The rule fixture is created by the test's running user (admin) — the
-        // holder has no Rule-PS and could not create it. Business DML starts
-        // only after ALL setup DML (house mixed-DML rule).
-        insert new Decision_Maker_Rule__c(
-            Amount_Threshold__c = 1000.00, Start_Stage__c = 'Negotiation/Review');
+        User ops = mkUser('f1ops', new List<String>{ RULE_PS, READ_PS, WRITE_PS });
+        // The rule fixture is created by an OPS fixture user, NOT by the test's
+        // running user: the config-trigger recompute SOQLs the three NEW fields,
+        // and the running user of a VALIDATE run lacks FLS on them (measured:
+        // "No such column 'Has_Decision_Maker__c'" outside runAs with a PS).
+        // Business DML starts only after ALL setup DML (house mixed-DML rule).
+        System.runAs(ops) {
+            insert new Decision_Maker_Rule__c(
+                Amount_Threshold__c = 1000.00, Start_Stage__c = 'Negotiation/Review');
+        }
 
         System.runAs(holder) {
             Opportunity fresh = new Opportunity(
