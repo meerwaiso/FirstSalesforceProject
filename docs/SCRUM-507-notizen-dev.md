@@ -26,7 +26,75 @@ Ziel 100.000 · Base 5 % · Above 8 % · 80.000 bereits erreicht · Deal 50.000
 - Commit 433bfe5, Deploy 0AfWU00000dhpQb0AI, **49/49 Komponenten**, Test-Org.
 - Validate-Lauf davor: 0AfWU00000dhpGv0AI (11 Fehler), dann 0AfWU00000dhpLl0AI (3 Fehler), dann grün.
 
+### 2026-12-05 Phase 2 — Engine, Lock, Permission Sets, LWC deployed
+- Commit-Kette bis `638e40e`, Branch 14 Commits vor origin/master.
+- Deploy Test-Org `0AfWU00000dhwNF0AY`, **31/31 Komponenten, 0 Fehler**.
+- **Tests: 36/36 gruen, 0 Fehlschlaege** (sechs Klassen: Engine, Lock,
+  Clawback, Split, FLS, Event).
+- **Abdeckung: keine Klasse unter 85 %** — niedrigste sind
+  CommissionStatementLockLineTrigger 90 %, CommissionSplitHandler 91 %,
+  OpportunityCommissionHandler 92 %, CommissionStatementService 93 %.
+- LWC/Jest: 17/17 gruen fuer commissionStatementActions und
+  commissionFinanceOverview.
+
+### Drei echte Engine-Bugs, die Tests aufgedeckt haben (nicht Testfehler)
+1. **`Trigger.new` ist in Delete-Triggern null** — vor UND nach dem Loeschen.
+   Iteration wirft eine NullPointerException und reissst die ganze DML mit.
+   Betraf drei Trigger: CommissionStatementLockLineTrigger,
+   CommissionStatementLockTrigger, CommissionStatementLineRollupTrigger.
+   Fix: `Trigger.isDelete ? Trigger.old : Trigger.new`.
+   Audit ueber alle 47 Trigger: `DecisionMakerRuleTrigger` hat dasselbe
+   Muster, ist aber Haus-Bestand aus frueheren Tickets und wurde
+   **nicht** angefasst — out of scope.
+2. **`Date.daysBetween` dreht das Vorzeichen.** Gemessen in der Org:
+   `2026-04-16.daysBetween(2026-01-15) == -91`, aber
+   `2026-01-15.daysBetween(2026-04-16) == 91`. Die Engine rechnete
+   `e.CreatedDate.daysBetween(deal.CloseDate)` → immer negativ →
+   `days > 90` war unerreichbar und **jedes** Ereignis wurde zurückgebucht,
+   unabhaengig vom Alter. Das Clawback-Fenster (AC7) war damit faktisch
+   tot. Fix: Operanden gedreht.
+3. **Ein Abrechnungsmonat ohne Zeilen behielt `Total_Commission__c = null`.**
+   Der Rollup-Trigger feuert nur bei Zeilen-DML, also nie bei einer leeren
+   Liste. Die Engine setzt den Total jetzt selbst (Summe der gerundeten
+   Zeilen); der Rollup laeuft danach ueber und findet nichts zu aendern,
+   damit beide Schreiber uebereinstimmen.
+
+### Plattform-Fakten aus dieser Session
+- **`sf project deploy validate` kennt `--test-level NoTestRun` nicht** —
+  eine Validierung laeuft immer Tests (zulaessig: RunAllTestsInOrg,
+  RunLocalTests, RunSpecifiedTests, RunRelevantTests).
+- **`sf apex run test` sieht eine Klasse, die nur validiert wurde, nicht.**
+  Metadata muss erst per `deploy start` live sein, sonst
+  "This class name's value is invalid".
+- **fieldPermission auf ein Master-Detail-Feld ist nicht deploybar** —
+  gemessen: Deploy `0AfWU00000dhqjG0AQ` scheitert mit
+  "You cannot deploy to a required field: Commission_Statement_Line__c.Statement__c".
+  Betrifft beide Master-Detail-Felder dieses Tickets. Das FLS-Gate fordert
+  genau diesen Eintrag (Luecke A) und ist damit fuer diese Felder nicht
+  erfuellbar — **Befund ans Ticket, Gate nicht geoeffnet**.
+- **LWC-Template interpoliert keinen statischen Text neben `{expr}`**:
+  `class="s-var-top {actionMessageClass}"` rendert wörtlich
+  `{actionMessageClass}`. Ganze Klassenliste in einen Getter legen.
+- **`lightning-badge` setzt `label` als Property, nicht als Attribut** —
+  im Test `badge.label`, nicht `getAttribute('label')`.
+- **sfdx-lwc-jest**: Test rendert in den **Shadow Root**
+  (`element.shadowRoot.querySelector`), und die `jest.mock`-Factory muss
+  lazy delegieren (`() => ({ default: (...a) => mockX(...a) })`), sonst
+  bekommt die Komponente einen unkonfigurierten Stub.
+- **Jest-Suite des Repos ist vorbestehend defekt**: `npx sfdx-lwc-jest`
+  zieht 65 Playwright-Specs aus `tests/e2e/` mit herein und die
+  scr428ContactForm-Testdatei hat denselben Babel-Mock-Fehler. CI startet
+  die Jest-Suite nicht (nur lint, prettier:verify, test:e2e:smoke).
+
+### Org-Schritt S3 erledigt (zurueckgelesen)
+`sf org assign permset` — 5 PS × 2 Benutzern = **10 Zuweisungen**, per SOQL
+gegen gelesen: `devops-agent@cline.test` und
+`meerwais.osmani@resourceful-bear-6f1u4j.com` haben jeweils
+SCRUM507_CommissionRep / Manager / SalesOps / Finance / Admin.
+Vorher: **0 Zeilen** in PermissionSetAssignment fuer SCRUM507%.
+
 ### Platform-Fakten, die das Design korrigieren (gemessen, nicht geraten)
+
 1. **`unique` ist auf Formelfeldern nicht zulässig** — "Can not specify unique for
    CustomFields that have a formula". Die drei Upsert-/Duplikats-Tokens
    (Rep_Period_Key__c, Rep_Quarterly_Target__c.Unique_Key__c,
