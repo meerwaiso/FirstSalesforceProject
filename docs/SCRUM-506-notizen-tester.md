@@ -1,0 +1,66 @@
+# SCRUM-506 Notizen (Tester) — harterkämpfte Befunde
+
+Zweigtabelle für den Tester; wird am Ticket-Ende mit committet.
+Gemessen in Test-Org am 2026-12-05, Branch-Head `fd11725`.
+
+## Org-Fakten (gemessen, nicht neu herleiten)
+
+- CLI-Target-Org = Test-Org, User `devops-agent@cline.test`, Profil **System Administrator**.
+  Meerwais (`meerwais.osmani@resourceful-bear-6f1u4j.com`) ist ebenfalls System Administrator.
+  → E2E-Session läuft als SA; UI-Negativtest („Rep darf Regel nicht anlegen") ist im UI nicht
+  möglich — deckt Apex-FLS-Klasse ab (F0–F4), House-Route (2 Lizenzen, beide admins).
+- Regelrecord: **0** (S2 offen zum Teststart). DM-OCRs: **0**. Offene Opportunities: 104.
+- Offene Deals >= Betrag (IsClosed=false AND Amount >= X): 50000→19, 100000→8, **250000→4**, 500000→1.
+  Amount=null offen: 13. Top offene Beträge: 675000 (Needs Analysis), 270000×2, 250000, …
+  → Testschwellwert **250000** gewählt: hält Report/Recompute-Klein (4 Bestand + Fixtures).
+- Report `Chancen_Ohne_Decision_Maker` existiert: Id `00OWU00000S1rOj2AJ`.
+- Feld-Labels (aus Metadaten): Config-Objekt „Decision-Maker-Regel", Felder „Schwellwert"
+  (Currency, required), „Regel gilt ab Stage" (Picklist, 8 offene Stages, Default Negotiation/Review).
+  Opportunity: „Hat Decision Maker" (Checkbox), „Decision Maker(s)" (Text), „Decision Maker fehlt" (Checkbox).
+- Gate-Meldungswortlaut (OpportunityDecisionMakerTrigger.trigger:99): beginnt
+  „Die Decision-Maker-Regel blockiert diesen Stagenwechsel:" … endet „…und den Stagenwechsel
+  anschließend erneut ausführen." — E2E assertiert Bruchstücke („blockiert" + „Decision Maker"),
+  nie das Volltext-Wording aus dem Kopf.
+- Closed-Won-Beispiele mit Flags false/null bestätigt (United Oil SLA 120000 etc.) — AC10-Grundzustand.
+
+## Apex-Test-Nachlauf (eigener Run, nicht die Developer-Reports)
+
+- `sf apex run test -o Test-Org --test-level RunSpecifiedTests -t SCRUM506_DecisionMakerTest SCRUM506_DecisionMakerFlsTest -r json --json`
+  gibt NUR die testRunId zurück (Exit 0, ~1 s) — Run läuft asynchron in der Org weiter.
+  Ergebnis holen: `sf apex get test --test-run-id <id> -o Test-Org --json` → `result.summary`
+  (outcome/passing/failing/testsRan) + `result.tests[]` (16 Zeilen).
+- Run **707WU00001Yb6xo**: outcome **Passed**, 16/16, 0 failing, 0 skipped, 50.9 s,
+  User devops-agent, 2026-12-05T17:08Z. (ApexTestResult-Zeilen erst nach Run-Ende querybar;
+  AsyncApexJob showed Completed/0 Errors; ApexTestRunResult-Query mit Status-Feld fehlte.)
+- Damit sind F0-Probe (System-Mode/Queueable) + F1–F4 (FLS Positiv/Negativ) + T1–T11 verifiziert.
+
+## E2E-Plan und Constraints (House-Präzedenz 505, Spec-Kommentarzeilen 29–41)
+
+- 505-Vorbild `tests/e2e/SCRUM-505-stalled-deals.spec.ts`: Report-Frame-Reader (477-Form),
+  Details-Tab-Feldreader (fieldElement/readCheckbox), Edit-Stage-Flow (verifiziert auf
+  Opportunity: `getByRole('button',{name:'Edit Stage',exact:true})` → `getByLabel('Stage',{exact:true}).nth(0)`
+  → `lightning-base-combobox-item[data-value="…"]` → Save), used-File-Pattern, sessionUser()-Helper.
+- playwright.config: workers=1, fullyParallel=false → Tests in einer Datei laufen sequenziell.
+- Fixtures (vor Regel-Anlage seeden — Gate blockiert Insert in späte Stage erst MIT Regel):
+  TEST-SCRUM-506-GATE (600000, Proposal/Price Quote, offen),
+  TEST-SCRUM-506-BELOW (1000, Proposal/Price Quote, offen),
+  TEST-SCRUM-506-CLOSE (300000, Proposal/Price Quote, offen),
+  DM-Kontakt TEST-SCRUM-506-DM. Owner = Session-User (sf apex run als devops-agent).
+- OCR-Verlinkung per Apex-DML statt UI: Trigger-Pfad identisch für API/UI-DML (505 gemessen,
+  Spec-Zeile 40); Lookup-Sumpf im Record-UI (Memory: readonly combobox, kein role=option).
+  Queueable-Hop bleibt live bewiesen: OCR-DML → Trigger → Job → Flags → UI-Polling.
+- Regelrecord: ANLEGEN über UI als AC5-Positivpfad (SA-Session hat vollen Zugriff; PS-Gating
+  negative Seite = Apex FLS). Singleton: vor Test-Start alten Regelrecord löschen (Sweep),
+  sonst addError. Nach dem Test BLEIBEN (S2-Sollzustand: Regel aktiv in Test-Org).
+- Nach Regel-Anlage: Missing=true erwartet == dynamisch berechnet (offen AND >= 250000 AND kein
+  DM-OCR) — zum Zeitpunkt der Anlage: 4 Bestand + GATE + CLOSE = 6 (BELOW 1000 ausgenommen).
+- AC9-Attribution: count(Has=true) muss immer == Anzahl Deals mit >=1 DM-OCR sein
+  (nach DM-Link 1, nach DM-Löschung wieder 0) + Live-Kontrolle Missing>0 gegen null-Blindheit.
+- Cleanup: afterAll löscht Fixtures (OCR → Opportunity → Contact, Kinder vor Eltern);
+  Regelrecord bleibt. beforeAll sweeped alte FIXtures-Vorstände (Leak-Protection, Memory SCRUM-497).
+
+## CLI-/Tool-Fakten (diese Session)
+
+- `sf data query … GROUP BY Amount ORDER BY SUM(Amount)` → CLI-Fehler (KeyError result) —
+  Verteilung stattdessen über COUNT()-Buckets gemessen (funktioniert, totalSize).
+- AsyncApexJob-Id-Match per Präfix ok ('707WU00001Yb6xo' → '707WU00001Yb6xoYAB').
