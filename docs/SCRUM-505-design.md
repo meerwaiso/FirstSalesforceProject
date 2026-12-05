@@ -20,7 +20,7 @@ Every open Opportunity shows when it entered its current stage and how long it h
 
 - StageName picklist (Test-Org, `sf sobject describe -s Opportunity`): `Prospecting, Qualification, Needs Analysis, Value Proposition, Id. Decision Makers, Perception Analysis, Proposal/Price Quote, Negotiation/Review, Closed Won, Closed Lost` — 8 open + 2 closed.
 - **104 open Opportunities, of which 85 have `LastStageChangeDate = null`** (`SELECT COUNT() FROM Opportunity WHERE IsClosed=false AND LastStageChangeDate=null`). → Any visible timestamp field MUST carry the CreatedDate fallback, otherwise AC8 ("every pre-existing open deal has a stage-entry timestamp") fails for 82 % of records.
-- Documented scheduler slots in Test-Org (from SCRUM-449's measurement): 02:00 (388), 03:00 (417), 04:00 (449), 06:00 (319/414). Proposal for 505: **05:00** — verify against `ScheduledJob` (Tooling API) at implementation time; slots move.
+- Documented scheduler slots in Test-Org (from SCRUM-449's measurement): 02:00 (388), 03:00 (417), 04:00 (449), 06:00 (319/414). Proposal for 505: **05:00** — slots move. **Correction (2026-12-05):** `CronTrigger`/`ScheduledJob` are NOT queryable in this org (four routes tried via Tooling REST and CLI — all "sObject type not supported"), so the slot list stays documentation-based: 02/03/04/06 documented taken → 05:00 free.
 - `OpenOpportunityHistory__c` is an account-level monthly snapshot rollup (SCRUM-417), NOT stage history — irrelevant here, named so nobody re-investigates it.
 
 ## ADR — build vs customize
@@ -105,11 +105,12 @@ Cross-ticket interaction (measured, not assumed): SCRUM-449's `userEditedRecord(
    </fieldPermissions>
    <!-- same for Opportunity.Is_Stalled__c and Opportunity.Is_Early_Warning__c -->
    ```
-   Read for every user who can read Opportunity, editable by system/automation only (PO CRUD note). Apex writes bypass FLS by default — house-proven (SCRUM-436 probe `707WU00001LcArj`: trigger wrote a read-only field under a read-only user, no exception). No `objectPermissions` entry needed (Opportunity CRUD already exists; 477 shipped the same way).
+   Read for every user who can read Opportunity, editable by system/automation only (PO CRUD note). **Correction (review, 2026-12-05):** the original claim "Apex writes bypass FLS by default — house-proven (SCRUM-436 probe)" is DISPROVED: trigger/service DML runs in USER mode (house 459, measured; re-measured during this implementation — "No such column Is_Stalled__c" for a user holding only the Limit-PS). Hence the third Permission Set `SCRUM505_StalledDeals_Write` (item 3 below) carries the edit grant for the nightly-scheduler user and Sales-Ops users; never for UI edits. No `objectPermissions` entry needed (Opportunity CRUD already exists; 477 shipped the same way).
 2. **`SCRUM505_StageStallLimit`** (Sales Ops):
    - `objectPermissions` on `Stage_Stall_Limit__c`: create/read/edit/delete = true. No viewAll/editAll (ReadWrite OWD covers cross-record access).
-   - `fieldPermissions` on `StageName__c` and `Limit_Days__c`: readable + editable = true. **FLS is never inherited from object-level CRUD** — both entries are mandatory (`scripts/fls-gate.py` reddens CI otherwise).
+   - `fieldPermissions` on `StageName__c` and `Limit_Days__c`: **NOT deployable** — the platform rejects FLS entries on required fields (measured 2026-12-05: "You cannot deploy to a required field"). Both fields are required → readable/editable through the object CRUD; `scripts/fls-gate.py` exempts required fields from its check (`is_fls_settable`, house 417/451). The shipped solution (objectPermissions only) is correct.
    - Regular reps: no access to the object (no grant anywhere) → AC9 negative test passes by absence.
+3. **`SCRUM505_StalledDeals_Write`** (added during implementation, review correction): edit + read on `Is_Stalled__c` / `Is_Early_Warning__c`. House 459 measured: trigger/service DML runs in user mode → every user whose transaction writes the flags needs the edit grant: the nightly-scheduler user and Sales-Ops users (the limit trigger recomputes in THEIR context). Never granted to regular reps — the flags stay system-computed and hand-editing stays read-only. The formula field is deliberately absent (house 449).
 
 Assignment is half the work (house rule, six tickets shipped unassigned PS): Test-Org — Developer assigns Read-PS to the CLI target user + the human test account, and the Sales-Ops-PS to a test Sales-Ops user, then reads one field back through a real session. Prod — org step at release (DevOps): Read-PS to all users who can read Opportunity, Sales-Ops-PS to the Sales Ops users. Named in Org-Setup-Schritte S1/S5 with SOQL read-back.
 
@@ -183,7 +184,7 @@ E2E (Tester-Agent): report E2E spec in the house shape (`SCRUM-378_lead-nachfass
 | S1 | Test-Org (Developer) | Assign `SCRUM505_StalledDeals_Read` to CLI target user + human test account; assign `SCRUM505_StageStallLimit` to a test Sales-Ops user | `PermissionSetAssignment` SOQL + one field read back through a real session |
 | S2 | Test-Org (Tester) | Sales-Ops test user creates the initial limit records through the UI (this IS the AC9 positive path; no seeding by the design — PO: no implicit defaults) | record count per stage |
 | S3 | Test-Org (Developer) | Run the backfill ONCE after deploy: `Database.executeBatch(new OpportunityStallBatch());` | SOQL: `Is_Stalled__c=true` count == independently computed expectation (open deals with days > limit) |
-| S4 | Test-Org (Developer) | `System.schedule('SCRUM-505 Stall Monitor', '0 0 5 * * ?', new OpportunityStallScheduler());` | `ScheduledJob` (Tooling API) row exists |
+| S4 | Test-Org (Developer) | `System.schedule('SCRUM-505 Stall Monitor', '0 0 5 * * ?', new OpportunityStallScheduler());` | Evidence chain instead of a Tooling row (CronTrigger/ScheduledJob not queryable in this org, measured 2026-12-05): `System.schedule` completed without exception + scheduler body proven by an anonymous run + **AsyncApexJob row for `OpportunityStallScheduler` after the first 05:00 fire** |
 | S5 | Prod (DevOps, release) | Same as S1/S3/S4 in Prod + assign Read-PS to ALL users who can read Opportunity + Sales-Ops-PS to Sales Ops users + optional Lightning record-page placement (App Builder) if PO wants it | same read-backs in Prod, quoted in the release comment |
 
 ## Open decisions / notes (non-blocking for implementation)
@@ -197,7 +198,7 @@ E2E (Tester-Agent): report E2E spec in the house shape (`SCRUM-378_lead-nachfass
 ## Handoff checklist (mandatory pre-handoff)
 
 - Data model documented: yes (object + 3 fields + semantics).
-- Permission Set / FLS design documented: yes (2 PS, explicit fieldPermissions, assignment steps).
+- Permission Set / FLS design documented: yes (3 PS — Read-FLS for everyone, Sales-Ops object-CRUD only [required fields cannot carry FLS entries], Write-PS for automation users; assignment steps).
 - Sharing model impact: documented — none on existing objects; new object ReadWrite + PS-gated.
 - Governor-limit risks: documented (SOQL counts above).
 - Flow apiVersion / naming: N/A — no Flow (ADR-3).

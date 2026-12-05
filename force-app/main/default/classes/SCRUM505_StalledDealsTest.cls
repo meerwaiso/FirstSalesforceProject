@@ -423,4 +423,32 @@ public class SCRUM505_StalledDealsTest {
                 'T8: a closed deal shows no timestamp (consistent with the 477 day counter)');
         }
     }
+
+    // ---- T9 / S4 coverage gate: the scheduler body actually recomputes -------
+    @isTest
+    static void schedulerExecute_runsTheNightlyRecompute() {
+        // Review blocker (PR #234, run 47525061839): OpportunityStallScheduler
+        // had 0 % coverage — the smoke gate demands >=75 % per class. The
+        // architect approved the minimal form; house-319 (System.schedule inside
+        // startTest/stopTest) was the alternative. execute(null) IS the whole
+        // class body, so this covers it completely.
+        User ops = mkOpsUser();
+        Opportunity o = mkOpp('TEST-505-T9', 'Prospecting');
+        System.runAs(ops) {
+            insert o;
+            // Limit seeded after the deal: the insert-time compute saw days = 0
+            // -> flag false. The calendar then moves — only the nightly job
+            // (S4) can notice a deal that crossed its limit without an edit.
+            insert new List<Stage_Stall_Limit__c>{ mkLimit('Prospecting', 10) };
+            System.assertEquals(false, readBack(o.Id).Is_Stalled__c,
+                'T9 precondition: a fresh deal is not stalled (days = 0)');
+
+            age(o.Id, 11);
+
+            new OpportunityStallScheduler().execute(null);
+
+            System.assertEquals(true, readBack(o.Id).Is_Stalled__c,
+                'T9: the scheduler execution flips the flag — 11 days > 10 limit');
+        }
+    }
 }
