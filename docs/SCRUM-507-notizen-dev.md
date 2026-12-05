@@ -151,3 +151,43 @@ zwei Felder nicht erfuellbar.
 **Vorab gemessen (darum nicht destruktiv):** 0 Datensaetze in allen vier
 Provisions-Objekten, und `Commission_Statement__c` hat keine
 Rollup-Summary-Felder (`Total_Commission__c` ist plain currency).
+
+### 2026-12-06 Phase 4 — CI-Deckung: vier Klassen standen auf 0 %
+
+**Befund 1 — die Deckungslücke.** Der Apex-Gate wendet die Prod-Regel (75 %
+pro geänderter Klasse) auf den Branch-Delta an. Vier Klassen standen auf 0 %,
+nicht weil sie inhaltlich ungetestet wären, sondern weil KEINE Testklasse sie
+geladen hat — der Deckungsbericht führte sie deshalb gar nicht. Nach der neuen
+Testklasse `SCRUM507CommissionInfraTest` (12 Tests, gemessen mit
+`sf apex run test --code-coverage`):
+
+- `CommissionStatementScheduler` 0 % → **100 %**
+- `CommissionStatementRebuilder` 0 % → **100 %**
+- `CommissionApprovalController` 0 % → **92 %**
+- `CommissionFinanceOverviewController` 0 % → **96 %**
+
+CI nimmt jede vom Branch neu angelegte `*Test.cls` automatisch in den Testlauf
+auf (`ci.yml:201-207`) — kein Workflow-Eingriff nötig.
+
+**Deckungs-JSON richtig lesen:** die Einträge tragen `lines` (Map
+Zeilennummer → 0|1) und `totalLines`, NICHT `numLocations`/`covered`. Wer die
+falschen Schlüssel liest, bekommt überall `0/0` und sieht keine Deckung —
+genau das hat mich einen Lauf gekostet.
+
+**Befund 2 — AC8 ist praktisch nicht ausführbar (FINDING, bewusst NICHT behoben).**
+`SCRUM507_CommissionSalesOps` gewährt auf `Commission_Statement__c`
+`allowRead=true` aber `allowEdit=false`. `CommissionStatementService` ist
+`without sharing` — das umgeht Record-Sharing, aber NICHT Object-CRUD. Ein
+tatsächlicher `regenerate` durch Sales Ops scheitert daher am `update` in
+`calculate` mit einem rohen `DmlException`, und der Controller fängt nur
+`CommissionStatementException`. Der Test behauptet deshalb bewusst nur die
+`NO_ACCESS`- und die `ERROR`-Branches (gesperrte Abrechnung) und nicht, die
+erfolgreiche Neuberechnung funktioniere.
+→ Entscheidung nötig: entweder Edit-Recht auf `Commission_Statement__c` für
+Sales Ops (widerspricht ggf. der PO-Spec) oder `regenerate` läuft über Admin.
+
+**CLI-Fakt:** `sf apex run test --class-names` ist variadic — die Namen als
+getrennte Argumente, NICHT als ein gequoteter String. Ein gequoteter
+Space-String wird als EIN Name gelesen und mit `INVALID_INPUT` abgelehnt.
+(Anders als bei `sf project deploy start --tests`, dort war die Komma-Liste
+das Problem.)
