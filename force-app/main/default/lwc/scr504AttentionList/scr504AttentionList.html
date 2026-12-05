@@ -1,0 +1,59 @@
+<template>
+    <lightning-card title="Kunden mit Handlungsbedarf" icon-name="standard:account">
+        <div class="slds-p-horizontal_medium slds-p-bottom_medium">
+            <template if:true={isLoading}>
+                <div class="slds-text-color_weak">Lade …</div>
+            </template>
+
+            <template if:true={isEmpty}>
+                <div class="slds-text-color_weak" data-testid="scr504-empty">
+                    Keine Kunden mit Handlungsbedarf
+                </div>
+            </template>
+
+            <template if:true={hasRows}>
+                <table class="slds-table slds-table_cell-buffer slds-table_bordered"
+                       data-testid="scr504-list">
+                    <thead>
+                        <tr class="slds-text-title_caps">
+                            <th scope="col">Kunde</th>
+                            <th scope="col">Letzter Kontakt</th>
+                            <th scope="col">Kanal</th>
+                            <th scope="col">Von</th>
+                            <th scope="col">Tage</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <template for:each={rows} for:item="row">
+                            <tr key={row.accountId}>
+                                <th scope="row">
+                                    <button type="button"
+                                            class="slds-button slds-button_neutral"
+                                            data-accountid={row.accountId}
+                                            data-testid="scr504-row-account"
+                                            onclick={handleAccountClick}>
+                                        {row.name}
+                                    </button>
+                                </th>
+                                <td>{row.dateDisplay}</td>
+                                <td>{row.channelLabelDisplay}</td>
+                                <td>{row.byName}</td>
+                                <td>{row.daysSinceDisplay}</td>
+                            </tr>
+                        </template>
+                    </tbody>
+                </table>
+            </template>
+
+            <template if:true={isNoAccess}>
+                <div class="slds-text-color_weak" data-testid="scr504-no-access">
+                    Kein Zugriff auf die Kundenliste.
+                </div>
+            </template>
+
+            <template if:true={isError}>
+                <div class="slds-text-color_error" data-testid="scr504-error">{errorMessage}</div>
+            </template>
+        </div>
+    </lightning-card>
+</template>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Last_Contact_By__c</fullName>
+    <description>Name des Benutzers, der die zaehlende Aktivitaet traegt (Aktions-User = OwnerId der Aktivitaet, SCRUM-504), als Snapshot bei der Aggregation. Ausschliesslich systemgepflegt. Blank = nie kontaktiert/unbekannt. Bewusst kein Lookup(User): keine Leseseitige User-FLS-Abhaengigkeit (ADR-2).</description>
+    <externalId>false</externalId>
+    <label>Letzter Kontakt - von</label>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Text</type>
+    <length>255</length>
+    <unique>false</unique>
+</CustomField>

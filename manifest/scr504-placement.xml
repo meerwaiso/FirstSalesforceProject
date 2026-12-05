@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <!-- SCRUM-504 Placement (Design Org-Schritt 5) im Haus-Muster:
+         - scr504AttentionList += lightning__UrlAddressable (Target von customerduplicates/customercreate)
+         - WebLink Account.Open_LastContact_Attention_List -> /lightning/cmp/c__scr504AttentionList (497-Klon)
+         - AppPage SCRUM504_Attention_List (497-Klon)
+         - RecordPage SCRUM504_LastContact (411-Template-Klon, sobjectType=Account, feld-frei)
+         Hinweis SCRUM-460 (gemessen 2026-11-01): eine deployte RecordPage-FlexiPage wird
+         NICHT automatisch als Recordpage aktiv; Aktivierung = Zuweisung ueber die Setup-UI. -->
+    <types>
+        <members>scr504AttentionList</members>
+        <name>LightningComponentBundle</name>
+    </types>
+    <types>
+        <members>SCRUM504_LastContact</members>
+        <members>SCRUM504_Attention_List</members>
+        <name>FlexiPage</name>
+    </types>
+    <types>
+        <members>Account.Open_LastContact_Attention_List</members>
+        <name>WebLink</name>
+    </types>
+    <version>67.0</version>
+</Package>

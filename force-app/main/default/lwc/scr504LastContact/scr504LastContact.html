@@ -1,0 +1,44 @@
+<template>
+    <lightning-card title="Letzter Kontakt" icon-name="standard:task">
+        <div class="slds-p-horizontal_medium slds-p-bottom_medium">
+            <template if:true={isLoading}>
+                <div class="slds-text-color_weak">Lade …</div>
+            </template>
+
+            <template if:true={isNever}>
+                <div class="slds-text-heading_small" data-testid="scr504-never">
+                    Nie kontaktiert
+                </div>
+                <template if:true={showAttentionBadge}>
+                    <lightning-badge class="slds-var-m-top_x-small" label="Handlungsbedarf"
+                                     data-testid="scr504-badge"></lightning-badge>
+                </template>
+            </template>
+
+            <template if:true={isData}>
+                <dl class="slds-dl_inline">
+                    <dt class="slds-text-color_weak">Datum</dt>
+                    <dd data-testid="scr504-date">{dateDisplay}</dd>
+                    <dt class="slds-text-color_weak slds-var-m-left_medium">Kanal</dt>
+                    <dd data-testid="scr504-channel">{channelDisplay}</dd>
+                    <dt class="slds-text-color_weak slds-var-m-left_medium">Von</dt>
+                    <dd data-testid="scr504-by">{byDisplay}</dd>
+                </dl>
+                <template if:true={showAttentionBadge}>
+                    <lightning-badge class="slds-var-m-top_x-small" label="Handlungsbedarf"
+                                     data-testid="scr504-badge"></lightning-badge>
+                </template>
+            </template>
+
+            <template if:true={isNoAccess}>
+                <div class="slds-text-color_weak" data-testid="scr504-no-access">
+                    Kein Zugriff auf die Kontaktdaten.
+                </div>
+            </template>
+
+            <template if:true={isError}>
+                <div class="slds-text-color_error" data-testid="scr504-error">{errorMessage}</div>
+            </template>
+        </div>
+    </lightning-card>
+</template>

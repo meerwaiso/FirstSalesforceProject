@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>AccountLastContactHandler</members>
+        <members>AccountLastContactRebuilder</members>
+        <members>AccountLastContactScheduler</members>
+        <members>SCRUM504LastContactController</members>
+        <members>SCRUM504TestFixtures</members>
+        <members>SCRUM504LastContactTest</members>
+        <members>SCRUM504AttentionListTest</members>
+        <members>SCRUM504LastContactFlsTest</members>
+        <name>ApexClass</name>
+    </types>
+    <types>
+        <members>AccountLastContactTaskTrigger</members>
+        <members>AccountLastContactEventTrigger</members>
+        <name>ApexTrigger</name>
+    </types>
+    <types>
+        <members>SCRUM504_LastContact</members>
+        <members>SCRUM504_LastContact_System</members>
+        <name>PermissionSet</name>
+    </types>
+    <types>
+        <members>scr504LastContact</members>
+        <members>scr504AttentionList</members>
+        <name>LightningComponentBundle</name>
+    </types>
+    <version>63.0</version>
+</Package>

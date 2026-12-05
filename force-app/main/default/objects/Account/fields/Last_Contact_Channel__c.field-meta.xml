@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Last_Contact_Channel__c</fullName>
+    <description>Kanal des letzten Kontakts (SCRUM-504): Anruf, E-Mail oder Termin. Ausschliesslich systemgepflegt (AccountLastContactHandler/Rebuilder). Blank = nie kontaktiert. Fullnames entsprechen den Task.Type-Werten Call/Email; Meetings tragen den Kanonwert Meeting.</description>
+    <externalId>false</externalId>
+    <label>Letzter Kontakt - Kanal</label>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Picklist</type>
+    <valueSet>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value><fullName>Call</fullName><default>false</default><label>Anruf</label></value>
+            <value><fullName>Email</fullName><default>false</default><label>E-Mail</label></value>
+            <value><fullName>Meeting</fullName><default>false</default><label>Termin</label></value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>
