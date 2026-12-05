@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  [SCRUM-507] Phase 2: the engine (Apex) and the Permission Sets.
+
+  Order inside the deployment is handled by the CLI, not by this file: ApexClass /
+  ApexTrigger and PermissionSet are independent metadata types, so they travel
+  together. The objects and fields of phase 1 are already live (deploy
+  0AfWU00000dhpQb0AI, 49/49), which is what lets the Apex compile at all — the
+  service references the custom types by name.
+
+  No Layouts in this manifest, on purpose: the design says "Keine Flows, keine
+  Profiles, keine Layouts im Repo", and a Layout referencing the two new
+  Opportunity fields would need the field to exist in the target org first.
+  House lesson 505/506: a Layout or Report naming an undeployed field fails
+  validation, so those belong in a later phase or in the org.
+
+  Reports are deferred for the same reason (AC11 runs through
+  CommissionFinanceOverviewController, ADR-7), and the Scheduled Job is a runtime
+  object that no manifest can carry — see CommissionStatementScheduler.
+-->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>CommissionApprovalController</members>
+        <members>CommissionConfigKeyHandler</members>
+        <members>CommissionFinanceOverviewController</members>
+        <members>CommissionLockGuard</members>
+        <members>CommissionSplitHandler</members>
+        <members>CommissionStatementLineRollupHandler</members>
+        <members>CommissionStatementRebuilder</members>
+        <members>CommissionStatementScheduler</members>
+        <members>CommissionStatementService</members>
+        <members>OpportunityCommissionHandler</members>
+        <name>ApexClass</name>
+    </types>
+    <types>
+        <members>CommissionRateKeyTrigger</members>
+        <members>CommissionSplitTrigger</members>
+        <members>CommissionStatementLineRollupTrigger</members>
+        <members>CommissionStatementLockLineTrigger</members>
+        <members>CommissionStatementLockTrigger</members>
+        <members>OpportunityCommissionTrigger</members>
+        <members>RepQuarterlyTargetKeyTrigger</members>
+        <name>ApexTrigger</name>
+    </types>
+    <types>
+        <members>SCRUM507_CommissionAdmin</members>
+        <members>SCRUM507_CommissionFinance</members>
+        <members>SCRUM507_CommissionManager</members>
+        <members>SCRUM507_CommissionRep</members>
+        <members>SCRUM507_CommissionSalesOps</members>
+        <name>PermissionSet</name>
+    </types>
+    <version>67.0</version>
+</Package>
