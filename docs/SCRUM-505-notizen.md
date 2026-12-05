@@ -52,3 +52,9 @@
 - [ ] S3 Backfill-Batch einmal + Read-back
 - [ ] S4 Schedule 05:00 + Tooling-Read-back (Slot-Konflikt vorher prüfen)
 - [ ] Push + PR + Jira-Handoff (4 Aktionen)
+
+### Phase-4-Compile-Fehler (validate 2026-12-05, gemessen)
+- `limit` ist ein RESERVIERTES Apex-Identifikator (wie `bulk`, `after` — Haus-Notiz ergänzt) → Variablen `stageLimit`/`limitRec`.
+- `Test.executeBatch` existiert NICHT → `Database.executeBatch(new X()); Test.stopTest();`
+- SOQL-Ergebnis in Einzelvariable (`Opportunity x = [SELECT...]`) ist legal, aber Indexierung `x[0]` NICHT → bei `[0]`-Zugriff `List<Opportunity>` deklarieren.
+- Kaskadenfehler: "Variable does not exist: OpportunityStallService" im Trigger = Service selbst kompilierte nicht (reserviertes Wort).
