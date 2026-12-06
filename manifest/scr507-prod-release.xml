@@ -76,11 +76,11 @@
         <name>ListView</name>
     </types>
     <types>
-        <members>/SCRUM507_CommissionAdmin</members>
-        <members>/SCRUM507_CommissionFinance</members>
-        <members>/SCRUM507_CommissionManager</members>
-        <members>/SCRUM507_CommissionRep</members>
-        <members>/SCRUM507_CommissionSalesOps</members>
+        <members>SCRUM507_CommissionAdmin</members>
+        <members>SCRUM507_CommissionFinance</members>
+        <members>SCRUM507_CommissionManager</members>
+        <members>SCRUM507_CommissionRep</members>
+        <members>SCRUM507_CommissionSalesOps</members>
         <name>PermissionSet</name>
     </types>
     <types>
@@ -126,7 +126,7 @@
         <name>CustomTab</name>
     </types>
     <types>
-        <members>/Commission_Statement_RecordPage</members>
+        <members>Commission_Statement_RecordPage</members>
         <name>FlexiPage</name>
     </types>
     <version>67.0</version>
