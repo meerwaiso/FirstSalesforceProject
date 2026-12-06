@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <!-- SCRUM-507+508 Prod-Release Phase A (Platzierung-Kern): die beiden LWCs + die
+         Record Page. Grund: der Einzel-Deploy 0Afg500000HWRg1CAH scheiterte daran, dass
+         Commission_Statement__c (mit actionOverrides View -> Commission_Statement_RecordPage)
+         IMMER vor der FlexiPage verarbeitet wird; die Plattform loest diese Abhaengigkeit
+         in einem Paket nicht auf. Phase A legt die FlexiPage AN im Org ab, damit der
+         anschliessende Gesamt-Deploy (manifest/scr507-prod-release.xml) den Override aufloest.
+         Offene Frage (empirisch, dieser Lauf): FlexiPage mit sobjectType Commission_Statement__c
+         deployt ohne das Objekt? Falls ja -> Phase B = Gesamtmanifest. Test-Org-Präzedenz
+         (508-notizen-dev) deployte Objekt VOR FlexiPage; hier umgekehrt, weil das Objekt
+         auf master nur MIT actionOverrides existiert und ein Deploy von cd1a10b der
+         Prod-Deploy-Guard ablehnt (nur aktueller master).
+         Testlevel NoTestRun (Haus-Regel). -->
+    <types>
+        <members>commissionFinanceOverview</members>
+        <members>commissionStatementActions</members>
+        <name>LightningComponentBundle</name>
+    </types>
+    <types>
+        <members>Commission_Statement_RecordPage</members>
+        <name>FlexiPage</name>
+    </types>
+    <version>67.0</version>
+</Package>
