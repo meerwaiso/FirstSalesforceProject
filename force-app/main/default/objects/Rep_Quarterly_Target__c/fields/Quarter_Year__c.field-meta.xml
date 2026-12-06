@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Quarter_Year__c</fullName>
+    <label>Geschaeftsjahr</label>
+    <description>SCRUM-507: Calendar year of the quarter.</description>
+    <precision>4</precision>
+    <scale>0</scale>
+    <required>true</required>
+    <type>Number</type>
+    <unique>false</unique>
+</CustomField>

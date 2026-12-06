@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Rep__c</fullName>
+    <label>Vertriebler</label>
+    <description>SCRUM-507: The rep these rates belong to.</description>
+    <referenceTo>User</referenceTo>
+    <relationshipLabel>Provisionssaetze</relationshipLabel>
+    <relationshipName>Commission_Rate_Reps</relationshipName>
+    <type>Lookup</type>
+</CustomField>

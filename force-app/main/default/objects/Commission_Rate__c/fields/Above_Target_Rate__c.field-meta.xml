@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Above_Target_Rate__c</fullName>
+    <label>Satz ueber Ziel in %</label>
+    <description>SCRUM-507: Rate on everything above the quarterly target. AC2 test data: 8.</description>
+    <precision>5</precision>
+    <scale>2</scale>
+    <required>true</required>
+    <type>Percent</type>
+</CustomField>

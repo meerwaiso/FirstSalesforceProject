@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Rep__c</fullName>
+    <label>Vertriebler</label>
+    <description>SCRUM-507: The rep whose quarterly target this is. Required - no FLS entry possible, access via object CRUD grant of SCRUM507_CommissionSalesOps.</description>
+    <referenceTo>User</referenceTo>
+    <relationshipLabel>Quartalsziele</relationshipLabel>
+    <relationshipName>Rep_Quarterly_Targets</relationshipName>
+    <type>Lookup</type>
+</CustomField>

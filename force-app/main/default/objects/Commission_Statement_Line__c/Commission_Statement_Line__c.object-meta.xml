@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>SCRUM-507: One commission line of a statement. A deal that crosses the quarterly target produces TWO lines (below/above threshold) so that every line carries exactly one applied rate (AC1, AC2). Recalculated by delete+insert, therefore deterministic and duplicate-free (AC12). Master-detail on the statement: lines inherit its sharing, no own share rows. System-generated.</description>
+    <label>Provisionsposition</label>
+    <nameField>
+        <displayFormat>CSL-{000000}</displayFormat>
+        <label>Positions-Nr.</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Provisionspositionen</pluralLabel>
+    <sharingModel>Private</sharingModel>
+</CustomObject>

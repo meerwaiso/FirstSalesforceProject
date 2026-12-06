@@ -1,0 +1,96 @@
+<template>
+  <lightning-card title="Provisionsabrechnung" icon-name="standard:money">
+    <template if:true={isLoading}>
+      <div class="s-padded s-align-center">
+        <lightning-spinner
+          alternative-text="Lädt"
+          size="small"
+        ></lightning-spinner>
+      </div>
+    </template>
+
+    <template if:true={isNoAccess}>
+      <div class="s-padded">
+        <lightning-layout-item size="12">
+          <div class="s-align-center">
+            Keine Berechtigung für diese Abrechnung.
+          </div>
+        </lightning-layout-item>
+      </div>
+    </template>
+
+    <template if:true={isNotFound}>
+      <div class="s-padded">Abrechnung nicht gefunden.</div>
+    </template>
+
+    <template if:true={isError}>
+      <div class="s-padded s-align-center">
+        <div class="s-error">{errorMessage}</div>
+        <lightning-button
+          label="Erneut versuchen"
+          onclick={handleLoadClick}
+          class="s-var-top"
+        ></lightning-button>
+      </div>
+    </template>
+
+    <template if:true={isReady}>
+      <div class="s-padded">
+        <div class="s-row s-grid">
+          <div class="s-col-label">Abrechnung</div>
+          <div>{statement.name}</div>
+        </div>
+        <div class="s-row s-grid">
+          <div class="s-col-label">Mitarbeiter-Team</div>
+          <div>{statement.teamName}</div>
+        </div>
+        <div class="s-row s-grid">
+          <div class="s-col-label">Abrechnungsmonat</div>
+          <div>{statement.periodDisplay}</div>
+        </div>
+        <div class="s-row s-grid">
+          <div class="s-col-label">Status</div>
+          <div>
+            <lightning-badge label={statement.statusLabel}></lightning-badge>
+          </div>
+        </div>
+        <div class="s-row s-grid">
+          <div class="s-col-label">Gesamtprovision</div>
+          <div class="s-total">{statement.totalDisplay}</div>
+        </div>
+
+        <template if:true={isApproved}>
+          <div class="s-align-center s-var-top">
+            Diese Abrechnung ist freigegeben und damit gesperrt.
+          </div>
+        </template>
+
+        <template if:true={hasActions}>
+          <div class="s-var-top s-button-row">
+            <template if:true={statement.canApprove}>
+              <lightning-button
+                variant="brand"
+                label="Freigeben"
+                title="Abrechnung freigegeben — danach gesperrt"
+                onclick={handleApproveClick}
+                disabled={busy}
+              ></lightning-button>
+            </template>
+            <template if:true={statement.canRegenerate}>
+              <lightning-button
+                label="Neu berechnen"
+                title="Zeilen aus Ziel, Saetzen und Splits neu aufbauen"
+                onclick={handleRegenerateClick}
+                disabled={busy}
+              ></lightning-button>
+            </template>
+          </div>
+        </template>
+
+        <template if:true={actionMessage}>
+          <div class={actionMessageClass}>{actionMessage}</div>
+        </template>
+      </div>
+    </template>
+  </lightning-card>
+</template>

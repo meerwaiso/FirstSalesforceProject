@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Unique_Key__c</fullName>
+    <label>Ziel-Key</label>
+    <description>SCRUM-507: Duplicate token &apos;RepId-Year-Qn&apos;, computed by RepQuarterlyTargetKeyTrigger on before insert - Sales Operations maintains these rows through the UI and must not have to fill a key by hand. External ID + Unique keeps &quot;one target per rep and quarter&quot; at platform level. Plain Text, not a formula: the platform rejects unique on formula fields.</description>
+    <externalId>true</externalId>
+    <length>120</length>
+    <type>Text</type>
+    <unique>true</unique>
+</CustomField>

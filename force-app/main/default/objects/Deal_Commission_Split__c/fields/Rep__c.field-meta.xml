@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Rep__c</fullName>
+    <label>Vertriebler</label>
+    <description>SCRUM-507: The rep earning this share. A rep&apos;s own share counts toward their own quarterly target, not toward the deal owner (AC3).</description>
+    <referenceTo>User</referenceTo>
+    <relationshipLabel>Deal-Aufteilungen</relationshipLabel>
+    <relationshipName>Deal_Commission_Split_Reps</relationshipName>
+    <type>Lookup</type>
+</CustomField>

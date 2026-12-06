@@ -1,0 +1,61 @@
+.s-padded {
+  padding: 0.75rem 1rem;
+}
+
+.s-scroll {
+  overflow-x: auto;
+}
+
+.s-table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.8rem;
+}
+
+.s-table th,
+.s-table td {
+  border-bottom: 1px solid #e5e5e5;
+  padding: 0.35rem 0.5rem;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.s-team-col {
+  text-align: left;
+  position: sticky;
+  left: 0;
+  background: #ffffff;
+}
+
+.s-num-col {
+  min-width: 6rem;
+}
+
+.s-delta-down {
+  color: #c23934;
+}
+
+.s-delta-up {
+  color: #2f9e44;
+}
+
+.s-delta-none {
+  color: #747474;
+}
+
+.s-error {
+  color: #ff4140;
+}
+
+.s-var-top {
+  margin-top: 0.75rem;
+}
+
+.s-align-center {
+  text-align: center;
+}
+
+.s-legend {
+  color: #747474;
+  font-size: 0.75rem;
+}

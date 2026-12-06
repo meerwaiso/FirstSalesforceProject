@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Target_Amount__c</fullName>
+    <label>Zielbetrag</label>
+    <description>SCRUM-507: Qualified-sales threshold of the rep for the quarter. The threshold is built over ALL product families of the rep in the quarter, not per family (ADR-4, PO-confirmed comment 24330). AC2 test data: 100000.</description>
+    <precision>16</precision>
+    <scale>2</scale>
+    <type>Currency</type>
+</CustomField>

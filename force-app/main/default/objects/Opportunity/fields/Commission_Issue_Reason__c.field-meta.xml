@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Commission_Issue_Reason__c</fullName>
+    <label>Provisions-Grund (nicht abrechenbar)</label>
+    <description>SCRUM-507: Set by CommissionSplitTrigger when a won deal has no valid split (&quot;Split fehlt&quot;, &quot;Split ergibt 80 %&quot;) and cleared again as soon as the split is valid. This is what keeps AC6 honest: a won deal without a valid split is not silently dropped, it is listed for Sales Operations in the ListView &quot;Nicht abrechenbare Deals&quot; with the reason. System-set; Edit-FLS for Sales Ops (house 505/459: trigger DML runs in the FLS mode of the acting user).</description>
+    <externalId>false</externalId>
+    <length>255</length>
+    <required>false</required>
+    <trackHistory>false</trackHistory>
+    <trackTrending>false</trackTrending>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

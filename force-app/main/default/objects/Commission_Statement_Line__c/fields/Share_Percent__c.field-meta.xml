@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Share_Percent__c</fullName>
+    <label>Anteil in %</label>
+    <description>SCRUM-507: The rep&apos;s share of the deal in percent (AC1/AC5). For a Clawback line this is the original share of the taken-back position.</description>
+    <precision>5</precision>
+    <scale>2</scale>
+    <type>Percent</type>
+</CustomField>

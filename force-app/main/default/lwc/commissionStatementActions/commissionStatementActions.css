@@ -1,0 +1,40 @@
+.s-padded {
+  padding: 0.75rem 1rem;
+}
+
+.s-grid {
+  display: grid;
+  grid-template-columns: 12rem 1fr;
+  gap: 0.25rem 0.5rem;
+  padding: 0.15rem 0;
+}
+
+.s-col-label {
+  font-weight: bold;
+}
+
+.s-total {
+  font-size: 1.1rem;
+  font-weight: bold;
+}
+
+.s-button-row {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.s-var-top {
+  margin-top: 0.75rem;
+}
+
+.s-align-center {
+  text-align: center;
+}
+
+.s-error {
+  color: #ff4140;
+}
+
+.s-success {
+  color: #2f9e44;
+}

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Total_Commission__c</fullName>
+    <label>Gesamtprovision</label>
+    <description>SCRUM-507: Sum of Commission_Amount__c over all lines of this statement, maintained by CommissionStatementLineTrigger. Rounding rule (design): each line is rounded to 2 decimals half-up and the total is the exact sum of the rounded lines, so Total == sum(lines) to the cent (T6/AC12).</description>
+    <precision>16</precision>
+    <scale>2</scale>
+    <type>Currency</type>
+</CustomField>

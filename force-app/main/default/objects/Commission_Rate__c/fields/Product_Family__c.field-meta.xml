@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Product_Family__c</fullName>
+    <label>Produktfamilie</label>
+    <description>SCRUM-507: Literal &apos;Standard&apos; is the default rate row of the rep/quarter; a family row overrides it for deals whose Commission_Product_Family__c matches (AC4). Source of the family is the deal-level field (OP1 main path, ADR-2: OpportunityLineItem measured 0 rows in Test-Org).</description>
+    <length>40</length>
+    <required>true</required>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>
