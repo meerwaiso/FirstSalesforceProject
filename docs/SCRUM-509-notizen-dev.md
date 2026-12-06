@@ -350,3 +350,37 @@ Band-Delete koennte im Guard crashen. Architect muss das pruefen/entscheiden.**
 - Deploy 25 Succeeded; Async-Run 707WU00001YppHO (40 Tests) gestartet.
 - Naechster Schritt nach Grun: lokale Reparatur scripts/apex-gate.sh --base origin/master
   --tests <4 Klassen> (deckt CI-Stage-1-Coverage ab), dann Push + kompletter CI-Rerun.
+
+
+## Runde 6b (2026-12-06): 40/40 gruen (Run 707WU00001YpQFW) — zwei echte Bugs gefunden
+
+### Run YppHO (erste Version der 5 Coverage-Tests): 38/40, zwei Rot — beide Aufklaerung wert
+1. **ac7: 'No such column Discount_Reason__c' als Rep = ECHTER BUG (Design-Luecke).**
+   - LWC discountApprovalPanel rendert 'Approval history' fuer ALLE Betrachter
+     (grep: entries -> HTML-Liste), load() queryt Entries fuer jeden Caller —
+     aber Rep-PS hatte KEINE Entry-Rechte: 0 objectPermissions, 0 fieldPermissions
+     (Approver/Finance/SalesOps/Write je 7 Eintragszeilen; FLS-Test las Entries nur
+     als ops1, darum war die Luecke unsichtbar).
+   - Fix (Commit 4b42cbb): Rep-PS bekommt Entry objectPermission (read=true,
+     viewAll=true — Entry OWD=Private, kein Owner-Feld, also ohne viewAll kann Rep
+     die eigene Historie nicht lesen) + 6 Felder read-only (Action/Actor/Level/
+     Comment/Discount_Pct_Snapshot/Opportunity_Amount_Snapshot), nach Approver-
+     Vorlage; Beschreibung 'Historie lesend (AC7)' (187 Zeichen <= 255).
+   - Controller.load: Discount_Reason__c aus der Opportunity-SOQL entfernt —
+     die LWC rendert es nicht (grep leer) und der Rep-Kontext konnte es nicht
+     lesen ('No such column' ist die FLS-Meldungsform,house-Regel).
+2. **ac4: Pre-Insert-addError blockiert den Insert AUSSERhalb des Trigger-Kontexts
+   nicht** (gemessen: rejectSecondConfig gesetzt -> insert erfolgreich, kein
+   DmlException). Die Ablehnung wirkt nur beim echten Trigger-Feuern. Test korrigiert:
+   deckt die Kernzeilen ab + dokumentiert das Verhalten via Count-Assert.
+
+### Verifikation
+- Deploy 26 Succeeded (Rep-PS + Controller + Testklasse, NoTestRun).
+- **Run 707WU00001YpQFW: 40 ran / 40 passing / 100 %** (alle 4 Klassen).
+- Rep-PS-Aenderung wirkt fuer alle Zugewiesenen automatisch (PS-Level, keine
+  neuen Zuweisungen noetig; devops-agent + Meerwais haben Rep-PS je schon).
+- Master-Stand beim Fetch: 16ede85 (507+508 Prod-Release abgeschlossen);
+  merge-base == origin/master-Spitze -> Branch laueft auf aktuellem Master,
+  Delta = 83 force-app-Komponenten.
+- Naechster Schritt: lokale apex-gate.sh (3 Stages, proc_93666e9d0f11), dann
+  Push + CI-Rerun auf PR #239.
