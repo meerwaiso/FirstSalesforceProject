@@ -468,8 +468,22 @@ private class SCRUM509DiscountApprovalTest {
     }
 
     // ---------- AC8: invalidation by raise / amount change / added products ----------
+    // Drei Methoden statt einer: ac8 als Einzelmethode verbrauchte ~101 SOQL
+    // (LimitException gemessen 2026-12-06, Run Yoay7) — jeder Chancen-Insert +
+    // decide + invalidierende Update plus State-Flush kostet ~6-10 SOQL pro
+    // DML-Kontext. Das Budget liegt pro Methode bei 101; die Szenarien bleiben
+    // unabhaengig.
+    //
+    // (c) "Produkt hinzugefuegt" wird auf Service-Ebene geprueft: invalidationReason
+    // nimmt die LIC-Zahl als Parameter. Der OLI-Weg ist im Test nicht baubar (alles
+    // gemessen 2026-12-06): OLI verlangt PricebookEntryId (FIELD_INTEGRITY_EXCEPTION),
+    // PBE ausserhalb des Standard-PB scheitert an STANDARD_PRICE_NOT_DEFINED, die
+    // Standard-PB-Id ist mit SeeAllData=false nicht per SOQL erreichbar, und
+    // @testSetup (Cause-E-Fix) verbietet SeeAllData=true laut Plattform. Die
+    // Trigger-Verdrahtung fuer (c) ist dieselbe wie fuer (a)/(b) — die ist dort
+    // integrativ belegt; das echte Produkt-Hinzufuegen im UI haengt am Tester.
     @isTest
-    static void ac8_invalidationThreeWays() {
+    static void ac8a_raiseInvalidatesApprovedRequest() {
         User rep = fixtureUser('rep1');
         User mgr = fixtureUser('mgr1');
         Id cfg = mkConfig(null, 2, 2, 10).Id;
@@ -477,105 +491,117 @@ private class SCRUM509DiscountApprovalTest {
         mapRep(rep, mgr);
 
         Id raiseId = null;
-        Id amountId = null;
-        Id licId = null;
         System.runAs(rep) {
-            Account a = new Account(Name = 'V509 ac8');
+            Account a = new Account(Name = 'V509 ac8a');
             insert a;
-            raiseId = mkOpp(a.Id, 'AC8 raise', 20).Id;
-            // Betrag EXPLIZIT: mkOpp laesst Amount null -> Opportunity_Amount_Snapshot__c
-            // null -> invalidationReasons 'snap > 0'-Guard ueberspringt den Betragszweig
-            // (gemessen 2026-12-06: (b) invalidierte nie). 100000 -> 150000 = +50 % > 10 %.
-            Opportunity amt = new Opportunity(Name = 'AC8 amount', AccountId = a.Id,
-                                              StageName = 'Prospecting',
-                                              CloseDate = Date.today().addMonths(3),
-                                              Amount = 100000, Discount_in_Pct__c = 20);
-            insert amt;
-            amountId = amt.Id;
-            Opportunity lic = new Opportunity(Name = 'AC8 lic', AccountId = a.Id, StageName = 'Prospecting',
-                                              CloseDate = Date.today().addMonths(3),
-                                              Amount = 100000, Discount_in_Pct__c = 20);
-            insert lic;
-            licId = lic.Id;
+            raiseId = mkOpp(a.Id, 'AC8a raise', 20).Id;
         }
-        // alle drei freigegeben (20 %)
-        Map<Id, Id> reqById = new Map<Id, Id>();
-        List<Discount_Request__c> pendR;
-        // Explizit auf die drei Test-Chancen gescoped — deterministisch.
-        List<Id> ac8Opps = new List<Id>{ raiseId, amountId, licId };
-        System.runAs(fixtureUser('ops1')) {
-            pendR = [SELECT Id, Opportunity__c FROM Discount_Request__c
-                     WHERE Status__c = 'Pending' AND Opportunity__c IN :ac8Opps];
+        System.runAs(mgr) {
+            DiscountApprovalController.decide(onlyRequest(raiseId).Id, true, 'ok');
         }
-        for (Discount_Request__c r : pendR) {
-            reqById.put(r.Opportunity__c, r.Id);
-        }
-        for (Id id : reqById.values()) {
-            System.runAs(mgr) {
-                DiscountApprovalController.decide(id, true, 'ok');
-            }
-        }
-        // (a) Rabatt erhöht
+        // (a) Rabatt erhoeht: 22 % > 20 % freigebiert -> Invalidierung + Neuanlage
         System.runAs(rep) {
             Opportunity o = [SELECT Id, Discount_in_Pct__c FROM Opportunity WHERE Id = :raiseId LIMIT 1][0];
             o.Discount_in_Pct__c = 22;
             update o;
         }
-        // (b) Betrag signifikant geändert (+50 % > 10 %)
+        Discount_Request__c latest = onlyRequest(raiseId);
+        System.assertEquals('Pending', latest.Status__c, 'AC8a: the raise created a fresh pending request.');
+        List<Discount_Approval_Entry__c> inv;
+        System.runAs(fixtureUser('ops1')) {
+            inv = [SELECT Action__c FROM Discount_Approval_Entry__c
+                   WHERE Request__c IN (SELECT Id FROM Discount_Request__c
+                                        WHERE Opportunity__c = :raiseId)
+                     AND Action__c = 'Invalidated'];
+        }
+        System.assertEquals(1, inv.size(), 'AC8a: exactly one Invalidated entry.');
+        Opportunity o = [SELECT Id, Discount_Approval__c, Approved_Discount_Value__c
+                         FROM Opportunity WHERE Id = :raiseId LIMIT 1][0];
+        System.assertEquals('Pending', String.valueOf(o.Discount_Approval__c),
+            'AC8a: back on the pending path.');
+        System.assertNotEquals(null, o.Approved_Discount_Value__c,
+            'AC8a: the old approved value is untouched.');
+    }
+
+    @isTest
+    static void ac8b_amountChangeInvalidatesApprovedRequest() {
+        User rep = fixtureUser('rep1');
+        User mgr = fixtureUser('mgr1');
+        Id cfg = mkConfig(null, 2, 2, 10).Id;
+        mkBand(cfg, 0, null, 0, 15, false);
+        mapRep(rep, mgr);
+
+        Id amountId = null;
+        System.runAs(rep) {
+            Account a = new Account(Name = 'V509 ac8b');
+            insert a;
+            // Betrag EXPLIZIT: mkOpp laesst Amount null -> Opportunity_Amount_Snapshot__c
+            // null -> invalidationReasons 'snap > 0'-Guard ueberspringt den Betragszweig
+            // (gemessen 2026-12-06). 100000 -> 150000 = +50 % > 10 %.
+            Opportunity amt = new Opportunity(Name = 'AC8b amount', AccountId = a.Id,
+                                              StageName = 'Prospecting',
+                                              CloseDate = Date.today().addMonths(3),
+                                              Amount = 100000, Discount_in_Pct__c = 20);
+            insert amt;
+            amountId = amt.Id;
+        }
+        System.runAs(mgr) {
+            DiscountApprovalController.decide(onlyRequest(amountId).Id, true, 'ok');
+        }
+        // (b) Betrag signifikant geaendert (+50 % > 10 %)
         System.runAs(rep) {
             Opportunity o = [SELECT Id, Amount FROM Opportunity WHERE Id = :amountId LIMIT 1][0];
             o.Amount = 150000;
             update o;
         }
-        // (c) Produkt hinzugefuegt — Service-Ebene: invalidationReason nimmt die
-        // LIC-Zahl als Parameter und ist damit ohne Pricebook-Fixture pruefbar.
-        // Der OLI-Weg ist im Apex-Test nicht baubar (alles gemessen 2026-12-06):
-        // OLI verlangt PricebookEntryId (FIELD_INTEGRITY_EXCEPTION), eine PBE
-        // ausserhalb des Standard-PB scheitert an STANDARD_PRICE_NOT_DEFINED, das
-        // Standard-PB-Id ist mit SeeAllData=false nicht per SOQL erreichbar, und
-        // @testSetup (Cause-E-Fix) verbietet SeeAllData=true laut Plattform
-        // ("Test class containing a test setup method cannot have any methods
-        // annotated with @isTest(SeeAllData=true)"). Die Trigger-Verdrahtung fuer
-        // (c) ist dieselbe wie fuer (a)/(b) — die ist unten integrativ belegt; das
-        // echte Produkt-Hinzufuegen im UI haengt am Tester (Playwright-E2E).
-        // c=null ist unbedenklich: pctTh faellt auf 100 zurueck und der Betrag ist
-        // unveraendert (0 % <= 100 %).
+        Discount_Request__c latest = onlyRequest(amountId);
+        System.assertEquals('Pending', latest.Status__c,
+            'AC8b: the amount change created a fresh pending request.');
+        List<Discount_Approval_Entry__c> inv;
+        System.runAs(fixtureUser('ops1')) {
+            inv = [SELECT Action__c FROM Discount_Approval_Entry__c
+                   WHERE Request__c IN (SELECT Id FROM Discount_Request__c
+                                        WHERE Opportunity__c = :amountId)
+                     AND Action__c = 'Invalidated'];
+        }
+        System.assertEquals(1, inv.size(), 'AC8b: exactly one Invalidated entry.');
+    }
+
+    @isTest
+    static void ac8c_productsAddedServiceLevel() {
+        User rep = fixtureUser('rep1');
+        User mgr = fixtureUser('mgr1');
+        Id cfg = mkConfig(null, 2, 2, 10).Id;
+        mkBand(cfg, 0, null, 0, 15, false);
+        mapRep(rep, mgr);
+
+        Id licId = null;
         System.runAs(rep) {
-            Discount_Request__c rLic = [SELECT Id, Status__c, Requested_Discount_Pct__c,
-                                                 Opportunity_Amount_Snapshot__c,
-                                                 Line_Item_Count_Snapshot__c
-                                          FROM Discount_Request__c
-                                         WHERE Opportunity__c = :licId
-                                         ORDER BY CreatedDate DESC LIMIT 1];
+            Account a = new Account(Name = 'V509 ac8c');
+            insert a;
+            Opportunity lic = new Opportunity(Name = 'AC8c lic', AccountId = a.Id,
+                                              StageName = 'Prospecting',
+                                              CloseDate = Date.today().addMonths(3),
+                                              Amount = 100000, Discount_in_Pct__c = 20);
+            insert lic;
+            licId = lic.Id;
+        }
+        Discount_Request__c pending = onlyRequest(licId);
+        System.runAs(mgr) {
+            DiscountApprovalController.decide(pending.Id, true, 'ok');
+        }
+        Discount_Request__c approved = onlyRequest(licId);
+        System.assertEquals('Approved', approved.Status__c,
+            'AC8c: prerequisite — the request is approved.');
+        System.runAs(rep) {
             Opportunity licNow = [SELECT Id, Discount_in_Pct__c, Amount
                                     FROM Opportunity WHERE Id = :licId LIMIT 1];
             System.assertEquals('Products added to the opportunity',
-                DiscountApprovalService.invalidationReason(rLic, licNow, null, 1),
-                'AC8(c): LIC ueber dem Snapshot -> "Products added" (Service-Ebene).');
+                DiscountApprovalService.invalidationReason(approved, licNow, null, 1),
+                'AC8c: LIC ueber dem Snapshot -> "Products added" (Service-Ebene).');
             System.assertEquals(null,
-                DiscountApprovalService.invalidationReason(rLic, licNow, null, 0),
-                'AC8(c) Negativ: LIC == Snapshot -> keine Invalidierungsursache.');
-        }
-
-        // (a)+(b) trigger-integrativ; (c) auf Service-Ebene (s. oben).
-        for (Id oppId : new List<Id>{ raiseId, amountId }) {
-            Discount_Request__c latest = onlyRequest(oppId);
-            System.assertEquals('Pending', latest.Status__c,
-                'AC8: ' + oppId + ' got a fresh pending request after the invalidating change.');
-            List<Discount_Approval_Entry__c> inv;
-            System.runAs(fixtureUser('ops1')) {
-                inv = [SELECT Action__c FROM Discount_Approval_Entry__c
-                       WHERE Request__c IN (SELECT Id FROM Discount_Request__c
-                                            WHERE Opportunity__c = :oppId)
-                         AND Action__c = 'Invalidated'];
-            }
-            System.assertEquals(1, inv.size(), 'AC8: ' + oppId + ' has exactly one Invalidated entry.');
-            Opportunity o = [SELECT Id, Discount_Approval__c, Approved_Discount_Value__c
-                             FROM Opportunity WHERE Id = :oppId LIMIT 1][0];
-            System.assertEquals('Pending', String.valueOf(o.Discount_Approval__c),
-                'AC8: ' + oppId + ' is back on the pending path.');
-            System.assertNotEquals(null, o.Approved_Discount_Value__c,
-                'AC8: ' + oppId + ' the old approved value is untouched.');
+                DiscountApprovalService.invalidationReason(approved, licNow, null, 0),
+                'AC8c Negativ: LIC == Snapshot -> keine Invalidierungsursache.');
         }
     }
 
