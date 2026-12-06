@@ -124,6 +124,7 @@ private class SCRUM509DiscountFlsTest {
             req = [SELECT Id FROM Discount_Request__c WHERE Opportunity__c = :oppId LIMIT 1][0];
         }
 
+        Boolean reasonUpdateable = Opportunity.Discount_Reason__c.getDescribe().isUpdateable();
         Exception statusBlocked = null;
         System.runAs(rep) {
             try {
@@ -192,7 +193,7 @@ private class SCRUM509DiscountFlsTest {
         System.assertEquals(false, commentUpdateable,
             'FLS: Finance-PS grants read-only on the history (AC11).');
 
-        DmlException caught = null;
+        Exception caught = null;
         System.runAs(fin) {
             Discount_Approval_Entry__c e = [SELECT Id, Comment__c FROM Discount_Approval_Entry__c
                                             WHERE Request__c = :req.Id LIMIT 1][0];
