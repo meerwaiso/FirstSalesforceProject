@@ -130,7 +130,6 @@ private class SCRUM509DiscountFlsTest {
         System.runAs(lastOps) {
             after = [SELECT Status__c FROM Discount_Request__c WHERE Id = :req.Id LIMIT 1][0];
         }
-        }
         System.assertEquals('Pending', String.valueOf(after.Status__c),
             'FLS: the request stayed pending after the refused decision.');
     }
