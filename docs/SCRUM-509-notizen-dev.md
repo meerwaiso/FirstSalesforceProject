@@ -60,3 +60,56 @@ Build-Spec: `docs/SCRUM-509-design.md` (nur Repo-Datei, nicht Jira-Markup).
 - [ ] Phase 4: Tests (SCRUM509DiscountApprovalTest, SCRUM509DiscountFlsTest, 445-Tests anpassen)
 - [ ] Phase 5: validate + deploy Test-Org + Org-Setup + Read-backs
 - [ ] Phase 6: push, PR, Jira-Handoff (comment/assign/column/ping)
+
+## MIXED_DML_OPERATION — gemessen 2026-12-06 (RunLocalTests-Kontext)
+
+- `sf apex run test` OHNE `-l` defaulted auf **RunLocalTests** (CLI-Help) — und
+  RunLocalTests erzwingt in dieser Org MIXED_DML, RunSpecifiedTests NICHT
+  (Deploy-Testphase: 21/29 gruen, keine MIXED_DML-Fehler; gleicher Code als
+  RunLocalTests: 20/29 rot mit MIXED_DML).
+- Exakte Fehlermeldung (ApexTestResult, Run 05mWU000002fqKrYAI):
+  "DML operation on setup object is not permitted after you have updated a non-setup
+  object (or vice versa): DiscountApprovalManager__c, original object:
+  PermissionSetAssignment"
+- HOUSE-REGEL (master, SCRUM445DiscountApprovalTest Zeile 53-58, 'SCRUM-442 Cause E',
+  dort ebenfalls gemessen): **Ein CMOM-Insert (DiscountApprovalManager__c) darf KEINE
+  PSA-Insert (PermissionSetAssignment) in derselben Transaktion teilen — in REICHER
+  ORDNUNG.** Deshalb nutzen die master-CMOM-Methoden `existingUser`/`existingCloser`
+  (bestehende Org-User per Query, NULL User/PSA-DML).
+- Konsequenz fuer diesen Branch: Die 509/445-Anpassungen haben mkUser+grantPS+
+  mkConfig/mkBand (intern je mkOpsUser = User+PSA-Insert) + mapRep (CMOM) in eine
+  Transaktion gesteckt -> MIXED_DML unter RunLocalTests. CI-Test-Org-Job laeuft aber
+  mit RunSpecifiedTests (ci.yml Z210: geaenderte Klassen -> RunSpecifiedTests), dort
+  wird die Regel NICHT erzwungen. Der Prod-Drift-Gate (ci.yml Z371) laeuft
+  RunLocalTests gegen Prod — dort koennte es rot werden (dann entscheiden:
+  Refactor auf vorab provisionierte Org-User vs. known-failure-Eintrag).
+- Fix-Optionen falls noetig: (a) 509-PS per Org-Setup-Step an bestehende Test-User
+  zuweisen (Deploy-Ne-Assign ohnehin Pflicht), Tests nutzen existingUser-Pattern —
+  null User/PSA-DML in Tests; (b) grantPS aus CMOM-Methoden entfernen.
+- PricebookEntry.ProductCode ist NICHT writeable (Compile-Fehler, gemessen) —
+  Produkt als Product2Id anlegen.
+- Test-Org hat KEIN Standard-Pricebook (IsStandard-Query = 0 Zeilen, gemessen).
+
+
+## Cause-E-Fix: @testSetup-Fixture-Konversion (2026-12-06, Umsetzung)
+
+- Alle vier Testklassen: User+PSA-Insert aus den Testmethoden in `@testSetup` verlagert
+  (eigene Transaktion, pro Methode zurueckgerollt; im Test-Kontext kein
+  LICENSE_LIMIT_EXCEEDED — gemessen: LICENSE_LIMIT_EXCEEDED nur bei ECHTER Org-DML).
+- Neuer Helfer `fixtureUser(role)` = Query auf `scr509_<role>@scr509.example.invalid`.
+- Config/Band-Fixtures laufen jetzt in `runAs(fixtureUser('ops1'))` (SalesOps-PS aus
+  @testSetup) — der Test-Runner hat kein CRUD auf den neuen Objekten.
+- 445-Klassen: orgFixturePair-User erhalten die 509-PS als PSA-Ergaenzung in
+  @testSetup (test-Kontext); Invariante "Exactly two" bleibt unangetastet, weil keine
+  Fixture-User die 445-Dreifach-Kombination (Owner+Manager+System) traegt.
+- ac2/ac9 (445) bleiben bei mkUser+grantPS (KEINE CMOM-Inserts → keine Kollision).
+- FALLENDE FALLE: Ersetzung von "PSA inserts AFTER"-Kommentar-Bis-mkOpsUser hat
+  existingUser/orgFixturePair/grantPS/mapRep verschluckt (Regex startete beim ERSTEN
+  Kommentar, Zeile 53, nicht beim zweiten, Zeile ~151). Compile-Fehler
+  'Method does not exist ... orgFixturePair' (Deploy 0AfWU00000dipEr0AI). Fix: Restore
+  aus HEAD, Ersetzung exakt ab `private static Integer opsSeq = 0;`.
+- MERKE: `sf apex run test --synchronous` + mehrere Klassen = Fehler
+  'Synchronous test runs can include test methods from only one Apex class'
+  (bestaetigt 2026-12-06, proc proc_c7cb63c9905b). Asynchron: `--json` liefert
+  `result.testRunId` (707-Prefix), Polling via `sf apex get test -i <707-Id>`.
+- Testlauf nach Konversion: 707WU00001YoKUk (Ergebnis siehe Commit-Notizen/Handoff).

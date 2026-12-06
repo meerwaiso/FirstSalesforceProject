@@ -31,6 +31,8 @@ private class SCRUM509DiscountFlsTest {
     }
 
     private static User mkUserWithPS(String tag, String[] psNames) {
+        // NICHT in CMOM-Methoden aufrufen (house Cause E: PSA-Insert + CMOM-Insert
+        // ist in derselben Transaktion verboten). Nur-Verwendung: finance_cannotEditHistory.
         User u = mkUser(tag);
         grantPS(u, psNames);
         return u;
@@ -65,26 +67,81 @@ private class SCRUM509DiscountFlsTest {
         if (!add.isEmpty()) { insert add; }
     }
 
-    private static Integer opsSeq = 0;
-    private static User lastOps;
-    private static User mkOpsUser() {
-        opsSeq++;
-        Profile p = [SELECT Id, Name FROM Profile WHERE Name = 'Standard User' LIMIT 1];
-        User u = new User(ProfileId = p.Id, LastName = 'SCRUM509Ops', Alias = 'ops' + opsSeq,
-                          Email = 'ops' + opsSeq + '@scr509fls.example.invalid',
-                          Username = 'scr509ops_' + opsSeq + '_' + String.valueOf(System.now().getTime()) + '@scr509fls.example.invalid',
-                          EmailEncodingKey = 'UTF-8', LanguageLocaleKey = 'en_US',
-                          LocaleSidKey = 'en_US', TimeZoneSidKey = 'America/Los_Angeles');
-        insert u;
-        insert new PermissionSetAssignment(AssigneeId = u.Id,
-            PermissionSetId = [SELECT Id FROM PermissionSet WHERE Name = 'SCRUM509_DiscountApproval_SalesOps' LIMIT 1].Id);
-        lastOps = u;
-        return u;
+    // ---------- SCRUM-509 Fixture: @testSetup + fixtureUser ----------
+    // house SCRUM-442 Cause E (gemessen): ein CMOM-Insert (DiscountApprovalManager__c)
+    // darf KEINE User-/PSA-Insert-DML in derselben Transaktion teilen — 'sf apex run
+    // test' (CI Stage 3) erzwingt MIXED_DML_OPERATION. Alle User + PS-Zuweisungen
+    // deshalb in @testSetup (eigene Transaktion, pro Methode zurueckgerollt; im
+    // Test-Kontext kein License-Verbrauch). Testmethoden lesen per fixtureUser().
+    // Config/Band weiterhin im runAs(ops1)-Kontext (SalesOps-PS), denn der Test-Runner
+    // hat auf den neuen Objekten kein CRUD (gemessen 2026-12-06).
+    @testSetup
+    static void testSetup() {
+        Profile p = [SELECT Id FROM Profile WHERE Name = 'Standard User' LIMIT 1];
+        String[] roles = new String[] { 'rep1', 'mgr1', 'ops1', 'out1', 'fin1' };
+        List<User> users = new List<User>();
+        for (String role : roles) {
+            String uname = 'scr509_' + role + '@scr509.example.invalid';
+            users.add(new User(ProfileId = p.Id, LastName = 'SCRUM509Fixture',
+                Alias = 's5' + role, Email = uname, Username = uname,
+                EmailEncodingKey = 'UTF-8', LanguageLocaleKey = 'en_US',
+                LocaleSidKey = 'en_US', TimeZoneSidKey = 'America/Los_Angeles'));
+        }
+        insert users;
+        Map<String, Id> roleIds = new Map<String, Id>();
+        for (User u : [SELECT Id, Username FROM User WHERE Username LIKE 'scr509_%']) {
+            roleIds.put(u.Username.substringBetween('scr509_', '@'), u.Id);
+        }
+        Map<String, Id> psIds = new Map<String, Id>();
+        for (PermissionSet ps : [SELECT Id, Name FROM PermissionSet]) {
+            psIds.put(ps.Name, ps.Id);
+        }
+        List<PermissionSetAssignment> psa = new List<PermissionSetAssignment>();
+        for (String role : roleIds.keySet()) {
+            String[] names = new String[] { };
+            if (role == 'rep1') {
+                names = new String[] { 'SCRUM445_Discount_Read', 'SCRUM445_Discount_Owner',
+                                       'SCRUM509_DiscountApproval_Rep',
+                                       'SCRUM509_DiscountApproval_Write',
+                                       'SCRUM442_TestObjectAccess',
+                                       'SCRUM445_DirectManager_Read' };
+            }
+            else if (role == 'mgr1') {
+                names = new String[] { 'SCRUM445_Discount_Read',
+                                       'SCRUM509_DiscountApproval_Approver',
+                                       'SCRUM509_DiscountApproval_Write',
+                                       'SCRUM442_TestObjectAccess' };
+            }
+            else if (role == 'out1') {
+                names = new String[] { 'SCRUM445_Discount_Read' };
+            }
+            else if (role == 'fin1') {
+                names = new String[] { 'SCRUM509_DiscountApproval_Finance' };
+            }
+            else if (role == 'ops1') {
+                names = new String[] { 'SCRUM509_DiscountApproval_SalesOps',
+                                       'SCRUM509_DiscountApproval_Write',
+                                       'SCRUM445_Discount_Read', 'SCRUM445_Discount_System',
+                                       'SCRUM445_DirectManager_Read' };
+            }
+            for (String n : names) {
+                psa.add(new PermissionSetAssignment(AssigneeId = roleIds.get(role),
+                                                    PermissionSetId = psIds.get(n)));
+            }
+        }
+        insert psa;
     }
+
+    private static User fixtureUser(String role) {
+        return [SELECT Id FROM User
+                WHERE Username = :('scr509_' + role + '@scr509.example.invalid') LIMIT 1];
+    }
+
+    // Config/Band im ops1-Kontext (SalesOps-PS aus @testSetup); KEIN User-/PSA-Insert
+    // in dieser Methode (house Cause E: CMOM-Transaktionen bleiben PSA-frei).
     private static Id mkConfigBand() {
-        User ops = mkOpsUser();
         Id cfgId = null;
-        System.runAs(ops) {
+        System.runAs(fixtureUser('ops1')) {
             Discount_Approval_Config__c c = new Discount_Approval_Config__c(
                 Reminder_Working_Days__c = 2, Escalation_Grace_Working_Days__c = 2,
                 Reapproval_Amount_Change_Pct__c = 10);
@@ -100,16 +157,12 @@ private class SCRUM509DiscountFlsTest {
     // ---- Rep ohne Approver-PS: kein Status-Edit, keine Entscheidung ----
     @isTest
     static void repWithoutApproverPS_cannotDecide() {
-        User rep = mkUser('rep');
-        User mgr = mkUser('mgr');
+        User rep = fixtureUser('rep1');
+        User mgr = fixtureUser('mgr1');
         // REP_PS traegt house-wide die Write-PS: gemessen scheitert der Trigger-Insert des
         // Antrags ohne sie im User-Kontext (FLS, house SCRUM-449). Entscheidungs-Integritaet
         // erzwangt deshalb der Controller-Guard, nicht die FLS — ein direkter Status-DML ist
         // gegen einen Write-PS-Traeger nicht aussagekraeftig und wurde daher entfernt.
-        grantPS(rep, new String[] { 'SCRUM445_Discount_Read', 'SCRUM445_Discount_Owner',
-                                    'SCRUM509_DiscountApproval_Rep', 'SCRUM509_DiscountApproval_Write', 'SCRUM442_TestObjectAccess' , 'SCRUM445_DirectManager_Read' });
-        grantPS(mgr, new String[] { 'SCRUM445_Discount_Read', 'SCRUM509_DiscountApproval_Approver', 'SCRUM509_DiscountApproval_Write',
-                                    'SCRUM442_TestObjectAccess' });
         mkConfigBand();
         insert new DiscountApprovalManager__c(Rep__c = rep.Id, Manager__c = mgr.Id);
 
@@ -124,7 +177,7 @@ private class SCRUM509DiscountFlsTest {
             oppId = o.Id;
         }
         Discount_Request__c req;
-        System.runAs(lastOps) {
+        System.runAs(fixtureUser('ops1')) {
             req = [SELECT Id FROM Discount_Request__c WHERE Opportunity__c = :oppId LIMIT 1][0];
         }
 
@@ -150,7 +203,7 @@ private class SCRUM509DiscountFlsTest {
         System.assert(caught != null,
             'FLS/Guards: a rep without the Approver-PS cannot decide (guard: not the current approver).');
         Discount_Request__c after;
-        System.runAs(lastOps) {
+        System.runAs(fixtureUser('ops1')) {
             after = [SELECT Status__c FROM Discount_Request__c WHERE Id = :req.Id LIMIT 1][0];
         }
         System.assertEquals('Pending', String.valueOf(after.Status__c),
@@ -160,8 +213,7 @@ private class SCRUM509DiscountFlsTest {
     // ---- Finance: Historie append-only (Guard-Trigger + FLS ohne Edit) ----
     @isTest
     static void finance_cannotEditHistory() {
-        User fin = mkUser('fin');
-        grantPS(fin, new String[] { 'SCRUM509_DiscountApproval_Finance' });
+        User fin = fixtureUser('fin1');
         mkConfigBand();
         Id oppId = null;
         System.runAs(mkUserWithPS('finowner', new String[] { 'SCRUM445_Discount_Read', 'SCRUM445_Discount_Owner', 'SCRUM509_DiscountApproval_Rep', 'SCRUM509_DiscountApproval_Write', 'SCRUM445_DirectManager_Read' })) {
@@ -173,11 +225,11 @@ private class SCRUM509DiscountFlsTest {
             oppId = o.Id;
         }
         Discount_Request__c req;
-        System.runAs(lastOps) {
+        System.runAs(fixtureUser('ops1')) {
             req = [SELECT Id FROM Discount_Request__c WHERE Opportunity__c = :oppId LIMIT 1][0];
         }
         List<Discount_Approval_Entry__c> entries;
-        System.runAs(lastOps) {
+        System.runAs(fixtureUser('ops1')) {
             entries = [SELECT Id FROM Discount_Approval_Entry__c
                        WHERE Request__c = :req.Id];
         }
@@ -208,13 +260,9 @@ private class SCRUM509DiscountFlsTest {
     // ---- Sharing: OWD Private + Shares — Owner und Approver sehen, Fremder nicht ----
     @isTest
     static void sharing_ownerAndApproverSeeRequestForeignRepDoesNot() {
-        User rep = mkUser('shr');
-        User mgr = mkUser('shrm');
-        User outsider = mkUser('shro');
-        grantPS(rep, new String[] { 'SCRUM445_Discount_Read', 'SCRUM445_Discount_Owner',
-                                    'SCRUM509_DiscountApproval_Rep', 'SCRUM509_DiscountApproval_Write' , 'SCRUM445_DirectManager_Read' });
-        grantPS(mgr, new String[] { 'SCRUM445_Discount_Read', 'SCRUM509_DiscountApproval_Approver', 'SCRUM509_DiscountApproval_Write', 'SCRUM445_DirectManager_Read' });
-        grantPS(outsider, new String[] { 'SCRUM445_Discount_Read' });
+        User rep = fixtureUser('rep1');
+        User mgr = fixtureUser('mgr1');
+        User outsider = fixtureUser('out1');
         mkConfigBand();
         insert new DiscountApprovalManager__c(Rep__c = rep.Id, Manager__c = mgr.Id);
 
@@ -228,7 +276,7 @@ private class SCRUM509DiscountFlsTest {
             oppId = o.Id;
         }
         Discount_Request__c req;
-        System.runAs(lastOps) {
+        System.runAs(fixtureUser('ops1')) {
             req = [SELECT Id FROM Discount_Request__c WHERE Opportunity__c = :oppId LIMIT 1][0];
         }
 

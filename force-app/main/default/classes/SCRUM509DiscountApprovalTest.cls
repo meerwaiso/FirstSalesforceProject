@@ -84,27 +84,69 @@ private class SCRUM509DiscountApprovalTest {
 
     /** Config + Base-Band: noAppr/mgrUpto/HoS wie im Test benoetigt. Anlage als Sales-Ops-User
      *  (house 449: DML braucht object access; der Test-Runner-User hat die neuen Objekte nicht). */
-    private static Integer opsSeq = 0;
-    private static User lastOps;
-    private static User mkOpsUser() {
-        opsSeq++;
-        Profile p = [SELECT Id, Name FROM Profile WHERE Name = 'Standard User' LIMIT 1];
-        User u = new User(ProfileId = p.Id, LastName = 'SCRUM509Ops', Alias = 'ops' + opsSeq,
-                          Email = 'ops' + opsSeq + '@scr509.example.invalid',
-                          Username = 'scr509ops_' + opsSeq + '_' + String.valueOf(System.now().getTime()) + '@scr509.example.invalid',
-                          EmailEncodingKey = 'UTF-8', LanguageLocaleKey = 'en_US',
-                          LocaleSidKey = 'en_US', TimeZoneSidKey = 'America/Los_Angeles');
-        insert u;
-        insert new PermissionSetAssignment(AssigneeId = u.Id,
-            PermissionSetId = [SELECT Id FROM PermissionSet WHERE Name = 'SCRUM509_DiscountApproval_SalesOps' LIMIT 1].Id);
-        lastOps = u;
-        return u;
+
+    // ---------- SCRUM-509 Fixture: @testSetup + fixtureUser ----------
+    // house SCRUM-442 Cause E (gemessen): ein CMOM-Insert (DiscountApprovalManager__c)
+    // darf KEINE User-/PSA-Insert-DML in derselben Transaktion teilen — 'sf apex run
+    // test' (CI Stage 3) erzwingt MIXED_DML_OPERATION. Alle User + PS-Zuweisungen
+    // deshalb in @testSetup (eigene Transaktion, pro Methode zurueckgerollt; im
+    // Test-Kontext kein License-Verbrauch). Testmethoden lesen per fixtureUser() und
+    // machen null User/PSA-DML. Config/Band weiterhin im runAs(ops1)-Kontext
+    // (SalesOps-PS), denn der Test-Runner hat auf den neuen Objekten kein CRUD
+    // (gemessen 2026-12-06, s. Notizen).
+    @testSetup
+    static void testSetup() {
+        Profile p = [SELECT Id FROM Profile WHERE Name = 'Standard User' LIMIT 1];
+        String[] roles = new String[] { 'rep1', 'rep2', 'mgr1', 'mgr2', 'hos1',
+                                        'stand1', 'stand2', 'ops1' };
+        List<User> users = new List<User>();
+        for (String role : roles) {
+            String uname = 'scr509_' + role + '@scr509.example.invalid';
+            users.add(new User(ProfileId = p.Id, LastName = 'SCRUM509Fixture',
+                Alias = 's5' + role, Email = uname, Username = uname,
+                EmailEncodingKey = 'UTF-8', LanguageLocaleKey = 'en_US',
+                LocaleSidKey = 'en_US', TimeZoneSidKey = 'America/Los_Angeles'));
+        }
+        insert users;
+        Map<String, Id> roleIds = new Map<String, Id>();
+        for (User u : [SELECT Id, Username FROM User WHERE Username LIKE 'scr509_%']) {
+            roleIds.put(u.Username.substringBetween('scr509_', '@'), u.Id);
+        }
+        Map<String, Id> psIds = new Map<String, Id>();
+        for (PermissionSet ps : [SELECT Id, Name FROM PermissionSet]) {
+            psIds.put(ps.Name, ps.Id);
+        }
+        List<PermissionSetAssignment> psa = new List<PermissionSetAssignment>();
+        for (String role : roleIds.keySet()) {
+            String[] names = new String[] { };
+            if (role == 'rep1' || role == 'rep2') { names = REP_PS; }
+            else if (role == 'mgr1' || role == 'mgr2' || role == 'hos1'
+                     || role == 'stand1' || role == 'stand2') { names = APPROVER_PS; }
+            else if (role == 'ops1') {
+                names = new String[] { 'SCRUM509_DiscountApproval_SalesOps',
+                                       'SCRUM509_DiscountApproval_Write',
+                                       'SCRUM445_Discount_Read', 'SCRUM445_Discount_System',
+                                       'SCRUM445_DirectManager_Read' };
+            }
+            for (String n : names) {
+                psa.add(new PermissionSetAssignment(AssigneeId = roleIds.get(role),
+                                                    PermissionSetId = psIds.get(n)));
+            }
+        }
+        insert psa;
     }
+
+    private static User fixtureUser(String role) {
+        return [SELECT Id FROM User
+                WHERE Username = :('scr509_' + role + '@scr509.example.invalid') LIMIT 1];
+    }
+
+    // Config/Band im ops1-Kontext (SalesOps-PS aus @testSetup): Test-Runner hat auf den
+    // neuen Objekten kein CRUD (gemessen). KEIN User-/PSA-Insert in dieser Methode.
     private static Discount_Approval_Config__c mkConfig(Id level2, Decimal reminder, Decimal grace, Decimal changePct) {
-        User ops = mkOpsUser();
         Discount_Approval_Config__c c;
         Discount_Policy_Band__c band;
-        System.runAs(ops) {
+        System.runAs(fixtureUser('ops1')) {
             c = new Discount_Approval_Config__c(Level2_Approver__c = level2,
                 Reminder_Working_Days__c = reminder, Escalation_Grace_Working_Days__c = grace,
                 Reapproval_Amount_Change_Pct__c = changePct);
@@ -118,12 +160,11 @@ private class SCRUM509DiscountApprovalTest {
     }
     private static Discount_Policy_Band__c mkBand(Id cfg, Decimal min, Decimal max,
                                                   Decimal noAppr, Decimal mgrUpto, Boolean hos) {
-        User ops = mkOpsUser();
         Discount_Policy_Band__c b = new Discount_Policy_Band__c(
             Config__c = cfg, Band_Min_Amount__c = min, Band_Max_Amount__c = max,
             No_Approval_Upto_Pct__c = noAppr, Manager_Upto_Pct__c = mgrUpto,
             Requires_HeadOfSales_Above__c = hos);
-        System.runAs(ops) {
+        System.runAs(fixtureUser('ops1')) {
             insert b;
         }
         return b;
@@ -143,7 +184,7 @@ private class SCRUM509DiscountApprovalTest {
 
     private static Discount_Request__c onlyRequest(Id oppId) {
         List<Discount_Request__c> rs;
-        System.runAs(lastOps) {
+        System.runAs(fixtureUser('ops1')) {
             rs = [SELECT Id, Status__c, Current_Level__c, Current_Approver__c,
                          Requested_By__c, Requested_Discount_Pct__c,
                          Opportunity_Amount_Snapshot__c, Line_Item_Count_Snapshot__c
@@ -156,10 +197,8 @@ private class SCRUM509DiscountApprovalTest {
     // ---------- AC1+AC2: unter Schwellen kein Antrag; darüber Manager-Freigabe ----------
     @isTest
     static void ac1_ac2_bandRouting_managerApprovalUnlocksWon() {
-        User rep = mkUser('ac12');
-        User mgr = mkUser('ac12m');
-        grantPS(rep, REP_PS);
-        grantPS(mgr, APPROVER_PS);
+        User rep = fixtureUser('rep1');
+        User mgr = fixtureUser('mgr1');
         Id cfg = mkConfig(null, 2, 2, 10).Id;
         mkBand(cfg, 0, null, 15, 15, false);
         mapRep(rep, mgr);
@@ -209,7 +248,7 @@ private class SCRUM509DiscountApprovalTest {
         Opportunity won = [SELECT Id, StageName FROM Opportunity WHERE Id = :highId LIMIT 1][0];
         System.assertEquals('Closed Won', String.valueOf(won.StageName), 'AC2: Won passes after approval.');
         List<Discount_Approval_Entry__c> entries;
-        System.runAs(lastOps) {
+        System.runAs(fixtureUser('ops1')) {
             entries = [SELECT Action__c FROM Discount_Approval_Entry__c
                        WHERE Request__c = :req.Id ORDER BY CreatedDate];
         }
@@ -221,12 +260,9 @@ private class SCRUM509DiscountApprovalTest {
     // ---------- AC3: two levels — manager then Head of Sales ----------
     @isTest
     static void ac3_twoLevel_headOfSalesAfterManager() {
-        User rep = mkUser('ac3');
-        User mgr = mkUser('ac3m');
-        User hos = mkUser('ac3h');
-        grantPS(rep, REP_PS);
-        grantPS(mgr, APPROVER_PS);
-        grantPS(hos, APPROVER_PS);
+        User rep = fixtureUser('rep1');
+        User mgr = fixtureUser('mgr1');
+        User hos = fixtureUser('hos1');
         Id cfg = mkConfig(hos.Id, 2, 2, 10).Id;
         mkBand(cfg, 0, null, 0, 15, true);
         mapRep(rep, mgr);
@@ -267,7 +303,7 @@ private class SCRUM509DiscountApprovalTest {
                              FROM Opportunity WHERE Id = :oppId LIMIT 1][0];
         System.assertEquals('Approved', String.valueOf(after.Discount_Approval__c), 'AC3: approved after level 2.');
         List<Discount_Approval_Entry__c> entries;
-        System.runAs(lastOps) {
+        System.runAs(fixtureUser('ops1')) {
             entries = [SELECT Action__c FROM Discount_Approval_Entry__c
                        WHERE Request__c = :afterMgr.Id ORDER BY CreatedDate];
         }
@@ -277,8 +313,7 @@ private class SCRUM509DiscountApprovalTest {
     // ---------- AC4: config change without deploy changes routing ----------
     @isTest
     static void ac4_configChangeWithoutDeploy() {
-        User rep = mkUser('ac4');
-        grantPS(rep, REP_PS);
+        User rep = fixtureUser('rep1');
         Id cfg = mkConfig(null, 2, 2, 10).Id;
         Discount_Policy_Band__c band = mkBand(cfg, 0, null, 0, 15, false);
 
@@ -294,7 +329,7 @@ private class SCRUM509DiscountApprovalTest {
             + ' cfgs=' + [SELECT COUNT() FROM Discount_Approval_Config__c]);
 
         // Sales Ops hebt die Schwelle an — ohne Deploy wirkt es
-        System.runAs(lastOps) {
+        System.runAs(fixtureUser('ops1')) {
             band.No_Approval_Upto_Pct__c = 15;
             update band;
         }
@@ -314,8 +349,7 @@ private class SCRUM509DiscountApprovalTest {
     // ---------- AC5: no self-approval; delegation guards ----------
     @isTest
     static void ac5_selfApprovalGuard_andDelegationGuards() {
-        User rep = mkUser('ac5');
-        grantPS(rep, REP_PS);
+        User rep = fixtureUser('rep1');
         Id cfg = mkConfig(null, 2, 2, 10).Id;
         mkBand(cfg, 0, null, 0, 15, false);
         mapRep(rep, rep); // degenerate mapping: rep is his own manager
@@ -364,12 +398,9 @@ private class SCRUM509DiscountApprovalTest {
     // ---------- AC6: delegation window active / expired ----------
     @isTest
     static void ac6_delegationWindowRoutesToStandIn() {
-        User rep = mkUser('ac6');
-        User mgr = mkUser('ac6m');
-        User stand = mkUser('ac6s');
-        grantPS(rep, REP_PS);
-        grantPS(mgr, APPROVER_PS);
-        grantPS(stand, APPROVER_PS);
+        User rep = fixtureUser('rep1');
+        User mgr = fixtureUser('mgr1');
+        User stand = fixtureUser('stand1');
         Id cfg = mkConfig(null, 2, 2, 10).Id;
         mkBand(cfg, 0, null, 0, 15, false);
         mapRep(rep, mgr);
@@ -390,12 +421,9 @@ private class SCRUM509DiscountApprovalTest {
         System.assertEquals(stand.Id, req.Current_Approver__c, 'AC6: the active stand-in approves in place.');
 
         // Abgelaufenes Fenster (Ende gestern) greift nicht: Routing zurück zum Delegator
-        User rep2 = mkUser('ac6b');
-        User mgr2 = mkUser('ac6m2');
-        User stand2 = mkUser('ac6s2');
-        grantPS(rep2, REP_PS);
-        grantPS(mgr2, APPROVER_PS);
-        grantPS(stand2, APPROVER_PS);
+        User rep2 = fixtureUser('rep2');
+        User mgr2 = fixtureUser('mgr2');
+        User stand2 = fixtureUser('stand2');
         mapRep(rep2, mgr2);
         // Szenario A hat die Mappings geladen, bevor rep2s CMOM existierte (Cache je
         // Transaktion, AC12-Bulk-Design): vor Szenario B zuruecksetzen, sonst Null-Routing.
@@ -417,10 +445,8 @@ private class SCRUM509DiscountApprovalTest {
     // ---------- AC8: invalidation by raise / amount change / added products ----------
     @isTest
     static void ac8_invalidationThreeWays() {
-        User rep = mkUser('ac8');
-        User mgr = mkUser('ac8m');
-        grantPS(rep, REP_PS);
-        grantPS(mgr, APPROVER_PS);
+        User rep = fixtureUser('rep1');
+        User mgr = fixtureUser('mgr1');
         Id cfg = mkConfig(null, 2, 2, 10).Id;
         mkBand(cfg, 0, null, 0, 15, false);
         mapRep(rep, mgr);
@@ -442,7 +468,7 @@ private class SCRUM509DiscountApprovalTest {
         // alle drei freigegeben (20 %)
         Map<Id, Id> reqById = new Map<Id, Id>();
         List<Discount_Request__c> pendR;
-        System.runAs(lastOps) {
+        System.runAs(fixtureUser('ops1')) {
             pendR = [SELECT Id, Opportunity__c FROM Discount_Request__c
                      WHERE Status__c = 'Pending'];
         }
@@ -495,7 +521,7 @@ private class SCRUM509DiscountApprovalTest {
             System.assertEquals('Pending', latest.Status__c,
                 'AC8: ' + oppId + ' got a fresh pending request after the invalidating change.');
             List<Discount_Approval_Entry__c> inv;
-            System.runAs(lastOps) {
+            System.runAs(fixtureUser('ops1')) {
                 inv = [SELECT Action__c FROM Discount_Approval_Entry__c
                        WHERE Request__c IN (SELECT Id FROM Discount_Request__c
                                             WHERE Opportunity__c = :oppId)
@@ -514,12 +540,9 @@ private class SCRUM509DiscountApprovalTest {
     // ---------- AC9: reminder then escalation via the batch ----------
     @isTest
     static void ac9_batchRemindsThenEscalates() {
-        User rep = mkUser('ac9');
-        User mgr = mkUser('ac9m');
-        User hos = mkUser('ac9h');
-        grantPS(rep, REP_PS);
-        grantPS(mgr, APPROVER_PS);
-        grantPS(hos, APPROVER_PS);
+        User rep = fixtureUser('rep1');
+        User mgr = fixtureUser('mgr1');
+        User hos = fixtureUser('hos1');
         Id cfg = mkConfig(hos.Id, 2, 2, 10).Id;
         mkBand(cfg, 0, null, 0, 15, true);
         mapRep(rep, mgr);
@@ -543,9 +566,7 @@ private class SCRUM509DiscountApprovalTest {
         }
 
         Test.startTest();
-        User batchUser = mkUser('ac9b');
-        grantPS(batchUser, new String[] { 'SCRUM509_DiscountApproval_SalesOps', 'SCRUM509_DiscountApproval_Write',
-                                          'SCRUM445_DirectManager_Read', 'SCRUM445_Discount_System', 'SCRUM445_Discount_Read' });
+        User batchUser = fixtureUser('ops1');
         System.runAs(batchUser) {
             Database.executeBatch(new DiscountApprovalEscalationBatch(), 200);
         }
@@ -555,7 +576,7 @@ private class SCRUM509DiscountApprovalTest {
         System.assertEquals(true, afterRemind.Reminded__c, 'AC9: the overdue request got reminded once.');
         System.assertNotEquals(null, afterRemind.Reminded_On__c, 'AC9: reminder timestamp set.');
         List<Discount_Approval_Entry__c> rem;
-        System.runAs(lastOps) {
+        System.runAs(fixtureUser('ops1')) {
             rem = [SELECT Action__c FROM Discount_Approval_Entry__c
                    WHERE Request__c = :r1.Id AND Action__c = 'Reminded'];
         }
@@ -566,7 +587,7 @@ private class SCRUM509DiscountApprovalTest {
         System.assertEquals('Head_Of_Sales', afterEsc.Current_Level__c, 'AC9: escalated to level 2.');
         System.assertEquals(hos.Id, afterEsc.Current_Approver__c, 'AC9: level-2 approver resolved.');
         List<Discount_Approval_Entry__c> esc;
-        System.runAs(lastOps) {
+        System.runAs(fixtureUser('ops1')) {
             esc = [SELECT Action__c FROM Discount_Approval_Entry__c
                    WHERE Request__c = :r2.Id AND Action__c = 'Escalated'];
         }
@@ -576,10 +597,8 @@ private class SCRUM509DiscountApprovalTest {
     // ---------- AC12: best opportunity (created before the threshold) gets its request on the first Won attempt ----------
     @isTest
     static void ac12_legacyOpportunityAutoRequestOnWonAttempt() {
-        User rep = mkUser('ac12lg');
-        User mgr = mkUser('ac12lg');
-        grantPS(rep, REP_PS);
-        grantPS(mgr, APPROVER_PS);
+        User rep = fixtureUser('rep1');
+        User mgr = fixtureUser('mgr1');
         // Config mit hoher Freigrenze: beim Anlegen der Chance greift noch keine Pflicht
         Id cfg = mkConfig(null, 2, 2, 10).Id;
         mkBand(cfg, 0, null, 25, 25, false);
@@ -595,7 +614,7 @@ private class SCRUM509DiscountApprovalTest {
 
         // Schwelle nach unten geändert (Simuliert Bestands-Chance vor Feature): Won-Versuch
         Discount_Policy_Band__c band;
-        System.runAs(lastOps) {
+        System.runAs(fixtureUser('ops1')) {
             band = [SELECT Id, No_Approval_Upto_Pct__c FROM Discount_Policy_Band__c WHERE Config__c = :cfg LIMIT 1][0];
             band.No_Approval_Upto_Pct__c = 15;
             update band;
@@ -624,10 +643,8 @@ private class SCRUM509DiscountApprovalTest {
     // ---------- Bulk (AC12): 200 records -> 1 mapping SOQL + 1 enqueueJob ----------
     @isTest
     static void bulk_200_requests_oneSoqlOneEnqueue() {
-        User rep = mkUser('bulk509');
-        User mgr = mkUser('bulk509m');
-        grantPS(rep, REP_PS);
-        grantPS(mgr, APPROVER_PS);
+        User rep = fixtureUser('rep1');
+        User mgr = fixtureUser('mgr1');
         Id cfg = mkConfig(null, 2, 2, 10).Id;
         mkBand(cfg, 0, null, 15, 15, false);
         mapRep(rep, mgr);
@@ -662,7 +679,7 @@ private class SCRUM509DiscountApprovalTest {
         System.assertEquals(enqBefore, DiscountApprovalService.enqueueCount,
             'Bulk: the second pass created no new requests (already pending) and no new job.');
         Integer reqCount;
-        System.runAs(lastOps) {
+        System.runAs(fixtureUser('ops1')) {
             reqCount = [SELECT COUNT() FROM Discount_Request__c WHERE Opportunity__c IN :oppIds];
         }
         System.assertEquals(200, reqCount, 'Bulk: one request per opportunity.');
