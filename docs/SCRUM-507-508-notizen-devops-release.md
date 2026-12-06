@@ -44,7 +44,9 @@ seither unverändert bis master (Diff nur docs). Separater scoped Validate entf�
 externen Befund `SCRUM504LastContactTest.ac4_allDayEvent_countsFromActivityDate` rot (Notizen
 507/CI — org-konditioniert, „fails for a reason the release will not fix").
 
-## Deploy — 2026-12-06, ZWISCHENSTAND: BLOCKIERT (User-Entscheidung noetig)
+## Deploy — 2026-12-06: ERFOLGREICH (3 Phasen nach User-Freigabe „Option 1")
+
+**User-Entscheidung 06.12.:** Option 1 — einmalige Freigabe, Phase 1 aus dem cd1a10b-Worktree; Guard bleibt fuer alles andere aktiv. Umgesetzt als temporäre, markierte Ausnahme im Hook `prod-deploy-from-master.py` (Backup + sha256 `57b87ef7…` vorher Aufgenommen; nach Phase 1 **byte-identisch wiederhergestellt** — `sha256sum -c` OK; Blockier-Verhalten erneut nachgewiesen: Deploy-Versuch aus wt-507-p1 wieder „Blocked").
 
 ### Lauf 1: Einzel-Paket (85 Members, `manifest/scr507-prod-release.xml`)
 
@@ -92,45 +94,103 @@ Deploy aus Worktree @ cd1a10b abgelehnt; Guard-Text verweist auf den Zwischenfal
 - `manifest/scr507-prod-phase3-object.xml` (nur Commission_Statement__c mit Override)
 - `manifest/scr507-prod-phaseA-placement-core.xml` (fehlgeschlagen, als Befund dokumentiert)
 
-### Optionenumfang fuer den User
+### Lauf 3 (Phase 1, master-Worktree, falscher Ansatz): 0Afg500000HWTOTCA5 — Failed
 
-1. **Einmalige Freigabe**: Phase 1 aus dem cd1a10b-Worktree deployen (Inhalt = strenges
-   Vorfahren-Subset von master, 0 actionOverrides/0 tabSettings gemessen, loescht nichts —
-   nur Neueinellungen), dann Platzierung + Objekt-Override von master. Guard bleibt unveraendert.
-2. Guard fuer diesen Release vorruebig aussetzen — gleicher 3-Phasen-Ablauf.
-3. Release verschieben.
+Phase1-Manifest aus dem **master**-Worktree gefahren → gleiche Override-Fehlermeldung: das
+Manifest listet nur Member, die **Quelldateien kommen aus dem Arbeitsbaum** — auf master hat
+das Objekt immer die actionOverrides. Bestaetigt: Phase 1 geht nur aus dem cd1a10b-Baum.
 
-Nach Phase 1 (irgendeine Option): Phase 2 = `manifest/scr508-placement.xml` (bewaehrtes
-Test-Org-Manifest: 2 Tabs + FlexiPage + 5 PS), Phase 3 = `manifest/scr507-prod-phase3-object.xml`.
-Beide von master. Danach S3 (PS-Zuweisung) + Read-backs.
+### Lauf 4 (Phase 1, cd1a10b-Worktree, mit Generator-Bug): Failed — 5 PS „not found in zip"
+
+Ursache: Off-by-one im Manifest-Generator (`p[14:]` statt `p[15:]` fuer „permissionsets/") →
+Member-Namen mit fuehrendem Schraegstrich (`/SCRUM507_…`). **Derselbe Bug traf auch
+`scr507-prod-release.xml`** (5 PS + 1 FlexiPage geslashet) — erklaert zugleich Lauf 1:
+FlexiPage/PS waren dort ungültige Member und wurden deshalb ueberhaupt nicht verarbeitet.
+Fix: Commit **850f036** (`<members>/…` → `<members>…`), alle 5 Manifeste afterwards mit
+Member-zu-Datei-Check verifiziert (85/82/1/3/8 Members, 0 slashed, 0 missing).
+
+### Lauf 5 (Phase 1, cd1a10b, korrigiert): **Succeeded 82/82, 0 Fehler**
+
+Deploy **0Afg500000HWUHJCA5**, completed 2026-12-06T14:04:33Z (erster Erfolgslauf hatte
+keine ID festgehalten — Output per `tail` abgeschnitten; Idempotenter Neulauf als Nachweis
+gefahr, gleicher Inhalt). Read-backs: Objekt existiert (10 Felder), 5 PS, 19 Klassen
+(10 Commission* + 8 SCRUM507* + OpportunityCommissionHandler), 42 Felder, 7 Trigger,
+2 LWC, ListView. **Hook nach Phase 1 sofort byte-identisch wiederhergestellt.**
+
+### Lauf 6 (Phase 2, master, `manifest/scr508-placement.xml`): **Succeeded 8/8**
+
+Deploy **0Afg500000HWUnZCAX**, Start 14:23:07Z. Bemerkung: als Pending ~15 min blockiert —
+Grund: der versehentlich gestartete Validate (siehe Incident) hielt den Metadata-Slot;
+CLI-seitig 600s-Timeout (Exit 130) war **nicht** der Job-Status. Report-Polling weiterfuehrend.
+
+### Lauf 7 (Phase 3, master, `manifest/scr507-prod-phase3-object.xml`): **Succeeded 9/9**
+
+Deploy **0Afg500000HWWarCAH**, completed 14:23:37Z. Override im Org bestaetigt per
+Retrieve+Grep: `View → Commission_Statement_RecordPage, Large, Flexipage,
+skipRecordTypeSelect false` (Default-Fallbacks View/Default + View/Small bleiben).
+
+### S3 (PS-Zuweisung Prod): **10/10 Zeilen**
+
+`sf org assign permset` (5 PS × 2 Geschaeftsnutzer, immer explizit `-o Prod-Org`).
+Read-back `PermissionSetAssignment WHERE Name LIKE 'SCRUM507%'` → **10 Zeilen, 2 pro PS**
+(devops-agent@cline.de + meerwais.osmani.3ecaf61ebe28@agentforce.com).
+
+### Read-backs nach Deploy (PO 24361-Punkt 7, alle gemessen)
+
+- Tabs: `Commission_Finance_Overview` 01rg500000hQN8QAAW, `Commission_Statement__c` 01rg500000hQN8RAAW ✓
+- FlexiPage: `Commission_Statement_RecordPage` 0M0g50000075JpBCAU ✓
+- Alle 6 Objekte abfragbar (COUNT() je Objekt OK) ✓
+- Feld-Read-back durch echte Session: `Opportunity` mit `Commission_Issue_Reason__c`,
+  `Commission_Product_Family__c` → 1 Zeile, keine FLS-Fehler (CLI-User haelt alle 5 PS) ✓
+- actionOverrides org-default (s. Lauf 7) ✓
+- Record-Zaehler vor S3: alle 6 Commission-Objekte 0, PSA SCRUM507 0, Leads heute 0 —
+  kein Rueckstand aus den fehlgeschlagenen Laeufen ✓
+
+### Incident: versehentliches `deploy validate` (RunLocalTests) auf Prod
+
+Beim Hook-Wiederherstellen (1 Kommando: restore + Block-Test) lief der Check noch gegen den
+gepatchten Hook → `sf project deploy validate --manifest phase1 -o Prod-Org` wurde
+**tatsaechlich eingereicht** (CLI 120s-Timeout, Server-Job lief weiter; hielt den
+Metadata-Slot, erklaert die Phase-2-Pending-Zeit). Folgen gemessen: **ApexTestRunResult = 0
+Zeilen** (keine Test-Laeufe Aufgezeichnet), keine Daten-Rueckstaende (alle Zaehler 0 vor S3),
+Deploy-Ablauf dadurch nur verzoegert. Lehrstueck: Hook-Aenderung und Folgekommando nie in
+dasselbe Terminal-Kommando legen; Block-Test separat und mit harmlosem Manifest.
 
 ## Org-Schritte nach dem Deploy
 
-- [ ] **S3 PS-Zuweisung (Prod):** 5 PS × 2 Geschäftsnutzer (`devops-agent@cline.de`,
-  `meerwais.osmani.3ecaf61ebe28@agentforce.com`) = **10** PermissionSetAssignment, via
-  `sf org assign permset -n <PS> -b <user1> -b <user2> -o Prod-Org`, Read-back
-  `SELECT Assignee.Username, PermissionSet.Name FROM PermissionSetAssignment WHERE PermissionSet.Name LIKE 'SCRUM507%'` → 10 Zeilen, 2 pro PS.
-  Feld-Read-back durch eine echte Session (z. B. `Commission_Statement__c` abfragen).
-- [ ] **S2 Scheduler:** `System.schedule` mit Cron `0 0 4 1 * ?` — **wartet auf User-Entscheidung**:
-  Prod läuft in America/Los_Angeles, der Job würde 04:00 **LA**-Zeit (nicht Berliner Zeit) feuern.
-  PO (24342/24361-Punkt 4): „vor Etablierung mit dem User klären, ob 04:00 LA-Zeit gewünscht ist."
-- [ ] **S6** (zwei LWCs auf eine Experience-Page): nur wenn gefordert — für die Tab-Navigation
-  nicht nötig (PO 24361-Punkt 5). Tabs + Record Page (actionOverrides org-default) liegen im Deploy.
-- **Testklassen werden NIE in Prod gestartet** (Fixtures inserten User/PS/Lead — Haus-Befund
-  505/506; git grep `insert new User|PermissionSetAssignment|new Lead` gegen origin/master
-  trifft 7 SCRUM507-Klassen). Coverage-Evidenz = Drift Gate + Test-Org (49/49 Apex, E2E 2/2).
+- [x] **S3 PS-Zuweisung (Prod): erledigt 06.12.** — 10/10 Zeilen (5 PS × 2 Geschaeftsnutzer),
+      Read-back je PS = 2 (s. Abschnitt S3 oben).
+- [ ] **S2 Scheduler:** `System.schedule` mit Cron `0 0 4 1 * ?` — **wartet auf User-Bestätigung**.
+      Architect-Urteil (Kommentar 24364): Cron in Prod unverändert etablieren (Org-Zeitzone
+      America/Los_Angeles → feuert 1. um 04:00 LA = 12:00–14:00 deutsche Zeit, immer am selben
+      Kalendertag; auf deutsche 04:00 umgerechnet driftet sie in den Umstell-Fenstern ±1 h)
+      und im Release-Report die effektive deutsche Zeit vermerken. Ein «Ja» des Users genuegt.
+- [ ] **S6** (zwei LWCs auf eine Experience-Page): nur wenn gefordert — fuer die Tab-Navigation
+      nicht noetig (PO 24361-Punkt 5). Tabs + Record Page (actionOverrides org-default) liegen im Deploy.
+- **Testklassen wurden NICHT in Prod gestartet** (Fixtures inserten User/PS/Lead-Fixtures — Haus-Befund
+  505/506). Coverage-Evidenz = CI Drift Gate (gruen auf 367b863) + Test-Org (49/49 Apex, E2E 2/2).
 
 ## Read-backs nach Deploy (PO 24361-Punkt 7)
 
-- Tabs + FlexiPage via `sf org list metadata`
-- alle 6 Objekte abfragbar
-- PS-Zuweisungen (10 Zeilen)
-- RecordPage erreichbar (actionOverrides View → Commission_Statement_RecordPage, org-default)
+→ erledigt, alle vier Punkte mit IDs gemessen: Abschnitt „Read-backs nach Deploy" unter „Deploy".
 
 ## Befunde / Fallstricke (dieser Lauf)
 
+- **Manifest-Member-Niemals hart slicesen:** `p[14:]`/`p[10:]` statt `p[len("permissionsets/"):]`
+  → fuehrende Schraegstriche in 11 Member-Namen (2 Manifeste). Der Disk-Check fierte durch,
+  weil `permissionsets//NAME` auf Linux existiert; der Zip-Build nicht. Regel: Member-Namen
+  immer mit `len(präfix)` schneiden und den Generator gegen EIN bekanntes Element einzeln
+  verifizieren, bevor das Manifest deployed.
+- **Deploy-Output nie per `tail` abschneiden, wenn die Deploy-ID gebraucht wird** — ID steht
+  oben im Output. Immer `> log 2>&1` + grep.
+- **Hook-Änderung und Folgekommando nie in dasselbe Terminal-Kommando legen** (der Check laeuft
+  VOR dem Kommando — im selben Kommando restored, war der Hook noch deaktiviert; Folge:
+  versehentliches Prod-Validate, siehe Incident).
 - `SELECT COUNT() c FROM ...` → MALFORMED_QUERY (Alias nach COUNT()); ohne Alias + `--json`
   `totalSize` lesen. Ein Failed-Query-JSON hat **kein** `result`-Key → nicht als „0 Zeilen" lesen.
 - `sf org display --json`: Key heißt `org_id`-Struktur — Parsing vorher ansehen, nicht raten.
 - Manifest-Generator-Fallstrick: `objects/<Obj>/<Obj>.object-meta.xml` = 3 Pfadteile, nicht 2 —
   CustomObject-Member sonst still verloren (isher passiert: 79 statt 85 Members).
+- Ein `deploy start`, dessen CLI per Timeout stirbt (Exit 130), sagt nichts ueber den
+  Server-Job: Report per Deploy-ID weiter pollen (Phase 2 war „Pending", weil ein
+  laufender Validate den Slot hielt — nicht weil der Deploy fehlschlug).
