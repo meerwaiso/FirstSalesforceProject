@@ -54,11 +54,28 @@
   CustomTab Commission_Finance_Overview 01rWU00001aHYhdYAG,
   FlexiPage Commission_Statement_RecordPage 0M0WU00000FMjtt0AD — alle vorhanden.
 
-## Offener Punkt für die UI-Abnahme (Tester)
+## House-Pattern: Record Page per METADATEN org-default aktivieren (2026-12-06, Architect-Anweisung)
 
-- Ob die deployed Record Page automatisch Org-Default für das Objekt wird,
-  ist nicht per CLI prüfbar. Rendern die Actions-Knoepfe auf einer offenen
-  Abrechnung nicht, ist die Record-Page-Zuweisung ein Setup-UI-Schritt
-  (Muster SCRUM-504: „Aktivierung = Setup-UI-Zuweisung").
-- Tab-URLs für Playwright: /lightning/t/Commission_Finance_Overview und
+Eine Lightning-Record-Page wird NICHT automatisch Org-Default, nur weil sie
+deployt ist — aber sie braucht auch KEINEN manuellen Setup-UI-Schritt.
+Aktivierung gehört in die Objekt-Metadaten:
+
+- In `objects/<Obj>/<Obj>.object-meta.xml` einen `actionOverrides`-Eintrag:
+  `<actionName>View</actionName>`, `<content>` = FlexiPage-API-Name,
+  `<formFactor>Large</formFactor>`, `<skipRecordTypeSelect>false</skipRecordTypeSelect>`,
+  `<type>Flexipage</type>`.
+- Damit ist die Seite beim Oeffnen eines Records (Desktop) immer die
+  Default-Seite — deployed mit dem normalsten Release aus master, identisch
+  in Prod-Org, kein manueller Schritt, keine Org-only-Konfiguration
+  (Drift-Gate-Historie SCRUM-315/384/386/390).
+- Umgesetzt hier: objects/Commission_Statement__c →
+  Commission_Statement_RecordPage (Commit folgt, Deploy 0AfWU00000di… s. u.).
+
+## UI-Abnahme (Tester)
+
+- Der fruehere Offene Punkt ("Record Page evtl. Setup-UI-Zuweisung") ist
+  damit gegenstandslos: actionOverrides macht die Seite zum Org-Default.
+  Zuruecklesen: Objekt-Metadaten aus der Org retrieve'n und den
+  actionOverrides-Eintrag im XML pruefen (CLI-Readback unten).
+- Tab-URLs fuer Playwright: /lightning/t/Commission_Finance_Overview und
   /lightning/t/Commission_Statement__c.
