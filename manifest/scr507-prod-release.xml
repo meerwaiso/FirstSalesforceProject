@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <!-- SCRUM-507+508 Prod-Release: exakt der force-app-Delta 6158a0a..origin/master (8aefed8)
+         = PR #236 (Squash cd1a10b, Provisionsabrechnung) + PR #238 (Squash 53f8db9, LWC-Platzierung).
+         117 Dateien -> 85 Members; jeder Member einzeln gegen die Quelldatei auf Disk geprueft
+         (0 missing). Delta enthaelt NUR neue Komponenten (alle 117 Dateien 'A', kein 'M') —
+         Prod-Baseline 06.12.2026 gemessen: Commission_Statement__c nicht existent,
+         0 SCRUM507-PermissionSets, keine Commission-Tabs/FlexiPages, keine Commission-Felder
+         auf Opportunity. Sauberer Erstartpunkt.
+         Deploy mit --test-level NoTestRun (Haus 3-Phase): Testklassen werden mit deployt
+         (closes Drift) aber NIE in Prod gestartet — SCRUM507CommissionFixtures + die Testklassen
+         inserten User/PermissionSetAssignment/Lead-Fixtures, ein Prod-Lauf persistiert sie
+         dauerhaft (Haus-Befund 505/506, git grep gegen origin/master bestaetigt).
+         Coverage-Evidenz: CI Prod-Org Drift Gate gruen auf Head 367b863 (Run 47652920828,
+         validate --source-dir force-app -o Prod-Org --test-level RunLocalTests) — force-app
+         unverändert bis master (Diff 53f8db9..8aefed8 = nur docs).
+         Org-Schritte nach Deploy: S3 = 5 PS x 2 Geschaeftsnutzer (10 PermissionSetAssignment)
+         + Read-back; S2 (System.schedule "0 0 4 1 * ?") wartet auf User-Entscheidung zur
+         Zeitzone (Prod = America/Los_Angeles, PO-Kommentar 24342/24361). -->
+    <types>
+        <members>Commission_Event__c</members>
+        <members>Commission_Rate__c</members>
+        <members>Commission_Statement_Line__c</members>
+        <members>Commission_Statement__c</members>
+        <members>Deal_Commission_Split__c</members>
+        <members>Rep_Quarterly_Target__c</members>
+        <name>CustomObject</name>
+    </types>
+    <types>
+        <members>Commission_Event__c.Deal__c</members>
+        <members>Commission_Event__c.Event_Type__c</members>
+        <members>Commission_Event__c.New_Amount__c</members>
+        <members>Commission_Event__c.Previous_Amount__c</members>
+        <members>Commission_Event__c.Rep__c</members>
+        <members>Commission_Rate__c.Above_Target_Rate__c</members>
+        <members>Commission_Rate__c.Base_Rate__c</members>
+        <members>Commission_Rate__c.Product_Family__c</members>
+        <members>Commission_Rate__c.Quarter_Number__c</members>
+        <members>Commission_Rate__c.Quarter_Year__c</members>
+        <members>Commission_Rate__c.Rep__c</members>
+        <members>Commission_Rate__c.Unique_Key__c</members>
+        <members>Commission_Statement_Line__c.Close_Date__c</members>
+        <members>Commission_Statement_Line__c.Commission_Amount__c</members>
+        <members>Commission_Statement_Line__c.Deal_Number__c</members>
+        <members>Commission_Statement_Line__c.Deal__c</members>
+        <members>Commission_Statement_Line__c.Line_Type__c</members>
+        <members>Commission_Statement_Line__c.Product_Family__c</members>
+        <members>Commission_Statement_Line__c.Rate__c</members>
+        <members>Commission_Statement_Line__c.Rep__c</members>
+        <members>Commission_Statement_Line__c.Share_Amount__c</members>
+        <members>Commission_Statement_Line__c.Share_Percent__c</members>
+        <members>Commission_Statement_Line__c.Statement__c</members>
+        <members>Commission_Statement__c.Approved_By__c</members>
+        <members>Commission_Statement__c.Approved_Date__c</members>
+        <members>Commission_Statement__c.Period_Month__c</members>
+        <members>Commission_Statement__c.Rep_Period_Key__c</members>
+        <members>Commission_Statement__c.Rep__c</members>
+        <members>Commission_Statement__c.Status__c</members>
+        <members>Commission_Statement__c.Team_Name__c</members>
+        <members>Commission_Statement__c.Total_Commission__c</members>
+        <members>Deal_Commission_Split__c.Opportunity__c</members>
+        <members>Deal_Commission_Split__c.Rep__c</members>
+        <members>Deal_Commission_Split__c.Share_Percent__c</members>
+        <members>Opportunity.Commission_Issue_Reason__c</members>
+        <members>Opportunity.Commission_Product_Family__c</members>
+        <members>Rep_Quarterly_Target__c.Quarter_Label__c</members>
+        <members>Rep_Quarterly_Target__c.Quarter_Number__c</members>
+        <members>Rep_Quarterly_Target__c.Quarter_Year__c</members>
+        <members>Rep_Quarterly_Target__c.Rep__c</members>
+        <members>Rep_Quarterly_Target__c.Target_Amount__c</members>
+        <members>Rep_Quarterly_Target__c.Unique_Key__c</members>
+        <name>CustomField</name>
+    </types>
+    <types>
+        <members>Opportunity.Nicht_Abrechenbare_Deals</members>
+        <name>ListView</name>
+    </types>
+    <types>
+        <members>/SCRUM507_CommissionAdmin</members>
+        <members>/SCRUM507_CommissionFinance</members>
+        <members>/SCRUM507_CommissionManager</members>
+        <members>/SCRUM507_CommissionRep</members>
+        <members>/SCRUM507_CommissionSalesOps</members>
+        <name>PermissionSet</name>
+    </types>
+    <types>
+        <members>CommissionApprovalController</members>
+        <members>CommissionConfigKeyHandler</members>
+        <members>CommissionFinanceOverviewController</members>
+        <members>CommissionLockGuard</members>
+        <members>CommissionSplitHandler</members>
+        <members>CommissionStatementLineRollupHandler</members>
+        <members>CommissionStatementRebuilder</members>
+        <members>CommissionStatementRecalcBatch</members>
+        <members>CommissionStatementScheduler</members>
+        <members>CommissionStatementService</members>
+        <members>OpportunityCommissionHandler</members>
+        <members>SCRUM507CommissionClawbackTest</members>
+        <members>SCRUM507CommissionEngineTest</members>
+        <members>SCRUM507CommissionEventTest</members>
+        <members>SCRUM507CommissionFixtures</members>
+        <members>SCRUM507CommissionFlsTest</members>
+        <members>SCRUM507CommissionInfraTest</members>
+        <members>SCRUM507CommissionLockTest</members>
+        <members>SCRUM507CommissionSplitTest</members>
+        <name>ApexClass</name>
+    </types>
+    <types>
+        <members>CommissionRateKeyTrigger</members>
+        <members>CommissionSplitTrigger</members>
+        <members>CommissionStatementLineRollupTrigger</members>
+        <members>CommissionStatementLockLineTrigger</members>
+        <members>CommissionStatementLockTrigger</members>
+        <members>OpportunityCommissionTrigger</members>
+        <members>RepQuarterlyTargetKeyTrigger</members>
+        <name>ApexTrigger</name>
+    </types>
+    <types>
+        <members>commissionFinanceOverview</members>
+        <members>commissionStatementActions</members>
+        <name>LightningComponentBundle</name>
+    </types>
+    <types>
+        <members>Commission_Finance_Overview</members>
+        <members>Commission_Statement__c</members>
+        <name>CustomTab</name>
+    </types>
+    <types>
+        <members>/Commission_Statement_RecordPage</members>
+        <name>FlexiPage</name>
+    </types>
+    <version>67.0</version>
+</Package>
