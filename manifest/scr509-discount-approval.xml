@@ -11,6 +11,8 @@
         <members>DiscountApprovalEscalationBatch</members>
         <members>SCRUM509DiscountApprovalTest</members>
         <members>SCRUM509DiscountFlsTest</members>
+        <members>SCRUM445DiscountApprovalTest</members>
+        <members>SCRUM445DiscountFlsTest</members>
         <name>ApexClass</name>
     </types>
     <types>
