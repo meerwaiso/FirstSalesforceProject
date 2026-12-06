@@ -22,7 +22,10 @@ public without sharing class DiscountApprovalController {
                                         Decision_Date__c, Reminded__c, Reminded_On__c, CreatedDate
                                  FROM Discount_Request__c WHERE Id = :requestId LIMIT 1];
         guardVisible(r);
-        Opportunity o = [SELECT Id, Name, Amount, StageName, Discount_in_Pct__c, Discount_Reason__c, OwnerId
+        // Discount_Reason__c bleibt draussen: die LWC discountApprovalPanel rendert es
+        // nicht (gemessen: grep leer), und der Rep-Kontext las das Feld waehrend des
+        // Tests nicht (No such column = FLS-Meldung). Payload nur mit gerenderten Feldern.
+        Opportunity o = [SELECT Id, Name, Amount, StageName, Discount_in_Pct__c, OwnerId
                          FROM Opportunity WHERE Id = :r.Opportunity__c LIMIT 1];
         List<Discount_Approval_Entry__c> entries = [
             SELECT Id, Action__c, Actor__c, Level__c, Comment__c, CreatedDate,
