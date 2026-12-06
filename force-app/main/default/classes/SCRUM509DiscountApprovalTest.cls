@@ -24,14 +24,16 @@ private class SCRUM509DiscountApprovalTest {
         'SCRUM445_DirectManager_Read', 'SCRUM445_Discount_System',
         'SCRUM319_OverdueOpportunity', 'SCRUM381_LeadFollowUp', 'SCRUM414_CloseDateOverdue',
         'SCRUM416_OpenOpportunities', 'SCRUM440_Rueckrufwunsch', 'SCRUM442_TestObjectAccess',
-        'SCRUM459_FollowupMonitoring_Read', 'SCRUM459_FollowupMonitoring_Write'
+        'SCRUM459_FollowupMonitoring_Read', 'SCRUM459_FollowupMonitoring_Write',
+        'SCRUM509_DiscountApproval_Write'
     };
     private static final String[] APPROVER_PS = new String[] {
         'SCRUM445_Discount_Read', 'SCRUM445_Discount_Owner', 'SCRUM509_DiscountApproval_Approver',
         'SCRUM445_DirectManager_Read', 'SCRUM445_Discount_System',
         'SCRUM319_OverdueOpportunity', 'SCRUM381_LeadFollowUp', 'SCRUM414_CloseDateOverdue',
         'SCRUM416_OpenOpportunities', 'SCRUM440_Rueckrufwunsch', 'SCRUM442_TestObjectAccess',
-        'SCRUM459_FollowupMonitoring_Read', 'SCRUM459_FollowupMonitoring_Write'
+        'SCRUM459_FollowupMonitoring_Read', 'SCRUM459_FollowupMonitoring_Write',
+        'SCRUM509_DiscountApproval_Write'
     };
 
     private static User mkUser(String tag) {
@@ -59,39 +61,38 @@ private class SCRUM509DiscountApprovalTest {
         }
     }
 
-    /** Config + Base-Band: noAppr/mgrUpto/HoS wie im Test benötigt. */
+    /** Config + Base-Band: noAppr/mgrUpto/HoS wie im Test benoetigt. Anlage als Sales-Ops-User
+     *  (house 449: DML braucht object access; der Test-Runner-User hat die neuen Objekte nicht). */
+    private static Integer opsSeq = 0;
+    private static User mkOpsUser() {
+        opsSeq++;
+        Profile p = [SELECT Id, Name FROM Profile WHERE Name = 'Standard User' LIMIT 1];
+        User u = new User(ProfileId = p.Id, LastName = 'SCRUM509Ops', Alias = 'ops' + opsSeq,
+                          Email = 'ops' + opsSeq + '@scr509.example.invalid',
+                          Username = 'scr509ops_' + opsSeq + '_' + String.valueOf(System.now().getTime()) + '@scr509.example.invalid',
+                          EmailEncodingKey = 'UTF-8', LanguageLocaleKey = 'en_US',
+                          LocaleSidKey = 'en_US', TimeZoneSidKey = 'America/Los_Angeles');
+        insert u;
+        insert new PermissionSetAssignment(AssigneeId = u.Id,
+            PermissionSetId = [SELECT Id FROM PermissionSet WHERE Name = 'SCRUM509_DiscountApproval_SalesOps' LIMIT 1].Id);
+        return u;
+    }
     private static Discount_Approval_Config__c mkConfig(Id level2, Decimal reminder, Decimal grace, Decimal changePct) {
-        Discount_Approval_Config__c c = new Discount_Approval_Config__c(
-            Level2_Approver__c = level2,
-            Reminder_Working_Days__c = reminder,
-            Escalation_Grace_Working_Days__c = grace,
-            Reapproval_Amount_Change_Pct__c = changePct);
-        insert c;
+        User ops = mkOpsUser();
+        Discount_Approval_Config__c c;
+        Discount_Policy_Band__c band;
+        System.runAs(ops) {
+            c = new Discount_Approval_Config__c(Level2_Approver__c = level2,
+                Reminder_Working_Days__c = reminder, Escalation_Grace_Working_Days__c = grace,
+                Reapproval_Amount_Change_Pct__c = changePct);
+            insert c;
+            band = new Discount_Policy_Band__c(Config__c = c.Id, Band_Min_Amount__c = 0,
+                No_Approval_Upto_Pct__c = 15, Manager_Upto_Pct__c = 15,
+                Requires_HeadOfSales_Above__c = false);
+            insert band;
+        }
         return c;
     }
-
-    private static Discount_Policy_Band__c mkBand(Id cfg, Decimal min, Decimal max,
-                                                  Decimal noAppr, Decimal mgrUpto, Boolean hos) {
-        Discount_Policy_Band__c b = new Discount_Policy_Band__c(
-            Config__c = cfg, Band_Min_Amount__c = min, Band_Max_Amount__c = max,
-            No_Approval_Upto_Pct__c = noAppr, Manager_Upto_Pct__c = mgrUpto,
-            Requires_HeadOfSales_Above__c = hos);
-        insert b;
-        return b;
-    }
-
-    private static void mapRep(User rep, User manager) {
-        insert new DiscountApprovalManager__c(Rep__c = rep.Id, Manager__c = manager.Id);
-    }
-
-    private static Opportunity mkOpp(Id acc, String name, Decimal discount) {
-        Opportunity o = new Opportunity(
-            Name = name, AccountId = acc, StageName = 'Prospecting',
-            CloseDate = Date.today().addMonths(3), Discount_in_Pct__c = discount);
-        insert o;
-        return o;
-    }
-
     private static Discount_Request__c onlyRequest(Id oppId) {
         List<Discount_Request__c> rs = [SELECT Id, Status__c, Current_Level__c, Current_Approver__c,
                                                Requested_By__c, Requested_Discount_Pct__c,
@@ -464,7 +465,7 @@ private class SCRUM509DiscountApprovalTest {
     // ---------- AC12: best opportunity (created before the threshold) gets its request on the first Won attempt ----------
     @isTest
     static void ac12_legacyOpportunityAutoRequestOnWonAttempt() {
-        User rep = mkUser('ac12legacy');
+        User rep = mkUser('ac12lg');
         User mgr = mkUser('ac12legacym');
         grantPS(rep, REP_PS);
         grantPS(mgr, APPROVER_PS);

@@ -30,6 +30,12 @@ private class SCRUM509DiscountFlsTest {
         return u;
     }
 
+    private static User mkUserWithPS(String tag, String[] psNames) {
+        User u = mkUser(tag);
+        grantPS(u, psNames);
+        return u;
+    }
+
     private static void grantPS(User u, String[] psNames) {
         if (psNames == null) { return; }
         for (String psName : psNames) {
@@ -38,15 +44,34 @@ private class SCRUM509DiscountFlsTest {
         }
     }
 
+    private static Integer opsSeq = 0;
+    private static User mkOpsUser() {
+        opsSeq++;
+        Profile p = [SELECT Id, Name FROM Profile WHERE Name = 'Standard User' LIMIT 1];
+        User u = new User(ProfileId = p.Id, LastName = 'SCRUM509Ops', Alias = 'ops' + opsSeq,
+                          Email = 'ops' + opsSeq + '@scr509fls.example.invalid',
+                          Username = 'scr509ops_' + opsSeq + '_' + String.valueOf(System.now().getTime()) + '@scr509fls.example.invalid',
+                          EmailEncodingKey = 'UTF-8', LanguageLocaleKey = 'en_US',
+                          LocaleSidKey = 'en_US', TimeZoneSidKey = 'America/Los_Angeles');
+        insert u;
+        insert new PermissionSetAssignment(AssigneeId = u.Id,
+            PermissionSetId = [SELECT Id FROM PermissionSet WHERE Name = 'SCRUM509_DiscountApproval_SalesOps' LIMIT 1].Id);
+        return u;
+    }
     private static Id mkConfigBand() {
-        Discount_Approval_Config__c c = new Discount_Approval_Config__c(
-            Reminder_Working_Days__c = 2, Escalation_Grace_Working_Days__c = 2,
-            Reapproval_Amount_Change_Pct__c = 10);
-        insert c;
-        insert new Discount_Policy_Band__c(Config__c = c.Id, Band_Min_Amount__c = 0,
-                                           No_Approval_Upto_Pct__c = 0, Manager_Upto_Pct__c = 15,
-                                           Requires_HeadOfSales_Above__c = false);
-        return c.Id;
+        User ops = mkOpsUser();
+        Id cfgId = null;
+        System.runAs(ops) {
+            Discount_Approval_Config__c c = new Discount_Approval_Config__c(
+                Reminder_Working_Days__c = 2, Escalation_Grace_Working_Days__c = 2,
+                Reapproval_Amount_Change_Pct__c = 10);
+            insert c;
+            insert new Discount_Policy_Band__c(Config__c = c.Id, Band_Min_Amount__c = 0,
+                No_Approval_Upto_Pct__c = 0, Manager_Upto_Pct__c = 15,
+                Requires_HeadOfSales_Above__c = false);
+            cfgId = c.Id;
+        }
+        return cfgId;
     }
 
     // ---- Rep ohne Approver-PS: kein Status-Edit, keine Entscheidung ----
@@ -55,8 +80,8 @@ private class SCRUM509DiscountFlsTest {
         User rep = mkUser('rep');
         User mgr = mkUser('mgr');
         grantPS(rep, new String[] { 'SCRUM445_Discount_Read', 'SCRUM445_Discount_Owner',
-                                    'SCRUM509_DiscountApproval_Rep', 'SCRUM442_TestObjectAccess' });
-        grantPS(mgr, new String[] { 'SCRUM445_Discount_Read', 'SCRUM509_DiscountApproval_Approver',
+                                    'SCRUM509_DiscountApproval_Rep', 'SCRUM509_DiscountApproval_Write', 'SCRUM442_TestObjectAccess' });
+        grantPS(mgr, new String[] { 'SCRUM445_Discount_Read', 'SCRUM509_DiscountApproval_Approver', 'SCRUM509_DiscountApproval_Write',
                                     'SCRUM442_TestObjectAccess' });
         mkConfigBand();
         insert new DiscountApprovalManager__c(Rep__c = rep.Id, Manager__c = mgr.Id);
@@ -107,7 +132,7 @@ private class SCRUM509DiscountFlsTest {
         User fin = mkUser('fin');
         grantPS(fin, new String[] { 'SCRUM509_DiscountApproval_Finance' });
         Id oppId = null;
-        System.runAs(mkUser('finowner')) {
+        System.runAs(mkUserWithPS('finowner', new String[] { 'SCRUM509_DiscountApproval_Rep', 'SCRUM509_DiscountApproval_Write' })) {
             Account a = new Account(Name = 'V509 fls fin');
             insert a;
             Opportunity o = new Opportunity(Name = 'FLS fin', AccountId = a.Id, StageName = 'Prospecting',
@@ -149,8 +174,8 @@ private class SCRUM509DiscountFlsTest {
         User mgr = mkUser('shrm');
         User outsider = mkUser('shro');
         grantPS(rep, new String[] { 'SCRUM445_Discount_Read', 'SCRUM445_Discount_Owner',
-                                    'SCRUM509_DiscountApproval_Rep' });
-        grantPS(mgr, new String[] { 'SCRUM445_Discount_Read', 'SCRUM509_DiscountApproval_Approver' });
+                                    'SCRUM509_DiscountApproval_Rep', 'SCRUM509_DiscountApproval_Write' });
+        grantPS(mgr, new String[] { 'SCRUM445_Discount_Read', 'SCRUM509_DiscountApproval_Approver', 'SCRUM509_DiscountApproval_Write' });
         grantPS(outsider, new String[] { 'SCRUM445_Discount_Read' });
         mkConfigBand();
         insert new DiscountApprovalManager__c(Rep__c = rep.Id, Manager__c = mgr.Id);

@@ -46,15 +46,35 @@ private class SCRUM445DiscountFlsTest {
     }
 
 
+    /** Config-Fixture braucht eigenen Sales-Ops-User: DML ausserhalb runAs laeuft als
+     *  Test-Runner-User, der die neuen Objekte (noch) nicht lesen darf (gemessen 2026-12-06). */
+    private static Integer opsSeq = 0;
+    private static User mkOpsUser() {
+        opsSeq++;
+        Profile p = [SELECT Id, Name FROM Profile WHERE Name = 'Standard User' LIMIT 1];
+        User u = new User(ProfileId = p.Id, LastName = 'SCRUM509Ops', Alias = 'ops' + opsSeq,
+                          Email = 'ops' + opsSeq + '@scr509.example.invalid',
+                          Username = 'scr509ops_' + opsSeq + '_' + String.valueOf(System.now().getTime()) + '@scr509.example.invalid',
+                          EmailEncodingKey = 'UTF-8', LanguageLocaleKey = 'en_US',
+                          LocaleSidKey = 'en_US', TimeZoneSidKey = 'America/Los_Angeles');
+        insert u;
+        insert new PermissionSetAssignment(AssigneeId = u.Id,
+            PermissionSetId = [SELECT Id FROM PermissionSet WHERE Name = 'SCRUM509_DiscountApproval_SalesOps' LIMIT 1].Id);
+        return u;
+    }
+
     /** SCRUM-509 Config-Fixture: Base-Band mit 445-Schwellen-Semantik (<=15 keine Freigabe). */
     private static void mkConfig509() {
-        Discount_Approval_Config__c c = new Discount_Approval_Config__c(
-            Reminder_Working_Days__c = 2, Escalation_Grace_Working_Days__c = 2,
-            Reapproval_Amount_Change_Pct__c = 10);
-        insert c;
-        insert new Discount_Policy_Band__c(Config__c = c.Id, Band_Min_Amount__c = 0,
-                                           No_Approval_Upto_Pct__c = 15, Manager_Upto_Pct__c = 15,
-                                           Requires_HeadOfSales_Above__c = false);
+        User ops = mkOpsUser();
+        System.runAs(ops) {
+            Discount_Approval_Config__c c = new Discount_Approval_Config__c(
+                Reminder_Working_Days__c = 2, Escalation_Grace_Working_Days__c = 2,
+                Reapproval_Amount_Change_Pct__c = 10);
+            insert c;
+            insert new Discount_Policy_Band__c(Config__c = c.Id, Band_Min_Amount__c = 0,
+                No_Approval_Upto_Pct__c = 15, Manager_Upto_Pct__c = 15,
+                Requires_HeadOfSales_Above__c = false);
+        }
     }
 
     // ---- Vorbedingung: Standard-User has object-level Opportunity access ----
@@ -146,7 +166,7 @@ private class SCRUM445DiscountFlsTest {
     @isTest
     static void ac12a_ownerEditsDiscount() {
         User owner = mkUser('own', null);
-        grantPS(owner, new String[] { 'SCRUM445_Discount_Read', 'SCRUM445_Discount_Owner', 'SCRUM445_DirectManager_Read', 'SCRUM445_Discount_System', 'SCRUM319_OverdueOpportunity', 'SCRUM381_LeadFollowUp', 'SCRUM414_CloseDateOverdue', 'SCRUM416_OpenOpportunities', 'SCRUM440_Rueckrufwunsch', 'SCRUM442_TestObjectAccess' });
+        grantPS(owner, new String[] { 'SCRUM445_Discount_Read', 'SCRUM445_Discount_Owner', 'SCRUM445_DirectManager_Read', 'SCRUM445_Discount_System', 'SCRUM319_OverdueOpportunity', 'SCRUM381_LeadFollowUp', 'SCRUM414_CloseDateOverdue', 'SCRUM416_OpenOpportunities', 'SCRUM440_Rueckrufwunsch', 'SCRUM442_TestObjectAccess', 'SCRUM509_DiscountApproval_Rep', 'SCRUM509_DiscountApproval_Write' });
         mkConfig509();
         Id acc = null;
         Id oppId = null;
@@ -180,8 +200,8 @@ private class SCRUM445DiscountFlsTest {
     static void ac12b_decisionRunsThroughController() {
         User rep = mkUser('rep509', null);
         User appr = mkUser('appr509', null);
-        grantPS(rep, new String[] { 'SCRUM445_Discount_Read', 'SCRUM445_Discount_Owner', 'SCRUM442_TestObjectAccess' });
-        grantPS(appr, new String[] { 'SCRUM445_Discount_Read', 'SCRUM509_DiscountApproval_Approver', 'SCRUM442_TestObjectAccess' });
+        grantPS(rep, new String[] { 'SCRUM445_Discount_Read', 'SCRUM445_Discount_Owner', 'SCRUM442_TestObjectAccess', 'SCRUM509_DiscountApproval_Rep', 'SCRUM509_DiscountApproval_Write' });
+        grantPS(appr, new String[] { 'SCRUM445_Discount_Read', 'SCRUM509_DiscountApproval_Approver', 'SCRUM509_DiscountApproval_Write', 'SCRUM442_TestObjectAccess' });
         mkConfig509();
         insert new DiscountApprovalManager__c(Rep__c = rep.Id, Manager__c = appr.Id);
         Id oppId = null;
