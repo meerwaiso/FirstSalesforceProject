@@ -146,3 +146,96 @@ Nach @testSetup-Konversion: 33 Tests, 28 pass (85 %), 5 rot. Alle Diagnosen geme
    (Entry-Create/Opportunity-Edit fehlen) — Production-Approvers brauchen Write-PS-Zuweisung.
 
 Testlauf nach Runde 2: 707WU00001YoBoe (Ergebnis s. naechsten Abschnitt/Handoff).
+
+
+## Runde 3 (2026-12-06, Run 707WU00001YoBoe -> 5 Restfehler behoben)
+
+### Plattform-Fakten (alle gemessen, nicht geraten)
+- **@testSetup und @isTest(SeeAllData=true) sind unvereinbar** — Deploy-Fehler:
+  "Test class cannot be annotated with @isTest(SeeAllData=true)" (Deploy 10, Zeile 28).
+  Gilt auch fuer Methoden-Anotation (SE 108875 + apex_testing_testsetup_using-Doku).
+  Damit faellt SeeAllData als Loesung fuer Pricebook2 in F1 komplett weg
+  (Cause-E-@testSetup ist nicht verhandelbar).
+- **Pricebook2.getStandardPricebookId() existiert NICHT** in dieser API-Version
+  (Compile-Test im Deploy: "Method does not exist").
+- **OLI ohne PricebookEntryId geht nicht**: FIELD_INTEGRITY_EXCEPTION "versions 3.0
+  and higher must specify pricebook entry id" (Probe anon).
+- **PBE auf Custom-PB scheitert fuer neue Produkte** an STANDARD_PRICE_NOT_DEFINED —
+  unabhaengig von UseStandardPrice=true/false (Probe anon, beide Varianten).
+  Ein Custom-Price benoetigt zuvor den Standard-Price (PBE auf Standard-PB) des
+  Produkts — und dessen Id ist in Tests (SeeAllData=false) nicht per SOQL erreichbar.
+- **Bestehende Org-Chancen haben Pricebook2Id = null** (Probe anon: 006WU...qYAN/rYAN/sYAN)
+  — kein Auto-Set, ueber Opp-Pricebook2Id kommt man nicht an die Standard-PB-Id.
+- **PBE auf Standard-PB klappt** fuer den CLI-User (Probe: PROBE_PBE_STD=OK) —
+  aber die Id ist im Test-Kontext nicht beschaffbar. Siehe naechsten Punkt.
+- **Anon-Probe mit Opportunity-Insert** zündet DiscountApprovalTrigger -> im
+  CLI-User-Kontext (kein 509-PS-Inhaber) Config-FLS-Fehler "No such column
+  Level2_Approver__c" — Transaktion rolled back. Probes mit Opp-Insert nur mit
+  passendem User-Kontext.
+
+### AC8(c)-Loesung: Service-Ebene statt OLI-Fixture
+invalidationReason(r, o, c, licCount) nimmt die LIC-Zahl als PARAMETER — damit ist
+der Zweig "licCount > snapLic -> 'Products added to the opportunity'" ohne
+Pricebook-Fixture pruefbar. c=null ist safe (pctTh faellt auf 100 zurueck,
+Betrag unveraendert). (a)+(b) bleiben trigger-integrativ. E2E-Produkt-Hinzufuegen
+im UI = Tester-Sache (Playwright). Actor: rep (Rep PS + Write PS = Snapshot edit=true,
+gemessen via fls-check.sh).
+
+### Delete-Pfad NPE im Guard-Trigger — OFFNER PUNKT fuer Architect
+DiscountPolicyBandGuard.trigger Zeile 12 (`for (Discount_Policy_Band__c b : Trigger.new)`)
+warf beim Band-Delete einen NPE (Run YoBoe: ac3/ac9/ac12). Org-Body = Repo-Body
+(difflib identisch, Tooling-Query). Code-Analyse erklaert den NPE an dieser Stelle
+NICHT (Trigger.new ist in BeforeDelete nie null). Tests umgehen den Pfad jetzt
+(Umbaerben statt Delete — auch wegen resolveBand-Tie). **Potentialer Prod-Bug:
+Band-Delete koennte im Guard crashen. Architect muss das pruefen/entscheiden.**
+
+### Fixes Runde 3 (Commit 6f6244c)
+- ac3/ac4/ac9/ac12: Basis-Band aus mkConfig UMBEAERBEN (Update = bewaelter Pfad),
+  kein zweites Band, kein Delete.
+- ac8: (c) Service-Ebene; pendR gescoped auf ac8Opps; OLI/Pricebook-Block raus.
+- Run 707WU00001YoQCX laeuft (Poll proc_acc3bd6b7707).
+
+
+## Runde 4 (2026-12-06, Commit dbc824a, Final-Run 707WU00001Yoay7)
+
+### Root Causes der Runde-3-Restfehler (alle gemessen, Diag-Asserts haben geholfen)
+1. **ac12 — Plattform-Faktum: Trigger-DML in einer per addError abgelehnten
+   Single-Record-DML-Operation wird ZURUECKGEROLLT.** Design L102 ("Auto-Anlage
+   im gleichen Trigger-Durchlauf ... und dann addError") setzt Persistenz voraus —
+   gemessen: allRequests=0 nach Ablehnung, Gate-Meldung "pending at level Manager"
+   (Anlage lief im Speicher). Der r==null-Branch der Gate-Meldung ("could not be
+   attached in this save — save again") beschreibt genau diesen plattformwahren
+   Fall. **Neuer Test-Ablauf:** Won-Versuch 1 → abgelehnt, kein Antrag;
+   zweiter Save (ohne Stufenwechsel) → Antrag entsteht + persistiert;
+   Won-Versuch 2 → abgelehnt mit "pending". **Design-Prämisse ist damit widerlegt —
+   im Handoff an den Architect vermerken** (Verhaltens-Aenderung am Handler war
+   nicht noetig: der Won-Transition-Fix wurde zuruecdrehen, Originalcode erzeugt
+   die zutreffende Meldung).
+2. **ac8(b) — mkOpp laesst Amount = null.** Damit ist Opportunity_Amount_Snapshot__c
+   null und invalidationReasons Guard `snap > 0` ueberspringt den Betragszweig
+   (gemessen: ALLDIAG raiseId = Invalidated@20 + Pending@22 — (a) functioned
+   IMMER schon; gescheitert ist immer Iteration 2 (amountId), latest=Approved).
+   Fix: amount-Chance explizit mit Amount=100000 anlegen (100000→150000 = +50 % > 10 %).
+3. **ac9 — onlyRequest() SELECT ohne Reminded__c/Reminded_On__c** → SObjectException
+   beim Zugriff nach dem Batch. Fix: Felder im Helper-SELECT (SalesOps hat read auf
+   beide, gemessen via fls-check.sh).
+
+### Diag-Lektionen (fur spaeter)
+- Sync-Run (eine Klasse, --synchronous) zeigt Assert-Messages direkt — DIAG via
+  Assert-Message-Suffix ist das schnelle Instrument; System.debug ist im Sync-Log
+  NICHT sichtbar.
+- Governor-Budget ac8 ist knapp (~95 Queries): Diag-Queries mit LIMIT 1 halten.
+- Ternär-Assert `x == null ? 'null' : field` — Typ-Mismatch Decimal/String
+  (Compile-Fehler); immer String.valueOf().
+- Apex-Variablen sind { }-block-scoped (ac8Opps musste vor den runAs-Block).
+- Org-vs-Repo-Drift-Check: Tooling-Query SELECT Name, Body FROM ApexClass +
+  difflib — alle 6 DiscountApproval*-Klassen IDENTISCH (keine Drift).
+- Trigger-Status Org: DiscountApprovalTrigger/ConfigGuard/EntryGuard/
+  DelegationGuard/PolicyBandGuard alle ACTIVE (Tooling-Query).
+
+### Stand nach Runde 4
+- F1 (SCRUM509DiscountApprovalTest): 9 Methoden — ac1/ac2, ac3, ac4, ac5, ac6,
+  ac8, ac9, ac12, bulk — alle Root Causes behoben; Final-Run laeuft.
+- F2/F3/F4: seit Runde 2 unveraendert (28/33-Stand enthielt sie bereits grün).
+- Wenn Final-Run 33/33: Push + PR + CI + Handoff. Coverage-Warnungen (<75 % auf
+  Scheduler/EntryGuard/Batch/ConfigGuard) bleiben offen — im Handoff benennen.
