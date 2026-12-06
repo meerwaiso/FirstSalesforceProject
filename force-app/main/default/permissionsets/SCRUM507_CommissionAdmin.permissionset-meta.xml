@@ -216,4 +216,12 @@
         <object>Opportunity</object>
         <viewAllRecords>false</viewAllRecords>
     </objectPermissions>
+    <tabSettings>
+        <tab>Commission_Statement__c</tab>
+        <visibility>Visible</visibility>
+    </tabSettings>
+    <tabSettings>
+        <tab>Commission_Finance_Overview</tab>
+        <visibility>Visible</visibility>
+    </tabSettings>
 </PermissionSet>
