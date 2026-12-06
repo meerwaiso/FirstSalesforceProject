@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <!-- SCRUM-507+508 Prod-Release Phase 3: Commission_Statement__c MIT actionOverrides
+         (View -> Commission_Statement_RecordPage, Large, skipRecordTypeSelect false).
+         Laeuft NACH Phase 2 (FlexiPage existiert dann) — Haus-Reihenfolge aus der
+         Test-Org (SCRUM-508-notizen-dev: actionOverrides-Deploy 0AfWU00000dic1V0AQ nach
+         Platzierungs-Deploy 0AfWU00000diQmj0AE). Vorher gescheitert als Teil des
+         Einzel-Pakets 0Afg500000HWRg1CAH. -->
+    <types>
+        <members>Commission_Statement__c</members>
+        <name>CustomObject</name>
+    </types>
+    <version>67.0</version>
+</Package>
