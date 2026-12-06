@@ -469,14 +469,6 @@ private class SCRUM509DiscountApprovalTest {
                                               Start_Date__c = Date.today().addDays(-1),
                                               End_Date__c = Date.today().addDays(5));
         }
-        // TEMP-DIAG (RB-1-Nachgang 2026-12-06): Delegations-Ladung isoliert pruefen —
-        // ac6 routing lief auf den Delegator zurueck; nach Messung wieder entfernen.
-        Map<Id, Discount_Delegation__c> dbgDel =
-            DiscountApprovalService.loadActiveDelegations(new Set<Id>{ mgr.Id });
-        System.assertEquals(1, dbgDel.size(), 'DIAG-A: active delegation must load for mgr1');
-        System.assertEquals(stand.Id,
-            dbgDel.containsKey(mgr.Id) ? dbgDel.get(mgr.Id).Stand_In__c : null,
-            'DIAG-B: delegation carries the stand-in');
 
         Id oppActive = null;
         Id oppExpired = null;
