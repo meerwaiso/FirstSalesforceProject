@@ -384,3 +384,36 @@ Band-Delete koennte im Guard crashen. Architect muss das pruefen/entscheiden.**
   Delta = 83 force-app-Komponenten.
 - Naechster Schritt: lokale apex-gate.sh (3 Stages, proc_93666e9d0f11), dann
   Push + CI-Rerun auf PR #239.
+
+
+## Runde 6c (2026-12-06): onlyRequest-Tie — der Restflake der Runden 4/5
+
+### Befund (lokale apex-gate.sh, Stage 1 validate 0AfWU00000diwt40AA)
+- Stage 3 RUN: 40/40 gruen (Run 707WU00001YphcP, Org-weit 83 %).
+- Stage 1 VALIDATE (checkOnly, RunSpecifiedTests): 35/36, ein Rot —
+  ac8b 'Expected: Pending, Actual: Invalidated'. NICHT die 75 %-Coverage-Regel
+  (0 Component-Errors), sondern der Test-Tie.
+- Ursache: onlyRequest() nutzte ORDER BY CreatedDate DESC LIMIT-erster. Nach
+  Invalidierung existieren alter (Invalidated) und neuer (Pending) Antrag im
+  SELBEN Millisekunden-Bucket (gleiche Transaktion) -> Tie -> kontextabhaengige
+  Auswahl. Async-Laeufe (YpQFW/YphcP) gewannen den neuen, validate den alten.
+  Das ist die zweite Flak-Quelle der Runden 4/5 (erste: resolveBand-Tie,
+  behoben in df3577b via Ein-Band-Umfaelben).
+- Anomalie notiert: validate meldet '35/36' Tests, async 40 — Haus-Beobachtung
+  'Test-run counts differ by run type -> compare Outcome, not counts' bestaetigt.
+
+### Fix (Commit c859af1)
+onlyRequest deterministisch: nicht-invalidierten Antrag bevorzugen, sonst
+neuesten (CreatedDate max, explizit gelooest). Alle 22 Call-Stellen geprueft:
+kein Test erwartet via onlyRequest einen Invalidated-Datensatz (Invalidated-
+Pruefungen laufen explizit ueber Entry-SOQL mit Action__c='Invalidated');
+ac12-Null-Erwartungen unberuehrt (rs leer). Deploy 27 Succeeded.
+- Plattform-Merkregel: CreatedDate hat Millisekunden-Aufloesung; zwei Saetze
+  derselben Transaktion koennen denselben Wert haben -> ORDER BY CreatedDate
+  ist NICHT deterministisch. State-Filter statt Ordering, wenn der Zustand
+  eindeutig unterscheidet.
+
+### Offener Punkt vor Push
+- apex-gate.json / apex-test-results/ / .ci-validate-job-id sind generierte
+  Artefakte im Worktree (untracked) — vor Handoff loeschen, nicht committen.
+- Warten auf Gate-Verdict (proc_5af3d80ff72e), dann Push + CI-Rerun PR #239.
