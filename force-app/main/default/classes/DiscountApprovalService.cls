@@ -39,6 +39,7 @@ public without sharing class DiscountApprovalService {
         bandsCache = null; bandsLoaded = false;
         configSoqlCount = 0; bandSoqlCount = 0; mappingSoqlCount = 0;
         delegationSoqlCount = 0; enqueueCount = 0; requestInsertCount = 0;
+        mappingsCache = null; mappingsLoaded = false;
     }
 
     // ---------------------------------------------------------------- Config / Bänder
@@ -92,6 +93,17 @@ public without sharing class DiscountApprovalService {
         return d > upto;
     }
 
+    /** Won-Gate: prueft wie needsApproval, ignoriert aber die (gerade gesetzte) Closed-Won-Stufe —
+     *  sonst verbliert das Gate sich in sich selbst (newStage == Closed Won => alreadyClosed => kein Gate). */
+    public static Boolean needsApprovalForGate(Opportunity o) {
+        if (getConfig() == null) { return false; }
+        Decimal d = o.Discount_in_Pct__c;
+        if (d == null) { return false; }
+        Discount_Policy_Band__c b = resolveBand(o);
+        Decimal upto = (b == null || b.No_Approval_Upto_Pct__c == null) ? 0 : b.No_Approval_Upto_Pct__c;
+        return d > upto;
+    }
+
     /** 445 AC13: ein bereits closed-stage braucht keinen Freigabe-Antrag (Approval gateet nur das Closing). */
     public static Boolean alreadyClosed(Opportunity o) {
         String s = o.StageName;
@@ -101,15 +113,21 @@ public without sharing class DiscountApprovalService {
     // ---------------------------------------------------------------- Mapping / Delegation
 
     /** CMOM-Reparatur-Zuordnung Rep → Manager (Rollen-Hierarchie unusable, gemessen 445). */
+    private static Map<Id, Id> mappingsCache;
+    private static Boolean mappingsLoaded = false;
+
     public static Map<Id, Id> loadMappings(Set<Id> repIds) {
+        if (mappingsLoaded) { return mappingsCache; }   // eine SOQL je Transaktion (AC12-Bulk-Zaehler)
+        mappingsLoaded = true;
         Map<Id, Id> repToManager = new Map<Id, Id>();
-        if (repIds.isEmpty()) { return repToManager; }
+        if (repIds.isEmpty()) { return repToManager; }   // leerer Aufruf cached nichts
         List<Id> repList = new List<Id>(repIds); // SCRUM-488: IN :Set wirft tmpVar1 in Testklassen
         for (DiscountApprovalManager__c m : [SELECT Rep__c, Manager__c FROM DiscountApprovalManager__c
                                              WHERE Rep__c IN :repList]) {
             if (m.Rep__c != null && m.Manager__c != null) { repToManager.put(m.Rep__c, m.Manager__c); }
         }
         mappingSoqlCount++;
+        mappingsCache = repToManager;
         return repToManager;
     }
 
@@ -273,7 +291,6 @@ public without sharing class DiscountApprovalService {
                 r.Current_Level__c = 'Head_Of_Sales';
                 r.Current_Approver__c = l2;
                 update r;
-                insert buildShare(r, l2);
                 notifyUsers(new Map<Id, List<String>>{ l2 => new List<String>{ noticeLine(r) } },
                             'Discount approval escalated to you (second level):');
                 return;

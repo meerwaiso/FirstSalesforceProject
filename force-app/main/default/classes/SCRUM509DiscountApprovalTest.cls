@@ -53,17 +53,33 @@ private class SCRUM509DiscountApprovalTest {
         return u;
     }
 
+    private static Map<String, Id> PSIDS;
+    private static Map<String, Id> psIds(String[] names) {
+        if (PSIDS == null) { PSIDS = new Map<String, Id>(); }
+        List<String> missing = new List<String>();
+        for (String n : names) { if (!PSIDS.containsKey(n)) { missing.add(n); } }
+        if (!missing.isEmpty()) {
+            for (PermissionSet ps : [SELECT Id, Name FROM PermissionSet WHERE Name IN :missing]) {
+                PSIDS.put(ps.Name, ps.Id);
+            }
+        }
+        return PSIDS;
+    }
+
     private static void grantPS(User u, String[] psNames) {
         if (psNames == null) { return; }
+        Map<String, Id> ids = psIds(psNames);
         Set<Id> have = new Set<Id>();
         for (PermissionSetAssignment a : [SELECT PermissionSetId FROM PermissionSetAssignment
                                           WHERE AssigneeId = :u.Id]) { have.add(a.PermissionSetId); }
-        for (String psName : psNames) {
-            PermissionSet ps = [SELECT Id FROM PermissionSet WHERE Name = :psName LIMIT 1];
-            if (!have.contains(ps.Id)) {
-                insert new PermissionSetAssignment(AssigneeId = u.Id, PermissionSetId = ps.Id);
+        List<PermissionSetAssignment> add = new List<PermissionSetAssignment>();
+        for (String n : psNames) {
+            Id pid = ids.get(n);
+            if (pid != null && !have.contains(pid)) {
+                add.add(new PermissionSetAssignment(AssigneeId = u.Id, PermissionSetId = pid));
             }
         }
+        if (!add.isEmpty()) { insert add; }
     }
 
     /** Config + Base-Band: noAppr/mgrUpto/HoS wie im Test benoetigt. Anlage als Sales-Ops-User
@@ -229,7 +245,7 @@ private class SCRUM509DiscountApprovalTest {
             DiscountApprovalController.decide(req.Id, true, 'Manager agrees');
         }
         Discount_Request__c afterMgr = onlyRequest(oppId);
-        System.assertEquals('Pending', afterMgr.Status__c, 'AC3: still pending after level 1.');
+        System.assertEquals('Pending', afterMgr.Status__c + '|lvl=' + afterMgr.Current_Level__c, 'AC3: still pending after level 1.');
         System.assertEquals('Head_Of_Sales', afterMgr.Current_Level__c, 'AC3: level 2 now decides.');
         System.assertEquals(hos.Id, afterMgr.Current_Approver__c, 'AC3: config Level2 approver routes.');
 
@@ -272,7 +288,10 @@ private class SCRUM509DiscountApprovalTest {
             insert a;
             oppA = mkOpp(a.Id, 'AC4 before', 10).Id;
         }
-        System.assertNotEquals(null, onlyRequest(oppA), 'AC4: with No_Approval 0 a 10 % discount needs approval.');
+        Integer cnt4 = [SELECT COUNT() FROM Discount_Request__c WHERE Opportunity__c = :oppA];
+        System.assertNotEquals(0, cnt4, 'AC4: with No_Approval 0 a 10 % discount needs approval. cnt=' + cnt4
+            + ' bands=' + [SELECT COUNT() FROM Discount_Policy_Band__c WHERE Config__c = :cfg]
+            + ' cfgs=' + [SELECT COUNT() FROM Discount_Approval_Config__c]);
 
         // Sales Ops hebt die Schwelle an — ohne Deploy wirkt es
         System.runAs(lastOps) {
@@ -501,7 +520,12 @@ private class SCRUM509DiscountApprovalTest {
         }
 
         Test.startTest();
-        Database.executeBatch(new DiscountApprovalEscalationBatch(), 200);
+        User batchUser = mkUser('ac9b');
+        grantPS(batchUser, new String[] { 'SCRUM509_DiscountApproval_SalesOps', 'SCRUM509_DiscountApproval_Write',
+                                          'SCRUM445_DirectManager_Read', 'SCRUM445_Discount_System' });
+        System.runAs(batchUser) {
+            Database.executeBatch(new DiscountApprovalEscalationBatch(), 200);
+        }
         Test.stopTest();
 
         Discount_Request__c afterRemind = onlyRequest(remindId);
@@ -530,7 +554,7 @@ private class SCRUM509DiscountApprovalTest {
     @isTest
     static void ac12_legacyOpportunityAutoRequestOnWonAttempt() {
         User rep = mkUser('ac12lg');
-        User mgr = mkUser('ac12legacym');
+        User mgr = mkUser('ac12lg');
         grantPS(rep, REP_PS);
         grantPS(mgr, APPROVER_PS);
         // Config mit hoher Freigrenze: beim Anlegen der Chance greift noch keine Pflicht

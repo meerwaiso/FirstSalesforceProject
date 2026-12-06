@@ -6,7 +6,8 @@
  * "Manager-Freigabe erforderlich" zurück, statt nach Band-Schwellen zu entscheiden.
  * Insert/Update/Delete werden gegen die Invariante geprüft.
  */
-trigger DiscountPolicyBandGuard on Discount_Policy_Band__c (before insert, before update, before delete) {
+trigger DiscountPolicyBandGuard on Discount_Policy_Band__c (before insert, before update, before delete, after insert, after update, after delete) {
+    if (Trigger.isAfter) { DiscountApprovalService.resetCaches(); return; } // AC4: Band-Aenderung wirkt sofort
     Set<Id> cfgIds = new Set<Id>();
     for (Discount_Policy_Band__c b : Trigger.new) {
         if (b.Config__c != null) { cfgIds.add(b.Config__c); }

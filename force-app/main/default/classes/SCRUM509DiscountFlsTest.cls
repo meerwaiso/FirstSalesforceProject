@@ -36,17 +36,33 @@ private class SCRUM509DiscountFlsTest {
         return u;
     }
 
+    private static Map<String, Id> PSIDS;
+    private static Map<String, Id> psIds(String[] names) {
+        if (PSIDS == null) { PSIDS = new Map<String, Id>(); }
+        List<String> missing = new List<String>();
+        for (String n : names) { if (!PSIDS.containsKey(n)) { missing.add(n); } }
+        if (!missing.isEmpty()) {
+            for (PermissionSet ps : [SELECT Id, Name FROM PermissionSet WHERE Name IN :missing]) {
+                PSIDS.put(ps.Name, ps.Id);
+            }
+        }
+        return PSIDS;
+    }
+
     private static void grantPS(User u, String[] psNames) {
         if (psNames == null) { return; }
+        Map<String, Id> ids = psIds(psNames);
         Set<Id> have = new Set<Id>();
         for (PermissionSetAssignment a : [SELECT PermissionSetId FROM PermissionSetAssignment
                                           WHERE AssigneeId = :u.Id]) { have.add(a.PermissionSetId); }
-        for (String psName : psNames) {
-            PermissionSet ps = [SELECT Id FROM PermissionSet WHERE Name = :psName LIMIT 1];
-            if (!have.contains(ps.Id)) {
-                insert new PermissionSetAssignment(AssigneeId = u.Id, PermissionSetId = ps.Id);
+        List<PermissionSetAssignment> add = new List<PermissionSetAssignment>();
+        for (String n : psNames) {
+            Id pid = ids.get(n);
+            if (pid != null && !have.contains(pid)) {
+                add.add(new PermissionSetAssignment(AssigneeId = u.Id, PermissionSetId = pid));
             }
         }
+        if (!add.isEmpty()) { insert add; }
     }
 
     private static Integer opsSeq = 0;
@@ -87,7 +103,7 @@ private class SCRUM509DiscountFlsTest {
         User rep = mkUser('rep');
         User mgr = mkUser('mgr');
         grantPS(rep, new String[] { 'SCRUM445_Discount_Read', 'SCRUM445_Discount_Owner',
-                                    'SCRUM509_DiscountApproval_Rep', 'SCRUM509_DiscountApproval_Write', 'SCRUM442_TestObjectAccess' });
+                                    'SCRUM509_DiscountApproval_Rep', 'SCRUM509_DiscountApproval_Write', 'SCRUM442_TestObjectAccess' }, 'SCRUM445_DirectManager_Read' });
         grantPS(mgr, new String[] { 'SCRUM445_Discount_Read', 'SCRUM509_DiscountApproval_Approver', 'SCRUM509_DiscountApproval_Write',
                                     'SCRUM442_TestObjectAccess' });
         mkConfigBand();
@@ -146,7 +162,7 @@ private class SCRUM509DiscountFlsTest {
         grantPS(fin, new String[] { 'SCRUM509_DiscountApproval_Finance' });
         mkConfigBand();
         Id oppId = null;
-        System.runAs(mkUserWithPS('finowner', new String[] { 'SCRUM445_Discount_Read', 'SCRUM445_Discount_Owner', 'SCRUM509_DiscountApproval_Rep', 'SCRUM509_DiscountApproval_Write' })) {
+        System.runAs(mkUserWithPS('finowner', new String[] { 'SCRUM445_Discount_Read', 'SCRUM445_Discount_Owner', 'SCRUM509_DiscountApproval_Rep', 'SCRUM509_DiscountApproval_Write', 'SCRUM445_DirectManager_Read' })) {
             Account a = new Account(Name = 'V509 fls fin');
             insert a;
             Opportunity o = new Opportunity(Name = 'FLS fin', AccountId = a.Id, StageName = 'Prospecting',
@@ -194,8 +210,8 @@ private class SCRUM509DiscountFlsTest {
         User mgr = mkUser('shrm');
         User outsider = mkUser('shro');
         grantPS(rep, new String[] { 'SCRUM445_Discount_Read', 'SCRUM445_Discount_Owner',
-                                    'SCRUM509_DiscountApproval_Rep', 'SCRUM509_DiscountApproval_Write' });
-        grantPS(mgr, new String[] { 'SCRUM445_Discount_Read', 'SCRUM509_DiscountApproval_Approver', 'SCRUM509_DiscountApproval_Write' });
+                                    'SCRUM509_DiscountApproval_Rep', 'SCRUM509_DiscountApproval_Write' }, 'SCRUM445_DirectManager_Read' });
+        grantPS(mgr, new String[] { 'SCRUM445_Discount_Read', 'SCRUM509_DiscountApproval_Approver', 'SCRUM509_DiscountApproval_Write', 'SCRUM445_DirectManager_Read' });
         grantPS(outsider, new String[] { 'SCRUM445_Discount_Read' });
         mkConfigBand();
         insert new DiscountApprovalManager__c(Rep__c = rep.Id, Manager__c = mgr.Id);

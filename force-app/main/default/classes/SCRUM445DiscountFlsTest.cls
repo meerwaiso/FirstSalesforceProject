@@ -37,17 +37,33 @@ private class SCRUM445DiscountFlsTest {
 
     /** PSA inserts AFTER the CMOM mapping insert: PSA is non-setup DML and may not
      * precede a non-setup insert (measured MIXED_DML, house SCRUM-442 Cause E). */
+    private static Map<String, Id> PSIDS;
+    private static Map<String, Id> psIds(String[] names) {
+        if (PSIDS == null) { PSIDS = new Map<String, Id>(); }
+        List<String> missing = new List<String>();
+        for (String n : names) { if (!PSIDS.containsKey(n)) { missing.add(n); } }
+        if (!missing.isEmpty()) {
+            for (PermissionSet ps : [SELECT Id, Name FROM PermissionSet WHERE Name IN :missing]) {
+                PSIDS.put(ps.Name, ps.Id);
+            }
+        }
+        return PSIDS;
+    }
+
     private static void grantPS(User u, String[] psNames) {
         if (psNames == null) { return; }
+        Map<String, Id> ids = psIds(psNames);
         Set<Id> have = new Set<Id>();
         for (PermissionSetAssignment a : [SELECT PermissionSetId FROM PermissionSetAssignment
                                           WHERE AssigneeId = :u.Id]) { have.add(a.PermissionSetId); }
-        for (String psName : psNames) {
-            PermissionSet ps = [SELECT Id FROM PermissionSet WHERE Name = :psName LIMIT 1];
-            if (!have.contains(ps.Id)) {
-                insert new PermissionSetAssignment(AssigneeId = u.Id, PermissionSetId = ps.Id);
+        List<PermissionSetAssignment> add = new List<PermissionSetAssignment>();
+        for (String n : psNames) {
+            Id pid = ids.get(n);
+            if (pid != null && !have.contains(pid)) {
+                add.add(new PermissionSetAssignment(AssigneeId = u.Id, PermissionSetId = pid));
             }
         }
+        if (!add.isEmpty()) { insert add; }
     }
 
 

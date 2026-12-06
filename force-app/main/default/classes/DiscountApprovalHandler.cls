@@ -96,7 +96,6 @@ public without sharing class DiscountApprovalHandler {
         List<Discount_Request__c> toInsert = new List<Discount_Request__c>();
         List<Discount_Request__c> toUpdate = new List<Discount_Request__c>();
         List<Discount_Approval_Entry__c> entries = new List<Discount_Approval_Entry__c>();
-        List<Discount_Request__Share> shares = new List<Discount_Request__Share>();
         Map<Id, List<String>> notices = new Map<Id, List<String>>();
         Set<Id> oppsWithState = new Set<Id>();
 
@@ -179,7 +178,6 @@ public without sharing class DiscountApprovalHandler {
                 shares.add(DiscountApprovalService.buildShare(r, r.Current_Approver__c));
             }
         }
-        if (!shares.isEmpty()) { insert shares; }
         if (!oppUpdates.isEmpty()) {
             if (deferStateUpdates) {
                 pendingStateUpdates.addAll(oppUpdates);   // before-update: Self-Reference vermeiden
@@ -207,7 +205,7 @@ public without sharing class DiscountApprovalHandler {
 
     /** Close-Won-Gate-Meldung oder null wenn durchgelassen (AC1: unter Schwellen; deckender Approved). */
     private static String wonGateMessage(Opportunity o, Discount_Request__c r, Map<Id, Integer> licCounts) {
-        if (!DiscountApprovalService.needsApproval(o)) { return null; }
+        if (!DiscountApprovalService.needsApprovalForGate(o)) { return null; }
         Discount_Approval_Config__c cfg = DiscountApprovalService.getConfig();
         if (r == null) {
             return 'Chance cannot be closed as Won: the discount requires an approval and the request '
