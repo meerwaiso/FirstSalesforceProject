@@ -227,16 +227,6 @@
     </fieldPermissions>
     <fieldPermissions>
         <editable>false</editable>
-        <field>Discount_Request__c.Requested_Discount_Pct__c</field>
-        <readable>true</readable>
-    </fieldPermissions>
-    <fieldPermissions>
-        <editable>false</editable>
-        <field>Discount_Policy_Band__c.Manager_Upto_Pct__c</field>
-        <readable>true</readable>
-    </fieldPermissions>
-    <fieldPermissions>
-        <editable>false</editable>
         <field>DiscountApprovalManager__c.Rep__c</field>
         <readable>true</readable>
     </fieldPermissions>
