@@ -428,3 +428,61 @@ ac12-Null-Erwartungen unberuehrt (rs leer). Deploy 27 Succeeded.
   Reassign. Hinweis fuer den Reviewer: Design L102 (AC12 'Auto-Anlage im gleichen
   Trigger-Durchlauf') ist plattformseitig widerlegt — der ac12-Test kodiert den
   echten Zweipass-Ablauf, Code bleibt unveraendert (Architect-Aktion: Design nachziehen).
+
+### Runde 7 — Architect-Review RB-1..RB-6 (2026-12-06, spaet)
+- **RB-1 Guard-Delete:** Alle drei Guard-Trigger crashten beim Delete (for-each auf
+  Trigger.new = NULL) — gemessen Org-Probe: CANNOT_INSERT_UPDATE_ACTIVATE_ENTITY mit
+  leerem Text. addError auf Trigger.old blockiert Delete ✓ (FIELD_CUSTOM_VALIDATION_
+  EXCEPTION mit Guard-Text, EntryGuard-Probe). Fix: Delete-Zweig ueber Trigger.old +
+  return. **BandGuard-Falle: ZWEI Schleifen liefen unconditional ueber Trigger.new
+  (cfgIds + incomingNullMax) — Erstpatch fixte nur rowsToCheck -> NPE wieder ->
+  Org-Probe erneut -> beide Schleifen gefixt.**
+- **SYSTEM_MODE (drei Kontexte gemessen):** anon = SecurityException (verweigert);
+  **Trigger-Kontext = funktioniert** (FlsTest gruen nach Handler-Umstellung);
+  **Controller-Kontext = funktioniert** (rb5: load+decide fuer ao1 sauber).
+- **RB-4 + Plattform-Regeln:** Required-Felder sind in PS-FLS nicht deploybar
+  ("You cannot deploy to a required field": Manager_Upto_Pct__c, Requested_Discount_
+  Pct__c) -> aus Approver-PS raus; **required fields sind ohne PS-Grant lesbar**
+  (rb5 gruen: decide()/covers() liest Requested_Discount_Pct als ao1).
+  **modifyAll haengt an delete** ("Permission Modify All X depends on Delete X") ->
+  Write-PS Request delete=false (RB-4) => modifyAll=false => KEIN PS-User editiert
+  Antraege mehr -> ac9-Batch laeuft als Admin (Production: schedender User = Admin,
+  Org-Setup Schritt 2) — Test spiegelt das jetzt.
+- **RB-3 Shares:** Handler insertet req/entry-shares (Approver + Stand-in + Requester,
+  allOrNone=false, SYSTEM_MODE) — **org-gemessen: DRQ-0001..0003 je Manual-Share auf
+  Meerwais (Level2-Fallback als Approver) + Owner-Share** ✓. load(): Einzel-
+  zuweisungs-SOQL warf 'List has no rows' fuer unsichtbare Antraege -> List +
+  DiscountApprovalException('not visible'). **Rep-PS Delegation viewAll=false brach
+  ac6:** loadActiveDelegations laeuft im Trigger-User-Kontext (rep) — rep sah die
+  Delegation von mgr1 nicht -> Routing fiel auf den Delegator zurueck; viewAll=true
+  (Original) wiederhergestellt -> gruen. **rb3-Negativ-Fixture = ao1 (nur Approver-
+  PS)** — APPROVER_PS/REP_PS-Bundle traegt Write-PS house-wide (Request viewAll=true)
+  -> mgr2 haette den Negativ-Assert faelschlich bestanden.
+- **ac5:** Rep-PS Delegation create/edit auf Original zurueck (Guardtest insertet als
+  rep). **SalesOps-PS Delegation:** modifyAll=true (fremde Delegation bei Private OWD
+  loeschen) + create/edit=true.
+- **Test-Infrastruktur:** Alias max 8 ('s5apponly1' = 10 -> STRING_TOO_LONG in
+  testSetup -> ALLE Methoden rot) -> Rolle 'ao1'. **PSA-Branch muss zum Rollen-Array
+  passen** ('apponly1' uebrig geblieben -> ao1 ohne PS -> load(): "sObject type not
+  supported").
+- **RB-6 Org-Setup (SOQL-readback):** Config a0NWU00002H9Etq2AF kanisch:
+  Level2=005WU000017tBhRYAU (Meerwais — O-1-Platzhalter), Reminder=2, Grace=2,
+  Reapproval=10 ✓. Bands: genau EIN Base-Band (a0QWU00000j3bxF2AQ, BAND-0002) —
+  Probe-Reststand-Bereinigung mit gefixtem BandGuard ✓. Delegations: 0 ✓ (Cleanup, neuer
+  Guard laesst Delegator durch). Schedule 'SCRUM-509 Discount escalation nightly'
+  existiert (Re-Schedule verweigert = AsyncException; Cron 0 0 3 * * ?; erster Fire
+  morgen 03:00 -> "AsyncApexJob nach erstem Fire" steht noch aus). Band-Schwellen
+  gesetzt auf 5/15/true (<=5% automatisch, 5-15% Manager, >15% HoS/Level2) — alle
+  E2E-Pfade aktiv.
+- **Probe-Fixtures bleiben stehen (nicht loeschbar):** DRQ-0001..0003
+  (a0RWU00000AobEj2AJ/AocxB2AR/Aocyn2AB) + Opps/Entries — append-only (AC11) +
+  RB-4 (kein Delete-PS) -> benannte Fixtures; Tester-E2E erzeugt eigene Daten.
+- **FlexiPage Discount_Request_RecordPage deployed** (RB-6 Schritt 3; House-Pattern
+  = CustomTab + FlexiPage, keine Assignment-Metadaten — **metadataRegistry hat keinen
+  FlexiPageAssignment-Typ (grep)** -> Aktivierung (App Manager) ist Runtime-Datum;
+  PO-Auflage "kein manueller UI-Schritt" kollidiert mit Plattform-Realitaet ->
+  offener Punkt fuer Architect (AC11-E2E braucht aktivierte Seite).
+- **Teststand:** 44/44 gruen (Run 707WU00001Yqbpg). Deploys:
+  0AfWU00000dj3T70AI (voll), 0AfWU00000dj3jF0AQ (BandGuard/Handler/Test),
+  0AfWU00000dj4dh0AA (Fix-Runde 2), 0AfWU00000dj4vR0AQ (DIAG-Raeumung).
+- Commits (lokal, Push ausstehend): 9cb373f, ed5a3d7, f6836f1, d7ff50d, 7e63cbc, baffceb.
