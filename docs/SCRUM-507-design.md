@@ -37,7 +37,7 @@ Ein Apex-Engine-Strang erzeugt aus gewonnenen Deals (IsWon) pro Vertriebler und 
 ### 2. `Commission_Statement_Line__c` — Label „Provisionsposition"
 | Feld | Typ | Notes |
 |---|---|---|
-| Statement__c | MasterDetail(Statement), required | Lines erben Sharing der Abrechnung; Löschen bei Neuberechnung = delete+insert |
+| Statement__c | Lookup(Statement), required | Lines erben die Freigabe NICHT mehr (Lookup statt MasterDetail — User-Entscheidung 2026-12-05): OwnerId = Rep, Manager-Read-Share-Zeilen injiziert die Engine; Löschen bei Neuberechnung = delete+insert |
 | Rep__c | Lookup(User), required | denormalisiert für Aggregation/Reports |
 | Deal__c | Lookup(Opportunity), required | |
 | Deal_Number__c | Text | Kopie bei Erzeugung (AC1-Anzeige; unabhängig von OpportunityNumber-Verfügbarkeit) |
@@ -59,7 +59,7 @@ Rep__c (Lookup, required) · Quarter_Year__c · Quarter_Number__c · Product_Fam
 **Interpretation (ADR-4):** Das Ziel zählt quartalsweit über alle Familien hinweg; jede Familiensatz-Zeile trägt eigenen Base- und Above-Target-Satz. Die AC2-Rechnung bleibt identisch, wenn nur die Defaultsatz-Zeile gepflegt ist.
 
 ### 5. `Deal_Commission_Split__c` — Label „Deal-Aufteilung"
-Opportunity__c (MasterDetail(Opportunity), required) · Rep__c (Lookup(User), required) · Share_Percent__c (Percent(5,2), required, > 0).
+Opportunity__c (Lookup(Opportunity), required) · Rep__c (Lookup(User), required) · Share_Percent__c (Percent(5,2), required, > 0).
 Summen=100-Prüfung: Before-Trigger validiert die Summe aller Splits des Deals bei Insert/Update (addError mit Deal-Nummer und Summe — AC6-Wortlautanforderung); After-Handler setzt/entfernt den Issue-Flag am Deal (AC6 „nicht still verworfen"). Löschen eines Splits ist erlaubt → Deal wird dann als „nicht abrechenbar" geflaggt statt blockiert.
 
 ### 6. `Commission_Event__c` — Label „Provisions-Ereignis" (technisches Objekt, Architect-Zusatz — ADR-6)
@@ -127,7 +127,7 @@ Keine Flows, keine Profiles, keine Layouts im Repo (Classic-Layouts nur falls Ho
 
 1. **Apex, kein Flow** (Haus-Default für nicht-triviale Logik): gestufte Raten mit quartalsweisem Kumulativ-Schwellenwert, Split-Aggregation, Clawback-Zuordnung, Lock-Semantik „auch für Admins" und AC12-Bulkification (200 Deals gleichzeitig) sind genau das Branching-/Bulk-Profil, für das Flows hier wiederholt Deploy-/Skema-Probleme gemacht haben. Ein Flow-Scheduler + Formeln können den Schwellen-Split und den Lock-Guard nicht ausdrücken.
 2. **Produktfamilie deal-level (Hauptpfad) statt Line-Items:** OLI-Zahlen im Test-Org = 0; ohne Deal-Positionen ist weder AC4 testbar noch produktiv relevant. Variante B (Familie aus OLI→PricebookEntry→Product2.Family) bleibt im Code als Strategie-Schicht dokumentiert: `Commission_Product_Family__c` am Deal ist die einzige Quelle; falls OP1 auf Line-Items fällt, liest die Engine stattdessen OLIs und splittet pro Familie — Datenmodell (Rate-Zeilen pro Familie) bleibt identisch, nur die Deal→Familie-Auflösung wechselt. **OP1 ist damit der einzige echte Design-Zweig.**
-3. **Sharing ohne Role Hierarchy:** OWD Private, Statement-Owner = Rep, Manager-Zugriff über `Commission_Statement__Share`-Zeilen (RowCause Manual, AccessLevel **Edit** — die Freigabe ist ein Edit-Vorgang) auf User.ManagerId, gefüllt von der Engine bulkified. Finance via View All (PS). Role Hierarchy ist in Test-Org gemessen leer (0 User mit Manager/Role) und würde AC10/AC9 ohne Org-Setup-Step unverifizierbar machen. **OP2:** User bestätigt, ob ManagerId die Team-Struktur trägt (Vorschlag: ja) — dann genügt „ManagerId pflegen" als Org-Schritt; falls eine eigene Team-Objektstruktur gewünscht ist, wird der Share-Injector auf deren Quelle umgebogen (isolierte Anpassung nur an dieser einen Stelle).
+3. **Sharing ohne Role Hierarchy:** OWD Private, Statement-Owner = Rep, Manager-Zugriff über `Commission_Statement__Share`-Zeilen (RowCause Manual, AccessLevel **Edit** — die Freigabe ist ein Edit-Vorgang) auf User.ManagerId, gefüllt von der Engine bulkified. **Seit der MDT→Lookup-Umstellung (User-Entscheidung 2026-12-05) erben die Lines die Freigabe des Statements NICHT mehr** — die Engine setzt auf jeder Line `OwnerId = Rep` und injiziert zusätzlich `Commission_Statement_Line__Share`-Zeilen (AccessLevel **Read**) für den Manager. Finance via View All (PS). Role Hierarchy ist in Test-Org gemessen leer (0 User mit Manager/Role) und würde AC10/AC9 ohne Org-Setup-Step unverifizierbar machen. **OP2:** User bestätigt, ob ManagerId die Team-Struktur trägt (Vorschlag: ja) — dann genügt „ManagerId pflegen" als Org-Schritt; falls eine eigene Team-Objektstruktur gewünscht ist, wird der Share-Injector auf deren Quelle umgebogen (isolierte Anpassung nur an dieser einen Stelle).
 4. **Ziel quartalsweit über Familien:** siehe Datenmodell #4 — AC2 bleibt deckungsgleich. PO-Meldung erforderlich (Interpretation, nicht Blocker).
 5. **Approval-Lock als Trigger-Guard, nicht FLS:** AC9 verlangt Lock „for every user, including an administrator" → muss eine Business Rule sein. `CommissionStatementLockTrigger` (Before Update/Delete auf Statement und Line) lehnt jede Änderung ab, solange Status=Approved, außer dem Service-Write (statisch). FLS bleibt für die Approval-Felder **editable=true in der Manager-PS**, weil gemessen wurde, dass DML im FLS-Modus des acting Users läuft (SCRUM-505/459) — die Semantik „nie als normaler Feld-Edit" erzwingt der Guard, nicht FLS.
 6. **6. technisches Objekt `Commission_Event__c`:** der PO-Namensraum nennt fünf Objekte; das Ereignis-Objekt ist eine Architect-Zusatzentscheidung mit Messbegründung (Current State enthält kein Storno-Datum; Alternative Field History Tracking ist bei Standard-Objekten nicht Quelle-deployable und im Test-Org ein Org-Step). PO-Sichtigung im Kommentar, kein Veto-Problem: Objekt ist rein technisch (keine Business-Fields für User-Pflege).
@@ -153,7 +153,7 @@ Zusätzlich in allen PS: App-Tab-Sichtbarkeit für die Objects (Record-Type-unab
 - Statement-Owner = Rep (Engine setzt OwnerId; Batch läuft im System-Kontext → Owner-Zuweisung an beliebige User möglich).
 - Manager: Engine insertet Share-Zeilen (Edit) je Statement → ManagerId des Reps; bulkified pro Chunk.
 - Finance: View All (PS) — keine Share-Zeilen nötig.
-- Lines: MasterDetail → erben Sharing der Statement (keine eigenen Share-Zeilen).
+- Lines: **Lookup(Statement)** → erben die Freigabe NICHT mehr (MDT→Lookup, User-Entscheidung 2026-12-05). OwnerId = Rep; die Engine injiziert `Commission_Statement_Line__Share`-Zeilen (Read) für den Manager.
 - Sharing Rules: keine vorgesehen (OP2).
 - **Kein Impact** auf bestehende Objekte außer den zwei neuen Opportunity-Feldern (FLS wie oben) — bestehende Profile unberührt.
 

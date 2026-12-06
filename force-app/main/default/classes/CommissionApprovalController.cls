@@ -163,7 +163,16 @@ public with sharing class CommissionApprovalController {
     }
   }
 
-  /** AC8: regenerate, Sales Operations only, Draft only. */
+  /**
+   * AC8 / F1: regenerate, Sales Operations only, Draft only.
+   *
+   * The recalculation is NOT run synchronously here. SalesOps is Read-only on
+   * statements (PO spec) and the service is `without sharing` — which bypasses
+   * record sharing but NOT object CRUD — so a synchronous recalc would die on
+   * DML. Instead: synchronous PS gate + Draft/lock checks for fast feedback,
+   * then an enqueued batch that recalculates in SYSTEM context. The LWC shows
+   * "Neuberechnung gestartet" and must not expect the new totals immediately.
+   */
   @AuraEnabled
   public static Map<String, Object> regenerate(Id statementId) {
     Map<String, Object> out = new Map<String, Object>();
@@ -172,15 +181,26 @@ public with sharing class CommissionApprovalController {
       out.put('message', 'Keine Berechtigung zur Neuberechnung.');
       return out;
     }
-    try {
-      CommissionStatementService.regenerate(statementId);
-      out.put('status', 'OK');
-      return out;
-    } catch (CommissionStatementService.CommissionStatementException e) {
-      out.put('status', 'ERROR');
-      out.put('message', e.getMessage());
+    // synchronous pre-checks WITHOUT sharing, so a Read-only SalesOps user gets
+    // clear feedback (NOT_FOUND / LOCKED) before the batch is enqueued
+    String check = CommissionStatementService.checkRegenerate(statementId);
+    if (check == 'NOT_FOUND') {
+      out.put('status', 'NOT_FOUND');
+      out.put('message', CommissionStatementService.MSG_NOT_FOUND);
       return out;
     }
+    if (check == 'LOCKED') {
+      out.put('status', 'ERROR');
+      out.put('message', CommissionStatementService.MSG_LOCKED);
+      return out;
+    }
+    Database.executeBatch(new CommissionStatementRecalcBatch(statementId), 1);
+    out.put('status', 'QUEUED');
+    out.put(
+      'message',
+      'Neuberechnung gestartet — das Ergebnis folgt, sobald der Batch läuft.'
+    );
+    return out;
   }
 
   /**

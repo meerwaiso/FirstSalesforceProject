@@ -66,7 +66,10 @@ export default class CommissionStatementActions extends LightningElement {
     this.actionMessage = "";
     try {
       const res = await action({ statementId: this.recordId });
-      if (res.status === "OK") {
+      // QUEUED: the recalculation runs in an async batch (AC8 / F1), so the new
+      // totals are NOT ready yet. Show the "started" message and refresh, but
+      // never treat it as a completed recalculation.
+      if (res.status === "OK" || res.status === "QUEUED") {
         this.actionMessage = res.message || label + " abgeschlossen.";
         this._actionMessageClass = "s-success";
         await this.load();

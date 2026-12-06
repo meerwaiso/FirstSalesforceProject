@@ -204,6 +204,29 @@ public without sharing class CommissionStatementService {
     calculate(new Set<Id>{ s.Rep__c }, s.Period_Month__c);
   }
 
+  /**
+   * [SCRUM-507] AC8 / F1 — synchronous pre-check for a manual regeneration.
+   *
+   * Runs WITHOUT sharing (this class is `without sharing`) so a Read-only
+   * SalesOps user can get fast, clear feedback (NOT_FOUND / LOCKED) BEFORE the
+   * recalculation batch is enqueued. The recalculation itself happens in
+   * CommissionStatementRecalcBatch (system context), because a synchronous
+   * recalc by SalesOps would die on object CRUD — the PS is Read-only on
+   * statements per the PO spec and must stay that way.
+   *
+   * @return 'OK' | 'NOT_FOUND' | 'LOCKED'
+   */
+  public static String checkRegenerate(Id statementId) {
+    Commission_Statement__c s = findStatement(statementId);
+    if (s == null) {
+      return 'NOT_FOUND';
+    }
+    if (s.Status__c == STATUS_APPROVED) {
+      return 'LOCKED';
+    }
+    return 'OK';
+  }
+
   // ------------------------------------------------------------------ //
   //  Model                                                               //
   // ------------------------------------------------------------------ //

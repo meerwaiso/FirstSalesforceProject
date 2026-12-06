@@ -427,12 +427,10 @@ private class SCRUM507CommissionInfraTest {
 
   /**
    * AC8 — regenerate is Sales Operations only, and an Approved statement is
-   * locked (MSG_LOCKED) before any recalculation happens.
-   *
-   * NOTE: the successful recalculation path is deliberately NOT asserted here.
-   * SCRUM507_CommissionSalesOps grants Read but NOT Edit on
-   * Commission_Statement__c, so a real regenerate by Sales Ops would fail on
-   * object CRUD inside the service — see the finding reported with this PR.
+   * locked (MSG_LOCKED) before anything is enqueued. The SUCCESS path is
+   * asserted separately below (F1 fix): SalesOps is Read-only on statements per
+   * the PO spec, so the recalculation runs in an enqueued batch in system
+   * context, not synchronously.
    */
   @isTest
   static void approvalController_regenerateIsSalesOpsOnlyAndLockedWhenApproved() {
@@ -475,6 +473,79 @@ private class SCRUM507CommissionInfraTest {
         'Die Sperrmeldung aus dem Service'
       );
     }
+  }
+
+  /**
+   * AC8 / F1 — the manual regenerate path, end to end in SYSTEM context.
+   *
+   * This is the AC8 artefact that was missing when review F1 rejected the sync
+   * path. SalesOps is Read-only on statements (PO spec), so the recalculation
+   * is enqueued as a batch that runs in system context. Chain proven here:
+   * PS gate -> synchronous Draft check -> enqueue (QUEUED) -> batch
+   * recalculates -> after stopTest() the statement total reflects the CHANGED
+   * deal amount.
+   */
+  @isTest
+  static void ac8_salesOpsRegenerateRunsInSystemContextAndUpdatesTheStatement() {
+    Actors a = mkActors('ac8');
+    Date month = Date.newInstance(2026, 2, 1);
+
+    Test.startTest();
+    Id statementId;
+    System.runAs(a.engine) {
+      statementId = mkMonth(a.owner, month, 'ac8');
+    }
+
+    // total BEFORE the deal changes (Finance has View All on statements)
+    Decimal before;
+    System.runAs(a.finance) {
+      before = [
+        SELECT Total_Commission__c
+        FROM Commission_Statement__c
+        WHERE Id = :statementId
+      ].Total_Commission__c;
+    }
+
+    // change the deal — amount UP, so no clawback event is written and the only
+    // thing that can move the total is the recalculation itself
+    System.runAs(a.engine) {
+      Deal_Commission_Split__c sp = [
+        SELECT Opportunity__c
+        FROM Deal_Commission_Split__c
+        WHERE Rep__c = :a.owner.Id
+        LIMIT 1
+      ];
+      update new Opportunity(Id = sp.Opportunity__c, Amount = 150000.00);
+    }
+
+    // SalesOps triggers the regenerate — the path that was dead before F1
+    System.runAs(a.salesOps) {
+      Map<String, Object> out = CommissionApprovalController.regenerate(
+        statementId
+      );
+      System.assertEquals(
+        'QUEUED',
+        out.get('status'),
+        'AC8: die Neuberechnung wird eingereiht, nicht synchronous ausgefuehrt'
+      );
+    }
+    Test.stopTest();
+
+    // the batch ran in system context; the total now reflects the changed deal
+    Decimal after;
+    System.runAs(a.finance) {
+      after = [
+        SELECT Total_Commission__c
+        FROM Commission_Statement__c
+        WHERE Id = :statementId
+      ].Total_Commission__c;
+    }
+    System.assertNotEquals(
+      before,
+      after,
+      'AC8: der Total spiegelt den geaenderten Deal — die Neuberechnung lief ' +
+      'im System-Kontext, obwohl SalesOps auf der Abrechnung nur read hat'
+    );
   }
 
   // ------------------------------------------------------------------ //

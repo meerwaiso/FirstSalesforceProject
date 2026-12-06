@@ -191,3 +191,30 @@ getrennte Argumente, NICHT als ein gequoteter String. Ein gequoteter
 Space-String wird als EIN Name gelesen und mit `INVALID_INPUT` abgelehnt.
 (Anders als bei `sf project deploy start --tests`, dort war die Komma-Liste
 das Problem.)
+
+---
+
+## FIX-RUNDE 2026-12-06 (Architect-Review REJECTED, Review 6209151342)
+
+Befund 2 oben ist damit ARCHITEKTUR-ENTSCHIEDEN: Regenerate läuft als Batch
+im System-Kontext (`CommissionStatementRecalcBatch`), SalesOps-PS bleibt
+Read-only — PO-Spec angetastet wie vom Architekten verlangt.
+
+- F1: Controller `regenerate` = sync PS-Gate + `CommissionStatementService.
+  checkRegenerate` (NOT_FOUND/LOCKED) → `Database.executeBatch` → `QUEUED`.
+  Batch re-checkt Status (Race: zwischenzeitlich approved → skip, Lock-Trigger
+  ist Backstop). Neue Testklasse-Methode in InfraTest:
+  `ac8_salesOpsRegenerateRunsInSystemContextAndUpdatesTheStatement`
+  (runAs salesOps → QUEUED → stopTest → Total changed).
+- F2: `SCRUM507_CommissionFinance`: `viewAllRecords=true` auf
+  `Commission_Statement_Line__c`. FlsTest `ac10_financeSeesAllStatements`
+  zählt jetzt ZUSÄTZLICH die Lines (das fehlte und ließ F2 durch CI).
+- F3: Design-Doku §2/§5/ADR-3/Sharing-sync auf Lookup-Wirklichkeit
+  (Owner=Rep + Line-Share-Zeilen Read für Manager).
+- LWC `commissionStatementActions`: QUEUED wird wie OK behandelt (Erfolgsmeldung
+  + Reload). Jest-Test ergänzt → 18/18 grün (node_modules im Worktree fehlte;
+  `ln -s ../FirstSalesforceProject/node_modules` funktioniert, aber erst
+  `rm -rf node_modules/.cache` + `rmdir` — sonst liegt der Link NESTED).
+- Manifest für den Fix: `manifest/scr507-f1f2-fix.xml` (5 Klassen, 1 PS, 1 LWC).
+- Test-Org-Deploy nach Validate: ausstehend → hier eintragen.
+- CI-Run des neuen Heads: ausstehend → hier eintragen.

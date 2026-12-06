@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
-    <description>SCRUM-507 Finance: READ on all statements, lines and events plus View All on statement and event. No Edit. View All is what lets the AC11 overview aggregate across teams under OWD Private.</description>
+    <description>SCRUM-507 Finance: READ on all statements, lines and events plus View All on statement, line and event. No Edit. View All is what lets the AC11 overview aggregate across teams under OWD Private — and, since the MDT-to-Lookup switch, what lets Finance see the LINES too (lines are Private with owner=rep and get no share rows).</description>
     <fieldPermissions>
         <editable>false</editable>
         <field>Commission_Statement__c.Rep__c</field>
@@ -114,7 +114,7 @@
         <allowRead>true</allowRead>
         <modifyAllRecords>false</modifyAllRecords>
         <object>Commission_Statement_Line__c</object>
-        <viewAllRecords>false</viewAllRecords>
+        <viewAllRecords>true</viewAllRecords>
     </objectPermissions>
     <objectPermissions>
         <allowCreate>false</allowCreate>

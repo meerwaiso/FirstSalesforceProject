@@ -166,6 +166,27 @@ describe("c-commission-statement-actions", () => {
     expect(element.shadowRoot.querySelector(".s-error")).not.toBeNull();
   });
 
+  it("zeigt QUEUED als Erfolgsmeldung und laedt neu (AC8/F1: async batch)", async () => {
+    mockGetStatement.mockResolvedValue(DRAFT);
+    mockRegenerateStatement.mockResolvedValue({
+      status: "QUEUED",
+      message: "Neuberechnung gestartet"
+    });
+    const element = makeComponent({ recordId: "a0T5070000000001" });
+    await flush(3);
+
+    const recalcButton = Array.from(
+      element.shadowRoot.querySelectorAll("lightning-button")
+    ).find((b) => b.label === "Neu berechnen");
+    recalcButton.click();
+    await flush(6);
+
+    expect(element.shadowRoot.textContent).toContain("Neuberechnung gestartet");
+    expect(element.shadowRoot.querySelector(".s-error")).toBeNull();
+    // einmal fuer den ersten Load, einmal nach der Aktion
+    expect(mockGetStatement).toHaveBeenCalledTimes(2);
+  });
+
   it("zeigt den NO_ACCESS-Zustand statt Daten", async () => {
     mockGetStatement.mockResolvedValue({ status: "NO_ACCESS", rows: [] });
     const element = makeComponent({ recordId: "a0T5070000000001" });

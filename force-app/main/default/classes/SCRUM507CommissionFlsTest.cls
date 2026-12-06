@@ -223,6 +223,18 @@ private class SCRUM507CommissionFlsTest {
         visible.size(),
         'AC10: Finance sieht alle Abrechnungen (View All)'
       );
+      // F2: lines are Private with owner=rep and get no share rows, so WITHOUT
+      // View All on the Line object Finance would see ZERO positions. This is
+      // the assertion that was missing and let F2 through CI.
+      List<Commission_Statement_Line__c> lines = [
+        SELECT Id
+        FROM Commission_Statement_Line__c
+        WHERE Statement__c = :statementId
+      ];
+      System.assert(
+        !lines.isEmpty(),
+        'AC10 / F2: Finance sieht auch die POSITIONEN (View All auf der Line)'
+      );
     }
     Test.stopTest();
   }
