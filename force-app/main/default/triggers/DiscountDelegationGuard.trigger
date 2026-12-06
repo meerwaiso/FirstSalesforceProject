@@ -16,6 +16,19 @@ trigger DiscountDelegationGuard on Discount_Delegation__c (before insert, before
             isSalesOps = true;
         }
     }
+    if (Trigger.isDelete) {
+        // RB-1 (gemessen 2026-12-06, Architect): Trigger.new ist im before-delete-Kontext NULL —
+        // die alte Schleife crashte mit NPE bei JEDEM Delete (error=null, leerer Fehler-Text)
+        // statt den Berechtigungs-Check zu fahren. addError auf Trigger.old blockiert den
+        // Delete (gemessen 2026-12-06, EntryGuard-Probe: FIELD_CUSTOM_VALIDATION_EXCEPTION
+        // mit Guard-Text statt Crash). Feld-Validierungen liefen beim Insert schon.
+        for (Discount_Delegation__c d : Trigger.old) {
+            if (!isSalesOps && d.Delegator__c != UserInfo.getUserId()) {
+                d.addError('Only the delegator or Sales Ops may change or delete a delegation (SCRUM-509 AC6).');
+            }
+        }
+        return;
+    }
     for (Discount_Delegation__c d : Trigger.new) {
         if (d.Delegator__c == null || d.Stand_In__c == null) {
             d.addError('Delegator and Stand In are both required (SCRUM-509 AC6); '

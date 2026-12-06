@@ -96,6 +96,8 @@ public without sharing class DiscountApprovalHandler {
         List<Discount_Request__c> toInsert = new List<Discount_Request__c>();
         List<Discount_Request__c> toUpdate = new List<Discount_Request__c>();
         List<Discount_Approval_Entry__c> entries = new List<Discount_Approval_Entry__c>();
+        List<Discount_Request__Share> reqShares = new List<Discount_Request__Share>();
+        List<Discount_Approval_Entry__Share> entryShares = new List<Discount_Approval_Entry__Share>();
         Map<Id, List<String>> notices = new Map<Id, List<String>>();
         Set<Id> oppsWithState = new Set<Id>();
 
@@ -172,6 +174,48 @@ public without sharing class DiscountApprovalHandler {
         if (!entries.isEmpty()) {
             insert entries;
         }
+        // RB-3 (Architect PR #239): OWD Private + viewAll runter von Approver-/Write-PS —
+        // jeder neue/geaenderte Antrag und jeder neue Eintrag bekommt Read-Shares an die
+        // Beteiligten: aktuellen Approver, Stand-in (falls Delegation aktiv), Requester.
+        // Dedup ueber (Parent|User)-Set; allOrNone=false, damit ein Duplikat den Chunk
+        // nicht kippt. Trigger-Kontext: DML im System-Mode (house-445 gemessen).
+        Map<Id, Discount_Request__c> shareTargets = new Map<Id, Discount_Request__c>();
+        for (Discount_Request__c r : toInsert) { shareTargets.put(r.Id, r); }
+        for (Discount_Request__c r : toUpdate) { shareTargets.put(r.Id, r); }
+        Set<String> seenReqShare = new Set<String>();
+        for (Discount_Request__c r : shareTargets.values()) {
+            List<Id> audience = new List<Id>();
+            if (r.Current_Approver__c != null) {
+                audience.add(r.Current_Approver__c);
+                Discount_Delegation__c del = delegations.get(r.Current_Approver__c);
+                if (del != null && del.Stand_In__c != null) { audience.add(del.Stand_In__c); }
+            }
+            if (r.Requested_By__c != null) { audience.add(r.Requested_By__c); }
+            for (Id uid : audience) {
+                if (seenReqShare.add(r.Id + '|' + uid)) {
+                    reqShares.add(DiscountApprovalService.buildShare(r, uid));
+                }
+            }
+        }
+        Set<String> seenEntryShare = new Set<String>();
+        for (Discount_Approval_Entry__c e : entries) {
+            Discount_Request__c er = shareTargets.get(e.Request__c);
+            if (er == null) { continue; }
+            List<Id> audience = new List<Id>();
+            if (er.Current_Approver__c != null) {
+                audience.add(er.Current_Approver__c);
+                Discount_Delegation__c del = delegations.get(er.Current_Approver__c);
+                if (del != null && del.Stand_In__c != null) { audience.add(del.Stand_In__c); }
+            }
+            if (er.Requested_By__c != null) { audience.add(er.Requested_By__c); }
+            for (Id uid : audience) {
+                if (seenEntryShare.add(e.Id + '|' + uid)) {
+                    entryShares.add(DiscountApprovalService.buildEntryShare(e, uid));
+                }
+            }
+        }
+        if (!reqShares.isEmpty()) { Database.insert(reqShares, false); }
+        if (!entryShares.isEmpty()) { Database.insert(entryShares, false); }
         if (!oppUpdates.isEmpty()) {
             if (deferStateUpdates) {
                 pendingStateUpdates.addAll(oppUpdates);   // before-update: Self-Reference vermeiden

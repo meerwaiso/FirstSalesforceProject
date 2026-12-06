@@ -29,12 +29,12 @@
         <object>Discount_Policy_Band__c</object>
     </objectPermissions>
     <objectPermissions>
-        <allowCreate>true</allowCreate>
+        <allowCreate>false</allowCreate>
         <allowDelete>false</allowDelete>
-        <allowEdit>true</allowEdit>
+        <allowEdit>false</allowEdit>
         <allowRead>true</allowRead>
         <modifyAllRecords>false</modifyAllRecords>
-        <viewAllRecords>true</viewAllRecords>
+        <viewAllRecords>false</viewAllRecords>
         <object>Discount_Delegation__c</object>
     </objectPermissions>
     <objectPermissions>
@@ -43,7 +43,7 @@
         <allowEdit>false</allowEdit>
         <allowRead>true</allowRead>
         <modifyAllRecords>false</modifyAllRecords>
-        <viewAllRecords>true</viewAllRecords>
+        <viewAllRecords>false</viewAllRecords>
         <object>Discount_Approval_Entry__c</object>
     </objectPermissions>
     <fieldPermissions>
@@ -193,5 +193,5 @@
     </fieldPermissions>
     <hasActivationRequired>false</hasActivationRequired>
     <label>SCRUM509_DiscountApproval_Rep</label>
-    <description>SCRUM-509 Rep-PS: Discount-Requests lesen (eigene per Owner/Share), Discount_Reason__c editierbar, Config/Baender lesend (viewAllRecords fuer Transparenz AC4/AC10). Historie lesend (AC7).</description>
+    <description>SCRUM-509 Rep-PS: eigene Discount-Requests (Owner/Share), Discount_Reason__c editierbar, Config/Baender lesend (viewAll AC4/AC10), eigene Historie per Share (RB-3), Delegationen nur lesend (Trigger-Pfad).</description>
 </PermissionSet>

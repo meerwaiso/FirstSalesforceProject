@@ -98,7 +98,7 @@ private class SCRUM509DiscountApprovalTest {
     static void testSetup() {
         Profile p = [SELECT Id FROM Profile WHERE Name = 'Standard User' LIMIT 1];
         String[] roles = new String[] { 'rep1', 'rep2', 'mgr1', 'mgr2', 'hos1',
-                                        'stand1', 'stand2', 'ops1' };
+                                        'stand1', 'stand2', 'ops1', 'apponly1' };
         List<User> users = new List<User>();
         for (String role : roles) {
             String uname = 'scr509_' + role + '@scr509.example.invalid';
@@ -127,6 +127,11 @@ private class SCRUM509DiscountApprovalTest {
                                        'SCRUM509_DiscountApproval_Write',
                                        'SCRUM445_Discount_Read', 'SCRUM445_Discount_System',
                                        'SCRUM445_DirectManager_Read' };
+            }
+            else if (role == 'apponly1') {
+                // RB-5 (Architect PR #239): NUR Approver-PS — verifiziert, dass decide()/load()
+                // ohne Write-PS-/445-PS-Zuweisung laufen (die Fixtures verdecken das sonst).
+                names = new String[] { 'SCRUM509_DiscountApproval_Approver' };
             }
             for (String n : names) {
                 psa.add(new PermissionSetAssignment(AssigneeId = roleIds.get(role),
@@ -341,10 +346,19 @@ private class SCRUM509DiscountApprovalTest {
         System.assertEquals('Approved', String.valueOf(after.Discount_Approval__c), 'AC3: approved after level 2.');
         List<Discount_Approval_Entry__c> entries;
         System.runAs(fixtureUser('ops1')) {
-            entries = [SELECT Action__c FROM Discount_Approval_Entry__c
+            entries = [SELECT Action__c, Level__c, Comment__c FROM Discount_Approval_Entry__c
                        WHERE Request__c = :afterMgr.Id ORDER BY CreatedDate];
         }
-        System.assertEquals(2, entries.size(), 'AC11: Submitted + Approved.');
+        // RB-2 (Architect PR #239): Die Eskalation schreibt jetzt Approved@Manager MIT
+        // Kommentar — Historie = Submitted + Approved@Manager + Approved@Head_Of_Sales.
+        System.assertEquals(3, entries.size(),
+            'RB-2/AC11: Submitted + Approved@Manager + Approved@Head_Of_Sales.');
+        Boolean mgrComment = false;
+        for (Discount_Approval_Entry__c en : entries) {
+            if (en.Action__c == 'Approved' && en.Level__c == 'Manager'
+                && en.Comment__c == 'Manager agrees') { mgrComment = true; }
+        }
+        System.assert(mgrComment, 'RB-2: manager comment visible in the history.');
     }
 
     // ---------- AC4: config change without deploy changes routing ----------
@@ -873,7 +887,9 @@ private class SCRUM509DiscountApprovalTest {
 
     /** AC11 (EntryGuard): append-only — Update und Delete werden abgelehnt.
      *  Messung anon 2026-12-06 (Admin): Update -> FIELD_CUSTOM_VALIDATION_EXCEPTION
-     *  mit Guard-Text; Delete -> CANNOT_INSERT_UPDATE_ACTIVATE_ENTITY BeforeDelete. */
+     *  mit Guard-Text; Delete -> vor RB-1-Fix CANNOT_INSERT_UPDATE_ACTIVATE_ENTITY mit
+     *  leerem Text (for-each auf Trigger.new = NULL), nach Fix (Trigger.old) derselbe
+     *  Guard-Text wie beim Update. */
     @isTest
     static void ac11_entryHistoryAppendOnly_updateAndDeleteBlocked() {
         Account a = new Account(Name = 'V509 AC11');
@@ -883,8 +899,12 @@ private class SCRUM509DiscountApprovalTest {
         insert o;
         Discount_Request__c r = new Discount_Request__c(Opportunity__c = o.Id, Requested_Discount_Pct__c = 20);
         insert r;
-        Discount_Approval_Entry__c e = new Discount_Approval_Entry__c(Request__c = r.Id, Action__c = 'Created');
-        insert e;
+        // RB nice-to-have: 'Submitted' ist ein gueltiger Picklist-Wert (vorher 'Created' —
+        // kein Wert des Feldes; Apex-Inserts umgehen die Picklist-Validierung).
+        // RB-4: Write-PS Entry = read only -> Fixture-Insert als Mechanismus-Schreibpfad
+        // (SYSTEM_MODE; im Test-Kontext erlaubt, in anon verweigert — gemessen 2026-12-06).
+        Discount_Approval_Entry__c e = new Discount_Approval_Entry__c(Request__c = r.Id, Action__c = 'Submitted');
+        Database.insert(new List<Discount_Approval_Entry__c>{ e }, true, System.AccessLevel.SYSTEM_MODE);
         try {
             e.Comment__c = 'nachtraeglich';
             update e;
@@ -897,8 +917,13 @@ private class SCRUM509DiscountApprovalTest {
             delete e;
             System.assert(false, 'AC11: entry delete must be rejected (append-only).');
         } catch (DmlException ex) {
-            System.assert(ex.getMessage().contains('EntryGuard'),
-                'AC11: BeforeDelete guard expected, got: ' + ex.getMessage());
+            // RB-1 (Architect PR #239): vor dem Fix crashte der Delete mit leerem
+            // CANNOT_INSERT_UPDATE_ACTIVATE_ENTITY-Text (for-each auf Trigger.new = NULL
+            // im before-delete) — der alte Assert auf 'EntryGuard' liess genau diesen
+            // Crash durchgehen. Nach Fix (Trigger.old): Guard-TEXT 'append-only'
+            // (gemessen 2026-12-06, Org-Probe: FIELD_CUSTOM_VALIDATION_EXCEPTION).
+            System.assert(ex.getMessage().contains('append-only'),
+                'RB-1/AC11: guard text expected on delete, got: ' + ex.getMessage());
         }
     }
 
@@ -1026,5 +1051,150 @@ private class SCRUM509DiscountApprovalTest {
         // 5) execute(null): beide Konstruektor-Varianten
         new DiscountApprovalNotification(o2m, lines).execute(null);
         new DiscountApprovalNotification(byUser, 'HEADER').execute(null);
+    }
+
+    // ---------- RB-Fixes (Architect-Review PR #239, 2026-12-06) ----------
+
+    /** RB-1(b) (Architect PR #239): Delegation-Delete — Delegator sieht die eigene,
+     *  ein Fremder (zweiter Approver-PS-Inhaber) wird blockiert, Sales Ops darf löschen.
+     *  Vor dem Fix: for-each auf Trigger.new (NULL im before-delete) -> NPE bei JEDEM
+     *  Delete (gemessen 2026-12-06, Org-Probe: CANNOT_INSERT_UPDATE_ACTIVATE_ENTITY,
+     *  leerer Fehler-Text) — der Sales-Ops-Delete ist der falsifizierbare Assert
+     *  (alter Code: Crash; OWD Private blockt den Fremden zusätzlich per Sharing). */
+    @isTest
+    static void rb1_delegationDelete_delegatorAndSalesOpsAllowedForeignBlocked() {
+        User mgr1 = fixtureUser('mgr1');
+        User mgr2 = fixtureUser('mgr2');
+        User stand = fixtureUser('stand1');
+        User ops = fixtureUser('ops1');
+        Discount_Delegation__c d;
+        System.runAs(mgr1) {
+            d = new Discount_Delegation__c(Delegator__c = mgr1.Id, Stand_In__c = stand.Id,
+                                           Start_Date__c = Date.today(),
+                                           End_Date__c = Date.today().addDays(30));
+            insert d;
+        }
+        Integer before = 0;
+        System.runAs(mgr1) { before = [SELECT COUNT() FROM Discount_Delegation__c WHERE Id = :d.Id]; }
+        System.assertEquals(1, before, 'RB-1(b): delegator sees his own delegation.');
+        // Fremder (mgr2, Approver-PS, nicht Delegator): blockiert (Sharing + Guard).
+        Exception foreignEx = null;
+        System.runAs(mgr2) {
+            try {
+                delete d;
+            } catch (DmlException ex) { foreignEx = ex; }
+        }
+        System.assert(foreignEx != null, 'RB-1(b): foreign delete must be blocked.');
+        // Sales Ops: darf löschen (Guard-PS-Check isSalesOps + SalesOps-PS allowDelete).
+        System.runAs(ops) {
+            delete [SELECT Id FROM Discount_Delegation__c WHERE Id = :d.Id];
+        }
+        Integer after = 0;
+        System.runAs(mgr1) { after = [SELECT COUNT() FROM Discount_Delegation__c WHERE Id = :d.Id]; }
+        System.assertEquals(0, after, 'RB-1(b): Sales Ops deleted the delegation.');
+    }
+
+    /** RB-1(c) (Architect PR #239): Band-Delete — Löschung des letzten Base-Bands wird
+     *  mit Guard-Text abgelehnt, Löschung eines nicht-letzten Bandes geht. Vor dem Fix:
+     *  Durchlauf über Trigger.new (NULL im before-delete) -> NPE bei JEDEM Band-Delete
+     *  (gemessen 2026-12-06, Org-Probe: selbst das Capped-Band crashte). */
+    @isTest
+    static void rb1_bandDelete_lastBaseBandRejectedNonLastAllowed() {
+        Id cfg = mkConfig(fixtureUser('mgr1').Id, 2, 2, 10).Id;
+        // mkConfig legte Config + Basis-Band an; jetzt ein Capped-Band dazu.
+        System.runAs(fixtureUser('ops1')) {
+            Discount_Policy_Band__c capped = new Discount_Policy_Band__c(
+                Config__c = cfg, Band_Min_Amount__c = 5000, Band_Max_Amount__c = 100000,
+                No_Approval_Upto_Pct__c = 0, Manager_Upto_Pct__c = 5,
+                Requires_HeadOfSales_Above__c = false);
+            insert capped;
+            // Nicht-letztes Band (Capped, Base bleibt) löschen: geht.
+            delete capped;
+        }
+        // Letztes Base-Band löschen: muss mit Guard-Text abgelehnt werden.
+        Exception ex = null;
+        System.runAs(fixtureUser('ops1')) {
+            try {
+                delete [SELECT Id FROM Discount_Policy_Band__c WHERE Config__c = :cfg
+                        AND Band_Max_Amount__c = null];
+            } catch (DmlException e) { ex = e; }
+        }
+        System.assert(ex != null, 'RB-1(c): deleting the last base band must be rejected.');
+        System.assert(ex.getMessage().contains('base band'),
+            'RB-1(c): guard text expected, got: ' + ex.getMessage());
+    }
+
+    /** RB-3 (Architect PR #239): falsifizierbarer Negativtest — ein ZWEITER Approver-PS-
+     *  Inhaber ohne Beteiligung sieht den Antrag nicht. Vor dem Fix: viewAll auf
+     *  Approver-/Write-PS liess ihn ALLES sehen. runAs-SOQL mit Sharing-Enforcement
+     *  (die Klasse steht nicht auf 'without sharing'; Muster wie im FlsTest). */
+    @isTest
+    static void rb3_secondApproverHolderWithoutInvolvementSeesNothing() {
+        User rep = fixtureUser('rep1');
+        User mgr1 = fixtureUser('mgr1');
+        User mgr2 = fixtureUser('mgr2');
+        mkConfig(mgr2.Id, 2, 2, 10);
+        mapRep(rep, mgr1);   // Level-1-Approver = mgr1; mgr2 ist nur Mit-Inhaber der Approver-PS
+        Id oppId;
+        System.runAs(rep) {
+            Account a = new Account(Name = 'V509 RB-3');
+            insert a;
+            oppId = mkOpp(a.Id, 'RB-3 negative', 20).Id;
+        }
+        Discount_Request__c req = onlyRequest(oppId);
+        System.assertNotEquals(null, req, 'RB-3: request created.');
+        System.assertEquals(mgr1.Id, req.Current_Approver__c, 'RB-3: mgr1 is the approver.');
+        // Positiver Kontroll-Assert: der Beteiligte (mgr1) sieht via Share.
+        Integer mgr1Sees = 0;
+        System.runAs(mgr1) { mgr1Sees = [SELECT COUNT() FROM Discount_Request__c WHERE Id = :req.Id]; }
+        System.assertEquals(1, mgr1Sees, 'RB-3: involved approver sees the request via share.');
+        // Der Negativ-Assert: mgr2 (Approver-PS, keine Beteiligung) sieht nichts.
+        Integer mgr2Sees = 0;
+        System.runAs(mgr2) { mgr2Sees = [SELECT COUNT() FROM Discount_Request__c WHERE Id = :req.Id]; }
+        System.assertEquals(0, mgr2Sees,
+            'RB-3: second approver-PS holder without involvement sees nothing.');
+    }
+
+    /** RB-5 (Architect PR #239): runAs mit NUR Approver-PS — load() und decide() laufen
+     *  ohne Fehler. Die Fixtures (APPROVER_PS-Konstante inkl. Write-/445-PS) verdeckten
+     *  die FLS-Lücken bisher; dieser Test ist die Verifikation, dass die Approver-PS
+     *  allein für den Controller-Pfad genügt (Opportunity-445-Felder read,
+     *  Requested_Discount_Pct/Manager_Upto_Pct read, CMOM-Mapping read). */
+    @isTest
+    static void rb5_approverOnlyPs_loadAndDecideRunClean() {
+        User rep = fixtureUser('rep1');
+        User appo = fixtureUser('apponly1');
+        Id cfg = mkConfig(appo.Id, 2, 2, 10).Id;
+        System.runAs(fixtureUser('ops1')) {
+            Discount_Policy_Band__c band = [SELECT Id, Manager_Upto_Pct__c, Requires_HeadOfSales_Above__c
+                                            FROM Discount_Policy_Band__c WHERE Config__c = :cfg LIMIT 1];
+            band.Manager_Upto_Pct__c = 15;
+            band.Requires_HeadOfSales_Above__c = false;   // Ein-Stufe: Manager entscheidet
+            update band;
+        }
+        mapRep(rep, appo);   // CMOM: rep1 -> apponly1 (er wird der aktuelle Approver)
+        Id oppId;
+        System.runAs(rep) {
+            Account a = new Account(Name = 'V509 RB-5');
+            insert a;
+            oppId = mkOpp(a.Id, 'RB-5 approver only', 20).Id;
+        }
+        Discount_Request__c req = onlyRequest(oppId);
+        System.assertNotEquals(null, req, 'RB-5: request created.');
+        System.assertEquals(appo.Id, req.Current_Approver__c, 'RB-5: apponly1 routes as approver.');
+        // load(): Approver-PS allein — Request/Entry/Opportunity-SOQL + guardVisible.
+        System.runAs(appo) {
+            Map<String, Object> payload = DiscountApprovalController.load(req.Id);
+            System.assertNotEquals(null, payload, 'RB-5: load() returns a payload.');
+            System.assertNotEquals(null, payload.get('request'), 'RB-5: request in payload.');
+        }
+        // decide(): Approve — SYSTEM_MODE-Writebacks + Entry + Shares ohne Fehler.
+        System.runAs(appo) {
+            DiscountApprovalController.decide(req.Id, true, 'RB-5 approver-only ok');
+        }
+        Discount_Request__c after = onlyRequest(oppId);
+        System.assertEquals('Approved', after.Status__c, 'RB-5: approved by approver-only user.');
+        Opportunity opp = [SELECT Id, Discount_Approval__c FROM Opportunity WHERE Id = :oppId LIMIT 1];
+        System.assertEquals('Approved', String.valueOf(opp.Discount_Approval__c), 'RB-5: writeback.');
     }
 }

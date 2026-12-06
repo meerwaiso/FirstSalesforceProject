@@ -48,6 +48,7 @@ global class DiscountApprovalEscalationBatch implements Database.Batchable<SObje
 
         List<Discount_Request__c> toUpdate = new List<Discount_Request__c>();
         List<Discount_Approval_Entry__c> entries = new List<Discount_Approval_Entry__c>();
+        List<Discount_Request__Share> shares = new List<Discount_Request__Share>();
         Map<Id, List<String>> notices = new Map<Id, List<String>>();
 
         for (Discount_Request__c r : scope) {
@@ -70,6 +71,9 @@ global class DiscountApprovalEscalationBatch implements Database.Batchable<SObje
                         r.Current_Level__c = 'Head_Of_Sales';
                         r.Current_Approver__c = l2;
                         toUpdate.add(r);
+                        // RB-3: Der eskalierte Approver bekommt Read-Share auf den Antrag
+                        // (OWD Private; viewAll runter von Approver-/Write-PS).
+                        shares.add(DiscountApprovalService.buildShare(r, l2));
                         entries.add(DiscountApprovalService.buildEntry(r, 'Escalated', null, 'Head_Of_Sales',
                             'Escalated after reminder without decision'));
                         queueNotice(notices, r, l2);
@@ -89,6 +93,9 @@ global class DiscountApprovalEscalationBatch implements Database.Batchable<SObje
         if (!entries.isEmpty()) {
             insert entries;
         }
+        // RB-3: Shares nach den Request-Updates (ParentId existiert bereits). Dedup nicht
+        // noetig: allOrNone=false laesst Duplikate (l2 schon Stand-in-Share) einzeln durch.
+        if (!shares.isEmpty()) { Database.insert(shares, false); }
         if (!notices.isEmpty()) {
             DiscountApprovalService.notifyUsers(notices,
                 'Discount approval follow-up (SCRUM-509 escalation):');

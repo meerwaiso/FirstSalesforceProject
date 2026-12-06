@@ -99,5 +99,9 @@
         <members>Opportunity.No_Won_Without_Approval</members>
         <name>ValidationRule</name>
     </types>
+    <types>
+        <members>Discount_Request_RecordPage</members>
+        <name>FlexiPage</name>
+    </types>
     <version>67.0</version>
 </Package>

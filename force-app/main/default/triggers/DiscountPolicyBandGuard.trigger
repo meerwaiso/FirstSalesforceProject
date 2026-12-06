@@ -43,10 +43,21 @@ trigger DiscountPolicyBandGuard on Discount_Policy_Band__c (before insert, befor
         }
     }
     if (Trigger.isDelete) {
-        leavingNullMax.putAll(incomingNullMax);
+        // RB-1 (gemessen 2026-12-06, Architect): altes putAll(incomingNullMax) war toter Code
+        // (bei Delete ist incomingNullMax leer, Trigger.new NULL). Delete-Zaehler zaehlt jetzt
+        // die mitgelöschten Base-Bands aus Trigger.old; addError auf old blockiert (gemessen
+        // 2026-12-06, EntryGuard-Probe: FIELD_CUSTOM_VALIDATION_EXCEPTION mit Guard-Text).
+        for (Discount_Policy_Band__c b : Trigger.old) {
+            if (b.Band_Max_Amount__c == null && b.Config__c != null) {
+                leavingNullMax.put(b.Config__c, (leavingNullMax.containsKey(b.Config__c) ? leavingNullMax.get(b.Config__c) : 0) + 1);
+            }
+        }
     }
 
-    for (Discount_Policy_Band__c b : Trigger.new) {
+    // RB-1: Durchlauf-Sammlung je Kontext — bei Delete Trigger.old, sonst Trigger.new.
+    // Die eff-Formel gilt unveraendert fuer alle drei Kontexte (bei Delete: incoming = 0).
+    List<Discount_Policy_Band__c> rowsToCheck = Trigger.isDelete ? Trigger.old : Trigger.new;
+    for (Discount_Policy_Band__c b : rowsToCheck) {
         Integer eff = (nullMaxExisting.containsKey(b.Config__c) ? nullMaxExisting.get(b.Config__c) : 0)
             - (leavingNullMax.containsKey(b.Config__c) ? leavingNullMax.get(b.Config__c) : 0)
             + (incomingNullMax.containsKey(b.Config__c) ? incomingNullMax.get(b.Config__c) : 0);

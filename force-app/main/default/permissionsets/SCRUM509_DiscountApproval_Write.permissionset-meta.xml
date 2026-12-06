@@ -3,20 +3,20 @@
     <fullName>SCRUM509_DiscountApproval_Write</fullName>
     <objectPermissions>
         <allowCreate>true</allowCreate>
-        <allowDelete>true</allowDelete>
+        <allowDelete>false</allowDelete>
         <allowEdit>true</allowEdit>
         <allowRead>true</allowRead>
-        <modifyAllRecords>true</modifyAllRecords>
-        <viewAllRecords>true</viewAllRecords>
+        <modifyAllRecords>false</modifyAllRecords>
+        <viewAllRecords>false</viewAllRecords>
         <object>Discount_Request__c</object>
     </objectPermissions>
     <objectPermissions>
-        <allowCreate>true</allowCreate>
-        <allowDelete>true</allowDelete>
-        <allowEdit>true</allowEdit>
+        <allowCreate>false</allowCreate>
+        <allowDelete>false</allowDelete>
+        <allowEdit>false</allowEdit>
         <allowRead>true</allowRead>
-        <modifyAllRecords>true</modifyAllRecords>
-        <viewAllRecords>true</viewAllRecords>
+        <modifyAllRecords>false</modifyAllRecords>
+        <viewAllRecords>false</viewAllRecords>
         <object>Discount_Approval_Entry__c</object>
     </objectPermissions>
     <fieldPermissions>
@@ -141,5 +141,5 @@
     </fieldPermissions>
     <hasActivationRequired>false</hasActivationRequired>
     <label>SCRUM509_DiscountApproval_Write</label>
-    <description>SCRUM-509 Automation-PS: die vom Mechanismus geschriebenen Felder editierbar (Request/Entry/Opportunity-445-State) + viewAll/modifyAll auf Request+Historie fuer Eskalations-Kontext. Zuweisung mit Read-back im Handoff.</description>
+    <description>SCRUM-509 Tooling-PS (CLI-/Test-Konten): Request create/edit (Fixture), Entry NUR read (RB-4: append-only, Mechanismus schreibt im System-Mode), Opportunity-445-State editierbar. Kein viewAll/modifyAll (RB-3/RB-4: Sicht nur per Share).</description>
 </PermissionSet>

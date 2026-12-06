@@ -310,6 +310,13 @@ public without sharing class DiscountApprovalService {
         guardDecidable(r);
 
         Discount_Approval_Config__c c = getConfig();
+        if (c == null) {
+            // RB nice-to-have (Architect PR #239): getConfig() ist fail-open (null bei
+            // QueryException); ohne Guard lief c.Level2_Approver__c auf null-c -> NPE
+            // statt sauberer Exception.
+            throw new DiscountApprovalException(
+                'No Discount_Approval_Config__c configured - Sales Ops must create it before decisions can be made.');
+        }
         Set<Id> repIds = new Set<Id>{ r.Requested_By__c };
         Map<Id, Id> repToManager = loadMappings(repIds);
         Set<Id> baseApprovers = new Set<Id>();
@@ -328,7 +335,20 @@ public without sharing class DiscountApprovalService {
                 }
                 r.Current_Level__c = 'Head_Of_Sales';
                 r.Current_Approver__c = l2;
-                update r;
+                // RB-2 (Architect PR #239): Der Eskalations-Zweig schrieb KEINEN Eintrag und
+                // warf den Kommentar des Managers weg. Die Historie bekommt jetzt
+                // Approved@Manager mit Kommentar, BEVOR der Antrag auf Stufe 2 gehoben wird.
+                Discount_Approval_Entry__c esc = buildEntry(r, 'Approved', UserInfo.getUserId(), 'Manager', comment);
+                Database.insert(new List<Discount_Approval_Entry__c>{ esc }, true, System.AccessLevel.SYSTEM_MODE);
+                // RB-3: Der eskalierte Approver bekommt Read-Share auf den Antrag (OWD
+                // Private; viewAll kommt von der Approver-PS runter). allOrNone=false:
+                // l2 kann schon Share haben (Stand-in bei Creation) - Duplikat darf nicht kippen.
+                Database.insert(new List<Discount_Request__Share>{ buildShare(r, l2) }, false, System.AccessLevel.SYSTEM_MODE);
+                // RB-4/RB-5: Current_Level__c/Current_Approver__c sind auf der Approver-PS
+                // editable=false - Mechanismus-Schreibpfade laufen explizit im System-Mode
+                // (API-67-User-Mode-Default; anon verweigert SYSTEM_MODE, gemessen
+                // 2026-12-06 - der RB-5-Test misst den LWC-/Test-Kontext).
+                Database.update(new List<Discount_Request__c>{ r }, true, System.AccessLevel.SYSTEM_MODE);
                 notifyUsers(new Map<Id, List<String>>{ l2 => new List<String>{ noticeLine(r) } },
                             'Discount approval escalated to you (second level):');
                 return;
@@ -340,7 +360,7 @@ public without sharing class DiscountApprovalService {
             r.Decision_By__c = UserInfo.getUserId();
             r.Decision_Date__c = DateTime.now();
             r.Decision_Comment__c = comment;
-            update r;
+            Database.update(new List<Discount_Request__c>{ r }, true, System.AccessLevel.SYSTEM_MODE);
             Opportunity o = [SELECT Id, Name, Discount_in_Pct__c, Discount_Approval__c, Approved_Discount_Value__c,
                                     Approval_Decided_By__c, Approval_Decided_On__c
                              FROM Opportunity WHERE Id = :r.Opportunity__c LIMIT 1];
@@ -348,9 +368,18 @@ public without sharing class DiscountApprovalService {
             o.Approved_Discount_Value__c = r.Requested_Discount_Pct__c;
             o.Approval_Decided_By__c = r.Decision_By__c;
             o.Approval_Decided_On__c = r.Decision_Date__c;
-            update o;
+            Database.update(new List<Opportunity>{ o }, true, System.AccessLevel.SYSTEM_MODE);
             Discount_Approval_Entry__c e = buildEntry(r, 'Approved', UserInfo.getUserId(), r.Current_Level__c, comment);
-            insert e;
+            Database.insert(new List<Discount_Approval_Entry__c>{ e }, true, System.AccessLevel.SYSTEM_MODE);
+            // RB-3: Requester und entscheidender Approver bekommen Read-Share auf den
+            // Entscheidungseintrag (Entry OWD Private; kein viewAll auf der Approver-PS).
+            // Dedup ueber Set; allOrNone=false (Duplikat kippt den Chunk nicht).
+            List<Discount_Approval_Entry__Share> eShares = new List<Discount_Approval_Entry__Share>();
+            Set<Id> eShareUsers = new Set<Id>();
+            if (r.Requested_By__c != null) { eShareUsers.add(r.Requested_By__c); }
+            eShareUsers.add(UserInfo.getUserId());
+            for (Id su : eShareUsers) { eShares.add(buildEntryShare(e, su)); }
+            Database.insert(eShares, false, System.AccessLevel.SYSTEM_MODE);
             if (r.Requested_By__c != null) {
                 notifyUsers(new Map<Id, List<String>>{ r.Requested_By__c => new List<String>{ noticeLine(r) } },
                             'Your discount approval was approved:');
@@ -360,15 +389,22 @@ public without sharing class DiscountApprovalService {
             r.Decision_By__c = UserInfo.getUserId();
             r.Decision_Date__c = DateTime.now();
             r.Decision_Comment__c = comment;
-            update r;
+            Database.update(new List<Discount_Request__c>{ r }, true, System.AccessLevel.SYSTEM_MODE);
             Opportunity o = [SELECT Id, Discount_Approval__c, Rejection_Reason__c FROM Opportunity WHERE Id = :r.Opportunity__c LIMIT 1];
             o.Discount_Approval__c = 'Rejected';
             o.Rejection_Reason__c = (comment == null) ? null : comment.left(120);
             o.Approval_Decided_By__c = UserInfo.getUserId();
             o.Approval_Decided_On__c = DateTime.now();
-            update o;
+            Database.update(new List<Opportunity>{ o }, true, System.AccessLevel.SYSTEM_MODE);
             Discount_Approval_Entry__c e = buildEntry(r, 'Rejected', UserInfo.getUserId(), r.Current_Level__c, comment);
-            insert e;
+            Database.insert(new List<Discount_Approval_Entry__c>{ e }, true, System.AccessLevel.SYSTEM_MODE);
+            // RB-3: Entry-Share fuer Requester + Entscheider (siehe Approve-Zweig).
+            List<Discount_Approval_Entry__Share> eShares = new List<Discount_Approval_Entry__Share>();
+            Set<Id> eShareUsers = new Set<Id>();
+            if (r.Requested_By__c != null) { eShareUsers.add(r.Requested_By__c); }
+            eShareUsers.add(UserInfo.getUserId());
+            for (Id su : eShareUsers) { eShares.add(buildEntryShare(e, su)); }
+            Database.insert(eShares, false, System.AccessLevel.SYSTEM_MODE);
             if (r.Requested_By__c != null) {
                 notifyUsers(new Map<Id, List<String>>{ r.Requested_By__c => new List<String>{ noticeLine(r) } },
                             'Your discount approval was rejected:');

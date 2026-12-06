@@ -39,7 +39,7 @@
     </objectPermissions>
     <objectPermissions>
         <allowCreate>false</allowCreate>
-        <allowDelete>false</allowDelete>
+        <allowDelete>true</allowDelete>
         <allowEdit>false</allowEdit>
         <allowRead>true</allowRead>
         <modifyAllRecords>false</modifyAllRecords>
@@ -188,5 +188,5 @@
     </fieldPermissions>
     <hasActivationRequired>false</hasActivationRequired>
     <label>SCRUM509_DiscountApproval_SalesOps</label>
-    <description>SCRUM-509 Sales-Ops-PS: Konfiguration+Policy-Baender pflegen (AC4, ohne IT), Requests/Historie/Delegationen org-weit lesend (viewAllRecords). Mapping bleibt SCRUM445_DirectManager_Map.</description>
+    <description>SCRUM-509 Sales-Ops-PS: Config+Policy-Baender pflegen (AC4), Requests/Historie org-weit lesend (viewAll), Delegationen loeschbar (RB-1: Aufräumen) + lesend. Mapping bleibt SCRUM445_DirectManager_Map.</description>
 </PermissionSet>

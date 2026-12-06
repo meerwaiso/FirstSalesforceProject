@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<FlexiPage xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>SCRUM-509 (RB-6, Org-Setup Schritt 3): Record Page fuer Discount_Request__c mit discountApprovalPanel — Chance, angeforderter Rabatt, Grund, Historie und Approve/Reject via DiscountApprovalController (AC7). House-Pattern: Commission_Statement_RecordPage.</description>
+    <flexiPageRegions>
+        <itemInstances>
+            <componentInstance>
+                <componentName>discountApprovalPanel</componentName>
+                <identifier>c_discountApprovalPanel</identifier>
+            </componentInstance>
+        </itemInstances>
+        <name>main</name>
+        <type>Region</type>
+    </flexiPageRegions>
+    <masterLabel>Discount Request Approval</masterLabel>
+    <sobjectType>Discount_Request__c</sobjectType>
+    <template>
+        <name>flexipage:recordHomeTemplateDesktop</name>
+    </template>
+    <type>RecordPage</type>
+</FlexiPage>
