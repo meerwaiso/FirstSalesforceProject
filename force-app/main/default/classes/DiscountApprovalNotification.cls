@@ -20,14 +20,49 @@
 public with sharing class DiscountApprovalNotification implements Queueable {
     private final Map<Id, Id> oppToManager;
     private final Map<Id, String> oppLines;
+    // SCRUM-509: vorgruppierte Payload-Variante (Approver/Requester je Nachricht),
+    // damit Handler und Eskalations-Batch je Kontext GENAU einen Job enqueuen.
+    private final Map<Id, List<String>> grouped;
+    private final String header;
 
     public DiscountApprovalNotification(Map<Id, Id> oppToManager, Map<Id, String> oppLines) {
         this.oppToManager = oppToManager;
         this.oppLines = oppLines;
+        this.grouped = null;
+        this.header = null;
+    }
+
+    public DiscountApprovalNotification(Map<Id, List<String>> grouped, String header) {
+        this.oppToManager = null;
+        this.oppLines = null;
+        this.grouped = grouped;
+        this.header = header;
     }
 
     public void execute(QueueableContext ctx) {
-        notify(oppToManager, oppLines);
+        if (grouped != null) {
+            insertGrouped(grouped, header);
+        } else {
+            notify(oppToManager, oppLines);
+        }
+    }
+
+    /** SCRUM-509: FeedItem je Empfänger aus vorgruppierten Zeilen; guarded wie im House-Pattern. */
+    public static Map<Id, List<String>> insertGrouped(Map<Id, List<String>> byUser, String header) {
+        if (byUser == null || byUser.isEmpty()) { return byUser; }
+        for (Id userId : byUser.keySet()) {
+            String body = header;
+            for (String line : byUser.get(userId)) {
+                body += '\n\n• ' + line;
+            }
+            if (!Test.isRunningTest()) {
+                FeedItem fi = new FeedItem();
+                fi.ParentId = userId;
+                fi.Body = body;
+                insert fi;
+            }
+        }
+        return byUser;
     }
 
     /** Body extracted so a test can cover both paths without an async enqueue

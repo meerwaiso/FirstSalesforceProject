@@ -1,188 +1,220 @@
 /**
- * [SCRUM-445] DiscountApprovalHandler — Trigger handler for the discount-approval rules.
+ * [SCRUM-509] DiscountApprovalHandler — Trigger-Orchestrierung auf Opportunity.
  *
- * House pattern: OpportunityOverdueResetHandler (SCRUM-319) / RueckrufTaskHandler (SCRUM-440):
- * static methods, bulkified, ONE mapping SOQL per batch, no SOQL in a loop, one enqueueJob per batch.
+ * Ersetzt den SCRUM-445-Schwellwert (hartkodiert 15 %) durch die konfigurierbaren Policy-Bänder
+ * (DiscountApprovalService) und den 445-Picklist-Entscheidungsweg durch Anträge + Controller.
+ * Erhalten bleiben: Trigger-Kette, Opportunity-445-State-Felder (Discount_Approval__c,
+ * Approval_Requested_On__c, Writeback-Felder), FeedItem-Benachrichtigung, alreadyClosed-Guard (AC13).
  *
- * Business rules (SCRUM-445, confirmed with Head of Sales):
- *   - discount > 15 % requires an approval by the rep's DIRECT MANAGER before the
- *     Opportunity may be closed as Won — the save itself is blocked by the ValidationRule
- *     No_Won_Without_Approval, the handler creates/refreshes the Pending request;
- *   - raising the discount above the approved value invalidates the approval (new Pending
- *     request, waiting duration restarts); lowering it keeps the approval;
- *   - the approval state is only editable via Permission Set SCRUM445_Discount_Manager
- *     (manager + sales management); the handler WRITES it in system context;
- *   - the direct manager is resolved from the mapping object DiscountApprovalManager__c
- *     (role hierarchy unusable: every ForecastUserId null, measured SCRUM-445);
- *   - the manager is informed WITHOUT an email: one FeedItem on the manager's feed
- *     via the Queueable DiscountApprovalNotification.
+ * before insert: Close-Won-Gate (ValRule No_Won_Without_Approval ist deaktiviert — eine
+ *   ValRule-Formel kann keine Config lesen; der Hard Cap 25 % bleibt als ValRule aktiv).
+ * before update: (a) Invalidierung bestehender Approved-Anträge (AC8), (b) Auto-Anlage fehlender
+ *   Anträge (AC12 Bestands-Chancen), (c) Close-Won-Gate mit stufengerechter Meldung.
+ * after insert: Auto-Anlage für neu angelegte Chancen über dem Schwellen (Id fehlt in before insert).
  *
- * @testVisible counters prove bulkification in SCRUM445DiscountApprovalTest
- * (200 records -> 1 mapping SOQL + 1 enqueueJob).
+ * Bulk: pro Trigger-Kontext je eine SOQL für Config/Bänder/Mapping/Delegation/LIC-Aggregate/
+ * aktuelle Anträge; Request-, Entry- und Share-Inserts gesammelt (je ein DML-Satz);
+ * eine enqueueJob pro Batch (Zähler @testVisible in DiscountApprovalService).
  */
-public with sharing class DiscountApprovalHandler {
+public without sharing class DiscountApprovalHandler {
 
-    private static final Decimal APPROVAL_THRESHOLD = 15;
+    /** before insert: Close-Won-Gate für Neu-Anlagen (der Antrag entsteht im after-insert-Pass). */
+    public static void handleBeforeInsert(List<Opportunity> newRecords) {
+        if (DiscountApprovalService.getConfig() == null) { return; }
+        for (Opportunity o : newRecords) {
+            if (o.StageName == 'Closed Won' && DiscountApprovalService.needsApproval(o)) {
+                o.addError('Chance cannot be closed as Won: the discount requires an approval. '
+                    + 'Save the opportunity in an open stage first — the approval request is created '
+                    + 'automatically and must be approved before Closed Won.');
+            }
+        }
+    }
 
-    @testVisible public static Integer mappingSoqlCount = 0;
-    @testVisible public static Integer enqueueCount = 0;
+    /** after insert: Anträge für neue Chancen über dem Schwellen anlegen (Opportunity hat jetzt eine Id). */
+    public static void handleAfterInsert(List<Opportunity> newRecords) {
+        runRequestPass(newRecords, null);
+    }
 
-    /** before-update: approval request + approval/rejection decision in one pass. */
+    /** before update: Invalidierung + Auto-Anlage + Close-Won-Gate. */
     public static void handleBeforeUpdate(List<Opportunity> newRecords, Map<Id, Opportunity> oldMap) {
+        if (DiscountApprovalService.getConfig() == null) { return; }
+        Map<Id, Discount_Request__c> current = runRequestPass(newRecords, oldMap);
+        Set<Id> wonIds = new Set<Id>();
+        for (Opportunity o : newRecords) {
+            Opportunity old = oldMap.get(o.Id);
+            if (old != null && old.StageName != 'Closed Won' && o.StageName == 'Closed Won') {
+                wonIds.add(o.Id);
+            }
+        }
+        if (wonIds.isEmpty()) { return; }
+        // EIN Aggregate für alle Won-Übergängen (keine SOQL in Schleife, AC12)
+        Map<Id, Integer> licCounts = DiscountApprovalService.loadLicCounts(wonIds);
+        for (Opportunity o : newRecords) {
+            if (!wonIds.contains(o.Id)) { continue; }
+            String block = wonGateMessage(o, current.get(o.Id), licCounts);
+            if (block != null) { o.addError(block); }
+        }
+    }
+
+    /**
+     * Ein Pass über alle Chancen: Invalidierung (AC8), Auto-Anlage fehlender Anträge,
+     * 445-State-Felder pflegen. Gibt die (nach dem Pass gültige) aktuelle Anfrage je Chance
+     * zurück — neu angelegte enthalten, invalidierte entfernt.
+     */
+    private static Map<Id, Discount_Request__c> runRequestPass(List<Opportunity> opps, Map<Id, Opportunity> oldMap) {
+        Map<Id, Discount_Request__c> current = new Map<Id, Discount_Request__c>();
+        Set<Id> oppIds = new Set<Id>();
         Set<Id> ownerIds = new Set<Id>();
-        Map<Id, Opportunity> requesting = new Map<Id, Opportunity>();
-        List<Opportunity> deciding = new List<Opportunity>();
+        for (Opportunity o : opps) {
+            oppIds.add(o.Id);
+            if (o.OwnerId != null) { ownerIds.add(o.OwnerId); }
+        }
+        if (oppIds.isEmpty()) { return current; }
 
-        for (Opportunity opp : newRecords) {
-            Opportunity old = oldMap.get(opp.Id);
-            if (old == null) {
-                continue;
+        Discount_Approval_Config__c cfg = DiscountApprovalService.getConfig();
+        if (cfg == null) { return current; }
+
+        // eine SOQL: aktuellste nicht-invalidierte Anfrage je Chance
+        for (Discount_Request__c r : [SELECT Id, Opportunity__c, Status__c, Current_Level__c, Current_Approver__c,
+                                             Requested_By__c, Requested_Discount_Pct__c,
+                                             Opportunity_Amount_Snapshot__c, Line_Item_Count_Snapshot__c, CreatedDate
+                                      FROM Discount_Request__c
+                                      WHERE Opportunity__c IN :oppIds AND Status__c != 'Invalidated'
+                                      ORDER BY CreatedDate DESC]) {
+            if (!current.containsKey(r.Opportunity__c)) { current.put(r.Opportunity__c, r); }
+        }
+        Map<Id, Integer> licCounts = DiscountApprovalService.loadLicCounts(oppIds);
+        Map<Id, Id> repToManager = DiscountApprovalService.loadMappings(ownerIds);
+        Set<Id> baseApprovers = new Set<Id>();
+        for (Id mgr : repToManager.values()) { baseApprovers.add(mgr); }
+        if (cfg.Level2_Approver__c != null) { baseApprovers.add(cfg.Level2_Approver__c); }
+        Map<Id, Discount_Delegation__c> delegations = DiscountApprovalService.loadActiveDelegations(baseApprovers);
+
+        List<Discount_Request__c> toInsert = new List<Discount_Request__c>();
+        List<Discount_Request__c> toUpdate = new List<Discount_Request__c>();
+        List<Discount_Approval_Entry__c> entries = new List<Discount_Approval_Entry__c>();
+        List<Discount_RequestShare> shares = new List<Discount_RequestShare>();
+        List<Discount_Approval_Entry__Share> entryShares = new List<Discount_Approval_Entry__Share>();
+        Map<Id, List<String>> notices = new Map<Id, List<String>>();
+        Set<Id> oppsWithState = new Set<Id>();
+
+        for (Opportunity o : opps) {
+            Discount_Request__c r = current.get(o.Id);
+            Integer lic = licCounts.containsKey(o.Id) ? licCounts.get(o.Id) : 0;
+
+            // (a) Invalidierung (AC8)
+            String reason = DiscountApprovalService.invalidationReason(r, o, cfg, lic);
+            if (reason != null) {
+                r.Status__c = 'Invalidated';
+                toUpdate.add(r);
+                Discount_Approval_Entry__c ie = DiscountApprovalService.buildEntry(r, 'Invalidated',
+                    (oldMap == null) ? null : UserInfo.getUserId(), null, reason);
+                ie.Request__c = r.Id;
+                entries.add(ie);
+                current.remove(o.Id);
+                r = null;
+                oppsWithState.add(o.Id);
             }
-            String oldAppr = old.Discount_Approval__c;
-            String newAppr = opp.Discount_Approval__c;
 
-            // 1. Decision transition (only a User holding SCRUM445_Discount_Manager can
-            //    change the picklist at all — house FLS gate).
-            if (newAppr != oldAppr && (newAppr == 'Approved' || newAppr == 'Rejected')) {
-                deciding.add(opp);
-                if (opp.OwnerId != null) {
-                    ownerIds.add(opp.OwnerId);
-                }
-                continue;
-            }
-
-            // 2. Approval request: discount above the threshold without a covering approval.
-            if (needsApproval(opp)) {
-                if (newAppr == 'Pending') {
-                    // request already waiting -> duration stays measured from its creation
+            // (b) Auto-Anlage (AC12 + 445-Regel): Rabatt über Schwellen ohne deckenden Antrag
+            if (!DiscountApprovalService.needsApproval(o)) { continue; }
+            if (r != null) {
+                // Pending: läuft schon (Dauer abcreation); Rejected: nur bei erhöhtem Rabatt neu;
+                // Approved ohne Deckung wurde oben invalidiert.
+                if (r.Status__c == 'Rejected'
+                    && o.Discount_in_Pct__c != null && r.Requested_Discount_Pct__c != null
+                    && o.Discount_in_Pct__c > r.Requested_Discount_Pct__c) {
+                    // wie neu
+                } else {
                     continue;
                 }
-                opp.Discount_Approval__c = 'Pending';
-                opp.Approval_Requested_On__c = DateTime.now();
-                requesting.put(opp.Id, opp);
-                if (opp.OwnerId != null) {
-                    ownerIds.add(opp.OwnerId);
+            }
+            Discount_Request__c fresh = DiscountApprovalService.buildRequest(
+                o, o.Discount_in_Pct__c, o.OwnerId, o.Discount_Reason__c, lic, cfg, repToManager, delegations);
+            toInsert.add(fresh);
+            current.put(o.Id, fresh);
+            oppsWithState.add(o.Id);
+            if (fresh.Current_Approver__c != null) {
+                shares.add(DiscountApprovalService.buildShare(fresh, fresh.Current_Approver__c));
+                if (!notices.containsKey(fresh.Current_Approver__c)) {
+                    notices.put(fresh.Current_Approver__c, new List<String>());
+                }
+                notices.get(fresh.Current_Approver__c).add(DiscountApprovalService.noticeLine(fresh));
+            }
+        }
+
+        // (c) 445-State-Felder der Chancen pflegen (System-Mode gemessen; Trigger-Kontext)
+        List<Opportunity> oppUpdates = new List<Opportunity>();
+        for (Opportunity o : opps) {
+            if (!oppsWithState.contains(o.Id)) { continue; }
+            Discount_Request__c r = current.get(o.Id);
+            if (r == null) { continue; }
+            if (r.Status__c == 'Pending') {
+                oppUpdates.add(new Opportunity(Id = o.Id,
+                    Discount_Approval__c = 'Pending',
+                    Approval_Requested_On__c = DateTime.now()));
+            }
+        }
+
+        if (toInsert.isEmpty() && toUpdate.isEmpty() && oppUpdates.isEmpty()) { return current; }
+
+        if (!toUpdate.isEmpty()) { update toUpdate; }
+        if (!toInsert.isEmpty()) {
+            insert toInsert;
+            DiscountApprovalService.requestInsertCount += toInsert.size();
+        }
+        // Entries erst nach den Request-Inserts (Lookup auf Id)
+        for (Discount_Request__c r : toInsert) {
+            Discount_Approval_Entry__c e = DiscountApprovalService.buildEntry(r, 'Submitted',
+                r.Requested_By__c, 'Manager', null);
+            entries.add(e);
+        }
+        if (!entries.isEmpty()) {
+            insert entries;
+            for (Discount_Approval_Entry__c e : entries) {
+                Discount_Request__c parent = null;
+                for (Discount_Request__c r : toInsert) { if (r.Id == e.Request__c) { parent = r; } }
+                if (parent == null) {
+                    for (Discount_Request__c r : toUpdate) { if (r.Id == e.Request__c) { parent = r; } }
+                }
+                if (parent != null && parent.Requested_By__c != null) {
+                    entryShares.add(DiscountApprovalService.buildEntryShare(e, parent.Requested_By__c));
                 }
             }
+            if (!entryShares.isEmpty()) { insert entryShares; }
         }
-
-        if (requesting.isEmpty() && deciding.isEmpty()) {
-            return;
+        if (!shares.isEmpty()) { insert shares; }
+        if (!oppUpdates.isEmpty()) { update oppUpdates; }
+        if (!notices.isEmpty()) {
+            DiscountApprovalService.notifyUsers(notices,
+                'Discount approval waiting: these opportunities need your approval before they may be closed as Won:');
         }
-
-        // ONE batchified SOQL for the mapping records of the whole batch.
-        Map<Id, Id> repToManager = loadMappings(ownerIds);
-
-        for (Opportunity opp : deciding) {
-            if (opp.Discount_Approval__c == 'Approved') {
-                opp.Approved_Discount_Value__c = opp.Discount_in_Pct__c;
-            }
-            opp.Approval_Decided_On__c = DateTime.now();
-            Id managerId = repToManager.get(opp.OwnerId);
-            if (managerId != null) {
-                opp.Approval_Decided_By__c = managerId;
-            }
-        }
-
-        if (requesting.isEmpty()) {
-            return;
-        }
-        notifyWaiting(requesting, repToManager);
+        return current;
     }
 
-    /** before-insert: a new Opportunity already carrying a discount above the threshold
-     * gets its approval request at once, so the waiting list and the manager notice cover
-     * it from the first save (the ValRule blocks a direct Closed Won either way). */
-    public static void handleBeforeInsert(List<Opportunity> newRecords) {
-        Set<Id> ownerIds = new Set<Id>();
-        Map<Id, Opportunity> requesting = new Map<Id, Opportunity>();
-        for (Opportunity opp : newRecords) {
-            if (opp.Discount_Approval__c == 'Pending') {
-                // request already on the record -> duration keeps measuring from it
-                continue;
-            }
-            if (needsApproval(opp)) {
-                opp.Discount_Approval__c = 'Pending';
-                opp.Approval_Requested_On__c = DateTime.now();
-                requesting.put(opp.Id, opp);
-                if (opp.OwnerId != null) {
-                    ownerIds.add(opp.OwnerId);
-                }
-            }
+    /** Close-Won-Gate-Meldung oder null wenn durchgelassen (AC1: unter Schwellen; deckender Approved). */
+    private static String wonGateMessage(Opportunity o, Discount_Request__c r, Map<Id, Integer> licCounts) {
+        if (!DiscountApprovalService.needsApproval(o)) { return null; }
+        Discount_Approval_Config__c cfg = DiscountApprovalService.getConfig();
+        if (r == null) {
+            return 'Chance cannot be closed as Won: the discount requires an approval and the request '
+                + 'could not be attached in this save — save again, then approve the pending request.';
         }
-        if (requesting.isEmpty()) {
-            return;
+        if (r.Status__c == 'Pending') {
+            return ('Chance cannot be closed as Won: the discount approval is pending at level '
+                + r.Current_Level__c + '.');
         }
-        Map<Id, Id> repToManager = loadMappings(ownerIds);
-        notifyWaiting(requesting, repToManager);
-    }
-
-    /** SCRUM-447: ONE place builds the notification payload and enqueues exactly one job
-     * per batch. The record text is rendered here — where the records are already in hand —
-     * and carried into the Queueable, so the job itself contains no SOQL re-read.
-     * Measured 2026-10-13: the enqueued job's own SOQL returned 0 rows (Completed, 0 errors,
-     * no FeedItem) while a direct call of the same body produced one. */
-    public static void notifyWaiting(Map<Id, Opportunity> requesting, Map<Id, Id> repToManager) {
-        Map<Id, Id> oppToManager = new Map<Id, Id>();
-        Map<Id, String> oppLines = new Map<Id, String>();
-        for (Id oppId : requesting.keySet()) {
-            Opportunity opp = requesting.get(oppId);
-            Id mgr = repToManager.get(opp.OwnerId);
-            if (mgr == null) {
-                continue;
-            }
-            oppToManager.put(oppId, mgr);
-            oppLines.put(oppId, DiscountApprovalNotification.lineFor(opp));
+        if (r.Status__c == 'Rejected') {
+            return 'Chance cannot be closed as Won: the discount approval was rejected.';
         }
-        if (oppToManager.isEmpty()) {
-            return;
+        if (r.Status__c == 'Invalidated') {
+            return 'Chance cannot be closed as Won: the discount approval was invalidated — a new request is required.';
         }
-        System.enqueueJob(new DiscountApprovalNotification(oppToManager, oppLines));
-        enqueueCount++;
-    }
-
-    /** AC13 (no retroactive change): an Opportunity already in a closed stage needs no
-     * approval request — approval only gates CLOSING as Won. Without this guard a Closed
-     * Lost record with a 20 % discount would land on the waiting list forever (measured
-     * by the AC13 test on 2026-10-13). The decision path is NOT guarded: only a holder of
-     * SCRUM445_Discount_Manager can change the picklist at all. */
-    private static Boolean alreadyClosed(Opportunity opp) {
-        String s = opp.StageName;
-        return s == 'Closed Won' || s == 'Closed Lost';
-    }
-
-    private static Boolean needsApproval(Opportunity opp) {
-        if (alreadyClosed(opp)) {
-            return false;
+        Integer lic = licCounts.containsKey(o.Id) ? licCounts.get(o.Id) : 0;
+        if (!DiscountApprovalService.covers(r, o, cfg, lic)) {
+            return 'Chance cannot be closed as Won: the discount approval no longer covers the current deal '
+                + '(raised discount, changed amount or added products) — a new request is required.';
         }
-        if (opp.Discount_Approval__c == 'Rejected') {
-            // the manager already decided — the rejection and its reason stay visible;
-            // a new request only comes from raising the discount or a fresh save
-            return false;
-        }
-        Decimal d = opp.Discount_in_Pct__c;
-        if (d == null || d <= APPROVAL_THRESHOLD) {
-            return false;
-        }
-        Decimal approved = opp.Approved_Discount_Value__c;
-        return approved == null || d > approved;
-    }
-
-    private static Map<Id, Id> loadMappings(Set<Id> ownerIds) {
-        Map<Id, Id> repToManager = new Map<Id, Id>();
-        if (ownerIds.isEmpty()) {
-            return repToManager;
-        }
-        List<DiscountApprovalManager__c> mappings = [
-            SELECT Id, Rep__c, Manager__c FROM DiscountApprovalManager__c
-            WHERE Rep__c IN :ownerIds
-        ];
-        mappingSoqlCount++;
-        for (DiscountApprovalManager__c m : mappings) {
-            if (m.Rep__c != null && m.Manager__c != null) {
-                repToManager.put(m.Rep__c, m.Manager__c);
-            }
-        }
-        return repToManager;
+        return null;
     }
 }

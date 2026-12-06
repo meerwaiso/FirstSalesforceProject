@@ -1,0 +1,371 @@
+/**
+ * [SCRUM-509] DiscountApprovalService — Kernlogik des mehrstufigen Rabatt-Freigabeprozesses.
+ *
+ * Baut auf der SCRUM-445-Basis auf (CMOM-Mapping DiscountApprovalManager__c, Opportunity-445-Felder,
+ * FeedItem-Benachrichtigung) und ersetzt den hartkodierten 15-%-Schwellwert durch die konfigurierbaren
+ * Policy-Bänder (Discount_Approval_Config__c / Discount_Policy_Band__c, ADR-3).
+ *
+ * Bewusst `without sharing` (house Präzedenz CustomerTransferController, SCRUM-365): die drei
+ * Schreibpfade (Rep-Anlage im Trigger, Approver-Entscheidung im Controller, Eskalations-Batch)
+ * laufen in Kontexten, die je nach OWD/Share-Lage nicht alles sehen; jede Mutation ist deshalb
+ * EXPLIZIT guarded (Status Pending, Current_Approver == UserInfo.getUserId(), keine Selbstfreigabe).
+ * Die Sharing-Architektur des Designs (Private OWD + Discount_RequestShare + viewAllRecords-PS)
+ * trägt damit die Lese-/Listen-Pfade; die Mutationen tragen ihre eigenen Guards.
+ *
+ * Bulk (AC12): pro Trigger-Kontext genau eine Config-SOQL, eine Band-SOQL, eine CMOM-SOQL,
+ * eine Delegation-SOQL, ein LIC-Aggregate (static caches + Maps); Request/Entry/Share-Inserts
+ * werden gesammelt und je ein Satz DML; eine enqueueJob pro Batch. Zähler @testVisible.
+ */
+public without sharing class DiscountApprovalService {
+
+    public class DiscountApprovalException extends Exception {}
+
+    // ---- static caches pro Transaktion (Trigger-/Batch-Kontext) ----
+    private static Discount_Approval_Config__c cfgCache;
+    private static Boolean cfgLoaded = false;
+    private static List<Discount_Policy_Band__c> bandsCache;
+    private static Boolean bandsLoaded = false;
+
+    @testVisible public static Integer configSoqlCount = 0;
+    @testVisible public static Integer bandSoqlCount = 0;
+    @testVisible public static Integer mappingSoqlCount = 0;
+    @testVisible public static Integer delegationSoqlCount = 0;
+    @testVisible public static Integer enqueueCount = 0;
+    @testVisible public static Integer requestInsertCount = 0;
+
+    /** Test-/Refresh-Hook: Caches leeren, damit ein Test nach Config-Anlage neu misst. */
+    @testVisible private static void resetCaches() {
+        cfgCache = null; cfgLoaded = false;
+        bandsCache = null; bandsLoaded = false;
+        configSoqlCount = 0; bandSoqlCount = 0; mappingSoqlCount = 0;
+        delegationSoqlCount = 0; enqueueCount = 0; requestInsertCount = 0;
+    }
+
+    // ---------------------------------------------------------------- Config / Bänder
+
+    /** Konfig-Singleton; null = Feature nicht konfiguriert (Prod vor Release) → Gate inaktiv. */
+    public static Discount_Approval_Config__c getConfig() {
+        if (!cfgLoaded) {
+            cfgCache = [SELECT Id, Level2_Approver__c, Reminder_Working_Days__c,
+                               Escalation_Grace_Working_Days__c, Reapproval_Amount_Change_Pct__c
+                        FROM Discount_Approval_Config__c LIMIT 1];
+            cfgLoaded = true;
+            configSoqlCount++;
+        }
+        return cfgCache;
+    }
+
+    public static List<Discount_Policy_Band__c> getBands() {
+        if (!bandsLoaded) {
+            Discount_Approval_Config__c c = getConfig();
+            bandsCache = (c == null) ? new List<Discount_Policy_Band__c>() :
+                [SELECT Id, Config__c, Band_Min_Amount__c, Band_Max_Amount__c,
+                        No_Approval_Upto_Pct__c, Manager_Upto_Pct__c, Requires_HeadOfSales_Above__c
+                 FROM Discount_Policy_Band__c WHERE Config__c = :c.Id];
+            bandsLoaded = true;
+            bandSoqlCount++;
+        }
+        return bandsCache;
+    }
+
+    /** Band zum Chancen-Betrag; Amount null → Base-Band (Min 0, Max leer). null = kein Band (O-4). */
+    public static Discount_Policy_Band__c resolveBand(Opportunity o) {
+        Decimal amt = (o.Amount == null) ? 0 : o.Amount;
+        for (Discount_Policy_Band__c b : getBands()) {
+            Decimal min = (b.Band_Min_Amount__c == null) ? 0 : b.Band_Min_Amount__c;
+            if (amt < min) { continue; }
+            if (b.Band_Max_Amount__c != null && amt > b.Band_Max_Amount__c) { continue; }
+            return b;
+        }
+        return null;
+    }
+
+    /** Rabatt über dem No_Approval-Schwellen des Bands (O-4: ohne Band = jeder Rabatt) → Freigabe nötig. */
+    public static Boolean needsApproval(Opportunity o) {
+        if (getConfig() == null) { return false; }
+        if (alreadyClosed(o)) { return false; }              // 445 AC13: geschlossenestage braucht keinen Antrag
+        Decimal d = o.Discount_in_Pct__c;
+        if (d == null) { return false; }
+        Discount_Policy_Band__c b = resolveBand(o);
+        Decimal upto = (b == null || b.No_Approval_Upto_Pct__c == null) ? 0 : b.No_Approval_Upto_Pct__c;
+        return d > upto;
+    }
+
+    /** 445 AC13: ein bereits closed-stage braucht keinen Freigabe-Antrag (Approval gateet nur das Closing). */
+    public static Boolean alreadyClosed(Opportunity o) {
+        String s = o.StageName;
+        return s == 'Closed Won' || s == 'Closed Lost';
+    }
+
+    // ---------------------------------------------------------------- Mapping / Delegation
+
+    /** CMOM-Reparatur-Zuordnung Rep → Manager (Rollen-Hierarchie unusable, gemessen 445). */
+    public static Map<Id, Id> loadMappings(Set<Id> repIds) {
+        Map<Id, Id> repToManager = new Map<Id, Id>();
+        if (repIds.isEmpty()) { return repToManager; }
+        for (DiscountApprovalManager__c m : [SELECT Rep__c, Manager__c FROM DiscountApprovalManager__c
+                                             WHERE Rep__c IN :repIds]) {
+            if (m.Rep__c != null && m.Manager__c != null) { repToManager.put(m.Rep__c, m.Manager__c); }
+        }
+        mappingSoqlCount++;
+        return repToManager;
+    }
+
+    /** Aktive Vertretungen (Start <= heute <= Ende) je Delegator; bei mehreren: spätestes Startfenster. */
+    public static Map<Id, Discount_Delegation__c> loadActiveDelegations(Set<Id> delegatorIds) {
+        Map<Id, Discount_Delegation__c> out = new Map<Id, Discount_Delegation__c>();
+        if (delegatorIds.isEmpty()) { return out; }
+        List<Discount_Delegation__c> ds = [SELECT Id, Delegator__c, Stand_In__c, Start_Date__c, End_Date__c
+                                           FROM Discount_Delegation__c
+                                           WHERE Delegator__c IN :delegatorIds
+                                             AND Start_Date__c <= TODAY AND End_Date__c >= TODAY
+                                           ORDER BY Start_Date__c DESC, End_Date__c DESC];
+        delegationSoqlCount++;
+        for (Discount_Delegation__c d : ds) {
+            if (!out.containsKey(d.Delegator__c)) { out.put(d.Delegator__c, d); }
+        }
+        return out;
+    }
+
+    /** Effektiver Approver nach Stufe + Delegations-Auflösung; null wenn none resolved. */
+    public static Id resolveApprover(Id repId, String level, Discount_Approval_Config__c c,
+                                     Map<Id, Id> repToManager, Map<Id, Discount_Delegation__c> delegations) {
+        Id base = (level == 'Head_Of_Sales')
+            ? (c == null ? null : c.Level2_Approver__c)
+            : repToManager.get(repId);
+        if (base == null) { return null; }
+        Discount_Delegation__c d = delegations.get(base);
+        return (d == null) ? base : d.Stand_In__c;
+    }
+
+    // ---------------------------------------------------------------- Anfrage bauen / anlegen
+
+    /** Unsaver Antrag mit Snapshots (AC8) + aufgelöstem Approver. */
+    public static Discount_Request__c buildRequest(Opportunity o, Decimal discountPct, Id requestedBy,
+                                                   String reason, Integer licCount,
+                                                   Discount_Approval_Config__c c,
+                                                   Map<Id, Id> repToManager,
+                                                   Map<Id, Discount_Delegation__c> delegations) {
+        return new Discount_Request__c(
+            Opportunity__c = o.Id,
+            Requested_Discount_Pct__c = discountPct,
+            Reason__c = reason,
+            Status__c = 'Pending',
+            Current_Level__c = 'Manager',
+            Current_Approver__c = resolveApprover(requestedBy, 'Manager', c, repToManager, delegations),
+            Requested_By__c = requestedBy,
+            Opportunity_Amount_Snapshot__c = o.Amount,
+            Line_Item_Count_Snapshot__c = licCount);
+    }
+
+    public static Discount_Approval_Entry__c buildEntry(Discount_Request__c r, String action, Id actor,
+                                                        String level, String comment) {
+        return new Discount_Approval_Entry__c(
+            Request__c = r.Id,
+            Action__c = action,
+            Actor__c = actor,
+            Level__c = level,
+            Comment__c = comment,
+            Discount_Pct_Snapshot__c = r.Requested_Discount_Pct__c,
+            Opportunity_Amount_Snapshot__c = r.Opportunity_Amount_Snapshot__c);
+    }
+
+    /** Read-Share für einen Nutzer auf einen Antrag (OWD Private; house 505 Probe-Punkt). */
+    public static Discount_RequestShare buildShare(Discount_Request__c r, Id userId) {
+        Discount_RequestShare s = new Discount_RequestShare();
+        s.ParentId = r.Id;
+        s.UserOrGroupId = userId;
+        s.AccessLevel = 'Read';
+        s.RowCause = Schema.Discount_RequestShare.RowCause.Manual;
+        return s;
+    }
+
+    public static Discount_Approval_Entry__Share buildEntryShare(Discount_Approval_Entry__c e, Id userId) {
+        Discount_Approval_Entry__Share s = new Discount_Approval_Entry__Share();
+        s.ParentId = e.Id;
+        s.UserOrGroupId = userId;
+        s.AccessLevel = 'Read';
+        s.RowCause = Schema.Discount_Approval_Entry__Share.RowCause.Manual;
+        return s;
+    }
+
+    /** LIC-Zaehler je Chance in EINER Aggregate-SOQL (keine SOQL in Schleife, AC12). */
+    public static Map<Id, Integer> loadLicCounts(Set<Id> oppIds) {
+        Map<Id, Integer> out = new Map<Id, Integer>();
+        if (oppIds.isEmpty()) { return out; }
+        for (AggregateResult ar : [SELECT OpportunityId, COUNT(Id) c FROM OpportunityLineItem
+                                   WHERE OpportunityId IN :oppIds GROUP BY OpportunityId]) {
+            out.put((Id) ar.get('OpportunityId'), (Integer) ar.get('c'));
+        }
+        return out;
+    }
+
+    // ---------------------------------------------------------------- Deckung / Invalidierung (AC8)
+
+    /** Deckt ein Approved-Antrag die aktuelle Chance? (Rabatt, Betragsänderung, LIC-Zuwachs) */
+    public static Boolean covers(Discount_Request__c r, Opportunity o,
+                                 Discount_Approval_Config__c c, Integer licCount) {
+        if (r == null || r.Status__c != 'Approved') { return false; }
+        Decimal d = o.Discount_in_Pct__c;
+        if (d == null || r.Requested_Discount_Pct__c == null || d > r.Requested_Discount_Pct__c) { return false; }
+        Decimal pctTh = (c == null || c.Reapproval_Amount_Change_Pct__c == null) ? 100 : c.Reapproval_Amount_Change_Pct__c;
+        Decimal snap = (r.Opportunity_Amount_Snapshot__c == null) ? 0 : r.Opportunity_Amount_Snapshot__c;
+        Decimal now = (o.Amount == null) ? 0 : o.Amount;
+        if (snap > 0 && Math.abs(now - snap) / snap * 100 > pctTh) { return false; }
+        Integer snapLic = (r.Line_Item_Count_Snapshot__c == null) ? 0 : r.Line_Item_Count_Snapshot__c.intValue();
+        return licCount <= snapLic;
+    }
+
+    /** Invalidierungs-Grund oder null (AC8): Rabatt erhöht / Betrag signifikant geändert / Produkte hinzu. */
+    public static String invalidationReason(Discount_Request__c r, Opportunity o,
+                                            Discount_Approval_Config__c c, Integer licCount) {
+        if (r == null || r.Status__c != 'Approved') { return null; }
+        Decimal d = o.Discount_in_Pct__c;
+        if (d != null && r.Requested_Discount_Pct__c != null && d > r.Requested_Discount_Pct__c) {
+            return 'Discount raised above the approved value';
+        }
+        Decimal pctTh = (c == null || c.Reapproval_Amount_Change_Pct__c == null) ? 100 : c.Reapproval_Amount_Change_Pct__c;
+        Decimal snap = (r.Opportunity_Amount_Snapshot__c == null) ? 0 : r.Opportunity_Amount_Snapshot__c;
+        Decimal now = (o.Amount == null) ? 0 : o.Amount;
+        if (snap > 0 && Math.abs(now - snap) / snap * 100 > pctTh) {
+            return 'Opportunity amount changed significantly';
+        }
+        Integer snapLic = (r.Line_Item_Count_Snapshot__c == null) ? 0 : r.Line_Item_Count_Snapshot__c.intValue();
+        if (licCount > snapLic) { return 'Products added to the opportunity'; }
+        return null;
+    }
+
+    // ---------------------------------------------------------------- Entscheidungs-Pfade
+
+    /**
+     * Entscheidung eines Approvers (AC5/AC7): Guards zuerst — nur der aktuelle Approver bei
+     * Status Pending, niemals Selbstfreigabe. 2-stufig: Manager-Approve bei
+     * Requires_HeadOfSales_Above hebt auf Stufe Head_Of_Sales; sonst Approved + Writeback.
+     */
+    public static void decide(Id requestId, Boolean approve, String comment) {
+        Discount_Request__c r = [SELECT Id, Opportunity__c, Status__c, Current_Level__c, Current_Approver__c,
+                                        Requested_By__c, Requested_Discount_Pct__c
+                                 FROM Discount_Request__c WHERE Id = :requestId LIMIT 1];
+        guardDecidable(r);
+
+        Discount_Approval_Config__c c = getConfig();
+        Set<Id> repIds = new Set<Id>{ r.Requested_By__c };
+        Map<Id, Id> repToManager = loadMappings(repIds);
+        Set<Id> baseApprovers = new Set<Id>();
+        Id base = (r.Current_Level__c == 'Head_Of_Sales') ? c.Level2_Approver__c : repToManager.get(r.Requested_By__c);
+        if (base != null) { baseApprovers.add(base); }
+        Map<Id, Discount_Delegation__c> delegations = loadActiveDelegations(baseApprovers);
+
+        if (approve && r.Current_Level__c == 'Manager') {
+            Opportunity o = [SELECT Id, Amount, Discount_in_Pct__c, StageName FROM Opportunity WHERE Id = :r.Opportunity__c LIMIT 1];
+            Discount_Policy_Band__c b = resolveBandStatic(o);
+            if (b != null && b.Requires_HeadOfSales_Above__c) {
+                Id l2 = resolveApprover(r.Requested_By__c, 'Head_Of_Sales', c, repToManager, delegations);
+                if (l2 == null) {
+                    throw new DiscountApprovalException(
+                        'No Head-of-Sales approver configured (Discount_Approval_Config__c.Level2_Approver__c) — Sales Ops must set it before a two-level approval can route.');
+                }
+                r.Current_Level__c = 'Head_Of_Sales';
+                r.Current_Approver__c = l2;
+                update r;
+                insert buildShare(r, l2);
+                notifyUsers(new Map<Id, List<String>>{ l2 => new List<String>{ noticeLine(r) } },
+                            'Discount approval escalated to you (second level):');
+                return;
+            }
+        }
+
+        if (approve) {
+            r.Status__c = 'Approved';
+            r.Decision_By__c = UserInfo.getUserId();
+            r.Decision_Date__c = DateTime.now();
+            r.Decision_Comment__c = comment;
+            update r;
+            Opportunity o = [SELECT Id, Name, Discount_in_Pct__c, Discount_Approval__c, Approved_Discount_Value__c,
+                                    Approval_Decided_By__c, Approval_Decided_On__c
+                             FROM Opportunity WHERE Id = :r.Opportunity__c LIMIT 1];
+            o.Discount_Approval__c = 'Approved';
+            o.Approved_Discount_Value__c = r.Requested_Discount_Pct__c;
+            o.Approval_Decided_By__c = r.Decision_By__c;
+            o.Approval_Decided_On__c = r.Decision_Date__c;
+            update o;
+            Discount_Approval_Entry__c e = buildEntry(r, 'Approved', UserInfo.getUserId(), r.Current_Level__c, comment);
+            insert e;
+            insert buildEntryShare(e, UserInfo.getUserId());
+            if (r.Requested_By__c != null) {
+                insert buildEntryShare(e, r.Requested_By__c);
+                notifyUsers(new Map<Id, List<String>>{ r.Requested_By__c => new List<String>{ noticeLine(r) } },
+                            'Your discount approval was approved:');
+            }
+        } else {
+            r.Status__c = 'Rejected';
+            r.Decision_By__c = UserInfo.getUserId();
+            r.Decision_Date__c = DateTime.now();
+            r.Decision_Comment__c = comment;
+            update r;
+            Opportunity o = [SELECT Id, Discount_Approval__c, Rejection_Reason__c FROM Opportunity WHERE Id = :r.Opportunity__c LIMIT 1];
+            o.Discount_Approval__c = 'Rejected';
+            o.Rejection_Reason__c = (comment == null) ? null : comment.left(120);
+            update o;
+            Discount_Approval_Entry__c e = buildEntry(r, 'Rejected', UserInfo.getUserId(), r.Current_Level__c, comment);
+            insert e;
+            insert buildEntryShare(e, UserInfo.getUserId());
+            if (r.Requested_By__c != null) {
+                insert buildEntryShare(e, r.Requested_By__c);
+                notifyUsers(new Map<Id, List<String>>{ r.Requested_By__c => new List<String>{ noticeLine(r) } },
+                            'Your discount approval was rejected:');
+            }
+        }
+    }
+
+    /** Guards für jede Entscheidungs-Mutation (AC5): Pending, aktueller Approver, keine Selbstfreigabe. */
+    public static void guardDecidable(Discount_Request__c r) {
+        if (r == null) { throw new DiscountApprovalException('Request not found.'); }
+        if (r.Status__c != 'Pending') {
+            throw new DiscountApprovalException('Request is not pending (status ' + r.Status__c + ').');
+        }
+        if (r.Current_Approver__c == null || r.Current_Approver__c != UserInfo.getUserId()) {
+            throw new DiscountApprovalException('You are not the current approver of this request.');
+        }
+        if (r.Current_Approver__c == r.Requested_By__c) {
+            throw new DiscountApprovalException('Self-approval is not allowed (AC5).');
+        }
+    }
+
+    // ---------------------------------------------------------------- Werktage (AC9, Mo-Fr, O-3)
+
+    /** Volle Werktage zwischen Start und heute (Mo-Fr; kein Feiertagskalender, O-3). */
+    public static Integer workingDaysSince(DateTime start) {
+        if (start == null) { return 0; }
+        Date cur = start.date();
+        Date to = Date.today();
+        Integer n = 0;
+        while (cur < to) {
+            cur = cur.addDays(1);
+            Integer dow = cur.dayOfWeek();
+            if (dow != 7 && dow != 1) { n++; }
+        }
+        return n;
+    }
+
+    // ---------------------------------------------------------------- Benachrichtigung
+
+    /** Eine enqueueJob pro Aufruf-Kontext; Payload im Job (house 447: keine SOQL im Job). */
+    public static void notifyUsers(Map<Id, List<String>> byUser, String header) {
+        if (byUser.isEmpty()) { return; }
+        System.enqueueJob(new DiscountApprovalNotification(byUser, header));
+        enqueueCount++;
+    }
+
+    /** Bullet-Zeile für eine Anfrage: Chance, Rabatt, Stufe, Link. */
+    public static String noticeLine(Discount_Request__c r) {
+        String orgUrl = URL.getOrgDomainUrl().toExternalForm();
+        if (orgUrl.endsWith('/')) { orgUrl = orgUrl.substring(0, orgUrl.length() - 1); }
+        String line = r.Opportunity__c + ' — ' + r.Requested_Discount_Pct__c + ' % (' + r.Current_Level__c + ')';
+        if (r.Id != null) { line += ' — ' + orgUrl + '/' + r.Id; }
+        return line;
+    }
+
+    // interne Variante für resolveBand ohne Trigger-Kontext-Maps (decide/Pfade mit Einzel-Chance)
+    private static Discount_Policy_Band__c resolveBandStatic(Opportunity o) { return resolveBand(o); }
+}
