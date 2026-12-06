@@ -64,6 +64,7 @@ private class SCRUM509DiscountApprovalTest {
     /** Config + Base-Band: noAppr/mgrUpto/HoS wie im Test benoetigt. Anlage als Sales-Ops-User
      *  (house 449: DML braucht object access; der Test-Runner-User hat die neuen Objekte nicht). */
     private static Integer opsSeq = 0;
+    private static User lastOps;
     private static User mkOpsUser() {
         opsSeq++;
         Profile p = [SELECT Id, Name FROM Profile WHERE Name = 'Standard User' LIMIT 1];
@@ -75,6 +76,7 @@ private class SCRUM509DiscountApprovalTest {
         insert u;
         insert new PermissionSetAssignment(AssigneeId = u.Id,
             PermissionSetId = [SELECT Id FROM PermissionSet WHERE Name = 'SCRUM509_DiscountApproval_SalesOps' LIMIT 1].Id);
+        lastOps = u;
         return u;
     }
     private static Discount_Approval_Config__c mkConfig(Id level2, Decimal reminder, Decimal grace, Decimal changePct) {
@@ -93,6 +95,31 @@ private class SCRUM509DiscountApprovalTest {
         }
         return c;
     }
+    private static Discount_Policy_Band__c mkBand(Id cfg, Decimal min, Decimal max,
+                                                  Decimal noAppr, Decimal mgrUpto, Boolean hos) {
+        User ops = mkOpsUser();
+        Discount_Policy_Band__c b = new Discount_Policy_Band__c(
+            Config__c = cfg, Band_Min_Amount__c = min, Band_Max_Amount__c = max,
+            No_Approval_Upto_Pct__c = noAppr, Manager_Upto_Pct__c = mgrUpto,
+            Requires_HeadOfSales_Above__c = hos);
+        System.runAs(ops) {
+            insert b;
+        }
+        return b;
+    }
+
+    private static void mapRep(User rep, User manager) {
+        insert new DiscountApprovalManager__c(Rep__c = rep.Id, Manager__c = manager.Id);
+    }
+
+    private static Opportunity mkOpp(Id acc, String name, Decimal discount) {
+        Opportunity o = new Opportunity(
+            Name = name, AccountId = acc, StageName = 'Prospecting',
+            CloseDate = Date.today().addMonths(3), Discount_in_Pct__c = discount);
+        insert o;
+        return o;
+    }
+
     private static Discount_Request__c onlyRequest(Id oppId) {
         List<Discount_Request__c> rs = [SELECT Id, Status__c, Current_Level__c, Current_Approver__c,
                                                Requested_By__c, Requested_Discount_Pct__c,
@@ -234,8 +261,10 @@ private class SCRUM509DiscountApprovalTest {
         System.assertNotEquals(null, onlyRequest(oppA), 'AC4: with No_Approval 0 a 10 % discount needs approval.');
 
         // Sales Ops hebt die Schwelle an — ohne Deploy wirkt es
-        band.No_Approval_Upto_Pct__c = 15;
-        update band;
+        System.runAs(lastOps) {
+            band.No_Approval_Upto_Pct__c = 15;
+            update band;
+        }
 
         Id oppB = null;
         System.runAs(rep) {
@@ -439,8 +468,10 @@ private class SCRUM509DiscountApprovalTest {
         // Aging ohne Backdate-Tool: CreatedDate der Mahnung-Kandidatin in die Vergangenheit
         Test.setCreatedDate(r1.Id, DateTime.now().addDays(-10));
         // Eskalations-Kandidatin: bereits gemahnt, Mahnung 10 Tage alt
-        update new Discount_Request__c(Id = r2.Id, Reminded__c = true,
-                                       Reminded_On__c = DateTime.now().addDays(-10));
+        System.runAs(rep) {
+            update new Discount_Request__c(Id = r2.Id, Reminded__c = true,
+                                           Reminded_On__c = DateTime.now().addDays(-10));
+        }
 
         Test.startTest();
         Database.executeBatch(new DiscountApprovalEscalationBatch(), 200);
@@ -483,9 +514,12 @@ private class SCRUM509DiscountApprovalTest {
         System.assertEquals(null, onlyRequest(oppId), 'AC12: sub-threshold at creation, no request yet.');
 
         // Schwelle nach unten geändert (Simuliert Bestands-Chance vor Feature): Won-Versuch
-        Discount_Policy_Band__c band = [SELECT Id FROM Discount_Policy_Band__c WHERE Config__c = :cfg LIMIT 1][0];
-        band.No_Approval_Upto_Pct__c = 15;
-        update band;
+        Discount_Policy_Band__c band;
+        System.runAs(lastOps) {
+            band = [SELECT Id, No_Approval_Upto_Pct__c FROM Discount_Policy_Band__c WHERE Config__c = :cfg LIMIT 1][0];
+            band.No_Approval_Upto_Pct__c = 15;
+            update band;
+        }
 
         DmlException caught = null;
         System.runAs(rep) {
