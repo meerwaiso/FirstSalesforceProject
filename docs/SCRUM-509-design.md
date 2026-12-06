@@ -99,7 +99,7 @@ Status-Übergänge: `Pending(Manager)` --Approve, 2-stufig--> `Pending(Head_Of_S
 
 1. Rabatt ≤ No_Approval_Upto → durchlassen (AC1).
 2. Sonst: aktueller (neuester, nicht Invalidated) Antrag der Chance muss `Status='Approved'` sein **und** decken: `Approved_Discount_Value__c >= Discount_in_Pct__c`, Betragsänderung ≤ `Reapproval_Amount_Change_Pct__c`, LIC-Count ≤ Snapshot. Otherwise `addError` mit klarer Meldung (stufengerecht: „Manager-Freigabe ausstehend" / „Head-of-Sales-Freigabe ausstehend" / „Freigabe invalidiert — neuer Antrag erforderlich").
-3. Fehlt der Antrag ganz (Bestands-Chancen, AC12): **Auto-Anlage im gleichen Trigger-Durchlauf** (DML auf fremdem Objekt in before update ist zulässig; Mixed-DML-Regel beachten — kein User/Setup-Objekt) und dann addError. So greift der Prozess für existierende Chancen ohne Migration.
+3. Fehlt der Antrag ganz (Bestands-Chancen, AC12): Der Won-Versuch wird abgelehnt; **der Antrag entsteht beim nächsten Save** (Zweipass). *Korrektur 2026-12-06 nach PR-Review #239 — plattformgemessen (Developer-Notizen Runde 4): Trigger-DML in einer per addError abgelehnten Single-Record-DML-Operation wird zurückgerollt (`allRequests=0` nach Ablehnung). Die Ursprungsfassung („Auto-Anlage im gleichen Trigger-Durchlauf … und dann addError") setzte Persistenz voraus und ist plattformseitig falsch.* Echter Ablauf: Won-Versuch 1 → Ablehnung mit „…could not be attached in this save — save again"; erneuter Save (ohne Stufenwechsel) → Antrag entsteht und persistiert; Won-Versuch 2 → Ablehnung als „pending". So greift der Prozess für existierende Chancen ohne Migration — mit einem zusätzlichen Speichervorgang.
 
 **Invalidierung (AC8), before update:** existiert `Status='Approved'`-Antrag und (`Discount_in_Pct__c` > `Approved_Discount_Value__c` ODER relative Amount-Änderung > Konfig-Schwelle ODER Anzahl OpportunityLineItem gestiegen über Snapshot) → Antrag `Invalidated` + Historie-Eintrag + Opportunity-State zurück auf `Pending`-Pfad (Auto-Anlage nach Regel 3). LIC-Count: **eine** Aggregate-SOQL (`SELECT OpportunityId, COUNT() FROM OpportunityLineItem WHERE OpportunityId IN :triggerNew GROUP BY OpportunityId`) — keine SOQL in Schleife.
 
@@ -177,5 +177,55 @@ Bestehende `SCRUM445_Discount_Read/_Owner` bleiben (Read bzw. `Discount_in_Pct__
 - [ ] O-5: Fallback-Eskalation ohne höhere Stufe — Benachrichtigung an Requester + Sales Ops. Bestätigung: @po-agent.
 - [ ] O-6: Ketten-Delegation — Out of Scope.
 - [ ] O-7: `Discount_Hard_Cap_25` bleibt statisch 25 %; Konfigurierbarkeit später auf Wunsch (PO-Kandidat).
+
+## Review-Nachtrag PR #239 (2026-12-06, Architect-Agent — REQUEST_CHANGES)
+
+Messprotokoll: `sf apex run` gegen Test-Org 2026-12-06 22:36–22:41 (CLI-User devops-agent@cline.test), Code-Stand `origin/feature/SCRUM-509-discount-approval` @ 394eb60, CI-Run 47701279201 (Head 394eb60, alle 5 Checks grün). Die sechs Befunde RB-1..RB-6 sind Pflicht-Fixes vor der Tester-Übergabe.
+
+### RB-1 (Pflicht): `Trigger.new` ist im before-delete-Kontext NULL — alle drei Guard-Trigger craschen bei jedem Delete
+
+Messung: Throwaway-`Discount_Delegation__c` (Delegator = CLI-User, SalesOps-PS inhabe, alle Feldwerte gültig, Stand-in ≠ Delegator) → `delete` scheitert an `DiscountDelegationGuard` mit `CANNOT_INSERT_UPDATE_ACTIVATE_ENTITY ... execution of BeforeDelete ... line 19 ...: []` — Zeile 19 ist exakt die `for (d : Trigger.new)`-Schleife; keine addError-Bedingung des Guards kann auf diesen Datensatz passen (cause=null, leerer Fehlertext = Crash, keine Guard-Meldung). Dasselbe Muster erklärt den in Runde 3 gemessenen, damals unerklärten BandGuard-NPE („Zeile 12" = `for (b : Trigger.new)`). Die Dev-Notiz „Trigger.new ist in BeforeDelete nie null" ist damit widerlegt.
+
+Konsequenzen im Ist-Stand: (1) Delegationen sind nicht löschbar (AC6-Betrieb: eine falsche Delegation lässt sich nur zurückdatieren, nicht entfernen); (2) Entry-Delete wird zufällig erzwungen (AC11-Löschung funktioniert faktisch), aber mit kaputtem Fehler statt Guard-Text — der ac11-Delete-Assert (`contains('EntryGuard')`) besteht auch auf einen Crash; (3) die Band-Guard-Invariante wird beim Delete nie erzwungen (die addError-Schleife läuft über `Trigger.new`; `leavingNullMax.putAll(incomingNullMax)` ist im Delete-Zweig Totcode).
+
+Fix: Delete-Zweige aller drei Guard-Trigger über `Trigger.old`/`Trigger.oldMap` laufen lassen, addError auf den Old-Datensatz. Tests: (a) ac11-Delete-Assert prüft den Guard-TEXT ('append-only') wie der Update-Zweig — ein Crash darf nicht mehr durchgehen; (b) Delegation-Delete-Test: Delegator und Sales Ops dürfen löschen, Fremder nicht; (c) Band-Delete: Löschung des letzten Base-Bands wird abgelehnt, Löschung eines nicht-letzten geht.
+
+### RB-2 (Pflicht): 2-stufige Freigabe verliert Stufen-1-Historie und Kommentar (AC11/AC3/AC7)
+
+`DiscountApprovalService.decide()` Eskalations-Zweig (Manager approvt, Band `Requires_HeadOfSales_Above=true`): hebt Stufe und Approver hoch und benachrichtigt — schreibt aber KEINEN `Discount_Approval_Entry__c` und verwirft den Kommentar des Managers. AC11 verlangt die vollständige Historie („who approved which discount, when and with which comment"); der ac3-Test kodiert die Lücke als Erwartung (`assertEquals(2, entries.size(), 'AC11: Submitted + Approved.')`).
+
+Fix: Im Eskalations-Zweig Eintrag `Action__c='Approved'`, `Level__c='Manager'`, `Comment__c=<Kommentar>` schreiben, bevor der Antrag auf Stufe 2 gehoben wird. ac3 erwartet danach 3 Einträge (Submitted + Approved@Manager + Approved@Head_Of_Sales) und prüft den Manager-Kommentar in der Historie.
+
+### RB-3 (Pflicht): Sharing weicht von Design und PO ab — viewAll statt Shares
+
+Gemessen: `SCRUM509_DiscountApproval_Approver` hat `viewAllRecords=true` auf `Discount_Request__c` UND `Discount_Approval_Entry__c`; es gibt KEINEN Share-Insert in irgendeinem Schreibpfad (`buildShare`/`buildEntryShare` im Service haben null Aufrufer — toter Code). Der FlsTest-Assert meldet „the approver sees the request via the managed share" — falsch: der Approver sieht via viewAll. PO-Anforderung (Ticket-Kommentar 24369): sichtbar für Requester, aktuellen Approver inkl. Stand-in, Sales Ops und Finance — „and not to anyone else". Mit viewAll auf der Approver-PS sieht JEDER PS-Inhalter (alle Manager) ALLE Anträge.
+
+Fix (Design-konform; §Sharing bleibt gültig): Shares in allen drei Schreibpfaden inserten — Handler `runRequestPass` (Request-Read-Share für aktuellen Approver + Stand-in + Requester; Entry-Shares analog), `decide()` (Share für den nächsten Approver beim Stufenwechsel, Entry-Share für Requester bei Entscheidung), Escalation-Batch (Share für den eskalierten Approver). viewAll auf Request/Entry aus der Approver-PS entfernen (Config/Band-viewAll bleibt — `getConfig()` wird per SOQL mit FLS-Enforcement gelesen). Share-Insert in allen drei Pfaden proben (house-505: DML läuft im FLS-Modus des agierenden Users; Befund in die Dev-Notizen). Falsifizierbarer Negativtest verpflichtend: ein ZWEITER Approver-PS-Inhaber ohne Beteiligung sieht den Antrag nicht (runAs-SOQL mit Sharing-Enforcement — die FlsTest-Klasse ist nicht `without sharing`; das Test-Muster existiert bereits). Falls die Plattform Share-Inserts in einem Pfad blockt: Fallback Public-Group + Sharing Rule als Org-Schritt — dann hier nachziehen, nicht still lassen.
+
+### RB-4 (Pflicht): Write-PS verletzt ADR-4 und PO-CRUD
+
+`SCRUM509_DiscountApproval_Write` hat aktuell auf `Discount_Approval_Entry__c`: edit=true, delete=true, modifyAllRecords=true; auf `Discount_Request__c`: delete=true, modifyAllRecords=true. ADR-4 Säule 1: „kein Permission Set erhält Edit/Delete auf dem Objekt" (append-only = doppelte Erzwingung FLS + Guard); PO-CRUD: Request „Delete = nobody". Die Mechanismus-Pfade (Trigger/Service/Batch/Controller) schreiben gemessen im System-Mode (house-445; Dev-Notizen Runde 1) → brauchen keine userseitigen Edit/Delete-Rechte.
+
+Fix: Write-PS Entry → nur read; Request → delete=false. viewAll/modifyAll nur behalten, wenn ein realer Pfad sie braucht — dann im Kommentar begründen.
+
+### RB-5 (Pflicht): Approver-PS braucht READ auf die Opportunity-445-Felder aus `decide()`/`load()`
+
+SOQL erzwingt FLS auch in `without sharing`-Klassen (belegt durch den ac7-Bug „No such column Discount_Reason__c", Runde 6b). `decide()` selektiert `Discount_Approval__c`, `Approved_Discount_Value__c`, `Approval_Decided_By__c`, `Approval_Decided_On__c`, `Rejection_Reason__c`; `load()` zusätzlich `Discount_in_Pct__c`. Die Approver-PS hat keine Opportunity-Field-Permissions → ein Production-Approver mit nur Approver-PS bekommt „No such column". Die Dev-Ableitung „Production-Approvers brauchen Write-PS-Zuweisung" (Notizen Runde 2) ist damit unrichtig begründet und würde RB-3/RB-4 verschärfen: Write-PS auf einem Approver bedeutet Prozess-Bypass (ac12b: direkter Picklist-Edit auf `Discount_Approval__c` umgeht den Antrag) plus Voll-Sicht.
+
+Fix: Approver-PS bekommt readable=true (editable=false) auf genau diese sechs Opportunity-Felder. Danach genügt Approver-PS allein für decide()/load() — verifizieren per Test: runAs mit NUR Approver-PS, load() und decide() laufen ohne Fehler.
+
+### RB-6 (Pflicht): Org-Setup Schritt 1 offen — Feature in Test-Org vollständig inaktiv
+
+Gemessen 2026-12-06 22:36: `Discount_Approval_Config__c` = 0 Sätze, `Discount_Policy_Band__c` = 0 Sätze → fail-open (`getConfig()=null` → Trigger no-op, kein Close-Won-Gate, keine Auto-Anlage, keine Routing-Logik). Der Tester kann kein E2E, solange kein Konfig-Datensatz existiert. Offen: Config-Singleton + Base-Band + mindestens ein echtes Band + `Level2_Approver__c` (Org-Setup-Schritt 1, Read-back per SOQL), `System.schedule` für den Eskalations-Batch (Evidenz: Accepted + AsyncApexJob nach erstem Fire; CronTrigger nicht querybar), LWC-Platzierung auf der Antrags-Record-Seite (Schritt 3). Erledigt und verifiziert (Architect-Probe): PS-Zuweisungen 5/5 für devops-agent@cline.test und Meerwais Osmani.
+
+Restdaten im Test-Org nach Review: 1 Request + 1 Entry (Developer-Probe) und Delegation `a0PWU000007FPLR2A4` (Architect-Probe RB-1; Fenster auf 2026-12-04..2026-12-05 neutralisiert, ACTIVE_DELEGATIONS_TODAY=0; löschen erst nach RB-1-Fix möglich). Vor der Tester-Übergabe aufräumen oder als benannte Fixtures stehen lassen.
+
+### Nicht blockierend (Hinweise für die Runden)
+
+- ac11 nutzt `Action__c='Created'` — kein Picklist-Wert des Feldes (Submitted/Approved/Rejected/Reminded/Escalated/Invalidated; Apex-Inserts umgehen die Picklist-Validierung). Gültigen Wert verwenden, damit die Fixture realistisch ist.
+- Rep-PS hat Delegation create/edit/viewAll=true — das Design gab Delegation-CRUD nur der Approver-PS („nur eigene"). Begründen oder reduzieren (Reps sind nie Basis-Approver; eine eigene Delegation würde bei ihnen nichts auflösen).
+- `decide()` L316: wenn `getConfig()` null und `Current_Level__c='Head_Of_Sales'`, läuft `c.Level2_Approver__c` auf null-`c` → NPE statt sauberer Exception. Expliziten Guard ('Config fehlt') ergänzen.
+- Opportunity-Classic-Layout führt keine Request-Related-List (Design L123). Das PO-Surfacing („Opportunity must surface pending or rejected requests") läuft über das 445-State-Feld `Discount_Approval__c`, das im Layout ist (verifiziert in origin/master) — die Related List bleibt Komfort/Lightning-Org-Schritt.
+- Playwright-E2E ist Tester-Artefakt (Role Boundary) — korrekt nicht im PR; im Testen-Schritt zu liefern.
 
 Autoritative Build-Spec: dieses Dokument (Commit auf `feature/SCRUM-509-discount-approval`). Der Jira-Kommentar ist die Kurzfassung — bei Namens-/XML-Details gilt **nur** die Repo-Datei (Jira-Markup korruptiert Doppel-Unterstriche und XML).
