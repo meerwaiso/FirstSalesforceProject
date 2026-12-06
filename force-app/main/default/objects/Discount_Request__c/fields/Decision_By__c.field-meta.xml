@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Decision_By__c</fullName>
+    <label>Decision By</label>
+    <description>SCRUM-509: User der Entscheidung (bei 2-stufigem Weg: letzter Approver).</description>
+    <referenceTo>User</referenceTo>
+    <relationshipLabel>Decision By</relationshipLabel>
+    <relationshipName>DecisionBy</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

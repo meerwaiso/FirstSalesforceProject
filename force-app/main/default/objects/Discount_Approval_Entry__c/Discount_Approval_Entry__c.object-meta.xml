@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <label>Discount Approval Entry</label>
+    <pluralLabel>Discount Approval Entries</pluralLabel>
+    <sharingModel>Private</sharingModel>
+    <deploymentStatus>Deployed</deploymentStatus>
+    <nameField>
+        <displayFormat>ENT-{0000}</displayFormat>
+        <label>Entry No.</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <description>SCRUM-509 AC11: append-only Freigabe-Historie (Entscheidungs-Aktionen mit Kommentar, Stufe, Akteur). Append-only doppelt erzwungen: kein PS gibt Edit/Delete (ADR-4) + Guard-Trigger DiscountApprovalEntryGuard blockiert update/delete fuer jeden User-Kontext. Zeitstempel = CreatedDate.</description>
+</CustomObject>

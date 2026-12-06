@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Current_Approver__c</fullName>
+    <label>Current Approver</label>
+    <description>SCRUM-509: effektiver Approver nach Delegations-Auflösung (CMOM-Manager bzw. Level-2-User, Stand-in im aktiven Fenster). System-gesetzt.</description>
+    <referenceTo>User</referenceTo>
+    <relationshipLabel>Current Approver</relationshipLabel>
+    <relationshipName>CurrentApprover</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

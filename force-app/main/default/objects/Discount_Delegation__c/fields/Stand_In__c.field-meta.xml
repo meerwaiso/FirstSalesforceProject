@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Stand_In__c</fullName>
+    <label>Stand In</label>
+    <description>SCRUM-509: vertritt im aktiven Fenster; darf nicht gleich Delegator sein (Guard AC5).</description>
+    <referenceTo>User</referenceTo>
+    <relationshipLabel>Stand In</relationshipLabel>
+    <relationshipName>DiscountStandIns</relationshipName>
+    <required>true</required>
+    <type>Lookup</type>
+</CustomField>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Requires_HeadOfSales_Above__c</fullName>
+    <label>Requires Head of Sales Above</label>
+    <description>SCRUM-509 AC3: true = Rabatt ueber Manager_Upto benoetigt zusaetzlich den Level-2-Approver; false = Rabatt ueber Manager_Upto wird ohne Won-Chance abgelehnt (Band-Name in der Meldung).</description>
+    <defaultValue>false</defaultValue>
+    <required>false</required>
+    <type>Checkbox</type>
+</CustomField>

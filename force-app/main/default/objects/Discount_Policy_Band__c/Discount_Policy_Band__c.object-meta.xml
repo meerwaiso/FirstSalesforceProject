@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <label>Discount Policy Band</label>
+    <pluralLabel>Discount Policy Bands</pluralLabel>
+    <sharingModel>PublicReadOnly</sharingModel>
+    <deploymentStatus>Deployed</deploymentStatus>
+    <nameField>
+        <displayFormat>BAND-{0000}</displayFormat>
+        <label>Band No.</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <description>SCRUM-509: Deal-Band der Konfiguration —rabatt-Schwellen je Deal-Groesse (AC1-3). Kind der Config (Lookup, damit Loeschen der Config das Band nicht loescht). Genau ein Band mit leerem Max (Base-Band) muss existieren (Trigger-Validierung).</description>
+</CustomObject>
