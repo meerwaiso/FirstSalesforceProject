@@ -125,6 +125,17 @@ private class SCRUM445DiscountApprovalTest {
         insert new DiscountApprovalManager__c(Rep__c = rep.Id, Manager__c = manager.Id);
     }
 
+    /** SCRUM-509 Config-Fixture: Base-Band mit 445-Schwellen-Semantik (<=15 keine Freigabe). */
+    private static void mkConfig509() {
+        Discount_Approval_Config__c c = new Discount_Approval_Config__c(
+            Reminder_Working_Days__c = 2, Escalation_Grace_Working_Days__c = 2,
+            Reapproval_Amount_Change_Pct__c = 10);
+        insert c;
+        insert new Discount_Policy_Band__c(Config__c = c.Id, Band_Min_Amount__c = 0,
+                                           No_Approval_Upto_Pct__c = 15, Manager_Upto_Pct__c = 15,
+                                           Requires_HeadOfSales_Above__c = false);
+    }
+
     /** Opportunity in Prospecting with a discount; runs under the PS-carrying user. */
     private static Opportunity mkOpp(Id acc, String name, Decimal discount) {
         Opportunity o = new Opportunity(
@@ -143,6 +154,7 @@ private class SCRUM445DiscountApprovalTest {
     static void ac2_belowThreshold_closesWithoutApproval() {
         User rep = mkUser('ac2', null);
         grantPS(rep, new String[] { 'SCRUM445_Discount_Read', 'SCRUM445_Discount_Owner', 'SCRUM445_DirectManager_Read', 'SCRUM445_Discount_System', 'SCRUM319_OverdueOpportunity', 'SCRUM381_LeadFollowUp', 'SCRUM414_CloseDateOverdue', 'SCRUM416_OpenOpportunities', 'SCRUM440_Rueckrufwunsch', 'SCRUM442_TestObjectAccess', 'SCRUM459_FollowupMonitoring_Read', 'SCRUM459_FollowupMonitoring_Write' });
+        mkConfig509();
         Id oppId = null;
         Boolean closed = false;
         System.runAs(rep) {
@@ -173,6 +185,7 @@ private class SCRUM445DiscountApprovalTest {
         User mgr = pair[1];
         Id acc = accountId('ac3');
         mapRep(rep, mgr);
+        mkConfig509();
         Id oppId = null;
         DmlException caught = null;
         System.runAs(rep) {
@@ -199,20 +212,27 @@ private class SCRUM445DiscountApprovalTest {
     // ---------- AC5: the approval makes the Closed Won possible ----------
     @isTest
     static void ac5_approved_then_closeWon() {
-        // sales-management shape: may edit the discount AND the approval state.
+        // sales-management shape: may edit the discount; the decision runs through the controller (SCRUM-509).
         User mgmt = mkUser('ac5', null);
+        User appr = mkUser('ac5a');
         Id oppId = null;
         Boolean closed = false;
         grantPS(mgmt, new String[] { 'SCRUM445_Discount_Read', 'SCRUM445_Discount_Owner', 'SCRUM445_Discount_Manager', 'SCRUM445_DirectManager_Read', 'SCRUM445_Discount_System', 'SCRUM319_OverdueOpportunity', 'SCRUM381_LeadFollowUp', 'SCRUM414_CloseDateOverdue', 'SCRUM416_OpenOpportunities', 'SCRUM440_Rueckrufwunsch', 'SCRUM442_TestObjectAccess', 'SCRUM459_FollowupMonitoring_Read', 'SCRUM459_FollowupMonitoring_Write' });
+        grantPS(appr, new String[] { 'SCRUM445_Discount_Read', 'SCRUM509_DiscountApproval_Approver', 'SCRUM442_TestObjectAccess' });
+        mkConfig509();
+        mapRep(mgmt, appr);
         System.runAs(mgmt) {
             // house SCRUM-440: Account insert INSIDE runAs, immediately before the Opportunity
             Id acc = accountId('ac5');
             Opportunity o = mkOpp(acc, 'AC5 approved', 20);
             oppId = o.Id;
-            o.Discount_Approval__c = 'Approved';
-            update o;
-            o = [SELECT Id, StageName, Discount_Approval__c, Approved_Discount_Value__c
-                 FROM Opportunity WHERE Id = :oppId LIMIT 1][0];
+        }
+        Discount_Request__c req = [SELECT Id FROM Discount_Request__c WHERE Opportunity__c = :oppId LIMIT 1][0];
+        System.runAs(appr) {
+            DiscountApprovalController.decide(req.Id, true, 'approved');
+        }
+        System.runAs(mgmt) {
+            Opportunity o = [SELECT Id, StageName FROM Opportunity WHERE Id = :oppId LIMIT 1][0];
             o.StageName = 'Closed Won';
             update o;
             closed = true;
@@ -230,17 +250,24 @@ private class SCRUM445DiscountApprovalTest {
     @isTest
     static void ac7_raiseInvalidatesApproval() {
         User mgmt = mkUser('ac7', null);
+        User appr = mkUser('ac7a');
         Id oppId = null;
         grantPS(mgmt, new String[] { 'SCRUM445_Discount_Read', 'SCRUM445_Discount_Owner', 'SCRUM445_Discount_Manager', 'SCRUM445_DirectManager_Read', 'SCRUM445_Discount_System', 'SCRUM319_OverdueOpportunity', 'SCRUM381_LeadFollowUp', 'SCRUM414_CloseDateOverdue', 'SCRUM416_OpenOpportunities', 'SCRUM440_Rueckrufwunsch', 'SCRUM442_TestObjectAccess', 'SCRUM459_FollowupMonitoring_Read', 'SCRUM459_FollowupMonitoring_Write' });
+        grantPS(appr, new String[] { 'SCRUM445_Discount_Read', 'SCRUM509_DiscountApproval_Approver', 'SCRUM442_TestObjectAccess' });
+        mkConfig509();
+        mapRep(mgmt, appr);
         System.runAs(mgmt) {
             // house SCRUM-440: Account insert INSIDE runAs, immediately before the Opportunity
             Id acc = accountId('ac7');
             Opportunity o = mkOpp(acc, 'AC7 raise', 20);
             oppId = o.Id;
-            o.Discount_Approval__c = 'Approved';
-            update o;
-            o = [SELECT Id, Discount_in_Pct__c, Discount_Approval__c, Approved_Discount_Value__c
-                 FROM Opportunity WHERE Id = :oppId LIMIT 1][0];
+        }
+        Discount_Request__c req = [SELECT Id FROM Discount_Request__c WHERE Opportunity__c = :oppId LIMIT 1][0];
+        System.runAs(appr) {
+            DiscountApprovalController.decide(req.Id, true, 'ok');
+        }
+        System.runAs(mgmt) {
+            Opportunity o = [SELECT Id, Discount_in_Pct__c FROM Opportunity WHERE Id = :oppId LIMIT 1][0];
             o.Discount_in_Pct__c = 22;
             update o;
         }
@@ -257,21 +284,28 @@ private class SCRUM445DiscountApprovalTest {
     @isTest
     static void ac8_loweringKeepsApproval() {
         User mgmt = mkUser('ac8', null);
+        User appr = mkUser('ac8a');
         Id oppId = null;
         Boolean closed = false;
         grantPS(mgmt, new String[] { 'SCRUM445_Discount_Read', 'SCRUM445_Discount_Owner', 'SCRUM445_Discount_Manager', 'SCRUM445_DirectManager_Read', 'SCRUM445_Discount_System', 'SCRUM319_OverdueOpportunity', 'SCRUM381_LeadFollowUp', 'SCRUM414_CloseDateOverdue', 'SCRUM416_OpenOpportunities', 'SCRUM440_Rueckrufwunsch', 'SCRUM442_TestObjectAccess', 'SCRUM459_FollowupMonitoring_Read', 'SCRUM459_FollowupMonitoring_Write' });
+        grantPS(appr, new String[] { 'SCRUM445_Discount_Read', 'SCRUM509_DiscountApproval_Approver', 'SCRUM442_TestObjectAccess' });
+        mkConfig509();
+        mapRep(mgmt, appr);
         System.runAs(mgmt) {
             // house SCRUM-440: Account insert INSIDE runAs, immediately before the Opportunity
             Id acc = accountId('ac8');
             Opportunity o = mkOpp(acc, 'AC8 lower', 20);
             oppId = o.Id;
-            o.Discount_Approval__c = 'Approved';
-            update o;
-            o = [SELECT Id, Discount_in_Pct__c, Discount_Approval__c, Approved_Discount_Value__c
-                 FROM Opportunity WHERE Id = :oppId LIMIT 1][0];
+        }
+        Discount_Request__c req = [SELECT Id FROM Discount_Request__c WHERE Opportunity__c = :oppId LIMIT 1][0];
+        System.runAs(appr) {
+            DiscountApprovalController.decide(req.Id, true, 'ok');
+        }
+        System.runAs(mgmt) {
+            Opportunity o = [SELECT Id, Discount_in_Pct__c FROM Opportunity WHERE Id = :oppId LIMIT 1][0];
             o.Discount_in_Pct__c = 18;
             update o;
-            o = [SELECT Id, Discount_Approval__c FROM Opportunity WHERE Id = :oppId LIMIT 1][0];
+            o = [SELECT Id, StageName FROM Opportunity WHERE Id = :oppId LIMIT 1][0];
             o.StageName = 'Closed Won';
             update o;
             closed = true;
@@ -316,6 +350,7 @@ private class SCRUM445DiscountApprovalTest {
         User mgr = pair[1];
         Id acc = accountId('ac10');
         mapRep(rep, mgr);
+        mkConfig509();
         Integer created = 0;
         System.runAs(rep) {
             for (Integer i = 0; i < 3; i++) {
@@ -345,17 +380,16 @@ private class SCRUM445DiscountApprovalTest {
         User mgr = pair[1];
         Id acc = accountId('ac6');
         mapRep(rep, mgr);
+        mkConfig509();
         Id oppId = null;
         DmlException caught = null;
         System.runAs(rep) {
             Opportunity o = mkOpp(acc, 'AC6 rejected discount', 20);
             oppId = o.Id;
         }
+        Discount_Request__c req = [SELECT Id FROM Discount_Request__c WHERE Opportunity__c = :oppId LIMIT 1][0];
         System.runAs(mgr) {
-            Opportunity o = [SELECT Id, StageName, Discount_Approval__c FROM Opportunity WHERE Id = :oppId LIMIT 1][0];
-            o.Discount_Approval__c = 'Rejected';
-            o.Rejection_Reason__c = 'Discount too high for this account';
-            update o;
+            DiscountApprovalController.decide(req.Id, false, 'Discount too high for this account');
         }
         System.runAs(rep) {
             Opportunity o = [SELECT Id, StageName FROM Opportunity WHERE Id = :oppId LIMIT 1][0];
@@ -452,8 +486,9 @@ private class SCRUM445DiscountApprovalTest {
         User mgr = pair[1];
         Id acc = accountId('notif');
         mapRep(rep, mgr);
-        Integer soqlBefore = DiscountApprovalHandler.mappingSoqlCount;
-        Integer enqBefore = DiscountApprovalHandler.enqueueCount;
+        mkConfig509();
+        Integer soqlBefore = DiscountApprovalService.mappingSoqlCount;
+        Integer enqBefore = DiscountApprovalService.enqueueCount;
         List<Id> oppIds = new List<Id>();
         System.runAs(rep) {
             // ONE bulk insert: two separate insert statements would be two trigger
@@ -470,9 +505,9 @@ private class SCRUM445DiscountApprovalTest {
             }
         }
         // Bulkification: 2 above-threshold saves -> exactly 1 mapping SOQL, 1 enqueueJob.
-        System.assertEquals(1, DiscountApprovalHandler.mappingSoqlCount - soqlBefore,
+        System.assertEquals(1, DiscountApprovalService.mappingSoqlCount - soqlBefore,
             'AC4: the whole batch resolved its manager in ONE mapping SOQL.');
-        System.assertEquals(1, DiscountApprovalHandler.enqueueCount - enqBefore,
+        System.assertEquals(1, DiscountApprovalService.enqueueCount - enqBefore,
             'AC4: the whole batch produced exactly ONE notification job.');
         Map<Id, Id> m = new Map<Id, Id>();
         Map<Id, String> lines = new Map<Id, String>();
@@ -507,6 +542,7 @@ private class SCRUM445DiscountApprovalTest {
         User mgr = pair[1];
         Id acc = accountId('bulk');
         mapRep(rep, mgr);
+        mkConfig509();
         System.runAs(rep) {
             // ONE bulk insert for the 200 seed records: the foreign OpportunityOverdueReset
             // rollup is bulkified (one recompute per DML batch), per-record inserts would
@@ -518,15 +554,15 @@ private class SCRUM445DiscountApprovalTest {
                     CloseDate = Date.today().addMonths(3), Discount_in_Pct__c = 10));
             }
             insert seed;
-            Integer before = DiscountApprovalHandler.mappingSoqlCount;
-            Integer beforeEnq = DiscountApprovalHandler.enqueueCount;
+            Integer before = DiscountApprovalService.mappingSoqlCount;
+            Integer beforeEnq = DiscountApprovalService.enqueueCount;
             for (Opportunity o : seed) {
                 o.Discount_in_Pct__c = 20;
             }
             update seed;
-            System.assertEquals(before + 1, DiscountApprovalHandler.mappingSoqlCount,
+            System.assertEquals(before + 1, DiscountApprovalService.mappingSoqlCount,
                 'Bulk: exactly ONE mapping SOQL for the 200-record batch.');
-            System.assertEquals(beforeEnq + 1, DiscountApprovalHandler.enqueueCount,
+            System.assertEquals(beforeEnq + 1, DiscountApprovalService.enqueueCount,
                 'Bulk: exactly ONE enqueueJob for the batch.');
         }
         List<Opportunity> pending = [SELECT Id, Discount_Approval__c

@@ -1,35 +1,24 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- SCRUM-509 Automation-PS: die vom Mechanismus geschriebenen Felder editierbar (Request/Entry/Opportunity-445-State) + viewAll/modifyAll auf Request+Historie für Eskalations-/Queueable-Kontext. Zuweisung mit Read-back gehört in den Developer-Handoff (house: Deploy ≠ Assign). -->
 <PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>SCRUM509_DiscountApproval_Write</fullName>
     <objectPermissions>
-        <allowCreate>false</allowCreate>
-        <allowDelete>false</allowDelete>
-        <allowEdit>false</allowEdit>
+        <allowCreate>true</allowCreate>
+        <allowDelete>true</allowDelete>
+        <allowEdit>true</allowEdit>
         <allowRead>true</allowRead>
         <modifyAllRecords>true</modifyAllRecords>
         <viewAllRecords>true</viewAllRecords>
         <object>Discount_Request__c</object>
     </objectPermissions>
     <objectPermissions>
-        <allowCreate>false</allowCreate>
-        <allowDelete>false</allowDelete>
-        <allowEdit>false</allowEdit>
+        <allowCreate>true</allowCreate>
+        <allowDelete>true</allowDelete>
+        <allowEdit>true</allowEdit>
         <allowRead>true</allowRead>
         <modifyAllRecords>true</modifyAllRecords>
         <viewAllRecords>true</viewAllRecords>
         <object>Discount_Approval_Entry__c</object>
     </objectPermissions>
-    <fieldPermissions>
-        <editable>true</editable>
-        <field>Discount_Request__c.Opportunity__c</field>
-        <readable>true</readable>
-    </fieldPermissions>
-    <fieldPermissions>
-        <editable>true</editable>
-        <field>Discount_Request__c.Requested_Discount_Pct__c</field>
-        <readable>true</readable>
-    </fieldPermissions>
     <fieldPermissions>
         <editable>true</editable>
         <field>Discount_Request__c.Reason__c</field>
@@ -88,11 +77,6 @@
     <fieldPermissions>
         <editable>true</editable>
         <field>Discount_Request__c.Reminded_On__c</field>
-        <readable>true</readable>
-    </fieldPermissions>
-    <fieldPermissions>
-        <editable>true</editable>
-        <field>Discount_Approval_Entry__c.Request__c</field>
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
@@ -157,5 +141,5 @@
     </fieldPermissions>
     <hasActivationRequired>false</hasActivationRequired>
     <label>SCRUM509_DiscountApproval_Write</label>
-    <description>SCRUM-509 Automation-PS: die vom Mechanismus geschriebenen Felder editierbar (Request/Entry/Opportunity-445-State) + viewAll/modifyAll auf Request+Historie für Eskalations-/Queueable-Kontext. Zuweisung mit Read-back gehört in den Developer-Handoff (house: Deploy ≠ Assign).</description>
+    <description>SCRUM-509 Automation-PS: die vom Mechanismus geschriebenen Felder editierbar (Request/Entry/Opportunity-445-State) + viewAll/modifyAll auf Request+Historie fuer Eskalations-Kontext. Zuweisung mit Read-back im Handoff.</description>
 </PermissionSet>

@@ -16,5 +16,5 @@
     </fieldPermissions>
     <hasActivationRequired>false</hasActivationRequired>
     <label>SCRUM445_Discount_Manager</label>
-    <description>SCRUM-445 Manager-PS (security-critical): Rejection_Reason__c editable; Discount_Approval__c seit SCRUM-509 read-only (der Antrag ersetzt den Picklist-Edit, Entscheidung läuft über DiscountApprovalController). Direct managers and sales management ONLY — a rep must never set Approved themselves.</description>
+    <description>SCRUM-445 Manager-PS: Rejection_Reason__c editable; Discount_Approval__c read-only since SCRUM-509 (requests replace the picklist edit, decision via DiscountApprovalController). Managers and sales management ONLY.</description>
 </PermissionSet>

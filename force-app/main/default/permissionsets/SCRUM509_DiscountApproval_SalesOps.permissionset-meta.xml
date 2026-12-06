@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- SCRUM-509 Sales-Ops-PS: Konfiguration+Policy-Bänder pflegen (AC4, ohne IT), Requests/Historie/Delegationen org-weit lesend (viewAllRecords). Mapping-Pflege bleibt SCRUM445_DirectManager_Map. -->
 <PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>SCRUM509_DiscountApproval_SalesOps</fullName>
     <objectPermissions>
@@ -19,6 +18,33 @@
         <modifyAllRecords>false</modifyAllRecords>
         <viewAllRecords>true</viewAllRecords>
         <object>Discount_Policy_Band__c</object>
+    </objectPermissions>
+    <objectPermissions>
+        <allowCreate>false</allowCreate>
+        <allowDelete>false</allowDelete>
+        <allowEdit>false</allowEdit>
+        <allowRead>true</allowRead>
+        <modifyAllRecords>false</modifyAllRecords>
+        <viewAllRecords>true</viewAllRecords>
+        <object>Discount_Request__c</object>
+    </objectPermissions>
+    <objectPermissions>
+        <allowCreate>false</allowCreate>
+        <allowDelete>false</allowDelete>
+        <allowEdit>false</allowEdit>
+        <allowRead>true</allowRead>
+        <modifyAllRecords>false</modifyAllRecords>
+        <viewAllRecords>true</viewAllRecords>
+        <object>Discount_Approval_Entry__c</object>
+    </objectPermissions>
+    <objectPermissions>
+        <allowCreate>false</allowCreate>
+        <allowDelete>false</allowDelete>
+        <allowEdit>false</allowEdit>
+        <allowRead>true</allowRead>
+        <modifyAllRecords>false</modifyAllRecords>
+        <viewAllRecords>true</viewAllRecords>
+        <object>Discount_Delegation__c</object>
     </objectPermissions>
     <fieldPermissions>
         <editable>true</editable>
@@ -42,11 +68,6 @@
     </fieldPermissions>
     <fieldPermissions>
         <editable>true</editable>
-        <field>Discount_Policy_Band__c.Config__c</field>
-        <readable>true</readable>
-    </fieldPermissions>
-    <fieldPermissions>
-        <editable>true</editable>
         <field>Discount_Policy_Band__c.Band_Min_Amount__c</field>
         <readable>true</readable>
     </fieldPermissions>
@@ -62,31 +83,7 @@
     </fieldPermissions>
     <fieldPermissions>
         <editable>true</editable>
-        <field>Discount_Policy_Band__c.Manager_Upto_Pct__c</field>
-        <readable>true</readable>
-    </fieldPermissions>
-    <fieldPermissions>
-        <editable>true</editable>
         <field>Discount_Policy_Band__c.Requires_HeadOfSales_Above__c</field>
-        <readable>true</readable>
-    </fieldPermissions>
-    <objectPermissions>
-        <allowCreate>false</allowCreate>
-        <allowDelete>false</allowDelete>
-        <allowEdit>false</allowEdit>
-        <allowRead>true</allowRead>
-        <modifyAllRecords>false</modifyAllRecords>
-        <viewAllRecords>true</viewAllRecords>
-        <object>Discount_Request__c</object>
-    </objectPermissions>
-    <fieldPermissions>
-        <editable>false</editable>
-        <field>Discount_Request__c.Opportunity__c</field>
-        <readable>true</readable>
-    </fieldPermissions>
-    <fieldPermissions>
-        <editable>false</editable>
-        <field>Discount_Request__c.Requested_Discount_Pct__c</field>
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
@@ -149,20 +146,6 @@
         <field>Discount_Request__c.Reminded_On__c</field>
         <readable>true</readable>
     </fieldPermissions>
-    <objectPermissions>
-        <allowCreate>false</allowCreate>
-        <allowDelete>false</allowDelete>
-        <allowEdit>false</allowEdit>
-        <allowRead>true</allowRead>
-        <modifyAllRecords>false</modifyAllRecords>
-        <viewAllRecords>true</viewAllRecords>
-        <object>Discount_Approval_Entry__c</object>
-    </objectPermissions>
-    <fieldPermissions>
-        <editable>false</editable>
-        <field>Discount_Approval_Entry__c.Request__c</field>
-        <readable>true</readable>
-    </fieldPermissions>
     <fieldPermissions>
         <editable>false</editable>
         <field>Discount_Approval_Entry__c.Action__c</field>
@@ -193,36 +176,7 @@
         <field>Discount_Approval_Entry__c.Opportunity_Amount_Snapshot__c</field>
         <readable>true</readable>
     </fieldPermissions>
-    <objectPermissions>
-        <allowCreate>false</allowCreate>
-        <allowDelete>false</allowDelete>
-        <allowEdit>false</allowEdit>
-        <allowRead>true</allowRead>
-        <modifyAllRecords>false</modifyAllRecords>
-        <viewAllRecords>true</viewAllRecords>
-        <object>Discount_Delegation__c</object>
-    </objectPermissions>
-    <fieldPermissions>
-        <editable>false</editable>
-        <field>Discount_Delegation__c.Delegator__c</field>
-        <readable>true</readable>
-    </fieldPermissions>
-    <fieldPermissions>
-        <editable>false</editable>
-        <field>Discount_Delegation__c.Stand_In__c</field>
-        <readable>true</readable>
-    </fieldPermissions>
-    <fieldPermissions>
-        <editable>false</editable>
-        <field>Discount_Delegation__c.Start_Date__c</field>
-        <readable>true</readable>
-    </fieldPermissions>
-    <fieldPermissions>
-        <editable>false</editable>
-        <field>Discount_Delegation__c.End_Date__c</field>
-        <readable>true</readable>
-    </fieldPermissions>
     <hasActivationRequired>false</hasActivationRequired>
     <label>SCRUM509_DiscountApproval_SalesOps</label>
-    <description>SCRUM-509 Sales-Ops-PS: Konfiguration+Policy-Bänder pflegen (AC4, ohne IT), Requests/Historie/Delegationen org-weit lesend (viewAllRecords). Mapping-Pflege bleibt SCRUM445_DirectManager_Map.</description>
+    <description>SCRUM-509 Sales-Ops-PS: Konfiguration+Policy-Baender pflegen (AC4, ohne IT), Requests/Historie/Delegationen org-weit lesend (viewAllRecords). Mapping bleibt SCRUM445_DirectManager_Map.</description>
 </PermissionSet>

@@ -2,7 +2,7 @@
 <CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
     <label>Discount Approval Delegation</label>
     <pluralLabel>Discount Approval Delegations</pluralLabel>
-    <sharingModel>PublicReadOnly</sharingModel>
+    <sharingModel>Private</sharingModel>
     <deploymentStatus>Deployed</deploymentStatus>
     <nameField>
         <displayFormat>DLG-{0000}</displayFormat>

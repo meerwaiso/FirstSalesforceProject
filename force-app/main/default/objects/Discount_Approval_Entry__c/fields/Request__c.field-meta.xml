@@ -7,5 +7,6 @@
     <relationshipLabel>Request</relationshipLabel>
     <relationshipName>ApprovalEntries</relationshipName>
     <required>true</required>
+    <deleteConstraint>Restrict</deleteConstraint>
     <type>Lookup</type>
 </CustomField>

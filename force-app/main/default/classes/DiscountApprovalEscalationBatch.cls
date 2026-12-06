@@ -57,7 +57,7 @@ global class DiscountApprovalEscalationBatch implements Database.Batchable<SObje
                 r.Reminded_On__c = DateTime.now();
                 toUpdate.add(r);
                 entries.add(DiscountApprovalService.buildEntry(r, 'Reminded', null, r.Current_Level__c, null));
-                queueNotice(notices, r, r.Current_Approver__);
+                queueNotice(notices, r, r.Current_Approver__c);
             } else {
                 if (DiscountApprovalService.workingDaysSince(r.Reminded_On__c) < graceDays) { continue; }
                 Opportunity o = opps.get(r.Opportunity__c);
@@ -80,7 +80,7 @@ global class DiscountApprovalEscalationBatch implements Database.Batchable<SObje
                 // Historie + Benachrichtigung an Requester und Sales Ops
                 entries.add(DiscountApprovalService.buildEntry(r, 'Escalated', null, r.Current_Level__c,
                     'No higher approver available — requester and Sales Ops informed'));
-                queueNotice(notices, r, r.Requested_By__);
+                queueNotice(notices, r, r.Requested_By__c);
                 for (Id opsUser : salesOpsHolders()) { queueNotice(notices, r, opsUser); }
             }
         }

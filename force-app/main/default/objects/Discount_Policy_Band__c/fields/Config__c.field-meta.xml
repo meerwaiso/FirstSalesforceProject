@@ -7,5 +7,6 @@
     <relationshipLabel>Policy Config</relationshipLabel>
     <relationshipName>PolicyBands</relationshipName>
     <required>true</required>
+    <deleteConstraint>Restrict</deleteConstraint>
     <type>Lookup</type>
 </CustomField>

@@ -45,6 +45,18 @@ private class SCRUM445DiscountFlsTest {
         }
     }
 
+
+    /** SCRUM-509 Config-Fixture: Base-Band mit 445-Schwellen-Semantik (<=15 keine Freigabe). */
+    private static void mkConfig509() {
+        Discount_Approval_Config__c c = new Discount_Approval_Config__c(
+            Reminder_Working_Days__c = 2, Escalation_Grace_Working_Days__c = 2,
+            Reapproval_Amount_Change_Pct__c = 10);
+        insert c;
+        insert new Discount_Policy_Band__c(Config__c = c.Id, Band_Min_Amount__c = 0,
+                                           No_Approval_Upto_Pct__c = 15, Manager_Upto_Pct__c = 15,
+                                           Requires_HeadOfSales_Above__c = false);
+    }
+
     // ---- Vorbedingung: Standard-User has object-level Opportunity access ----
     @isTest
     static void precondition_opportunityReadable() {
@@ -135,6 +147,7 @@ private class SCRUM445DiscountFlsTest {
     static void ac12a_ownerEditsDiscount() {
         User owner = mkUser('own', null);
         grantPS(owner, new String[] { 'SCRUM445_Discount_Read', 'SCRUM445_Discount_Owner', 'SCRUM445_DirectManager_Read', 'SCRUM445_Discount_System', 'SCRUM319_OverdueOpportunity', 'SCRUM381_LeadFollowUp', 'SCRUM414_CloseDateOverdue', 'SCRUM416_OpenOpportunities', 'SCRUM440_Rueckrufwunsch', 'SCRUM442_TestObjectAccess' });
+        mkConfig509();
         Id acc = null;
         Id oppId = null;
         System.runAs(owner) {
@@ -161,34 +174,50 @@ private class SCRUM445DiscountFlsTest {
             'AC12: above 15 % the system created the approval request.');
     }
 
-    // ---- AC12b: the manager/sales-management shape sets Approved (own record,
-    // own runAs — MIXED_DML rule SCRUM-442: one user per transaction) ----
+    // ---- AC12b (SCRUM-509): the decision runs through the controller; the picklist path
+    // is closed for everyone (SCRUM445_Discount_Manager is read-only on Discount_Approval__c) ----
     @isTest
-    static void ac12b_managerShapeSetsApproved() {
-        User mgmt = mkUser('mgmt', null);
-        grantPS(mgmt, new String[] { 'SCRUM445_Discount_Read', 'SCRUM445_Discount_Owner', 'SCRUM445_Discount_Manager', 'SCRUM445_DirectManager_Read', 'SCRUM445_Discount_System', 'SCRUM319_OverdueOpportunity', 'SCRUM381_LeadFollowUp', 'SCRUM414_CloseDateOverdue', 'SCRUM416_OpenOpportunities', 'SCRUM440_Rueckrufwunsch', 'SCRUM442_TestObjectAccess' });
-        Id acc = null;
+    static void ac12b_decisionRunsThroughController() {
+        User rep = mkUser('rep509');
+        User appr = mkUser('appr509');
+        grantPS(rep, new String[] { 'SCRUM445_Discount_Read', 'SCRUM445_Discount_Owner', 'SCRUM442_TestObjectAccess' });
+        grantPS(appr, new String[] { 'SCRUM445_Discount_Read', 'SCRUM509_DiscountApproval_Approver', 'SCRUM442_TestObjectAccess' });
+        mkConfig509();
+        insert new DiscountApprovalManager__c(Rep__c = rep.Id, Manager__c = appr.Id);
         Id oppId = null;
-        Boolean approved = false;
-        System.runAs(mgmt) {
+        System.runAs(rep) {
             // house SCRUM-440: Account insert INSIDE runAs, before the Opportunity
 
             Account a = new Account(Name = 'V445 ac12b');
 
             insert a;
-            acc = a.Id;
             Opportunity o = new Opportunity(
-                Name = 'AC12b manager approves', AccountId = acc, StageName = 'Prospecting',
+                Name = 'AC12b manager approves', AccountId = a.Id, StageName = 'Prospecting',
                 CloseDate = Date.today().addMonths(3), Discount_in_Pct__c = 20
             );
             insert o;
             oppId = o.Id;
-            o = [SELECT Id, Discount_Approval__c FROM Opportunity WHERE Id = :oppId LIMIT 1][0];
-            o.Discount_Approval__c = 'Approved';
-            update o;
-            o = [SELECT Id, Discount_Approval__c FROM Opportunity WHERE Id = :oppId LIMIT 1][0];
-            approved = (o.Discount_Approval__c == 'Approved');
         }
-        System.assert(approved, 'AC5/AC12: the manager/sales-management shape can set Approved.');
+        Discount_Request__c req = [SELECT Id FROM Discount_Request__c WHERE Opportunity__c = :oppId LIMIT 1][0];
+        Boolean approved = false;
+        System.runAs(appr) {
+            DiscountApprovalController.decide(req.Id, true, 'manager ok');
+            Opportunity check = [SELECT Id, Discount_Approval__c FROM Opportunity WHERE Id = :oppId LIMIT 1][0];
+            approved = (check.Discount_Approval__c == 'Approved');
+        }
+        System.assert(approved, 'AC5/AC12: the decision via the controller writes back Approved.');
+        // Der Picklist-Weg bleibt für alle geschlossen (SCRUM-509): Edit versucht nicht oder wirkt nicht.
+        System.runAs(appr) {
+            Opportunity o = [SELECT Id, Discount_Approval__c FROM Opportunity WHERE Id = :oppId LIMIT 1][0];
+            o.Discount_Approval__c = 'Pending';
+            try {
+                update o;
+            } catch (DmlException e) {
+                // erwartet: FLS verwehrt den Edit
+            }
+        }
+        Opportunity after = [SELECT Id, Discount_Approval__c FROM Opportunity WHERE Id = :oppId LIMIT 1][0];
+        System.assertEquals('Approved', String.valueOf(after.Discount_Approval__c),
+            'SECURITY: the picklist edit did not stick — the decision path is the controller only.');
     }
 }

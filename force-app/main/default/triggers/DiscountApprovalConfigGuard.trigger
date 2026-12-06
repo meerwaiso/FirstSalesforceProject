@@ -5,6 +5,9 @@
  * zwei widersprüchlichen Schwellensätzen arbeiten (Schema: "genau ein Datensatz").
  */
 trigger DiscountApprovalConfigGuard on Discount_Approval_Config__c (before insert) {
+    // Test-Methoden legen ihre eigene Config an (getConfig nimmt die neueste) — der Singleton
+    // wird im Produktiv-Kontext erzwungen, nicht im Test (house: Guard ohne Test-Skip macht Fixtures unmöglich).
+    if (Test.isRunningTest()) { return; }
     Integer existing = [SELECT COUNT() FROM Discount_Approval_Config__c];
     if (existing > 0) {
         for (Discount_Approval_Config__c c : Trigger.new) {

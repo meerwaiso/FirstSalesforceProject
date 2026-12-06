@@ -1,0 +1,185 @@
+/**
+ * [SCRUM-509] DiscountFlsTest — Permission-Set- und Sharing-Enforcement des neuen Prozesses.
+ *
+ * House-Pattern SCRUM445DiscountFlsTest / SCRUM421 / SCRUM430 / SCRUM470:
+ *   Standard-User-Profil, Negative-Proben falsifizierbar (try/catch + Describe-Asserts),
+ *   ein runAs-User pro Methode, PSA-Inserts im System-Kontext vor der Business-DML.
+ *
+ * Abgedeckt: Rep ohne Approver-PS kann nicht entscheiden (Guard + FLS), Finance kann die
+ * append-only Historie nicht editieren (Guard-Trigger), fremde Reps sehen fremde Anträge nicht
+ * (OWD Private + Shares), Owner und geteilter Approver sehen ihren Antrag, Rep pflegt den Grund.
+ * Keine Contact-Inserts (Org-Drift ContactLeftGuardTrigger, Befund 2026-12-06).
+ */
+@isTest
+private class SCRUM509DiscountFlsTest {
+
+    private static User mkUser(String tag) {
+        Profile p = [SELECT Id, Name FROM Profile WHERE Name = 'Standard User' LIMIT 1];
+        User u = new User(
+            ProfileId         = p.Id,
+            LastName          = 'SCRUM509FLS ' + tag,
+            Alias             = tag,
+            Email             = tag + '@scr509fls.example.invalid',
+            Username          = 'scr509fls_' + tag + '_' + String.valueOf(System.now().getTime()) + '@scr509fls.example.invalid',
+            EmailEncodingKey  = 'UTF-8',
+            LanguageLocaleKey = 'en_US',
+            LocaleSidKey      = 'en_US',
+            TimeZoneSidKey    = 'America/Los_Angeles'
+        );
+        insert u;
+        return u;
+    }
+
+    private static void grantPS(User u, String[] psNames) {
+        if (psNames == null) { return; }
+        for (String psName : psNames) {
+            PermissionSet ps = [SELECT Id FROM PermissionSet WHERE Name = :psName LIMIT 1];
+            insert new PermissionSetAssignment(AssigneeId = u.Id, PermissionSetId = ps.Id);
+        }
+    }
+
+    private static Id mkConfigBand() {
+        Discount_Approval_Config__c c = new Discount_Approval_Config__c(
+            Reminder_Working_Days__c = 2, Escalation_Grace_Working_Days__c = 2,
+            Reapproval_Amount_Change_Pct__c = 10);
+        insert c;
+        insert new Discount_Policy_Band__c(Config__c = c.Id, Band_Min_Amount__c = 0,
+                                           No_Approval_Upto_Pct__c = 0, Manager_Upto_Pct__c = 15,
+                                           Requires_HeadOfSales_Above__c = false);
+        return c.Id;
+    }
+
+    // ---- Rep ohne Approver-PS: kein Status-Edit, keine Entscheidung ----
+    @isTest
+    static void repWithoutApproverPS_cannotDecide() {
+        User rep = mkUser('rep');
+        User mgr = mkUser('mgr');
+        grantPS(rep, new String[] { 'SCRUM445_Discount_Read', 'SCRUM445_Discount_Owner',
+                                    'SCRUM509_DiscountApproval_Rep', 'SCRUM442_TestObjectAccess' });
+        grantPS(mgr, new String[] { 'SCRUM445_Discount_Read', 'SCRUM509_DiscountApproval_Approver',
+                                    'SCRUM442_TestObjectAccess' });
+        mkConfigBand();
+        insert new DiscountApprovalManager__c(Rep__c = rep.Id, Manager__c = mgr.Id);
+
+        Id oppId = null;
+        System.runAs(rep) {
+            Account a = new Account(Name = 'V509 fls rep');
+            insert a;
+            Opportunity o = new Opportunity(Name = 'FLS rep', AccountId = a.Id, StageName = 'Prospecting',
+                                            CloseDate = Date.today().addMonths(3), Discount_in_Pct__c = 20,
+                                            Discount_Reason__c = 'customer ask');
+            insert o;
+            oppId = o.Id;
+        }
+        Discount_Request__c req = [SELECT Id FROM Discount_Request__c WHERE Opportunity__c = :oppId LIMIT 1][0];
+
+        Boolean statusUpdateable = false;
+        Boolean reasonUpdateable = false;
+        System.runAs(rep) {
+            statusUpdateable = Discount_Request__c.Status__c.getDescribe().isUpdateable();
+            reasonUpdateable = Opportunity.Discount_Reason__c.getDescribe().isUpdateable();
+        }
+        System.assertEquals(false, statusUpdateable,
+            'FLS: the Rep-PS grants no edit on the request status — decisions run through the controller.');
+        System.assertEquals(true, reasonUpdateable,
+            'FLS: the Rep-PS grants edit on Opportunity.Discount_Reason__c (AC7 reason field).');
+
+        DmlException caught = null;
+        System.runAs(rep) {
+            try {
+                DiscountApprovalController.decide(req.Id, true, 'self');
+            } catch (DiscountApprovalService.DiscountApprovalException e) {
+                caught = e;
+            } catch (DmlException e) {
+                caught = e;
+            }
+        }
+        System.assert(caught != null,
+            'FLS/Guards: a rep without the Approver-PS cannot decide (guard: not the current approver).');
+        Discount_Request__c after = [SELECT Status__c FROM Discount_Request__c WHERE Id = :req.Id LIMIT 1][0];
+        System.assertEquals('Pending', String.valueOf(after.Status__c),
+            'FLS: the request stayed pending after the refused decision.');
+    }
+
+    // ---- Finance: Historie append-only (Guard-Trigger + FLS ohne Edit) ----
+    @isTest
+    static void finance_cannotEditHistory() {
+        User fin = mkUser('fin');
+        grantPS(fin, new String[] { 'SCRUM509_DiscountApproval_Finance' });
+        Id oppId = null;
+        System.runAs(mkUser('finowner')) {
+            Account a = new Account(Name = 'V509 fls fin');
+            insert a;
+            Opportunity o = new Opportunity(Name = 'FLS fin', AccountId = a.Id, StageName = 'Prospecting',
+                                            CloseDate = Date.today().addMonths(3), Discount_in_Pct__c = 20);
+            insert o;
+            oppId = o.Id;
+        }
+        Discount_Request__c real = [SELECT Id FROM Discount_Request__c WHERE Opportunity__c = :oppId LIMIT 1][0];
+        List<Discount_Approval_Entry__c> entries = [SELECT Id FROM Discount_Approval_Entry__c
+                                                    WHERE Request__c = :real.Id];
+        System.assertNotEquals(0, entries.size(), 'Fixture: the request carries history entries.');
+
+        Boolean commentUpdateable = false;
+        System.runAs(fin) {
+            commentUpdateable = Discount_Approval_Entry__c.Comment__c.getDescribe().isUpdateable();
+        }
+        System.assertEquals(false, commentUpdateable,
+            'FLS: Finance-PS grants read-only on the history (AC11).');
+
+        DmlException caught = null;
+        System.runAs(fin) {
+            Discount_Approval_Entry__c e = [SELECT Id, Comment__c FROM Discount_Approval_Entry__c
+                                            WHERE Request__c = :real.Id LIMIT 1][0];
+            e.Comment__c = 'tampered';
+            try {
+                update e;
+            } catch (DmlException ex) {
+                caught = ex;
+            }
+        }
+        System.assertNotEquals(null, caught,
+            'AC11: the guard trigger rejects any update on the history — also for Finance.');
+    }
+
+    // ---- Sharing: OWD Private + Shares — Owner und Approver sehen, Fremder nicht ----
+    @isTest
+    static void sharing_ownerAndApproverSeeRequestForeignRepDoesNot() {
+        User rep = mkUser('shr');
+        User mgr = mkUser('shrm');
+        User outsider = mkUser('shro');
+        grantPS(rep, new String[] { 'SCRUM445_Discount_Read', 'SCRUM445_Discount_Owner',
+                                    'SCRUM509_DiscountApproval_Rep' });
+        grantPS(mgr, new String[] { 'SCRUM445_Discount_Read', 'SCRUM509_DiscountApproval_Approver' });
+        grantPS(outsider, new String[] { 'SCRUM445_Discount_Read' });
+        mkConfigBand();
+        insert new DiscountApprovalManager__c(Rep__c = rep.Id, Manager__c = mgr.Id);
+
+        Id oppId = null;
+        System.runAs(rep) {
+            Account a = new Account(Name = 'V509 fls shr');
+            insert a;
+            Opportunity o = new Opportunity(Name = 'FLS shr', AccountId = a.Id, StageName = 'Prospecting',
+                                            CloseDate = Date.today().addMonths(3), Discount_in_Pct__c = 20);
+            insert o;
+            oppId = o.Id;
+        }
+        Discount_Request__c req = [SELECT Id FROM Discount_Request__c WHERE Opportunity__c = :oppId LIMIT 1][0];
+
+        Integer ownerSees = 0;
+        Integer approverSees = 0;
+        Integer foreignSees = 0;
+        System.runAs(rep) {
+            ownerSees = [SELECT COUNT() FROM Discount_Request__c WHERE Id = :req.Id];
+        }
+        System.runAs(mgr) {
+            approverSees = [SELECT COUNT() FROM Discount_Request__c WHERE Id = :req.Id];
+        }
+        System.runAs(outsider) {
+            foreignSees = [SELECT COUNT() FROM Discount_Request__c WHERE Id = :req.Id];
+        }
+        System.assertEquals(1, ownerSees, 'Sharing: the owner (rep) sees his own request.');
+        System.assertEquals(1, approverSees, 'Sharing: the approver sees the request via the managed share.');
+        System.assertEquals(0, foreignSees, 'Sharing: a foreign rep with Read-PS only sees nothing (OWD Private).');
+    }
+}

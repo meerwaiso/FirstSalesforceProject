@@ -93,7 +93,7 @@ public without sharing class DiscountApprovalHandler {
         List<Discount_Request__c> toInsert = new List<Discount_Request__c>();
         List<Discount_Request__c> toUpdate = new List<Discount_Request__c>();
         List<Discount_Approval_Entry__c> entries = new List<Discount_Approval_Entry__c>();
-        List<Discount_RequestShare> shares = new List<Discount_RequestShare>();
+        List<Discount_Request__Share> shares = new List<Discount_Request__Share>();
         List<Discount_Approval_Entry__Share> entryShares = new List<Discount_Approval_Entry__Share>();
         Map<Id, List<String>> notices = new Map<Id, List<String>>();
         Set<Id> oppsWithState = new Set<Id>();

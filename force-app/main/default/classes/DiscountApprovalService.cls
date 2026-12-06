@@ -9,7 +9,7 @@
  * Schreibpfade (Rep-Anlage im Trigger, Approver-Entscheidung im Controller, Eskalations-Batch)
  * laufen in Kontexten, die je nach OWD/Share-Lage nicht alles sehen; jede Mutation ist deshalb
  * EXPLIZIT guarded (Status Pending, Current_Approver == UserInfo.getUserId(), keine Selbstfreigabe).
- * Die Sharing-Architektur des Designs (Private OWD + Discount_RequestShare + viewAllRecords-PS)
+ * Die Sharing-Architektur des Designs (Private OWD + Discount_Request__Share + viewAllRecords-PS)
  * trägt damit die Lese-/Listen-Pfade; die Mutationen tragen ihre eigenen Guards.
  *
  * Bulk (AC12): pro Trigger-Kontext genau eine Config-SOQL, eine Band-SOQL, eine CMOM-SOQL,
@@ -48,7 +48,7 @@ public without sharing class DiscountApprovalService {
         if (!cfgLoaded) {
             cfgCache = [SELECT Id, Level2_Approver__c, Reminder_Working_Days__c,
                                Escalation_Grace_Working_Days__c, Reapproval_Amount_Change_Pct__c
-                        FROM Discount_Approval_Config__c LIMIT 1];
+                        FROM Discount_Approval_Config__c ORDER BY CreatedDate DESC LIMIT 1];
             cfgLoaded = true;
             configSoqlCount++;
         }
@@ -171,12 +171,12 @@ public without sharing class DiscountApprovalService {
     }
 
     /** Read-Share für einen Nutzer auf einen Antrag (OWD Private; house 505 Probe-Punkt). */
-    public static Discount_RequestShare buildShare(Discount_Request__c r, Id userId) {
-        Discount_RequestShare s = new Discount_RequestShare();
+    public static Discount_Request__Share buildShare(Discount_Request__c r, Id userId) {
+        Discount_Request__Share s = new Discount_Request__Share();
         s.ParentId = r.Id;
         s.UserOrGroupId = userId;
         s.AccessLevel = 'Read';
-        s.RowCause = Schema.Discount_RequestShare.RowCause.Manual;
+        s.RowCause = Schema.Discount_Request__Share.RowCause.Manual;
         return s;
     }
 
@@ -342,10 +342,22 @@ public without sharing class DiscountApprovalService {
         Integer n = 0;
         while (cur < to) {
             cur = cur.addDays(1);
-            Integer dow = cur.dayOfWeek();
-            if (dow != 7 && dow != 1) { n++; }
+            if (!isWeekend(cur)) { n++; }
         }
         return n;
+    }
+
+    /** Wochenend-Erkennung ohne platform-dayOfWeek (Compiler 2026-12-06: Methode existiert nicht):
+     *  Zeller-Kongruenz, h = 0 (Sa) / 1 (So) am Wochenende. */
+    public static Boolean isWeekend(Date d) {
+        Integer y = d.year();
+        Integer m = d.month();
+        Integer q = d.day();
+        if (m < 3) { m += 12; y -= 1; }
+        Integer K = math.mod(y, 100);
+        Integer J = y / 100;
+        Integer h = math.mod(q + (13 * (m + 1)) / 5 + K + K / 4 + J / 4 + 5 * J, 7);
+        return h == 0 || h == 1;
     }
 
     // ---------------------------------------------------------------- Benachrichtigung

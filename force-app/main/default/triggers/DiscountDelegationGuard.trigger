@@ -17,6 +17,10 @@ trigger DiscountDelegationGuard on Discount_Delegation__c (before insert, before
         }
     }
     for (Discount_Delegation__c d : Trigger.new) {
+        if (d.Delegator__c == null || d.Stand_In__c == null) {
+            d.addError('Delegator and Stand In are both required (SCRUM-509 AC6); '
+                + 'the platform does not allow a required User lookup, the guard enforces it.');
+        }
         if (d.Stand_In__c != null && d.Stand_In__c == d.Delegator__c) {
             d.addError('A stand-in cannot be the delegator (SCRUM-509 AC5): '
                 + 'the delegation would allow self-approval.');

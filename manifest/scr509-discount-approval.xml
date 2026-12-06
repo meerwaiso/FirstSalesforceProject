@@ -83,7 +83,7 @@
     </types>
     <types>
         <members>Discount_Request__c.My_Discount_Requests</members>
-        <members>Discount_Request__c.Pending_My_Approval</members>
+        <members>Discount_Request__c.Pending_Discount_Approvals</members>
         <name>ListView</name>
     </types>
     <types>

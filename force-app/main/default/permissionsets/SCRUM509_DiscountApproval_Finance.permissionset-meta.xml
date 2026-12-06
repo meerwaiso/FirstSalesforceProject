@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- SCRUM-509 Finance-PS: lückenlose, nicht änderbare Freigabe-Historie org-weit lesend (viewAllRecords), KEIN Edit/Delete irgendwo (AC11 append-only). -->
 <PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>SCRUM509_DiscountApproval_Finance</fullName>
     <objectPermissions>
@@ -11,16 +10,15 @@
         <viewAllRecords>true</viewAllRecords>
         <object>Discount_Request__c</object>
     </objectPermissions>
-    <fieldPermissions>
-        <editable>false</editable>
-        <field>Discount_Request__c.Opportunity__c</field>
-        <readable>true</readable>
-    </fieldPermissions>
-    <fieldPermissions>
-        <editable>false</editable>
-        <field>Discount_Request__c.Requested_Discount_Pct__c</field>
-        <readable>true</readable>
-    </fieldPermissions>
+    <objectPermissions>
+        <allowCreate>false</allowCreate>
+        <allowDelete>false</allowDelete>
+        <allowEdit>false</allowEdit>
+        <allowRead>true</allowRead>
+        <modifyAllRecords>false</modifyAllRecords>
+        <viewAllRecords>true</viewAllRecords>
+        <object>Discount_Approval_Entry__c</object>
+    </objectPermissions>
     <fieldPermissions>
         <editable>false</editable>
         <field>Discount_Request__c.Reason__c</field>
@@ -81,20 +79,6 @@
         <field>Discount_Request__c.Reminded_On__c</field>
         <readable>true</readable>
     </fieldPermissions>
-    <objectPermissions>
-        <allowCreate>false</allowCreate>
-        <allowDelete>false</allowDelete>
-        <allowEdit>false</allowEdit>
-        <allowRead>true</allowRead>
-        <modifyAllRecords>false</modifyAllRecords>
-        <viewAllRecords>true</viewAllRecords>
-        <object>Discount_Approval_Entry__c</object>
-    </objectPermissions>
-    <fieldPermissions>
-        <editable>false</editable>
-        <field>Discount_Approval_Entry__c.Request__c</field>
-        <readable>true</readable>
-    </fieldPermissions>
     <fieldPermissions>
         <editable>false</editable>
         <field>Discount_Approval_Entry__c.Action__c</field>
@@ -127,5 +111,5 @@
     </fieldPermissions>
     <hasActivationRequired>false</hasActivationRequired>
     <label>SCRUM509_DiscountApproval_Finance</label>
-    <description>SCRUM-509 Finance-PS: lückenlose, nicht änderbare Freigabe-Historie org-weit lesend (viewAllRecords), KEIN Edit/Delete irgendwo (AC11 append-only).</description>
+    <description>SCRUM-509 Finance-PS: lueckenlose, nicht aenderbare Freigabe-Historie org-weit lesend (viewAllRecords), KEIN Edit/Delete irgendwo (AC11 append-only).</description>
 </PermissionSet>

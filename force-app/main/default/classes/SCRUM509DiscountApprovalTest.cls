@@ -1,0 +1,552 @@
+/**
+ * [SCRUM-509] DiscountApprovalTest — business rules of the multi-level, configurable,
+ * delegating, escalating discount approval (AC1-AC12 + Bulk).
+ *
+ * House-Pattern SCRUM445DiscountApprovalTest / SCRUM440 / SCRUM442:
+ *   Standard-User-Profil, setup-DML (User, PSA) STRIKT zuerst, dann non-setup
+ *   (Account, Config, Band, CMOM), Business-DML unter System.runAs(<user+PS>);
+ *   Account-Insert INSIDE runAs direkt vor der Opportunity (house 440);
+ *   ein runAs-User pro @isTest-Methode, nie zwei User mit DML in einer Transaktion.
+ *
+ * Config-Fixtures: jeder Test legt seine eigene Config+Band an (ConfigGuard skipped in
+ * Tests, getConfig nimmt die neueste) — Threshold-Verhalten ist damit testorganistisch,
+ * unabhängig vom Org-Setup-Singleton (AC4: Config-Änderung ohne Deploy).
+ *
+ * Keine Contact-Inserts in diesem Klass (house-Befund 2026-12-06: ContactLeftGuardTrigger
+ * der Org läuft auf ein fehlendes Feld — Contact-Inserts machen jeden Test rot, unabhängig
+ * von diesem Paket).
+ */
+@isTest
+private class SCRUM509DiscountApprovalTest {
+
+    private static final String[] REP_PS = new String[] {
+        'SCRUM445_Discount_Read', 'SCRUM445_Discount_Owner', 'SCRUM509_DiscountApproval_Rep',
+        'SCRUM445_DirectManager_Read', 'SCRUM445_Discount_System',
+        'SCRUM319_OverdueOpportunity', 'SCRUM381_LeadFollowUp', 'SCRUM414_CloseDateOverdue',
+        'SCRUM416_OpenOpportunities', 'SCRUM440_Rueckrufwunsch', 'SCRUM442_TestObjectAccess',
+        'SCRUM459_FollowupMonitoring_Read', 'SCRUM459_FollowupMonitoring_Write'
+    };
+    private static final String[] APPROVER_PS = new String[] {
+        'SCRUM445_Discount_Read', 'SCRUM445_Discount_Owner', 'SCRUM509_DiscountApproval_Approver',
+        'SCRUM445_DirectManager_Read', 'SCRUM445_Discount_System',
+        'SCRUM319_OverdueOpportunity', 'SCRUM381_LeadFollowUp', 'SCRUM414_CloseDateOverdue',
+        'SCRUM416_OpenOpportunities', 'SCRUM440_Rueckrufwunsch', 'SCRUM442_TestObjectAccess',
+        'SCRUM459_FollowupMonitoring_Read', 'SCRUM459_FollowupMonitoring_Write'
+    };
+
+    private static User mkUser(String tag) {
+        Profile p = [SELECT Id, Name FROM Profile WHERE Name = 'Standard User' LIMIT 1];
+        User u = new User(
+            ProfileId         = p.Id,
+            LastName          = 'SCRUM509 ' + tag,
+            Alias             = tag,
+            Email             = tag + '@scr509.example.invalid',
+            Username          = 'scr509_' + tag + '_' + String.valueOf(System.now().getTime()) + '@scr509.example.invalid',
+            EmailEncodingKey  = 'UTF-8',
+            LanguageLocaleKey = 'en_US',
+            LocaleSidKey      = 'en_US',
+            TimeZoneSidKey    = 'America/Los_Angeles'
+        );
+        insert u;
+        return u;
+    }
+
+    private static void grantPS(User u, String[] psNames) {
+        if (psNames == null) { return; }
+        for (String psName : psNames) {
+            PermissionSet ps = [SELECT Id FROM PermissionSet WHERE Name = :psName LIMIT 1];
+            insert new PermissionSetAssignment(AssigneeId = u.Id, PermissionSetId = ps.Id);
+        }
+    }
+
+    /** Config + Base-Band: noAppr/mgrUpto/HoS wie im Test benötigt. */
+    private static Discount_Approval_Config__c mkConfig(Id level2, Decimal reminder, Decimal grace, Decimal changePct) {
+        Discount_Approval_Config__c c = new Discount_Approval_Config__c(
+            Level2_Approver__c = level2,
+            Reminder_Working_Days__c = reminder,
+            Escalation_Grace_Working_Days__c = grace,
+            Reapproval_Amount_Change_Pct__c = changePct);
+        insert c;
+        return c;
+    }
+
+    private static Discount_Policy_Band__c mkBand(Id cfg, Decimal min, Decimal max,
+                                                  Decimal noAppr, Decimal mgrUpto, Boolean hos) {
+        Discount_Policy_Band__c b = new Discount_Policy_Band__c(
+            Config__c = cfg, Band_Min_Amount__c = min, Band_Max_Amount__c = max,
+            No_Approval_Upto_Pct__c = noAppr, Manager_Upto_Pct__c = mgrUpto,
+            Requires_HeadOfSales_Above__c = hos);
+        insert b;
+        return b;
+    }
+
+    private static void mapRep(User rep, User manager) {
+        insert new DiscountApprovalManager__c(Rep__c = rep.Id, Manager__c = manager.Id);
+    }
+
+    private static Opportunity mkOpp(Id acc, String name, Decimal discount) {
+        Opportunity o = new Opportunity(
+            Name = name, AccountId = acc, StageName = 'Prospecting',
+            CloseDate = Date.today().addMonths(3), Discount_in_Pct__c = discount);
+        insert o;
+        return o;
+    }
+
+    private static Discount_Request__c onlyRequest(Id oppId) {
+        List<Discount_Request__c> rs = [SELECT Id, Status__c, Current_Level__c, Current_Approver__c,
+                                               Requested_By__c, Requested_Discount_Pct__c,
+                                               Opportunity_Amount_Snapshot__c, Line_Item_Count_Snapshot__c
+                                        FROM Discount_Request__c
+                                        WHERE Opportunity__c = :oppId ORDER BY CreatedDate DESC];
+        return rs.isEmpty() ? null : rs[0];
+    }
+
+    // ---------- AC1+AC2: unter Schwellen kein Antrag; darüber Manager-Freigabe ----------
+    @isTest
+    static void ac1_ac2_bandRouting_managerApprovalUnlocksWon() {
+        User rep = mkUser('ac12');
+        User mgr = mkUser('ac12m');
+        grantPS(rep, REP_PS);
+        grantPS(mgr, APPROVER_PS);
+        Id cfg = mkConfig(null, 2, 2, 10).Id;
+        mkBand(cfg, 0, null, 15, 15, false);
+        mapRep(rep, mgr);
+
+        Id lowId = null;
+        Id highId = null;
+        Boolean lowClosed = false;
+        DmlException blocked = null;
+        System.runAs(rep) {
+            Account a = new Account(Name = 'V509 ac12 deal');
+            insert a;
+            Opportunity low = mkOpp(a.Id, 'AC1 low', 10);
+            lowId = low.Id;
+            low.StageName = 'Closed Won';
+            update low;
+            lowClosed = true;
+            Opportunity high = mkOpp(a.Id, 'AC2 high', 20);
+            highId = high.Id;
+            high.StageName = 'Closed Won';
+            try {
+                update high;
+            } catch (DmlException e) {
+                blocked = e;
+            }
+        }
+        System.assert(lowClosed, 'AC1: a 10 % discount (<= No_Approval 15) closes as Won without approval.');
+        System.assertEquals(null, onlyRequest(lowId), 'AC1: no request for a sub-threshold discount.');
+        System.assert(blocked != null, 'AC2: closing as Won with 20 % is refused while pending.');
+        Discount_Request__c req = onlyRequest(highId);
+        System.assertNotEquals(null, req, 'AC2: the request exists.');
+        System.assertEquals('Pending', req.Status__c, 'AC2: pending at submission.');
+        System.assertEquals('Manager', req.Current_Level__c, 'AC2: level 1 is the manager.');
+        System.assertEquals(mgr.Id, req.Current_Approver__c, 'AC2: the mapped manager is the approver.');
+
+        System.runAs(mgr) {
+            DiscountApprovalController.decide(req.Id, true, 'Looks reasonable');
+        }
+        Opportunity after = [SELECT Id, StageName, Discount_Approval__c, Approved_Discount_Value__c
+                             FROM Opportunity WHERE Id = :highId LIMIT 1][0];
+        System.assertEquals('Approved', String.valueOf(after.Discount_Approval__c), 'AC2: writeback Approved.');
+        System.assertEquals(20, after.Approved_Discount_Value__c, 'AC2: approved value stored.');
+        System.runAs(rep) {
+            Opportunity o = [SELECT Id, StageName FROM Opportunity WHERE Id = :highId LIMIT 1][0];
+            o.StageName = 'Closed Won';
+            update o;
+        }
+        Opportunity won = [SELECT Id, StageName FROM Opportunity WHERE Id = :highId LIMIT 1][0];
+        System.assertEquals('Closed Won', String.valueOf(won.StageName), 'AC2: Won passes after approval.');
+        List<Discount_Approval_Entry__c> entries = [SELECT Action__c FROM Discount_Approval_Entry__c
+                                                    WHERE Request__c = :req.Id ORDER BY CreatedDate];
+        System.assertEquals(2, entries.size(), 'AC11: Submitted + Approved in the history.');
+        System.assertEquals('Submitted', entries[0].Action__c, 'AC11: first entry is Submitted.');
+        System.assertEquals('Approved', entries[1].Action__c, 'AC11: second entry is the decision.');
+    }
+
+    // ---------- AC3: two levels — manager then Head of Sales ----------
+    @isTest
+    static void ac3_twoLevel_headOfSalesAfterManager() {
+        User rep = mkUser('ac3');
+        User mgr = mkUser('ac3m');
+        User hos = mkUser('ac3h');
+        grantPS(rep, REP_PS);
+        grantPS(mgr, APPROVER_PS);
+        grantPS(hos, APPROVER_PS);
+        Id cfg = mkConfig(hos.Id, 2, 2, 10).Id;
+        mkBand(cfg, 0, null, 0, 15, true);
+        mapRep(rep, mgr);
+
+        Id oppId = null;
+        System.runAs(rep) {
+            Account a = new Account(Name = 'V509 ac3');
+            insert a;
+            oppId = mkOpp(a.Id, 'AC3 two level', 20).Id;
+        }
+        Discount_Request__c req = onlyRequest(oppId);
+        System.assertNotEquals(null, req);
+        System.assertEquals(mgr.Id, req.Current_Approver__c, 'AC3: level 1 = manager.');
+
+        System.runAs(mgr) {
+            DiscountApprovalController.decide(req.Id, true, 'Manager agrees');
+        }
+        Discount_Request__c afterMgr = onlyRequest(oppId);
+        System.assertEquals('Pending', afterMgr.Status__c, 'AC3: still pending after level 1.');
+        System.assertEquals('Head_Of_Sales', afterMgr.Current_Level__c, 'AC3: level 2 now decides.');
+        System.assertEquals(hos.Id, afterMgr.Current_Approver__c, 'AC3: config Level2 approver routes.');
+
+        // Selbstfreigabe-/Rollen-Guard: der Manager kann nicht erneut entscheiden
+        DmlException second = null;
+        System.runAs(mgr) {
+            try {
+                DiscountApprovalController.decide(afterMgr.Id, true, 'Again');
+            } catch (DiscountApprovalService.DiscountApprovalException e) {
+                second = e;
+            }
+        }
+        System.assert(second != null, 'AC5: the manager is no longer the current approver after routing.');
+
+        System.runAs(hos) {
+            DiscountApprovalController.decide(afterMgr.Id, true, 'HoS agrees');
+        }
+        Opportunity after = [SELECT Id, Discount_Approval__c, Approved_Discount_Value__c
+                             FROM Opportunity WHERE Id = :oppId LIMIT 1][0];
+        System.assertEquals('Approved', String.valueOf(after.Discount_Approval__c), 'AC3: approved after level 2.');
+        List<Discount_Approval_Entry__c> entries = [SELECT Action__c FROM Discount_Approval_Entry__c
+                                                    WHERE Request__c = :afterMgr.Id ORDER BY CreatedDate];
+        System.assertEquals(2, entries.size(), 'AC11: Submitted + Approved.');
+    }
+
+    // ---------- AC4: config change without deploy changes routing ----------
+    @isTest
+    static void ac4_configChangeWithoutDeploy() {
+        User rep = mkUser('ac4');
+        grantPS(rep, REP_PS);
+        Id cfg = mkConfig(null, 2, 2, 10).Id;
+        Discount_Policy_Band__c band = mkBand(cfg, 0, null, 0, 15, false);
+
+        Id oppA = null;
+        System.runAs(rep) {
+            Account a = new Account(Name = 'V509 ac4');
+            insert a;
+            oppA = mkOpp(a.Id, 'AC4 before', 10).Id;
+        }
+        System.assertNotEquals(null, onlyRequest(oppA), 'AC4: with No_Approval 0 a 10 % discount needs approval.');
+
+        // Sales Ops hebt die Schwelle an — ohne Deploy wirkt es
+        band.No_Approval_Upto_Pct__c = 15;
+        update band;
+
+        Id oppB = null;
+        System.runAs(rep) {
+            Opportunity o = [SELECT Id, Name, AccountId, StageName, CloseDate FROM Opportunity WHERE Id = :oppA LIMIT 1][0];
+            Opportunity fresh = new Opportunity(Name = 'AC4 after', AccountId = o.AccountId,
+                                                StageName = 'Prospecting', CloseDate = o.CloseDate,
+                                                Discount_in_Pct__c = 10);
+            insert fresh;
+            oppB = fresh.Id;
+        }
+        System.assertEquals(null, onlyRequest(oppB), 'AC4: with No_Approval 15 the same 10 % needs no approval.');
+    }
+
+    // ---------- AC5: no self-approval; delegation guards ----------
+    @isTest
+    static void ac5_selfApprovalGuard_andDelegationGuards() {
+        User rep = mkUser('ac5');
+        grantPS(rep, REP_PS);
+        Id cfg = mkConfig(null, 2, 2, 10).Id;
+        mkBand(cfg, 0, null, 0, 15, false);
+        mapRep(rep, rep); // degenerate mapping: rep is his own manager
+
+        Id oppId = null;
+        System.runAs(rep) {
+            Account a = new Account(Name = 'V509 ac5');
+            insert a;
+            oppId = mkOpp(a.Id, 'AC5 self', 20).Id;
+        }
+        Discount_Request__c req = onlyRequest(oppId);
+        System.assertEquals(rep.Id, req.Current_Approver__c, 'AC5: routing resolves to the rep himself.');
+        DmlException caught = null;
+        System.runAs(rep) {
+            try {
+                DiscountApprovalController.decide(req.Id, true, 'Self');
+            } catch (DiscountApprovalService.DiscountApprovalException e) {
+                caught = e;
+            }
+        }
+        System.assert(caught != null, 'AC5: self-approval is rejected.');
+
+        // Delegation-Guards: Stand-In == Delegator und Ende vor Start
+        DmlException sameUser = null;
+        DmlException badWindow = null;
+        try {
+            insert new Discount_Delegation__c(Delegator__c = rep.Id, Stand_In__c = rep.Id,
+                                              Start_Date__c = Date.today(), End_Date__c = Date.today().addDays(5));
+        } catch (DmlException e) {
+            sameUser = e;
+        }
+        try {
+            insert new Discount_Delegation__c(Delegator__c = rep.Id, Stand_In__c = rep.Id,
+                                              Start_Date__c = Date.today().addDays(5), End_Date__c = Date.today());
+        } catch (DmlException e) {
+            badWindow = e;
+        }
+        System.assertNotEquals(null, sameUser, 'AC5: stand-in == delegator is rejected.');
+        System.assertNotEquals(null, badWindow, 'AC6: end before start is rejected.');
+    }
+
+    // ---------- AC6: delegation window active / expired ----------
+    @isTest
+    static void ac6_delegationWindowRoutesToStandIn() {
+        User rep = mkUser('ac6');
+        User mgr = mkUser('ac6m');
+        User stand = mkUser('ac6s');
+        grantPS(rep, REP_PS);
+        grantPS(mgr, APPROVER_PS);
+        grantPS(stand, APPROVER_PS);
+        Id cfg = mkConfig(null, 2, 2, 10).Id;
+        mkBand(cfg, 0, null, 0, 15, false);
+        mapRep(rep, mgr);
+        insert new Discount_Delegation__c(Delegator__c = mgr.Id, Stand_In__c = stand.Id,
+                                          Start_Date__c = Date.today().addDays(-1),
+                                          End_Date__c = Date.today().addDays(5));
+
+        Id oppActive = null;
+        Id oppExpired = null;
+        System.runAs(rep) {
+            Account a = new Account(Name = 'V509 ac6');
+            insert a;
+            oppActive = mkOpp(a.Id, 'AC6 active window', 20).Id;
+        }
+        Discount_Request__c req = onlyRequest(oppActive);
+        System.assertEquals(stand.Id, req.Current_Approver__c, 'AC6: the active stand-in approves in place.');
+
+        // Abgelaufenes Fenster (Ende gestern) greift nicht: Routing zurück zum Delegator
+        User rep2 = mkUser('ac6b');
+        User mgr2 = mkUser('ac6m2');
+        User stand2 = mkUser('ac6s2');
+        grantPS(rep2, REP_PS);
+        grantPS(mgr2, APPROVER_PS);
+        grantPS(stand2, APPROVER_PS);
+        mapRep(rep2, mgr2);
+        insert new Discount_Delegation__c(Delegator__c = mgr2.Id, Stand_In__c = stand2.Id,
+                                          Start_Date__c = Date.today().addDays(-20),
+                                          End_Date__c = Date.today().addDays(-1));
+        Id oppExpired = null;
+        System.runAs(rep2) {
+            Account a = new Account(Name = 'V509 ac6b');
+            insert a;
+            oppExpired = mkOpp(a.Id, 'AC6 expired', 20).Id;
+        }
+        System.assertEquals(mgr2.Id, onlyRequest(oppExpired).Current_Approver__c,
+            'AC6: an expired window does not route — the delegator himself approves.');
+    }
+
+    // ---------- AC8: invalidation by raise / amount change / added products ----------
+    @isTest
+    static void ac8_invalidationThreeWays() {
+        User rep = mkUser('ac8');
+        User mgr = mkUser('ac8m');
+        grantPS(rep, REP_PS);
+        grantPS(mgr, APPROVER_PS);
+        Id cfg = mkConfig(null, 2, 2, 10).Id;
+        mkBand(cfg, 0, null, 0, 15, false);
+        mapRep(rep, mgr);
+
+        Id raiseId = null;
+        Id amountId = null;
+        Id licId = null;
+        System.runAs(rep) {
+            Account a = new Account(Name = 'V509 ac8');
+            insert a;
+            raiseId = mkOpp(a.Id, 'AC8 raise', 20).Id;
+            amountId = mkOpp(a.Id, 'AC8 amount', 20).Id;
+            Opportunity lic = new Opportunity(Name = 'AC8 lic', AccountId = a.Id, StageName = 'Prospecting',
+                                              CloseDate = Date.today().addMonths(3),
+                                              Amount = 100000, Discount_in_Pct__c = 20);
+            insert lic;
+            licId = lic.Id;
+        }
+        // alle drei freigegeben (20 %)
+        Map<Id, Id> reqById = new Map<Id, Id>();
+        for (Discount_Request__c r : [SELECT Id, Opportunity__c FROM Discount_Request__c
+                                      WHERE Status__c = 'Pending']) {
+            reqById.put(r.Opportunity__c, r.Id);
+        }
+        for (Id id : reqById.values()) {
+            System.runAs(mgr) {
+                DiscountApprovalController.decide(id, true, 'ok');
+            }
+        }
+        // (a) Rabatt erhöht
+        System.runAs(rep) {
+            Opportunity o = [SELECT Id, Discount_in_Pct__c FROM Opportunity WHERE Id = :raiseId LIMIT 1][0];
+            o.Discount_in_Pct__c = 22;
+            update o;
+        }
+        // (b) Betrag signifikant geändert (+50 % > 10 %)
+        System.runAs(rep) {
+            Opportunity o = [SELECT Id, Amount FROM Opportunity WHERE Id = :amountId LIMIT 1][0];
+            o.Amount = 150000;
+            update o;
+        }
+        // (c) Produkt hinzugefügt
+        PricebookEntry pbe = [SELECT Id FROM PricebookEntry WHERE Pricebook2Id =
+            (SELECT Id FROM Pricebook2 WHERE IsStandard = true LIMIT 1) LIMIT 1];
+        insert new OpportunityLineItem(OpportunityId = licId, PricebookEntryId = pbe.Id,
+                                       Quantity = 1, UnitPrice = 100);
+
+        for (Id oppId : new List<Id>{ raiseId, amountId, licId }) {
+            Discount_Request__c latest = onlyRequest(oppId);
+            System.assertEquals('Pending', latest.Status__c,
+                'AC8: ' + oppId + ' got a fresh pending request after the invalidating change.');
+            List<Discount_Approval_Entry__c> inv = [SELECT Action__c FROM Discount_Approval_Entry__c
+                                                    WHERE Request__c IN (SELECT Id FROM Discount_Request__c
+                                                                         WHERE Opportunity__c = :oppId)
+                                                      AND Action__c = 'Invalidated'];
+            System.assertEquals(1, inv.size(), 'AC8: ' + oppId + ' has exactly one Invalidated entry.');
+            Opportunity o = [SELECT Id, Discount_Approval__c, Approved_Discount_Value__c
+                             FROM Opportunity WHERE Id = :oppId LIMIT 1][0];
+            System.assertEquals('Pending', String.valueOf(o.Discount_Approval__c),
+                'AC8: ' + oppId + ' is back on the pending path.');
+            System.assertNotEquals(null, o.Approved_Discount_Value__c,
+                'AC8: ' + oppId + ' the old approved value is untouched.');
+        }
+    }
+
+    // ---------- AC9: reminder then escalation via the batch ----------
+    @isTest
+    static void ac9_batchRemindsThenEscalates() {
+        User rep = mkUser('ac9');
+        User mgr = mkUser('ac9m');
+        User hos = mkUser('ac9h');
+        grantPS(rep, REP_PS);
+        grantPS(mgr, APPROVER_PS);
+        grantPS(hos, APPROVER_PS);
+        Id cfg = mkConfig(hos.Id, 2, 2, 10).Id;
+        mkBand(cfg, 0, null, 0, 15, true);
+        mapRep(rep, mgr);
+
+        Id remindId = null;
+        Id escalateId = null;
+        System.runAs(rep) {
+            Account a = new Account(Name = 'V509 ac9');
+            insert a;
+            remindId = mkOpp(a.Id, 'AC9 remind', 20).Id;
+            escalateId = mkOpp(a.Id, 'AC9 escalate', 20).Id;
+        }
+        Discount_Request__c r1 = onlyRequest(remindId);
+        Discount_Request__c r2 = onlyRequest(escalateId);
+        // Aging ohne Backdate-Tool: CreatedDate der Mahnung-Kandidatin in die Vergangenheit
+        Test.setCreatedDate(r1.Id, DateTime.now().addDays(-10));
+        // Eskalations-Kandidatin: bereits gemahnt, Mahnung 10 Tage alt
+        update new Discount_Request__c(Id = r2.Id, Reminded__c = true,
+                                       Reminded_On__c = DateTime.now().addDays(-10));
+
+        Test.startTest();
+        Database.executeBatch(new DiscountApprovalEscalationBatch(), 200);
+        Test.stopTest();
+
+        Discount_Request__c afterRemind = onlyRequest(remindId);
+        System.assertEquals(true, afterRemind.Reminded__c, 'AC9: the overdue request got reminded once.');
+        System.assertNotEquals(null, afterRemind.Reminded_On__c, 'AC9: reminder timestamp set.');
+        List<Discount_Approval_Entry__c> rem = [SELECT Action__c FROM Discount_Approval_Entry__c
+                                                WHERE Request__c = :r1.Id AND Action__c = 'Reminded'];
+        System.assertEquals(1, rem.size(), 'AC9: exactly one Reminded entry.');
+
+        Discount_Request__c afterEsc = onlyRequest(escalateId);
+        System.assertEquals('Pending', afterEsc.Status__c, 'AC9: escalation keeps the request pending.');
+        System.assertEquals('Head_Of_Sales', afterEsc.Current_Level__c, 'AC9: escalated to level 2.');
+        System.assertEquals(hos.Id, afterEsc.Current_Approver__c, 'AC9: level-2 approver resolved.');
+        List<Discount_Approval_Entry__c> esc = [SELECT Action__c FROM Discount_Approval_Entry__c
+                                                WHERE Request__c = :r2.Id AND Action__c = 'Escalated'];
+        System.assertEquals(1, esc.size(), 'AC9: exactly one Escalated entry.');
+    }
+
+    // ---------- AC12: best opportunity (created before the threshold) gets its request on the first Won attempt ----------
+    @isTest
+    static void ac12_legacyOpportunityAutoRequestOnWonAttempt() {
+        User rep = mkUser('ac12legacy');
+        User mgr = mkUser('ac12legacym');
+        grantPS(rep, REP_PS);
+        grantPS(mgr, APPROVER_PS);
+        // Config mit hoher Freigrenze: beim Anlegen der Chance greift noch keine Pflicht
+        Id cfg = mkConfig(null, 2, 2, 10).Id;
+        mkBand(cfg, 0, null, 25, 25, false);
+        mapRep(rep, mgr);
+
+        Id oppId = null;
+        System.runAs(rep) {
+            Account a = new Account(Name = 'V509 ac12legacy');
+            insert a;
+            oppId = mkOpp(a.Id, 'AC12 legacy', 20).Id;
+        }
+        System.assertEquals(null, onlyRequest(oppId), 'AC12: sub-threshold at creation, no request yet.');
+
+        // Schwelle nach unten geändert (Simuliert Bestands-Chance vor Feature): Won-Versuch
+        Discount_Policy_Band__c band = [SELECT Id FROM Discount_Policy_Band__c WHERE Config__c = :cfg LIMIT 1][0];
+        band.No_Approval_Upto_Pct__c = 15;
+        update band;
+
+        DmlException caught = null;
+        System.runAs(rep) {
+            Opportunity o = [SELECT Id, StageName FROM Opportunity WHERE Id = :oppId LIMIT 1][0];
+            o.StageName = 'Closed Won';
+            try {
+                update o;
+            } catch (DmlException e) {
+                caught = e;
+            }
+        }
+        System.assert(caught != null, 'AC12: the Won attempt is refused.');
+        Discount_Request__c req = onlyRequest(oppId);
+        System.assertNotEquals(null, req,
+            'AC12: the request was auto-created in the same trigger pass (persistence measured here).');
+        System.assertEquals('Pending', req.Status__c, 'AC12: pending at level Manager.');
+        System.assertEquals('Prospecting',
+            String.valueOf([SELECT StageName FROM Opportunity WHERE Id = :oppId LIMIT 1][0].StageName),
+            'AC12: the opportunity stayed open.');
+    }
+
+    // ---------- Bulk (AC12): 200 records -> 1 mapping SOQL + 1 enqueueJob ----------
+    @isTest
+    static void bulk_200_requests_oneSoqlOneEnqueue() {
+        User rep = mkUser('bulk509');
+        User mgr = mkUser('bulk509m');
+        grantPS(rep, REP_PS);
+        grantPS(mgr, APPROVER_PS);
+        Id cfg = mkConfig(null, 2, 2, 10).Id;
+        mkBand(cfg, 0, null, 15, 15, false);
+        mapRep(rep, mgr);
+
+        Id acc = null;
+        List<Id> oppIds = new List<Id>();
+        System.runAs(rep) {
+            Account a = new Account(Name = 'V509 bulk');
+            insert a;
+            acc = a.Id;
+            List<Opportunity> seed = new List<Opportunity>();
+            for (Integer i = 0; i < 200; i++) {
+                seed.add(new Opportunity(Name = 'BULK509 ' + i, AccountId = acc,
+                                         StageName = 'Prospecting', CloseDate = Date.today().addMonths(3),
+                                         Discount_in_Pct__c = 20));
+            }
+            insert seed;
+            for (Opportunity o : seed) { oppIds.add(o.Id); }
+        }
+        Integer soqlBefore = DiscountApprovalService.mappingSoqlCount;
+        Integer enqBefore = DiscountApprovalService.enqueueCount;
+        System.runAs(rep) {
+            List<Opportunity> upd = [SELECT Id, Name FROM Opportunity WHERE Id IN :oppIds];
+            for (Opportunity o : upd) { o.Discount_Reason__c = 'bulk touch'; }
+            update upd;
+        }
+        System.assertEquals(soqlBefore + 1, DiscountApprovalService.mappingSoqlCount,
+            'Bulk: exactly ONE mapping SOQL for the 200-record batch.');
+        System.assertEquals(enqBefore, DiscountApprovalService.enqueueCount,
+            'Bulk: the second pass created no new requests (already pending) and no new job.');
+        Integer reqCount = [SELECT COUNT() FROM Discount_Request__c WHERE Opportunity__c IN :oppIds];
+        System.assertEquals(200, reqCount, 'Bulk: one request per opportunity.');
+        Integer pending = [SELECT COUNT() FROM Opportunity WHERE Id IN :oppIds AND Discount_Approval__c = 'Pending'];
+        System.assertEquals(200, pending, 'Bulk: all 200 opportunities carry the pending state.');
+    }
+}

@@ -38,6 +38,20 @@ Build-Spec: `docs/SCRUM-509-design.md` (nur Repo-Datei, nicht Jira-Markup).
 - Org-Setup (Design §Org-Setup-Schritte): Config-Singleton + Base-Band + PS-Zuweisungen +
   System.schedule('DiscountApprovalEscalation', ...) + LWC-Platzierung = Org-Schritte mit Read-back im Handoff.
 
+## Validate-Rejections (gemessen 2026-12-06, je ein Durchlauf)
+
+- sharingModel-Enum hier nur `Private` / `ReadWrite` / `ControlledByParent` im Repo — `PublicReadOnly` wird abgelehnt. Transparenz trotzdem via PS viewAllRecords (house rule).
+- Required-Lookups brauchen deleteConstraint; ABER User-Lookups nehmen Weder Restrict noch Cascade an → required=false + Pflicht-Check im Guard-Trigger (Delegation). Objekt-Lookups: Restrict (Historie überlebt).
+- `$USER.Id` in ListView-Filter: "only allowed in Mobile Configuration Filters" → Pending-Approver-View in ListView-Metadata NICHT möglich; View heißt jetzt Pending_Discount_Approvals (nur Status-Filter); Approver-Queue = LWC/Record-Page, Deviation im Handoff benennen.
+- Layout: CreatedDate nicht nutzbar. ListView-Spalte `Obj__c.Name` lost nicht auf (Name-Spalte bei Custom-Object-Views weggelassen); prefixed Custom-Field-Spalten lost auf.
+- PS: fieldPermissions auf REQUIRED-Feldern nicht deploybar ("You cannot deploy to a required field"); ModifyAll hängt von allowDelete ab; objectPermissions gruppiert halten; description ≤255 (auch ValRule).
+- Share-Objekt: `<Object>__Share` (Discount_Request__Share falsch).
+- `Date.dayOfWeek()` existiert laut Compiler NICHT → Zeller-Kongruenz in DiscountApprovalService.isWeekend.
+- Test-Reihenfolge (house 442/445): setup DML (User, PSA) strikt zuerst, dann non-setup (Account, CMOM, Config, Band), Business unter runAs; Account-Insert INSIDE runAs direkt vor Opportunity (house 440).
+- Config-Singleton-Kollisions-Lösung: ConfigGuard überspringt in Test.isRunningTest(); getConfig nimmt ORDER BY CreatedDate DESC LIMIT 1 → Test-Config (neueste) gewinnt, Prod-Singleton unverwechselbar. Org-Setup-Singleton bleibt für Live-Feature.
+- **Org-Drift Test-Org (nicht mein Baustein):** Account.Contacts_Without_Mark__c fehlt in Org, obwohl in origin/master → ContactLeftGuardTrigger rot bei JEDEM Contact-Insert in Tests (SCRUM410 lief rot ohne mein Paket). Meine Tests inserten KEINE Contacts. In Handoff/Jira benennen.
+- orgFixturePair() (445-Tests) verlangt exakt 2 Org-User mit allen drei 445-PS — für 509-Tests NICHT verwenden, eigene User anlegen.
+
 ## Status
 
 - [x] Phase 1: 5 Objekte + Felder + Tabs + Discount_Reason__c + ValRule No_Won_Without_Approval active=false
