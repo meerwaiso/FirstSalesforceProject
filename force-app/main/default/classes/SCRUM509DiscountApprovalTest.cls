@@ -245,7 +245,7 @@ private class SCRUM509DiscountApprovalTest {
             DiscountApprovalController.decide(req.Id, true, 'Manager agrees');
         }
         Discount_Request__c afterMgr = onlyRequest(oppId);
-        System.assertEquals('Pending', afterMgr.Status__c + '|lvl=' + afterMgr.Current_Level__c, 'AC3: still pending after level 1.');
+        System.assertEquals('Pending|lvl=Head_Of_Sales', afterMgr.Status__c + '|lvl=' + afterMgr.Current_Level__c, 'AC3: still pending after level 1 — jetzt Stufe 2.');
         System.assertEquals('Head_Of_Sales', afterMgr.Current_Level__c, 'AC3: level 2 now decides.');
         System.assertEquals(hos.Id, afterMgr.Current_Approver__c, 'AC3: config Level2 approver routes.');
 
@@ -397,6 +397,9 @@ private class SCRUM509DiscountApprovalTest {
         grantPS(mgr2, APPROVER_PS);
         grantPS(stand2, APPROVER_PS);
         mapRep(rep2, mgr2);
+        // Szenario A hat die Mappings geladen, bevor rep2s CMOM existierte (Cache je
+        // Transaktion, AC12-Bulk-Design): vor Szenario B zuruecksetzen, sonst Null-Routing.
+        DiscountApprovalService.resetCaches();
         System.runAs(mgr2) {
             insert new Discount_Delegation__c(Delegator__c = mgr2.Id, Stand_In__c = stand2.Id,
                                               Start_Date__c = Date.today().addDays(-20),
@@ -464,10 +467,24 @@ private class SCRUM509DiscountApprovalTest {
             update o;
         }
         // (c) Produkt hinzugefügt
-        Pricebook2 stdPb = [SELECT Id FROM Pricebook2 WHERE IsStandard = true LIMIT 1][0];
-        PricebookEntry pbe = [SELECT Id FROM PricebookEntry WHERE Pricebook2Id = :stdPb.Id LIMIT 1][0];
+        // Test-Kontext hat KEIN Standard-Pricebook (gemessen 2026-12-06: IsStandard-Query
+        // liefert 0 Zeilen). Eigenes PB+PBE anlegen und der Chance zuweisen (ein OLI muss
+        // zum Pricebook2Id der Chance passen), danach die Chance anstupsen: erst ein
+        // Trigger-Durchlauf vergleicht die LIC-Anzahl mit dem Snapshot (AC8 'Produkt
+        // hinzugefuegt') — der OLI-Insert allein feuert keinen Opportunity-Trigger.
+        Pricebook2 pb = new Pricebook2(Name = 'V509 ac8 PB', IsActive = true);
+        insert pb;
+        PricebookEntry pbe = new PricebookEntry(Pricebook2Id = pb.Id, ProductCode = 'AC8-LIC',
+                                                UnitPrice = 100, IsActive = true, UseStandardPrice = false);
+        insert pbe;
+        Opportunity licOpp = [SELECT Id, Pricebook2Id FROM Opportunity WHERE Id = :licId LIMIT 1];
+        licOpp.Pricebook2Id = pb.Id;
+        update licOpp;
         insert new OpportunityLineItem(OpportunityId = licId, PricebookEntryId = pbe.Id,
                                        Quantity = 1, UnitPrice = 100);
+        Opportunity licTouch = [SELECT Id, Description FROM Opportunity WHERE Id = :licId LIMIT 1];
+        licTouch.Description = 'AC8 product added';
+        update licTouch;
 
         for (Id oppId : new List<Id>{ raiseId, amountId, licId }) {
             Discount_Request__c latest = onlyRequest(oppId);
@@ -626,6 +643,9 @@ private class SCRUM509DiscountApprovalTest {
             insert seed;
             for (Opportunity o : seed) { oppIds.add(o.Id); }
         }
+        // Der Seed-Pass hat das Mapping bereits geladen (Cache je Transaktion). Vor dem
+        // Mess-Pass zuruecksetzen, damit exakt EINE Mapping-SOQL fuer die 200 Saetze zaehlt.
+        DiscountApprovalService.resetCaches();
         Integer soqlBefore = DiscountApprovalService.mappingSoqlCount;
         Integer enqBefore = DiscountApprovalService.enqueueCount;
         System.runAs(rep) {
