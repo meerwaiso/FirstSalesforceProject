@@ -188,11 +188,32 @@ private class SCRUM509DiscountApprovalTest {
             rs = [SELECT Id, Status__c, Current_Level__c, Current_Approver__c,
                          Requested_By__c, Requested_Discount_Pct__c,
                          Opportunity_Amount_Snapshot__c, Line_Item_Count_Snapshot__c,
-                         Reminded__c, Reminded_On__c
+                         Reminded__c, Reminded_On__c, CreatedDate
                   FROM Discount_Request__c
-                  WHERE Opportunity__c = :oppId ORDER BY CreatedDate DESC];
+                  WHERE Opportunity__c = :oppId];
         }
-        return rs.isEmpty() ? null : rs[0];
+        if (rs.isEmpty()) {
+            return null;
+        }
+        // Deterministisch: nach Invalidierung existieren der alte (Invalidated) und der
+        // neue Antrag (Pending) im selben Millisekunden-Bucket — ORDER BY CreatedDate
+        // ist dann nicht deterministisch (gemessen 2026-12-06: validate 0AfWU00000diwt40AA
+        // holte den alten -> 'Actual: Invalidated', async-Laeufe YpQFW/YphcP 40/40).
+        // Den nicht invalidierten Antrag bevorzugen; sind alle invalidiert, den
+        // neuesten zurueckgeben. Kein Test erwartet via onlyRequest einen
+        // Invalidated-Datensatz (Invalidated-Pruefungen laufen explizit ueber Entries).
+        for (Discount_Request__c r : rs) {
+            if (r.Status__c != 'Invalidated') {
+                return r;
+            }
+        }
+        Discount_Request__c newest = rs[0];
+        for (Discount_Request__c r : rs) {
+            if (r.CreatedDate >= newest.CreatedDate) {
+                newest = r;
+            }
+        }
+        return newest;
     }
 
     // ---------- AC1+AC2: unter Schwellen kein Antrag; darüber Manager-Freigabe ----------
