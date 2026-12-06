@@ -487,8 +487,10 @@ private class SCRUM509DiscountApprovalTest {
         User rep = fixtureUser('rep1');
         User mgr = fixtureUser('mgr1');
         Id cfg = mkConfig(null, 2, 2, 10).Id;
-                // Ein Band pro Config: Basis-Band umfaerben statt zweites anlegen —
-        // resolveBand-Tie bei zwei Min-0-Baendern ist nicht deterministisch.
+                // Ein Band pro Config: Basis-Band umfaerben statt zweites anlegen.
+        // Zwei Min-0-Baender liessen resolveBand nicht deterministisch laufen
+        // (Runde 2/3: ac3/ac9/ac12; hier: Sync-Lauf gruen, Async-Lauf YoUBO rot
+        // mit 'Actual: Invalidated'). Umfaerben ist der bewaehrte Pfad.
         System.runAs(fixtureUser('ops1')) {
             Discount_Policy_Band__c band = [SELECT Id, No_Approval_Upto_Pct__c, Manager_Upto_Pct__c
                                               FROM Discount_Policy_Band__c
@@ -515,25 +517,8 @@ private class SCRUM509DiscountApprovalTest {
             update o;
         }
         Discount_Request__c latest = onlyRequest(raiseId);
-        // DUMP (temporaer, Diagnose Async-vs-Sync YoUBO):
-        List<Discount_Request__c> allR;
-        System.runAs(fixtureUser('ops1')) {
-            allR = [SELECT Id, Status__c, Requested_Discount_Pct__c, CreatedDate
-                    FROM Discount_Request__c WHERE Opportunity__c = :raiseId
-                    ORDER BY CreatedDate];
-        }
-        String bandsInfo;
-        String mapsInfo;
-        System.runAs(rep) {
-            List<Discount_Policy_Band__c> bs = [SELECT Id, No_Approval_Upto_Pct__c, Manager_Upto_Pct__c
-                                                  FROM Discount_Policy_Band__c WHERE Config__c = :cfg];
-            bandsInfo = 'bands=' + bs.size() + bs;
-            try {
-                mapsInfo = 'maps=' + [SELECT Count() FROM DiscountApprovalManager__c WHERE Rep__c = :rep.Id];
-            } catch (Exception e) { mapsInfo = 'mapsERR ' + e.getMessage(); }
-        }
-        System.assertEquals('Pending', latest.Status__c, 'AC8a: raise->pending. DUMP allR=' + allR
-            + ' | ' + bandsInfo + ' | ' + mapsInfo);
+        System.assertEquals('Pending', latest.Status__c,
+            'AC8a: the raise created a fresh pending request.');
         List<Discount_Approval_Entry__c> inv;
         System.runAs(fixtureUser('ops1')) {
             inv = [SELECT Action__c FROM Discount_Approval_Entry__c
@@ -555,8 +540,10 @@ private class SCRUM509DiscountApprovalTest {
         User rep = fixtureUser('rep1');
         User mgr = fixtureUser('mgr1');
         Id cfg = mkConfig(null, 2, 2, 10).Id;
-                // Ein Band pro Config: Basis-Band umfaerben statt zweites anlegen —
-        // resolveBand-Tie bei zwei Min-0-Baendern ist nicht deterministisch.
+                // Ein Band pro Config: Basis-Band umfaerben statt zweites anlegen.
+        // Zwei Min-0-Baender liessen resolveBand nicht deterministisch laufen
+        // (Runde 2/3: ac3/ac9/ac12; hier: Sync-Lauf gruen, Async-Lauf YoUBO rot
+        // mit 'Actual: Invalidated'). Umfaerben ist der bewaehrte Pfad.
         System.runAs(fixtureUser('ops1')) {
             Discount_Policy_Band__c band = [SELECT Id, No_Approval_Upto_Pct__c, Manager_Upto_Pct__c
                                               FROM Discount_Policy_Band__c
@@ -608,8 +595,10 @@ private class SCRUM509DiscountApprovalTest {
         User rep = fixtureUser('rep1');
         User mgr = fixtureUser('mgr1');
         Id cfg = mkConfig(null, 2, 2, 10).Id;
-                // Ein Band pro Config: Basis-Band umfaerben statt zweites anlegen —
-        // resolveBand-Tie bei zwei Min-0-Baendern ist nicht deterministisch.
+                // Ein Band pro Config: Basis-Band umfaerben statt zweites anlegen.
+        // Zwei Min-0-Baender liessen resolveBand nicht deterministisch laufen
+        // (Runde 2/3: ac3/ac9/ac12; hier: Sync-Lauf gruen, Async-Lauf YoUBO rot
+        // mit 'Actual: Invalidated'). Umfaerben ist der bewaehrte Pfad.
         System.runAs(fixtureUser('ops1')) {
             Discount_Policy_Band__c band = [SELECT Id, No_Approval_Upto_Pct__c, Manager_Upto_Pct__c
                                               FROM Discount_Policy_Band__c

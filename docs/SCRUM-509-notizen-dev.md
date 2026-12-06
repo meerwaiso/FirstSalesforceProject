@@ -239,3 +239,24 @@ Band-Delete koennte im Guard crashen. Architect muss das pruefen/entscheiden.**
 - F2/F3/F4: seit Runde 2 unveraendert (28/33-Stand enthielt sie bereits grün).
 - Wenn Final-Run 33/33: Push + PR + CI + Handoff. Coverage-Warnungen (<75 % auf
   Scheduler/EntryGuard/Batch/ConfigGuard) bleiben offen — im Handoff benennen.
+
+
+## Runde 5 (2026-12-06): ac8-Split + Ein-Band-Fix -> 35/35 gruen
+
+- ac8 in ac8a (raise), ac8b (amount), ac8c (products, Service-Ebene) gesplittet:
+  Einzelmethode verbrauchte ~101 SOQL (LimitException, Run Yoay7) — pro DML-Kontext
+  6-10 SOQL, Budget 101 pro Methode.
+- **Sync-vs-Async-Divergenz gemessen:** F1-Sync-Lauf 11/11 gruen, Async-Vollauf
+  YoUBO (35 ran): ac8a/ac8b rot mit 'Actual: Invalidated' (neuer Antrag fehlt in
+  onlyRequest rs[0]). Ursache: ac8 nutzte mkBand + Basis-Band aus mkConfig = zwei
+  Min-0-Baender; resolveBand-Tie nicht deterministisch (gleicher Befund Runde 2/3
+  bei ac3/ac9/ac12, dort per Umfaerben geloest).
+- **Fix:** Basis-Band in ac8a/b/c umfaerben (No_Approval 0, Manager_Upto 15, hos
+  false) statt zweites Band. Verifiziert: Async-Vollauf YoriS = **35/35 Passed,
+  100 %** (Deploy 22 Succeeded, Commit df3577b; Dump-Asserts danach wieder entfernt).
+- Run-Kette heute: YoKUk 28/33 -> YoBoe 28/33 -> YoQCX 30/33 -> Yoay7 32/33 ->
+  YoUBO 33/35 -> **YoriS 35/35**.
+- PR #239 (Base master) offen; CI-Run auf finalem Head läuft.
+- Restliche mkBand(0,...)-Aufrufe (2 Stueck, ac5/ac6) UNANGETASTET — liefen in
+  YoUBO/YoriS gruen; gleiche Tie-Gefahr besteht theoretisch, wurde aber nicht
+  observiert. Architect/Tester koennen das als Hinweis aufnehmen.
