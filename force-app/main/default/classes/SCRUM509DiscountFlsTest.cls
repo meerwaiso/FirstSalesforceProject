@@ -102,8 +102,11 @@ private class SCRUM509DiscountFlsTest {
     static void repWithoutApproverPS_cannotDecide() {
         User rep = mkUser('rep');
         User mgr = mkUser('mgr');
+        // Write-PS NICHT an den geschaeftlichen Rep: modifyAllRecords umgeht FLS
+        // (gemessen 2026-12-06: Rep mit Write-PS konnte Status__c ohne Exception editieren).
+        // Write-PS ist Automation-/Test-Account-PS (Design §PS-Tabelle), nicht fuer Simulations-User.
         grantPS(rep, new String[] { 'SCRUM445_Discount_Read', 'SCRUM445_Discount_Owner',
-                                    'SCRUM509_DiscountApproval_Rep', 'SCRUM509_DiscountApproval_Write', 'SCRUM442_TestObjectAccess' , 'SCRUM445_DirectManager_Read' });
+                                    'SCRUM509_DiscountApproval_Rep', 'SCRUM442_TestObjectAccess' , 'SCRUM445_DirectManager_Read' });
         grantPS(mgr, new String[] { 'SCRUM445_Discount_Read', 'SCRUM509_DiscountApproval_Approver', 'SCRUM509_DiscountApproval_Write',
                                     'SCRUM442_TestObjectAccess' });
         mkConfigBand();

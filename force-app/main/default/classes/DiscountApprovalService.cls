@@ -62,7 +62,8 @@ public without sharing class DiscountApprovalService {
             Discount_Approval_Config__c c = getConfig();
             bandsCache = (c == null) ? new List<Discount_Policy_Band__c>() :
                 [SELECT Id, Config__c, Band_Min_Amount__c, Band_Max_Amount__c,
-                        No_Approval_Upto_Pct__c, Manager_Upto_Pct__c, Requires_HeadOfSales_Above__c
+                        No_Approval_Upto_Pct__c, Manager_Upto_Pct__c, Requires_HeadOfSales_Above__c,
+                        CreatedDate
                  FROM Discount_Policy_Band__c WHERE Config__c = :c.Id];
             bandsLoaded = true;
             bandSoqlCount++;
