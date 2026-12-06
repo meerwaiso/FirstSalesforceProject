@@ -214,7 +214,7 @@ private class SCRUM445DiscountApprovalTest {
     static void ac5_approved_then_closeWon() {
         // sales-management shape: may edit the discount; the decision runs through the controller (SCRUM-509).
         User mgmt = mkUser('ac5', null);
-        User appr = mkUser('ac5a');
+        User appr = mkUser('ac5a', null);
         Id oppId = null;
         Boolean closed = false;
         grantPS(mgmt, new String[] { 'SCRUM445_Discount_Read', 'SCRUM445_Discount_Owner', 'SCRUM445_Discount_Manager', 'SCRUM445_DirectManager_Read', 'SCRUM445_Discount_System', 'SCRUM319_OverdueOpportunity', 'SCRUM381_LeadFollowUp', 'SCRUM414_CloseDateOverdue', 'SCRUM416_OpenOpportunities', 'SCRUM440_Rueckrufwunsch', 'SCRUM442_TestObjectAccess', 'SCRUM459_FollowupMonitoring_Read', 'SCRUM459_FollowupMonitoring_Write' });
@@ -250,7 +250,7 @@ private class SCRUM445DiscountApprovalTest {
     @isTest
     static void ac7_raiseInvalidatesApproval() {
         User mgmt = mkUser('ac7', null);
-        User appr = mkUser('ac7a');
+        User appr = mkUser('ac7a', null);
         Id oppId = null;
         grantPS(mgmt, new String[] { 'SCRUM445_Discount_Read', 'SCRUM445_Discount_Owner', 'SCRUM445_Discount_Manager', 'SCRUM445_DirectManager_Read', 'SCRUM445_Discount_System', 'SCRUM319_OverdueOpportunity', 'SCRUM381_LeadFollowUp', 'SCRUM414_CloseDateOverdue', 'SCRUM416_OpenOpportunities', 'SCRUM440_Rueckrufwunsch', 'SCRUM442_TestObjectAccess', 'SCRUM459_FollowupMonitoring_Read', 'SCRUM459_FollowupMonitoring_Write' });
         grantPS(appr, new String[] { 'SCRUM445_Discount_Read', 'SCRUM509_DiscountApproval_Approver', 'SCRUM442_TestObjectAccess' });
@@ -284,7 +284,7 @@ private class SCRUM445DiscountApprovalTest {
     @isTest
     static void ac8_loweringKeepsApproval() {
         User mgmt = mkUser('ac8', null);
-        User appr = mkUser('ac8a');
+        User appr = mkUser('ac8a', null);
         Id oppId = null;
         Boolean closed = false;
         grantPS(mgmt, new String[] { 'SCRUM445_Discount_Read', 'SCRUM445_Discount_Owner', 'SCRUM445_Discount_Manager', 'SCRUM445_DirectManager_Read', 'SCRUM445_Discount_System', 'SCRUM319_OverdueOpportunity', 'SCRUM381_LeadFollowUp', 'SCRUM414_CloseDateOverdue', 'SCRUM416_OpenOpportunities', 'SCRUM440_Rueckrufwunsch', 'SCRUM442_TestObjectAccess', 'SCRUM459_FollowupMonitoring_Read', 'SCRUM459_FollowupMonitoring_Write' });

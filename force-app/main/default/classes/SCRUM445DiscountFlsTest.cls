@@ -178,8 +178,8 @@ private class SCRUM445DiscountFlsTest {
     // is closed for everyone (SCRUM445_Discount_Manager is read-only on Discount_Approval__c) ----
     @isTest
     static void ac12b_decisionRunsThroughController() {
-        User rep = mkUser('rep509');
-        User appr = mkUser('appr509');
+        User rep = mkUser('rep509', null);
+        User appr = mkUser('appr509', null);
         grantPS(rep, new String[] { 'SCRUM445_Discount_Read', 'SCRUM445_Discount_Owner', 'SCRUM442_TestObjectAccess' });
         grantPS(appr, new String[] { 'SCRUM445_Discount_Read', 'SCRUM509_DiscountApproval_Approver', 'SCRUM442_TestObjectAccess' });
         mkConfig509();
