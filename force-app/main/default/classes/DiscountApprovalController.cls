@@ -15,12 +15,18 @@ public without sharing class DiscountApprovalController {
 
     @AuraEnabled
     public static Map<String, Object> load(Id requestId) {
-        Discount_Request__c r = [SELECT Id, OwnerId, Name, Opportunity__c, Requested_Discount_Pct__c,
+        // RB-3 (Architect PR #239): ohne viewAll liefert unsichtbare Antraege 0 Zeilen —
+        // einfache Zuweisung werfuerfe dann 'List has no rows' statt der Fach-Exception.
+        List<Discount_Request__c> rs = [SELECT Id, OwnerId, Name, Opportunity__c, Requested_Discount_Pct__c,
                                         Reason__c, Status__c, Current_Level__c, Current_Approver__c,
                                         Requested_By__c, Opportunity_Amount_Snapshot__c,
                                         Line_Item_Count_Snapshot__c, Decision_Comment__c, Decision_By__c,
                                         Decision_Date__c, Reminded__c, Reminded_On__c, CreatedDate
                                  FROM Discount_Request__c WHERE Id = :requestId LIMIT 1];
+        if (rs.isEmpty()) {
+            throw new DiscountApprovalService.DiscountApprovalException('This request is not visible to you.');
+        }
+        Discount_Request__c r = rs[0];
         guardVisible(r);
         // Discount_Reason__c bleibt draussen: die LWC discountApprovalPanel rendert es
         // nicht (gemessen: grep leer), und der Rep-Kontext las das Feld waehrend des

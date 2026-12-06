@@ -128,7 +128,7 @@ private class SCRUM509DiscountApprovalTest {
                                        'SCRUM445_Discount_Read', 'SCRUM445_Discount_System',
                                        'SCRUM445_DirectManager_Read' };
             }
-            else if (role == 'apponly1') {
+            else if (role == 'ao1') {
                 // RB-5 (Architect PR #239): NUR Approver-PS — verifiziert, dass decide()/load()
                 // ohne Write-PS-/445-PS-Zuweisung laufen (die Fixtures verdecken das sonst).
                 names = new String[] { 'SCRUM509_DiscountApproval_Approver' };
@@ -469,6 +469,14 @@ private class SCRUM509DiscountApprovalTest {
                                               Start_Date__c = Date.today().addDays(-1),
                                               End_Date__c = Date.today().addDays(5));
         }
+        // TEMP-DIAG (RB-1-Nachgang 2026-12-06): Delegations-Ladung isoliert pruefen —
+        // ac6 routing lief auf den Delegator zurueck; nach Messung wieder entfernen.
+        Map<Id, Discount_Delegation__c> dbgDel =
+            DiscountApprovalService.loadActiveDelegations(new Set<Id>{ mgr.Id });
+        System.assertEquals(1, dbgDel.size(), 'DIAG-A: active delegation must load for mgr1');
+        System.assertEquals(stand.Id,
+            dbgDel.containsKey(mgr.Id) ? dbgDel.get(mgr.Id).Stand_In__c : null,
+            'DIAG-B: delegation carries the stand-in');
 
         Id oppActive = null;
         Id oppExpired = null;
@@ -1126,15 +1134,17 @@ private class SCRUM509DiscountApprovalTest {
 
     /** RB-3 (Architect PR #239): falsifizierbarer Negativtest — ein ZWEITER Approver-PS-
      *  Inhaber ohne Beteiligung sieht den Antrag nicht. Vor dem Fix: viewAll auf
-     *  Approver-/Write-PS liess ihn ALLES sehen. runAs-SOQL mit Sharing-Enforcement
-     *  (die Klasse steht nicht auf 'without sharing'; Muster wie im FlsTest). */
+     *  Approver-/Write-PS liess ihn ALLES sehen. runAs-SOQL mit Sharing-Enforcement.
+     *  Fixture: ao1 hat NUR die Approver-PS — das APPROVER_PS-Bundle der uebrigen
+     *  Fixtures traegt house-wide die Write-PS (Request viewAll=true) und wuerde den
+     *  Negativ-Assert faelschlich bestehen lassen. */
     @isTest
     static void rb3_secondApproverHolderWithoutInvolvementSeesNothing() {
         User rep = fixtureUser('rep1');
         User mgr1 = fixtureUser('mgr1');
-        User mgr2 = fixtureUser('mgr2');
-        mkConfig(mgr2.Id, 2, 2, 10);
-        mapRep(rep, mgr1);   // Level-1-Approver = mgr1; mgr2 ist nur Mit-Inhaber der Approver-PS
+        User ao = fixtureUser('ao1');
+        mkConfig(null, 2, 2, 10);
+        mapRep(rep, mgr1);   // Level-1-Approver = mgr1; ao ist nur Mit-Inhaber der Approver-PS
         Id oppId;
         System.runAs(rep) {
             Account a = new Account(Name = 'V509 RB-3');
@@ -1148,10 +1158,10 @@ private class SCRUM509DiscountApprovalTest {
         Integer mgr1Sees = 0;
         System.runAs(mgr1) { mgr1Sees = [SELECT COUNT() FROM Discount_Request__c WHERE Id = :req.Id]; }
         System.assertEquals(1, mgr1Sees, 'RB-3: involved approver sees the request via share.');
-        // Der Negativ-Assert: mgr2 (Approver-PS, keine Beteiligung) sieht nichts.
-        Integer mgr2Sees = 0;
-        System.runAs(mgr2) { mgr2Sees = [SELECT COUNT() FROM Discount_Request__c WHERE Id = :req.Id]; }
-        System.assertEquals(0, mgr2Sees,
+        // Der Negativ-Assert: ao (nur Approver-PS, keine Beteiligung) sieht nichts.
+        Integer aoSees = 0;
+        System.runAs(ao) { aoSees = [SELECT COUNT() FROM Discount_Request__c WHERE Id = :req.Id]; }
+        System.assertEquals(0, aoSees,
             'RB-3: second approver-PS holder without involvement sees nothing.');
     }
 
