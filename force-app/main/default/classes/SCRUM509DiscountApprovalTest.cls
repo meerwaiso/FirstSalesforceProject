@@ -397,9 +397,11 @@ private class SCRUM509DiscountApprovalTest {
         grantPS(mgr2, APPROVER_PS);
         grantPS(stand2, APPROVER_PS);
         mapRep(rep2, mgr2);
-        insert new Discount_Delegation__c(Delegator__c = mgr2.Id, Stand_In__c = stand2.Id,
-                                          Start_Date__c = Date.today().addDays(-20),
-                                          End_Date__c = Date.today().addDays(-1));
+        System.runAs(mgr2) {
+            insert new Discount_Delegation__c(Delegator__c = mgr2.Id, Stand_In__c = stand2.Id,
+                                              Start_Date__c = Date.today().addDays(-20),
+                                              End_Date__c = Date.today().addDays(-1));
+        }
         System.runAs(rep2) {
             Account a = new Account(Name = 'V509 ac6b');
             insert a;
@@ -522,7 +524,7 @@ private class SCRUM509DiscountApprovalTest {
         Test.startTest();
         User batchUser = mkUser('ac9b');
         grantPS(batchUser, new String[] { 'SCRUM509_DiscountApproval_SalesOps', 'SCRUM509_DiscountApproval_Write',
-                                          'SCRUM445_DirectManager_Read', 'SCRUM445_Discount_System' });
+                                          'SCRUM445_DirectManager_Read', 'SCRUM445_Discount_System', 'SCRUM445_Discount_Read' });
         System.runAs(batchUser) {
             Database.executeBatch(new DiscountApprovalEscalationBatch(), 200);
         }

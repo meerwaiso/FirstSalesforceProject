@@ -73,13 +73,17 @@ public without sharing class DiscountApprovalService {
     /** Band zum Chancen-Betrag; Amount null → Base-Band (Min 0, Max leer). null = kein Band (O-4). */
     public static Discount_Policy_Band__c resolveBand(Opportunity o) {
         Decimal amt = (o.Amount == null) ? 0 : o.Amount;
+        Discount_Policy_Band__c best = null;
         for (Discount_Policy_Band__c b : getBands()) {
             Decimal min = (b.Band_Min_Amount__c == null) ? 0 : b.Band_Min_Amount__c;
             if (amt < min) { continue; }
             if (b.Band_Max_Amount__c != null && amt > b.Band_Max_Amount__c) { continue; }
-            return b;
+            // specificity: hoechstes Min gewinnt (Base-Band min 0 ist Fallback), Gleichstand: neuster
+            if (best == null || min > (best.Band_Min_Amount__c == null ? 0 : best.Band_Min_Amount__c)
+                || (min == (best.Band_Min_Amount__c == null ? 0 : best.Band_Min_Amount__c)
+                    && b.CreatedDate > best.CreatedDate)) { best = b; }
         }
-        return null;
+        return best;
     }
 
     /** Rabatt über dem No_Approval-Schwellen des Bands (O-4: ohne Band = jeder Rabatt) → Freigabe nötig. */
@@ -326,6 +330,8 @@ public without sharing class DiscountApprovalService {
             Opportunity o = [SELECT Id, Discount_Approval__c, Rejection_Reason__c FROM Opportunity WHERE Id = :r.Opportunity__c LIMIT 1];
             o.Discount_Approval__c = 'Rejected';
             o.Rejection_Reason__c = (comment == null) ? null : comment.left(120);
+            o.Approval_Decided_By__c = UserInfo.getUserId();
+            o.Approval_Decided_On__c = DateTime.now();
             update o;
             Discount_Approval_Entry__c e = buildEntry(r, 'Rejected', UserInfo.getUserId(), r.Current_Level__c, comment);
             insert e;
