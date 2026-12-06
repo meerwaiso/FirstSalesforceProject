@@ -25,7 +25,7 @@
         <allowEdit>false</allowEdit>
         <allowRead>true</allowRead>
         <modifyAllRecords>false</modifyAllRecords>
-        <viewAllRecords>false</viewAllRecords>
+        <viewAllRecords>true</viewAllRecords>
         <object>Discount_Approval_Config__c</object>
     </objectPermissions>
     <objectPermissions>
@@ -34,7 +34,7 @@
         <allowEdit>false</allowEdit>
         <allowRead>true</allowRead>
         <modifyAllRecords>false</modifyAllRecords>
-        <viewAllRecords>false</viewAllRecords>
+        <viewAllRecords>true</viewAllRecords>
         <object>Discount_Policy_Band__c</object>
     </objectPermissions>
     <objectPermissions>

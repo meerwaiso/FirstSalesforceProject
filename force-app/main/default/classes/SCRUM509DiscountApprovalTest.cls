@@ -265,6 +265,13 @@ private class SCRUM509DiscountApprovalTest {
         User hos = fixtureUser('hos1');
         Id cfg = mkConfig(hos.Id, 2, 2, 10).Id;
         mkBand(cfg, 0, null, 0, 15, true);
+        // mkConfig legt ein Basis-Band (No_Approval 15) an — zwei Bands mit Min 0 sind
+        // bei resolveBand nicht deterministisch (gemessen 2026-12-06: Basis-Band gewann).
+        // Basis-Band löschen; der Band-Guard bleibt erfüllt (eigenes Band hat Max leer).
+        System.runAs(fixtureUser('ops1')) {
+            delete [SELECT Id FROM Discount_Policy_Band__c
+                    WHERE Config__c = :cfg AND No_Approval_Upto_Pct__c = 15];
+        }
         mapRep(rep, mgr);
 
         Id oppId = null;
@@ -493,22 +500,20 @@ private class SCRUM509DiscountApprovalTest {
             update o;
         }
         // (c) Produkt hinzugefügt
-        // Test-Kontext hat KEIN Standard-Pricebook (gemessen 2026-12-06: IsStandard-Query
-        // liefert 0 Zeilen). Eigenes PB+PBE anlegen und der Chance zuweisen (ein OLI muss
-        // zum Pricebook2Id der Chance passen), danach die Chance anstupsen: erst ein
-        // Trigger-Durchlauf vergleicht die LIC-Anzahl mit dem Snapshot (AC8 'Produkt
-        // hinzugefuegt') — der OLI-Insert allein feuert keinen Opportunity-Trigger.
-        Pricebook2 pb = new Pricebook2(Name = 'V509 ac8 PB', IsActive = true);
-        insert pb;
+        // Standard-Pricebook existiert nachweislich (gemessen 2026-12-06:
+        // 'Standard Price Book', IsStandard=true) — PBE darauf mit UseStandardPrice-Default.
+        // (Vorbefund 'IsStandard-Query liefert 0 Zeilen' war falsch.) Danach die Chance
+        // anstupsen: erst ein Trigger-Durchlauf vergleicht die LIC-Anzahl mit dem
+        // Snapshot (AC8 'Produkt hinzugefuegt') — der OLI-Insert allein feuert keinen
+        // Opportunity-Trigger.
+        Pricebook2 stdPb = [SELECT Id FROM Pricebook2 WHERE IsStandard = true LIMIT 1];
         Product2 prod = new Product2(Name = 'AC8 Product', StockKeepingUnit = 'AC8-SKU');
         insert prod;
-        // ProductCode ist auf PricebookEntry NICHT writeable (gemessen, Compile-Fehler) —
-        // das Produkt kommt als Product2Id.
-        PricebookEntry pbe = new PricebookEntry(Pricebook2Id = pb.Id, Product2Id = prod.Id,
-                                                UnitPrice = 100, IsActive = true, UseStandardPrice = false);
+        PricebookEntry pbe = new PricebookEntry(Pricebook2Id = stdPb.Id, Product2Id = prod.Id,
+                                                UnitPrice = 100, IsActive = true);
         insert pbe;
         Opportunity licOpp = [SELECT Id, Pricebook2Id FROM Opportunity WHERE Id = :licId LIMIT 1];
-        licOpp.Pricebook2Id = pb.Id;
+        licOpp.Pricebook2Id = stdPb.Id;
         update licOpp;
         insert new OpportunityLineItem(OpportunityId = licId, PricebookEntryId = pbe.Id,
                                        Quantity = 1, UnitPrice = 100);
@@ -545,6 +550,13 @@ private class SCRUM509DiscountApprovalTest {
         User hos = fixtureUser('hos1');
         Id cfg = mkConfig(hos.Id, 2, 2, 10).Id;
         mkBand(cfg, 0, null, 0, 15, true);
+        // mkConfig legt ein Basis-Band (No_Approval 15) an — zwei Bands mit Min 0 sind
+        // bei resolveBand nicht deterministisch (gemessen 2026-12-06: Basis-Band gewann).
+        // Basis-Band löschen; der Band-Guard bleibt erfüllt (eigenes Band hat Max leer).
+        System.runAs(fixtureUser('ops1')) {
+            delete [SELECT Id FROM Discount_Policy_Band__c
+                    WHERE Config__c = :cfg AND No_Approval_Upto_Pct__c = 15];
+        }
         mapRep(rep, mgr);
 
         Id remindId = null;
@@ -602,6 +614,13 @@ private class SCRUM509DiscountApprovalTest {
         // Config mit hoher Freigrenze: beim Anlegen der Chance greift noch keine Pflicht
         Id cfg = mkConfig(null, 2, 2, 10).Id;
         mkBand(cfg, 0, null, 25, 25, false);
+        // mkConfig legt ein Basis-Band (No_Approval 15) an — zwei Bands mit Min 0 sind
+        // bei resolveBand nicht deterministisch (gemessen 2026-12-06: Basis-Band gewann).
+        // Basis-Band löschen; der Band-Guard bleibt erfüllt (eigenes Band hat Max leer).
+        System.runAs(fixtureUser('ops1')) {
+            delete [SELECT Id FROM Discount_Policy_Band__c
+                    WHERE Config__c = :cfg AND No_Approval_Upto_Pct__c = 15];
+        }
         mapRep(rep, mgr);
 
         Id oppId = null;

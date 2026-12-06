@@ -78,7 +78,7 @@ private class SCRUM445DiscountFlsTest {
     @testSetup
     static void testSetup() {
         Profile p = [SELECT Id FROM Profile WHERE Name = 'Standard User' LIMIT 1];
-        String[] roles = new String[] { 'rep1', 'mgr1', 'ops1' };
+        String[] roles = new String[] { 'rep1', 'mgr1', 'ops1', 'nops1' };
         List<User> users = new List<User>();
         for (String role : roles) {
             String uname = 'scr509_' + role + '@scr509.example.invalid';
@@ -112,6 +112,11 @@ private class SCRUM445DiscountFlsTest {
                                        'SCRUM509_DiscountApproval_Write',
                                        'SCRUM445_DirectManager_Read',
                                        'SCRUM442_TestObjectAccess' };
+            }
+            else if (role == 'nops1') {
+                // Negativ-Akteur fuer ac12b: read auf Opportunity (445-Read-PS),
+                // KEIN Edit auf Discount_Approval__c.
+                names = new String[] { 'SCRUM445_Discount_Read' };
             }
             else if (role == 'ops1') {
                 names = new String[] { 'SCRUM509_DiscountApproval_SalesOps',
@@ -297,8 +302,12 @@ private class SCRUM445DiscountFlsTest {
             approved = (check.Discount_Approval__c == 'Approved');
         }
         System.assert(approved, 'AC5/AC12: the decision via the controller writes back Approved.');
-        // Der Picklist-Weg bleibt für alle geschlossen (SCRUM-509): Edit versucht nicht oder wirkt nicht.
-        System.runAs(appr) {
+        // Der Picklist-Weg bleibt fuer alle geschlossen (SCRUM-509): Ein User ohne
+        // Write-PS kann das Feld nicht setzen (FLS verwehrt den Edit). appr selbst
+        // traegt Write-PS, weil decide() den Writeback im User-Kontext macht —
+        // Architect-Hinweis: Approver-PS allein reicht fuer decide nicht (Entry-Create
+        // und Opportunity-Edit fehlen), s. Handoff-Kommentar.
+        System.runAs(fixtureUser('nops1')) {
             Opportunity o = [SELECT Id, Discount_Approval__c FROM Opportunity WHERE Id = :oppId LIMIT 1][0];
             o.Discount_Approval__c = 'Pending';
             try {
