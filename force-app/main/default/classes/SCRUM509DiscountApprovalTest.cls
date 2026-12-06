@@ -195,7 +195,7 @@ private class SCRUM509DiscountApprovalTest {
         System.assertEquals(hos.Id, afterMgr.Current_Approver__c, 'AC3: config Level2 approver routes.');
 
         // Selbstfreigabe-/Rollen-Guard: der Manager kann nicht erneut entscheiden
-        DmlException second = null;
+        Exception second = null;
         System.runAs(mgr) {
             try {
                 DiscountApprovalController.decide(afterMgr.Id, true, 'Again');
@@ -265,7 +265,7 @@ private class SCRUM509DiscountApprovalTest {
         }
         Discount_Request__c req = onlyRequest(oppId);
         System.assertEquals(rep.Id, req.Current_Approver__c, 'AC5: routing resolves to the rep himself.');
-        DmlException caught = null;
+        Exception caught = null;
         System.runAs(rep) {
             try {
                 DiscountApprovalController.decide(req.Id, true, 'Self');
@@ -331,7 +331,6 @@ private class SCRUM509DiscountApprovalTest {
         insert new Discount_Delegation__c(Delegator__c = mgr2.Id, Stand_In__c = stand2.Id,
                                           Start_Date__c = Date.today().addDays(-20),
                                           End_Date__c = Date.today().addDays(-1));
-        Id oppExpired = null;
         System.runAs(rep2) {
             Account a = new Account(Name = 'V509 ac6b');
             insert a;
@@ -390,8 +389,8 @@ private class SCRUM509DiscountApprovalTest {
             update o;
         }
         // (c) Produkt hinzugefügt
-        PricebookEntry pbe = [SELECT Id FROM PricebookEntry WHERE Pricebook2Id =
-            (SELECT Id FROM Pricebook2 WHERE IsStandard = true LIMIT 1) LIMIT 1];
+        Pricebook2 stdPb = [SELECT Id FROM Pricebook2 WHERE IsStandard = true LIMIT 1][0];
+        PricebookEntry pbe = [SELECT Id FROM PricebookEntry WHERE Pricebook2Id = :stdPb.Id LIMIT 1][0];
         insert new OpportunityLineItem(OpportunityId = licId, PricebookEntryId = pbe.Id,
                                        Quantity = 1, UnitPrice = 100);
 

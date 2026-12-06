@@ -84,7 +84,7 @@ private class SCRUM509DiscountFlsTest {
         System.assertEquals(true, reasonUpdateable,
             'FLS: the Rep-PS grants edit on Opportunity.Discount_Reason__c (AC7 reason field).');
 
-        DmlException caught = null;
+        Exception caught = null;
         System.runAs(rep) {
             try {
                 DiscountApprovalController.decide(req.Id, true, 'self');
