@@ -48,6 +48,47 @@ global class DiscountApprovalEscalationBatch implements Database.Batchable<SObje
 
         List<Discount_Request__c> toUpdate = new List<Discount_Request__c>();
         List<Discount_Approval_Entry__c> entries = new List<Discount_Approval_Entry__c>();
+        Map<Id, List<String>> notices = new Map<Id, List<String>>();
+
+        for (Discount_Request__c r : scope) {
+            if (!r.Reminded__c) {
+                if (DiscountApprovalService.workingDaysSince(r.CreatedDate) < reminderDays) { continue; }
+                r.Reminded__c = true;
+                r.Reminded_On__c = DateTime.now();
+                toUpdate.add(r);
+                entries.add(DiscountApprovalService.buildEntry(r, 'Reminded', null, r.Current_Level__c, null));
+                queueNotice(notices, r, r.Current_Approver__c);
+            } else {
+                if (DiscountApprovalService.workingDaysSince(r.Reminded_On__c) < graceDays) { continue; }
+                Opportunity o = opps.get(r.Opportunity__c);
+                Discount_Policy_Band__c b = (o == null) ? null : DiscountApprovalService.resolveBand(o);
+                if (r.Current_Level__c == 'Manager' && b != null && b.Requires_HeadOfSales_Above__c
+                    && cfg.Level2_Approver__c != null) {
+                    Id l2 = DiscountApprovalService.resolveApprover(
+                        r.Requested_By__c, 'Head_Of_Sales', cfg, repToManager, delegations);
+                    if (l2 != null) {
+                        r.Current_Level__c = 'Head_Of_Sales';
+                        r.Current_Approver__c = l2;
+                        toUpdate.add(r);
+                        entries.add(DiscountApprovalService.buildEntry(r, 'Escalated', null, 'Head_Of_Sales',
+                            'Escalated after reminder without decision'));
+                        queueNotice(notices, r, l2);
+                        continue;
+                    }
+                }
+                // O-5: keine höhere Stufe oder kein Level-2-Approver → Pending bleibt,
+                // Historie + Benachrichtigung an Requester und Sales Ops
+                entries.add(DiscountApprovalService.buildEntry(r, 'Escalated', null, r.Current_Level__c,
+                    'No higher approver available — requester and Sales Ops informed'));
+                queueNotice(notices, r, r.Requested_By__c);
+                for (Id opsUser : salesOpsHolders()) { queueNotice(notices, r, opsUser); }
+            }
+        }
+
+        if (!toUpdate.isEmpty()) { update toUpdate; }
+        if (!entries.isEmpty()) {
+            insert entries;
+        }
         if (!notices.isEmpty()) {
             DiscountApprovalService.notifyUsers(notices,
                 'Discount approval follow-up (SCRUM-509 escalation):');

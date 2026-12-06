@@ -172,12 +172,6 @@ public without sharing class DiscountApprovalHandler {
         if (!entries.isEmpty()) {
             insert entries;
         }
-        // Shares erst NACH dem Request-Insert: buildShare kapert ParentId zum Build-Zeitpunkt
-        for (Discount_Request__c r : toInsert) {
-            if (r.Current_Approver__c != null) {
-                shares.add(DiscountApprovalService.buildShare(r, r.Current_Approver__c));
-            }
-        }
         if (!oppUpdates.isEmpty()) {
             if (deferStateUpdates) {
                 pendingStateUpdates.addAll(oppUpdates);   // before-update: Self-Reference vermeiden

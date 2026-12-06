@@ -34,7 +34,7 @@ public without sharing class DiscountApprovalService {
     @testVisible public static Integer requestInsertCount = 0;
 
     /** Test-/Refresh-Hook: Caches leeren, damit ein Test nach Config-Anlage neu misst. */
-    @testVisible private static void resetCaches() {
+    @testVisible public static void resetCaches() {
         cfgCache = null; cfgLoaded = false;
         bandsCache = null; bandsLoaded = false;
         configSoqlCount = 0; bandSoqlCount = 0; mappingSoqlCount = 0;

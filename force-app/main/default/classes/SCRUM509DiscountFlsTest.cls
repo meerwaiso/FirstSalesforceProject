@@ -103,7 +103,7 @@ private class SCRUM509DiscountFlsTest {
         User rep = mkUser('rep');
         User mgr = mkUser('mgr');
         grantPS(rep, new String[] { 'SCRUM445_Discount_Read', 'SCRUM445_Discount_Owner',
-                                    'SCRUM509_DiscountApproval_Rep', 'SCRUM509_DiscountApproval_Write', 'SCRUM442_TestObjectAccess' }, 'SCRUM445_DirectManager_Read' });
+                                    'SCRUM509_DiscountApproval_Rep', 'SCRUM509_DiscountApproval_Write', 'SCRUM442_TestObjectAccess' , 'SCRUM445_DirectManager_Read' });
         grantPS(mgr, new String[] { 'SCRUM445_Discount_Read', 'SCRUM509_DiscountApproval_Approver', 'SCRUM509_DiscountApproval_Write',
                                     'SCRUM442_TestObjectAccess' });
         mkConfigBand();
@@ -210,7 +210,7 @@ private class SCRUM509DiscountFlsTest {
         User mgr = mkUser('shrm');
         User outsider = mkUser('shro');
         grantPS(rep, new String[] { 'SCRUM445_Discount_Read', 'SCRUM445_Discount_Owner',
-                                    'SCRUM509_DiscountApproval_Rep', 'SCRUM509_DiscountApproval_Write' }, 'SCRUM445_DirectManager_Read' });
+                                    'SCRUM509_DiscountApproval_Rep', 'SCRUM509_DiscountApproval_Write' , 'SCRUM445_DirectManager_Read' });
         grantPS(mgr, new String[] { 'SCRUM445_Discount_Read', 'SCRUM509_DiscountApproval_Approver', 'SCRUM509_DiscountApproval_Write', 'SCRUM445_DirectManager_Read' });
         grantPS(outsider, new String[] { 'SCRUM445_Discount_Read' });
         mkConfigBand();
