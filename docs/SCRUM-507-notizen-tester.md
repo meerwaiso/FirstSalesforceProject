@@ -60,8 +60,34 @@ SCRUM507_CommissionRep / _Manager / _SalesOps / _Finance / _Admin (10 PSA-Zeilen
 - Engine/Logik ist dadurch NICHT in Rede: 49/49 grün. Der Defekt ist reine Placement-/Konfig-Lücke.
 - Fix gehört zum Developer (Konfiguration ≠ Test-Artefakt; Tester deployed keine Config).
 
+### 2026-12-06 UI-Abnahme-Runde (SCRUM-508-Platzierung deployed, PR #237 / Head 651ae46)
+- **Tab-URL-Fakt:** Finanz-Tab = **/lightning/n/Commission_Finance_Overview**.
+  /lightning/t/Commission_Finance_Overview leitet auf die Startseite um (gemessen
+  zweimal: Probe + Spec). Die Dev-Notiz auf dem 508-Branch nennt /lightning/t/ — falsch.
+- Statements-Tab rendert als Object-Home: /lightning/o/Commission_Statement__c/home
+  (Recent-Liste; nach Launcher-Klick gemessen).
+- **Record Page NICHT aktiv:** Commission_Statement_RecordPage ist deployt, aber nicht
+  Org-Default → Standard-Layout, keine Aktions-Karte. Die Zeichenkette
+  „Provisionsabrechnung" auf der Seite ist das OBJEKTLABEL im Highlight-Panel —
+  kein LWC-Beweis (False-Positive der Probe v1; Karte rendert nicht:
+  button_freigeben=false, button_recalculate=false, total_label=false).
+  Haus 460 / SCRUM-504-Präzedenz (Architect 24294(2)): Aktivierung = Setup-UI-Schritt,
+  User-Aktion → offener Punkt, blockiert nur AC8/AC9-UI (Semantik = Apex, 49/49).
+- Layout-Zeigt nur: Abrechnungs-Nr, Owner, Abrechnungsmonat (+Created/Modified By).
+  Total_Commission__c/Status__c/Team_Name__c liegen NICHT im Layout (keine Layouts im
+  Repo) → Record-Page-Test assertet nur Gerendetes (Dump-Beleg im Spec-Log).
+- **AC11-E2E GRÜN:** 13 Kopfzeilen (Team + Jan 26…Dez 26), Zeile „Ohne Team",
+  Nov-Zelle „500,00 (+500,00)", Dez-Zelle „1.000,00 (+500,00)", Jan-Delta „—".
+  (TABLE_DUMP im Spec-Log; Seed-Zahlen über echte Engine: Ziel 100.000 Q4, 5 %/8 %.)
+- Cleanup verifiziert: POST_RUN_COUNT statements_total=0, fixture_deals_remaining=0.
+- Auto-Nummer der Statements wird über Sweeps NICHT wiederverwendet
+  (CS-000000 → CS-000003 über mehrere Läufe) — Spec fragt nach Monat, nicht nach Name.
+- Seed: tests/e2e/scr507-seed.apex (echte Engine + Selbstprüfung 500/1000, idempotent);
+  Cleanup: tests/e2e/scr507-cleanup.apex (Kind-vor-Elternteil, Approved-Guard).
+- Lizenzen erneut bestätigt: Salesforce 2/2, 0 frei (UserLicense-Query).
+
 ### Test→AC-Mapping (alle grün in meinem Lauf 707WU00001YkMbS)
-- AC1: ac1/ac2/ac12-Tests (Statement-Felder, genau eins je Rep/Monat) — Engine
+- AC1: ac1/ac2/ac12-Tests (Statement-Felder, genau eins je Rep/Monat) — Engine; UI: Record erreichbar (Spec)
 - AC2: ac2_thresholdCrossing_splitsIntoTwoLines_totalIs3400 — Engine
 - AC3: ac3_repShareCountsTowardOwnTarget_notDealOwner — Engine
 - AC4: ac4_differentProductFamilies_produceSeparateLines — Engine
