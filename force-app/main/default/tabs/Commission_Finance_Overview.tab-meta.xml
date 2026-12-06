@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomTab xmlns="http://soap.sforce.com/2006/04/metadata">
+    <label>Provision Finanzuebersicht</label>
+    <motif>Custom40: Creditcard</motif>
+    <lwcComponent>commissionFinanceOverview</lwcComponent>
+</CustomTab>
