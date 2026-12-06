@@ -301,3 +301,52 @@ Band-Delete koennte im Guard crashen. Architect muss das pruefen/entscheiden.**
   'sf org assign permset' zugewiesen, Read-back: 5/5 PSA.
 
 ### Run-Kette ergaebt: YoriS 35/35 (Test-Org, df3577b) — CI-Verdict folgt nach Rerun
+
+### Nachtrag: Fail-open verifiziert + CI-Rerun
+- Test-Org Async nach Deploy 24 (Service fail-open): Run **707WU00001Yox6Y = 35/35 Passed, 100 %**.
+- Commit **48074e2** (Service + Notizen), gepusht. Neuer CI-Run **47691239334** (Head 48074e2).
+- PR-Kommentar mit Diagnose + Klassifikationsluecken-Meldung: issuecomment-7463367046.
+- Warten auf CI-Verdict; bei Grun: Jira-Ubergabe (Comment, Transition 'In Ueberpruefung', Assignee Architect-Agent).
+
+
+## Runde 6 (2026-12-06): CI-75%-Coverage-Regel — Diagnose + Fix (Commit 4bb6d62)
+
+### Befund (Rerun 47691239334 nach PS-Zuweisungen)
+- FLS-Gate: GRUEN nach Zuweisung der 5 PS an Meerwais Osmani (005WU000017tBhRYAU).
+  REQUIRED_ASSIGNEES in scripts/fls-gate.py L27 = ("Meerwais Osmani", "devops-agent") —
+  BEIDE haben jetzt je 5/5 (Read-back per PermissionSetAssignment-Query).
+  **`sf org assign permset -b` erwartet USERNAME, nicht User-Id** (Fehler:
+  SingleRecordQuery_NoRecords WHERE Username='<005Id>').
+- Drift-Gate: GRUEN (fail-open-Fix 48074e2 wirkt).
+- **Apex-Gate Stage 1 (validate branch delta, 71 Komponenten) ROT — Coverage < 75 % pro
+  Komponente** (Tests selbst: 31/31 gruen, Run 707WU00001Ypder):
+  - DiscountApprovalEscalationScheduler 0 % — kein Test rief execute() auf
+  - DiscountApprovalEntryGuard 0 % — kein Test hat Entry update/delete versucht
+  - DiscountApprovalController 4,65 % — nur decide() getestet, load()/guardVisible() nie
+  - DiscountApprovalConfigGuard 33,3 % — Pruefzeilen liegen hinter Test.isRunningTest()
+  - DiscountApprovalNotification 70,9 % — insertGrouped/execute(null)/Edge-Pfeile fehlten
+  Diese Roterzeugung war VORHER versteckt (FLS-Gate scheiterte frueher in der Step-Reihenfolge).
+
+### Messung EntryGuard (anon, Admin, Test-Org)
+- Update Entry -> FIELD_CUSTOM_VALIDATION_EXCEPTION mit Guard-Text 'append-only' ✓
+- Delete Entry -> CANNOT_INSERT_UPDATE_ACTIVATE_ENTITY, EntryGuard BeforeDelete ✓
+- Guard ist also fuer Admin erreichbar (FLS blockt nicht zuerst) -> Test baubar.
+
+### Fix (Commit 4bb6d62)
+1. ConfigGuard-DUENN: Pruefung nach Service.handleConfigBeforeInsert (Test-Skip bleibt) +
+   @TestVisible rejectSecondConfig ausgelagert. Trigger-Zeilen jetzt alle coverbar
+   (after-Zweig via mkConfig-Insert, before-Zweig via Call-Zeile). Verhalten identisch.
+2. Fünf neue Tests in SCRUM509DiscountApprovalTest:
+   - ac11_entryHistoryAppendOnly_updateAndDeleteBlocked (EntryGuard-coverage + echter AC11-Test)
+   - ac4_configSingletonCore_rejectsSecondConfig (Kern direkt, addError-Insert)
+   - ac9_scheduler_executeDelegatesToBatch (execute(null), eine Deletationszeile)
+   - ac7_controllerLoad_viewAndVisibilityGuard (load 4-fach: rep/mgr/ops1-PS-Pfad/mgr2-Throw;
+     withoutDiscountAmount = 100000/(1-0.2) = 125000)
+   - notification_allCoverablePaths (notify leer/null-Mgr/gruppe, insertGrouped null/leer/Daten,
+     lineFor mit/ohne Id, execute(null) beide Konstruktoren)
+3. Outsider fuer guardVisible = mgr2 (hat Approver-PS, aber weder Beziehung noch
+   Finance/SalesOps-PS -> Throw-Pfad L77); PS-Pfad L67-75 via ops1 (SalesOps).
+   KEIN neuer User noetig -> keine MIXED_DML-Umgehung.
+- Deploy 25 Succeeded; Async-Run 707WU00001YppHO (40 Tests) gestartet.
+- Naechster Schritt nach Grun: lokale Reparatur scripts/apex-gate.sh --base origin/master
+  --tests <4 Klassen> (deckt CI-Stage-1-Coverage ab), dann Push + kompletter CI-Rerun.
