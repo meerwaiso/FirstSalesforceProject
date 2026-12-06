@@ -485,4 +485,39 @@ ac12-Null-Erwartungen unberuehrt (rs leer). Deploy 27 Succeeded.
 - **Teststand:** 44/44 gruen (Run 707WU00001Yqbpg). Deploys:
   0AfWU00000dj3T70AI (voll), 0AfWU00000dj3jF0AQ (BandGuard/Handler/Test),
   0AfWU00000dj4dh0AA (Fix-Runde 2), 0AfWU00000dj4vR0AQ (DIAG-Raeumung).
-- Commits (lokal, Push ausstehend): 9cb373f, ed5a3d7, f6836f1, d7ff50d, 7e63cbc, baffceb.
+- Commits (alle gepusht, Head db467f9): 9cb373f, ed5a3d7, f6836f1, d7ff50d, 7e63cbc,
+  baffceb, 422a301 (Notizen), db467f9 (Empty Commit: CI-Rerun-Trigger).
+
+## Runde 7b — Gate-Aufklaerung, Org-Drift-Bug, finale Belege (2026-12-07)
+
+- **Lokales apex-gate AUFRICHTIG aufrufen:** `scripts/apex-gate.sh --base origin/master
+  --tests SCRUM509DiscountApprovalTest,SCRUM509DiscountFlsTest,SCRUM445DiscountApprovalTest,SCRUM445DiscountFlsTest`
+  (Usage steht in Kopfzeile des Scripts). Ohne Argumente = Voll-Source-Validierung
+  (877 Komponenten) + RunLocalTests -> faengt Fremd-Defekte der Org ein.
+- **Rote Voll-Source-Laeufe (runde7 + runde7b) NICHT parallel-CI-Schuld:** Root =
+  org-only Klasse `LeadOwnerTakeoverBatch` (01pWU00000TqjErYAJ, LastModified
+  2026-11-29T16:27:40Z), Body-Zeile 68 referenziert
+  `LeadOwnerDistributionConfig.LOOKBACK_CALENDAR_DAYS` - Konstante existiert weder im
+  Repo (git log --all leer, grep 0 Treffer) noch in der Org-Config -> Compile-Fehler
+  "Variable does not exist" + Kaskade ~190 Tests "Dependent class is invalid".
+  **Bug SCRUM-510 angelegt** (unassigned, Vorschlag: Org-Klassen entfernen oder
+  Abhaengigkeit wiederherstellen; Drift-Muster wie SCRUM-315/384/386/390).
+- **CI-Rerun-Blockade:** `gh run rerun 47712341841 --failed` -> "cannot be rerun; its
+  workflow file may be broken" — Workflow-Dateien intakt (kein Diff Branch vs master,
+  letzte master-Aenderung alt) -> GitHub-Qualm; geloest per **Empty Commit db467f9**
+  (neuer Run 47714868501). Vorlaeufer-Rot war echt: CI-Validate war Succeeded
+  (22:56), CI-Stage-3 scheiterte nach 1 Sekunde (ALREADY_IN_PROCESS gegen parallelen
+  lokalen Gate-Testlauf).
+- **Finale Belege:**
+  - CI Run 47714868501 (Head db467f9): **5/5 GRUEN** (Drift Gate 24m39s, Smoke/Apex
+    gate 6m37s = validate Branch-Delta + RunSpecifiedTests).
+  - Lokales apex-gate (_delta_, 4 Ticket-Tests): **GREEN** — Stage 1 validate
+    0AfWU00000dj7Zx0AI: 40/40, 0 failed, 0 component errors; Stage 3 run: Passed,
+    44 Tests; GATE_EXIT=0.
+  - Test-Org: 44/44 (Run 707WU00001Yqbpg). Deploys: 0AfWU00000dj3T70AI,
+    0AfWU00000dj3jF0AQ, 0AfWU00000dj4dh0AA, 0AfWU00000dj4vR0AQ (alle Succeeded).
+- **Jira-Stand bei Uebergabe:** SCRUM-509 = "In Bearbeitung" / developer-agent
+  (Architect-Ruecklauf war korrekt eingetragen) -> Uebergabe: Kommentar + Assignee
+  Architect-Agent + Transition 31 ("In Ueberpruefung").
+- **Lernlog:** pkill -f "apex-gate.sh" tötet die eigene Shell (Kommandozeile matched
+  das Muster) -> Bracket-Trick "apex-[g]ate" oder pgrep separater Aufruf.
