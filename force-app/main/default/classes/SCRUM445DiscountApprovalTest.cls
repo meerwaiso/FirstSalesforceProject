@@ -203,6 +203,8 @@ private class SCRUM445DiscountApprovalTest {
         // MIXED_DML measured: PSA insert is setup-class DML, the CMOM insert is not —
         // so setup (User, PSA, Account) strictly first, then CMOM, then business DML.
         User[] pair = orgFixturePair();
+        grantPS(pair[0], new String[] { 'SCRUM509_DiscountApproval_Rep', 'SCRUM509_DiscountApproval_Write' });
+        grantPS(pair[1], new String[] { 'SCRUM509_DiscountApproval_Approver', 'SCRUM509_DiscountApproval_Write', 'SCRUM445_Discount_Read' });
         User rep = pair[0];
         User mgr = pair[1];
         Id acc = accountId('ac3');
@@ -377,6 +379,8 @@ private class SCRUM445DiscountApprovalTest {
     @isTest
     static void ac10_waitingList_hasDuration() {
         User[] pair = orgFixturePair();
+        grantPS(pair[0], new String[] { 'SCRUM509_DiscountApproval_Rep', 'SCRUM509_DiscountApproval_Write' });
+        grantPS(pair[1], new String[] { 'SCRUM509_DiscountApproval_Approver', 'SCRUM509_DiscountApproval_Write', 'SCRUM445_Discount_Read' });
         User rep = pair[0];
         User mgr = pair[1];
         Id acc = accountId('ac10');
@@ -407,6 +411,8 @@ private class SCRUM445DiscountApprovalTest {
     @isTest
     static void ac6_rejectionBlocksClosedWon() {
         User[] pair = orgFixturePair();
+        grantPS(pair[0], new String[] { 'SCRUM509_DiscountApproval_Rep', 'SCRUM509_DiscountApproval_Write' });
+        grantPS(pair[1], new String[] { 'SCRUM509_DiscountApproval_Approver', 'SCRUM509_DiscountApproval_Write', 'SCRUM445_Discount_Read' });
         User rep = pair[0];
         User mgr = pair[1];
         Id acc = accountId('ac6');
@@ -453,6 +459,8 @@ private class SCRUM445DiscountApprovalTest {
     @isTest
     static void ac13_closedRecordsUntouched() {
         User[] pair = orgFixturePair();
+        grantPS(pair[0], new String[] { 'SCRUM509_DiscountApproval_Rep', 'SCRUM509_DiscountApproval_Write' });
+        grantPS(pair[1], new String[] { 'SCRUM509_DiscountApproval_Approver', 'SCRUM509_DiscountApproval_Write', 'SCRUM445_Discount_Read' });
         User rep = pair[0];
         User mgr = pair[1];
         Id acc = accountId('ac13');
@@ -516,6 +524,8 @@ private class SCRUM445DiscountApprovalTest {
         Map<Id, List<String>> empty = DiscountApprovalNotification.notify(new Map<Id, Id>(), new Map<Id, String>());
         System.assertEquals(0, empty.size(), 'AC4: an empty request map produces no grouping.');
         User[] pair = orgFixturePair();
+        grantPS(pair[0], new String[] { 'SCRUM509_DiscountApproval_Rep', 'SCRUM509_DiscountApproval_Write' });
+        grantPS(pair[1], new String[] { 'SCRUM509_DiscountApproval_Approver', 'SCRUM509_DiscountApproval_Write', 'SCRUM445_Discount_Read' });
         User rep = pair[0];
         User mgr = pair[1];
         Id acc = accountId('notif');
@@ -572,6 +582,8 @@ private class SCRUM445DiscountApprovalTest {
     @isTest
     static void bulk_200_updates_oneSoqlOneEnqueue() {
         User[] pair = orgFixturePair();
+        grantPS(pair[0], new String[] { 'SCRUM509_DiscountApproval_Rep', 'SCRUM509_DiscountApproval_Write' });
+        grantPS(pair[1], new String[] { 'SCRUM509_DiscountApproval_Approver', 'SCRUM509_DiscountApproval_Write', 'SCRUM445_Discount_Read' });
         User rep = pair[0];
         User mgr = pair[1];
         Id acc = accountId('bulk');

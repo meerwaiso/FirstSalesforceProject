@@ -9,12 +9,14 @@
  * Entscheidungen (Approved/Rejected) laufen NICHT mehr über den Picklist-Edit auf der Opportunity
  * (445-Weg ersetzt), sondern über DiscountApprovalController auf dem Discount_Request__c-Record.
  */
-trigger DiscountApprovalTrigger on Opportunity (before insert, before update, after insert) {
+trigger DiscountApprovalTrigger on Opportunity (before insert, before update, after insert, after update) {
     if (Trigger.isBefore && Trigger.isInsert) {
         DiscountApprovalHandler.handleBeforeInsert(Trigger.new);
     } else if (Trigger.isBefore && Trigger.isUpdate) {
         DiscountApprovalHandler.handleBeforeUpdate(Trigger.new, Trigger.oldMap);
     } else if (Trigger.isAfter && Trigger.isInsert) {
         DiscountApprovalHandler.handleAfterInsert(Trigger.new);
+    } else if (Trigger.isAfter && Trigger.isUpdate) {
+        DiscountApprovalHandler.handleAfterUpdate();
     }
 }

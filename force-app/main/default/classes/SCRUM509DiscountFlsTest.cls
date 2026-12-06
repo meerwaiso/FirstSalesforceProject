@@ -141,7 +141,7 @@ private class SCRUM509DiscountFlsTest {
         grantPS(fin, new String[] { 'SCRUM509_DiscountApproval_Finance' });
         mkConfigBand();
         Id oppId = null;
-        System.runAs(mkUserWithPS('finowner', new String[] { 'SCRUM509_DiscountApproval_Rep', 'SCRUM509_DiscountApproval_Write' })) {
+        System.runAs(mkUserWithPS('finowner', new String[] { 'SCRUM445_Discount_Read', 'SCRUM445_Discount_Owner', 'SCRUM509_DiscountApproval_Rep', 'SCRUM509_DiscountApproval_Write' })) {
             Account a = new Account(Name = 'V509 fls fin');
             insert a;
             Opportunity o = new Opportunity(Name = 'FLS fin', AccountId = a.Id, StageName = 'Prospecting',

@@ -318,14 +318,18 @@ private class SCRUM509DiscountApprovalTest {
         DmlException sameUser = null;
         DmlException badWindow = null;
         try {
-            insert new Discount_Delegation__c(Delegator__c = rep.Id, Stand_In__c = rep.Id,
-                                              Start_Date__c = Date.today(), End_Date__c = Date.today().addDays(5));
+            System.runAs(rep) {
+                insert new Discount_Delegation__c(Delegator__c = rep.Id, Stand_In__c = rep.Id,
+                                                  Start_Date__c = Date.today(), End_Date__c = Date.today().addDays(5));
+            }
         } catch (DmlException e) {
             sameUser = e;
         }
         try {
-            insert new Discount_Delegation__c(Delegator__c = rep.Id, Stand_In__c = rep.Id,
-                                              Start_Date__c = Date.today().addDays(5), End_Date__c = Date.today());
+            System.runAs(rep) {
+                insert new Discount_Delegation__c(Delegator__c = rep.Id, Stand_In__c = rep.Id,
+                                                  Start_Date__c = Date.today().addDays(5), End_Date__c = Date.today());
+            }
         } catch (DmlException e) {
             badWindow = e;
         }
@@ -345,9 +349,11 @@ private class SCRUM509DiscountApprovalTest {
         Id cfg = mkConfig(null, 2, 2, 10).Id;
         mkBand(cfg, 0, null, 0, 15, false);
         mapRep(rep, mgr);
-        insert new Discount_Delegation__c(Delegator__c = mgr.Id, Stand_In__c = stand.Id,
-                                          Start_Date__c = Date.today().addDays(-1),
-                                          End_Date__c = Date.today().addDays(5));
+        System.runAs(mgr) {
+            insert new Discount_Delegation__c(Delegator__c = mgr.Id, Stand_In__c = stand.Id,
+                                              Start_Date__c = Date.today().addDays(-1),
+                                              End_Date__c = Date.today().addDays(5));
+        }
 
         Id oppActive = null;
         Id oppExpired = null;

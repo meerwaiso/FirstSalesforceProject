@@ -38,7 +38,9 @@ public without sharing class DiscountApprovalHandler {
     /** before update: Invalidierung + Auto-Anlage + Close-Won-Gate. */
     public static void handleBeforeUpdate(List<Opportunity> newRecords, Map<Id, Opportunity> oldMap) {
         if (DiscountApprovalService.getConfig() == null) { return; }
+        deferStateUpdates = true;   // before-update: State-Updates in AFTER-Kontext (SELF_REFERENCE)
         Map<Id, Discount_Request__c> current = runRequestPass(newRecords, oldMap);
+        deferStateUpdates = false;
         Set<Id> wonIds = new Set<Id>();
         for (Opportunity o : newRecords) {
             Opportunity old = oldMap.get(o.Id);
@@ -135,7 +137,6 @@ public without sharing class DiscountApprovalHandler {
             current.put(o.Id, fresh);
             oppsWithState.add(o.Id);
             if (fresh.Current_Approver__c != null) {
-                shares.add(DiscountApprovalService.buildShare(fresh, fresh.Current_Approver__c));
                 if (!notices.containsKey(fresh.Current_Approver__c)) {
                     notices.put(fresh.Current_Approver__c, new List<String>());
                 }
@@ -172,13 +173,36 @@ public without sharing class DiscountApprovalHandler {
         if (!entries.isEmpty()) {
             insert entries;
         }
+        // Shares erst NACH dem Request-Insert: buildShare kapert ParentId zum Build-Zeitpunkt
+        for (Discount_Request__c r : toInsert) {
+            if (r.Current_Approver__c != null) {
+                shares.add(DiscountApprovalService.buildShare(r, r.Current_Approver__c));
+            }
+        }
         if (!shares.isEmpty()) { insert shares; }
-        if (!oppUpdates.isEmpty()) { update oppUpdates; }
+        if (!oppUpdates.isEmpty()) {
+            if (deferStateUpdates) {
+                pendingStateUpdates.addAll(oppUpdates);   // before-update: Self-Reference vermeiden
+            } else {
+                update oppUpdates;
+            }
+        }
         if (!notices.isEmpty()) {
             DiscountApprovalService.notifyUsers(notices,
                 'Discount approval waiting: these opportunities need your approval before they may be closed as Won:');
         }
         return current;
+    }
+
+    private static Boolean deferStateUpdates = false;
+    private static List<Opportunity> pendingStateUpdates = new List<Opportunity>();
+
+    /** after-update: die in before-update gesammelten State-Updates flushen (kein Self-Reference). */
+    public static void handleAfterUpdate() {
+        if (pendingStateUpdates.isEmpty()) { return; }
+        List<Opportunity> flush = pendingStateUpdates;
+        pendingStateUpdates = new List<Opportunity>();
+        update flush;
     }
 
     /** Close-Won-Gate-Meldung oder null wenn durchgelassen (AC1: unter Schwellen; deckender Approved). */

@@ -41,7 +41,8 @@ public without sharing class DiscountApprovalController {
         if (r.Decision_By__c != null) { userIds.add(r.Decision_By__c); }
         Map<Id, String> names = new Map<Id, String>();
         if (!userIds.isEmpty()) {
-            for (User u : [SELECT Id, Name FROM User WHERE Id IN :userIds]) { names.put(u.Id, u.Name); }
+            List<Id> userList = new List<Id>(userIds); // SCRUM-488
+        for (User u : [SELECT Id, Name FROM User WHERE Id IN :userList]) { names.put(u.Id, u.Name); }
         }
         out.put('names', names);
         out.put('canDecide', r.Status__c == 'Pending'
@@ -67,8 +68,9 @@ public without sharing class DiscountApprovalController {
             'SCRUM509_DiscountApproval_Finance', 'SCRUM509_DiscountApproval_SalesOps')];
         if (!ps.isEmpty()) {
             Set<Id> psIds = new Map<Id, PermissionSet>(ps).keySet();
+            List<Id> psIdList = new List<Id>(psIds); // SCRUM-488
             for (PermissionSetAssignment psa : [SELECT Id FROM PermissionSetAssignment
-                                                WHERE AssigneeId = :me AND PermissionSetId IN :psIds LIMIT 1]) {
+                                                WHERE AssigneeId = :me AND PermissionSetId IN :psIdList LIMIT 1]) {
                 return;
             }
         }

@@ -17,10 +17,11 @@ trigger DiscountPolicyBandGuard on Discount_Policy_Band__c (before insert, befor
         }
     }
     if (cfgIds.isEmpty()) { return; }
+    List<Id> cfgIdList = new List<Id>(cfgIds); // SCRUM-488: IN :Set wirft tmpVar1 in Testklassen
 
     Map<Id, Integer> nullMaxExisting = new Map<Id, Integer>();
     for (AggregateResult ar : [SELECT Config__c, COUNT(Id) c FROM Discount_Policy_Band__c
-                               WHERE Band_Max_Amount__c = null AND Config__c IN :cfgIds
+                               WHERE Band_Max_Amount__c = null AND Config__c IN :cfgIdList
                                GROUP BY Config__c]) {
         nullMaxExisting.put((Id) ar.get('Config__c'), (Integer) ar.get('c'));
     }
