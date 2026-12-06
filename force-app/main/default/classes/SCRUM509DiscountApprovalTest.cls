@@ -187,7 +187,8 @@ private class SCRUM509DiscountApprovalTest {
         System.runAs(fixtureUser('ops1')) {
             rs = [SELECT Id, Status__c, Current_Level__c, Current_Approver__c,
                          Requested_By__c, Requested_Discount_Pct__c,
-                         Opportunity_Amount_Snapshot__c, Line_Item_Count_Snapshot__c
+                         Opportunity_Amount_Snapshot__c, Line_Item_Count_Snapshot__c,
+                         Reminded__c, Reminded_On__c
                   FROM Discount_Request__c
                   WHERE Opportunity__c = :oppId ORDER BY CreatedDate DESC];
         }
@@ -482,7 +483,15 @@ private class SCRUM509DiscountApprovalTest {
             Account a = new Account(Name = 'V509 ac8');
             insert a;
             raiseId = mkOpp(a.Id, 'AC8 raise', 20).Id;
-            amountId = mkOpp(a.Id, 'AC8 amount', 20).Id;
+            // Betrag EXPLIZIT: mkOpp laesst Amount null -> Opportunity_Amount_Snapshot__c
+            // null -> invalidationReasons 'snap > 0'-Guard ueberspringt den Betragszweig
+            // (gemessen 2026-12-06: (b) invalidierte nie). 100000 -> 150000 = +50 % > 10 %.
+            Opportunity amt = new Opportunity(Name = 'AC8 amount', AccountId = a.Id,
+                                              StageName = 'Prospecting',
+                                              CloseDate = Date.today().addMonths(3),
+                                              Amount = 100000, Discount_in_Pct__c = 20);
+            insert amt;
+            amountId = amt.Id;
             Opportunity lic = new Opportunity(Name = 'AC8 lic', AccountId = a.Id, StageName = 'Prospecting',
                                               CloseDate = Date.today().addMonths(3),
                                               Amount = 100000, Discount_in_Pct__c = 20);
@@ -492,9 +501,9 @@ private class SCRUM509DiscountApprovalTest {
         // alle drei freigegeben (20 %)
         Map<Id, Id> reqById = new Map<Id, Id>();
         List<Discount_Request__c> pendR;
+        // Explizit auf die drei Test-Chancen gescoped — deterministisch.
+        List<Id> ac8Opps = new List<Id>{ raiseId, amountId, licId };
         System.runAs(fixtureUser('ops1')) {
-            // Explizit auf die drei Test-Chancen gescoped — deterministisch.
-            List<Id> ac8Opps = new List<Id>{ raiseId, amountId, licId };
             pendR = [SELECT Id, Opportunity__c FROM Discount_Request__c
                      WHERE Status__c = 'Pending' AND Opportunity__c IN :ac8Opps];
         }
@@ -694,13 +703,42 @@ private class SCRUM509DiscountApprovalTest {
             }
         }
         System.assert(caught != null, 'AC12: the Won attempt is refused.');
+        // Plattform-Faktum (gemessen 2026-12-06, Runs YoBoe/YoQCX + Sync-Diag): Trigger-DML
+        // in einer per addError abgelehnten Single-Record-DML-Operation wird ZURUECKGEROLLT
+        // (allRequests=0 nach Ablehnung). Die Design-Annahme "Auto-Anlage im gleichen
+        // Trigger-Durchlauf persistiert" (Design L102) gilt damit nicht; das Gate
+        // antwortet im First-Attempt mit "could not be attached - save again".
+        System.assertEquals(null, onlyRequest(oppId),
+            'AC12: nothing persisted in the refused Won attempt.');
+        // Zweiter Save ohne Stufenwechsel: Auto-Anlage laeuft jetzt ohne Ablehnung und
+        // persistiert — so greift der Prozess fuer Bestands-Chancen (Design-Intention
+        // "ohne Migration"), nur eben einen Save spaeter als im Design unterstellt.
+        System.runAs(rep) {
+            Opportunity o2 = [SELECT Id, Description FROM Opportunity WHERE Id = :oppId LIMIT 1][0];
+            o2.Description = 'AC12 second save';
+            update o2;
+        }
         Discount_Request__c req = onlyRequest(oppId);
-        System.assertNotEquals(null, req,
-            'AC12: the request was auto-created in the same trigger pass (persistence measured here).');
+        System.assertNotEquals(null, req, 'AC12: request auto-created on the second save.');
         System.assertEquals('Pending', req.Status__c, 'AC12: pending at level Manager.');
+        System.assertEquals('Manager', req.Current_Level__c, 'AC12: level Manager.');
         System.assertEquals('Prospecting',
             String.valueOf([SELECT StageName FROM Opportunity WHERE Id = :oppId LIMIT 1][0].StageName),
             'AC12: the opportunity stayed open.');
+        // Dritter Versuch: der Won wird jetzt mit "pending" abgelehnt (Antrag existiert).
+        DmlException caught2 = null;
+        System.runAs(rep) {
+            Opportunity o3 = [SELECT Id, StageName FROM Opportunity WHERE Id = :oppId LIMIT 1][0];
+            o3.StageName = 'Closed Won';
+            try {
+                update o3;
+            } catch (DmlException e) {
+                caught2 = e;
+            }
+        }
+        System.assert(caught2 != null && caught2.getMessage().contains('pending'),
+            'AC12: second Won attempt refused as pending, msg='
+            + (caught2 == null ? 'null' : caught2.getMessage()));
     }
 
     // ---------- Bulk (AC12): 200 records -> 1 mapping SOQL + 1 enqueueJob ----------
