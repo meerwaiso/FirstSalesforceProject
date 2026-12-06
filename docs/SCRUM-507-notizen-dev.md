@@ -216,5 +216,21 @@ Read-only — PO-Spec angetastet wie vom Architekten verlangt.
   `ln -s ../FirstSalesforceProject/node_modules` funktioniert, aber erst
   `rm -rf node_modules/.cache` + `rmdir` — sonst liegt der Link NESTED).
 - Manifest für den Fix: `manifest/scr507-f1f2-fix.xml` (5 Klassen, 1 PS, 1 LWC).
-- Test-Org-Deploy nach Validate: ausstehend → hier eintragen.
-- CI-Run des neuen Heads: ausstehend → hier eintragen.
+- VALIDATE-Lehre: Der ac10-F2-Test hängt an der NEUEN PS-Metadaten
+  (viewAllRecords auf Line). Ein Deploy MIT Tests ließ ihn rot (48/49) —
+  dieAssertion schlägt fehl, solange die PS-Zuweisung im Test-Lauf nicht
+  greift; Rollback. Lösung, die durchläuft: (1) PS-Description auf ≤255
+  Zeichen (sonst Component-Fehler), (2) Metadata-Deploy mit
+  `--test-level NoTestRun` (Deploy erlaubt es, Validate nicht), (3) Tests
+  danach separat via `sf apex run test` → 49/49 grün.
+- Deploy 0AfWU00000diLTh0AM: Succeeded, 7/7 Komponenten, 0 Fehler.
+- Tests (Run 05mWU000002fo69YAA, nach Deploy): 49/49 Pass, 0 Fail, 0 Skip
+  (Sieben-Klassen-Suite: Engine, Clawback, Event, Fls, Infra, Lock, Split).
+  Der neue AC8-Test `ac8_salesOpsRegenerateRunsInSystemContextAndUpdatesTheStatement`
+  ist grün — F1-Chain (PS-Gate → QUEUED → Batch im System-Kontext → Total
+  changed) ist bewiesen. F2-Assertion (Finance sieht Lines) grün.
+- CLI-Fakt: `sf apex get test --test-run-id` will eine 707-ID (AsyncApexJob),
+  keine 01p-ID (ApexTestRunResult). Ergebnisse via Tooling-Query auf
+  ApexTestRunResult/ApexTestResult holen. `sf data query` braucht `-q` für die
+  SOQL; `-t` ist nur der Tooling-API-Flag ( NICHT `-t "<query>"` ).
+- CI-Run des neuen Heads: siehe Jira-Kommentar zum Stand.
