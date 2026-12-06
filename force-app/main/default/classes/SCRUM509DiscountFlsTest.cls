@@ -139,6 +139,7 @@ private class SCRUM509DiscountFlsTest {
     static void finance_cannotEditHistory() {
         User fin = mkUser('fin');
         grantPS(fin, new String[] { 'SCRUM509_DiscountApproval_Finance' });
+        mkConfigBand();
         Id oppId = null;
         System.runAs(mkUserWithPS('finowner', new String[] { 'SCRUM509_DiscountApproval_Rep', 'SCRUM509_DiscountApproval_Write' })) {
             Account a = new Account(Name = 'V509 fls fin');
@@ -155,7 +156,7 @@ private class SCRUM509DiscountFlsTest {
         List<Discount_Approval_Entry__c> entries;
         System.runAs(lastOps) {
             entries = [SELECT Id FROM Discount_Approval_Entry__c
-                       WHERE Request__c = :real.Id];
+                       WHERE Request__c = :req.Id];
         }
         System.assertNotEquals(0, entries.size(), 'Fixture: the request carries history entries.');
 
@@ -169,7 +170,7 @@ private class SCRUM509DiscountFlsTest {
         DmlException caught = null;
         System.runAs(fin) {
             Discount_Approval_Entry__c e = [SELECT Id, Comment__c FROM Discount_Approval_Entry__c
-                                            WHERE Request__c = :real.Id LIMIT 1][0];
+                                            WHERE Request__c = :req.Id LIMIT 1][0];
             e.Comment__c = 'tampered';
             try {
                 update e;
