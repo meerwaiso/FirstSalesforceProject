@@ -1,0 +1,64 @@
+# SCRUM-508 Notizen (Developer) — LWC-Platzierung
+
+## Befunde (alle verifiziert, 2026-12-06)
+
+1. **FlexiPages NIE unter `objects/<Obj>/…` ablegen.** SDR 2.150.6 kennt für
+   CustomObject nur diese Child-Verzeichnisse (gemessen in
+   metadataRegistry.json → types.customobject.children.directories):
+   businessProcesses, compactLayouts, fieldSets, fields, indexes, listViews,
+   recordTypes, sharingReasons, validationRules, webLinks.
+   `flexiPages` (auch mit Großbuchstaben wie im Haus-Bestand
+   objects/Account/flexiPages/) → `TypeInferenceError: Unexpected child
+   metadata … for parent type [CustomObject]`.
+   **Record Pages gehören ins Top-Level-Verzeichnis `flexipages/`** — dort
+   bindet `<sobjectType>` die Seite ohnehin an das Objekt.
+   (Der Haus-Fund `objects/Account/flexiPages/SCRUM504_LastContact` ist damit
+   vermutlich nie aus dem Repo deploybar gewesen — passt zur Notiz dort
+   „Aktivierung = Setup-UI-Zuweisung".)
+
+2. **Description-Feld: 255-Zeichen-Limit auch bei FlexiPage** (und CustomTab
+   und PermissionSet). Validate felgt `Value too long for field: Description
+   maximum length is:255`.
+
+3. **CustomTab kann direkt ein LWC tragen** (offizielle MetaDoku
+   developer.salesforce.com/docs/platform/api-metadata/references/meta-types/
+   metadata-customtab.html): Feld `lwcComponent`, alternativ `flexiPage`,
+   `customObject` etc. — genau eines pro Tab. Für object tabs:
+   `customObject=true` + fullName = Objektname (Haus-Muster tabs/*.tab-meta.xml).
+
+4. **LWC-Tab-Voraussetzung:** `lightning__Tab` Target in der
+   js-meta.xml. Beide SCRUM-507-LWCs hatten die Targets schon gesetzt
+   (commissionFinanceOverview: Tab/AppPage/HomePage; commissionStatementActions:
+   RecordPage) — keine LWC-Änderung nötig.
+
+5. **Tab-Sichtbarkeit läuft über `tabSettings` in den Permission Sets**
+   (Haus-Muster SCRUM367_OffenCasesRebuild): <tabSettings><tab>X</tab>
+   <visibility>Visible</visibility></tabSettings>. Ohne Eintrag sieht der
+   User den Tab auch im App Launcher nicht.
+
+## Angelegt (Branch feature/SCRUM-508-lwc-placement, gestapelt auf 507-Branch)
+
+- tabs/Commission_Statement__c.tab-meta.xml (Object-Tab, AC1-Navigation)
+- tabs/Commission_Finance_Overview.tab-meta.xml (LWC-Tab → commissionFinanceOverview, AC11)
+- flexipages/Commission_Statement_RecordPage.flexipage-meta.xml (RecordPage,
+  sobjectType Commission_Statement__c, Template recordHomeTemplateDesktop,
+  Region main mit commissionStatementActions — AC8/AC9-Buttons)
+- tabSettings in allen fünf SCRUM507-PS (Statement-Tab: alle;
+  Finance-Tab: Finance + Admin)
+- manifest/scr508-placement.xml
+
+## Org-Stand (Test-Org, zurückgelesen)
+
+- Deploy 0AfWU00000diQmj0AE (Validate vorher: 0AfWU00000diQ0M0AU, 8/8 Tests).
+- `sf org list metadata`: CustomTab Commission_Statement__c 01rWU00001aHYheYAG,
+  CustomTab Commission_Finance_Overview 01rWU00001aHYhdYAG,
+  FlexiPage Commission_Statement_RecordPage 0M0WU00000FMjtt0AD — alle vorhanden.
+
+## Offener Punkt für die UI-Abnahme (Tester)
+
+- Ob die deployed Record Page automatisch Org-Default für das Objekt wird,
+  ist nicht per CLI prüfbar. Rendern die Actions-Knoepfe auf einer offenen
+  Abrechnung nicht, ist die Record-Page-Zuweisung ein Setup-UI-Schritt
+  (Muster SCRUM-504: „Aktivierung = Setup-UI-Zuweisung").
+- Tab-URLs für Playwright: /lightning/t/Commission_Finance_Overview und
+  /lightning/t/Commission_Statement__c.
