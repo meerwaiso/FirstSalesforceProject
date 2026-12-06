@@ -53,6 +53,21 @@
 - `sf org list metadata`: CustomTab Commission_Statement__c 01rWU00001aHYheYAG,
   CustomTab Commission_Finance_Overview 01rWU00001aHYhdYAG,
   FlexiPage Commission_Statement_RecordPage 0M0WU00000FMjtt0AD — alle vorhanden.
+- actionOverrides-Deploy: Validate 0AfWU00000dibyH0AQ (8/8 Tests, 0 Failing),
+  Deploy 0AfWU00000dic1V0AQ — Succeeded, 9/9 Komponenten, 0 Fehler.
+- Readback (gemessen 2026-12-06): Objekt-Metadaten aus der Org retrieved;
+  im Org-XML steht der Eintrag actionName=View,
+  content=Commission_Statement_RecordPage, formFactor=Large,
+  type=Flexipage, skipRecordTypeSelect=false — die System-Overrides
+  View/Default und View/Small (type=Default) bleiben als Fallback stehen.
+  Danach Repo-Datei per git checkout wiederhergestellt (Retrieve-Artefakte
+  der Feld-Dateien und enable*-Flags NICHT committet).
+- CLI-Quirk (verifiziert, CLI 2.150.6): `sf project retrieve start` mit
+  `--output-dir <Unterzeichnis>` meldet „Nothing retrieved" und schreibt
+  nichts (3× gemessen: CustomObject per -m, per Manifest, LWC per -m);
+  Retrieve OHNE --output-dir (Projekt-Default force-app) funktioniert.
+  DeployRequest ist nur via Tooling-API fragbar (`sf data query -t`),
+  Spalte `Success` existiert nicht.
 
 ## House-Pattern: Record Page per METADATEN org-default aktivieren (2026-12-06, Architect-Anweisung)
 
