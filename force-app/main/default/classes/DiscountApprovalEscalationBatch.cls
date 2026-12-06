@@ -33,8 +33,9 @@ global class DiscountApprovalEscalationBatch implements Database.Batchable<SObje
             oppIds.add(r.Opportunity__c);
             if (r.Requested_By__c != null) { repIds.add(r.Requested_By__c); }
         }
+        List<Id> oppIdList = new List<Id>(oppIds); // SCRUM-488
         Map<Id, Opportunity> opps = new Map<Id, Opportunity>(
-            [SELECT Id, Amount, Discount_in_Pct__c, StageName FROM Opportunity WHERE Id IN :oppIds]);
+            [SELECT Id, Amount, Discount_in_Pct__c, StageName FROM Opportunity WHERE Id IN :oppIdList]);
         Map<Id, Id> repToManager = DiscountApprovalService.loadMappings(repIds);
         Set<Id> baseApprovers = new Set<Id>();
         for (Id mgr : repToManager.values()) { baseApprovers.add(mgr); }

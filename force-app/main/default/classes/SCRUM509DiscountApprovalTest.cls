@@ -121,11 +121,13 @@ private class SCRUM509DiscountApprovalTest {
     }
 
     private static Discount_Request__c onlyRequest(Id oppId) {
-        List<Discount_Request__c> rs = [SELECT Id, Status__c, Current_Level__c, Current_Approver__c,
+System.runAs(lastOps) {
+                    List<Discount_Request__c> rs = [SELECT Id, Status__c, Current_Level__c, Current_Approver__c,
                                                Requested_By__c, Requested_Discount_Pct__c,
                                                Opportunity_Amount_Snapshot__c, Line_Item_Count_Snapshot__c
                                         FROM Discount_Request__c
                                         WHERE Opportunity__c = :oppId ORDER BY CreatedDate DESC];
+        }
         return rs.isEmpty() ? null : rs[0];
     }
 
@@ -184,8 +186,10 @@ private class SCRUM509DiscountApprovalTest {
         }
         Opportunity won = [SELECT Id, StageName FROM Opportunity WHERE Id = :highId LIMIT 1][0];
         System.assertEquals('Closed Won', String.valueOf(won.StageName), 'AC2: Won passes after approval.');
-        List<Discount_Approval_Entry__c> entries = [SELECT Action__c FROM Discount_Approval_Entry__c
+System.runAs(lastOps) {
+                    List<Discount_Approval_Entry__c> entries = [SELECT Action__c FROM Discount_Approval_Entry__c
                                                     WHERE Request__c = :req.Id ORDER BY CreatedDate];
+        }
         System.assertEquals(2, entries.size(), 'AC11: Submitted + Approved in the history.');
         System.assertEquals('Submitted', entries[0].Action__c, 'AC11: first entry is Submitted.');
         System.assertEquals('Approved', entries[1].Action__c, 'AC11: second entry is the decision.');
@@ -239,8 +243,10 @@ private class SCRUM509DiscountApprovalTest {
         Opportunity after = [SELECT Id, Discount_Approval__c, Approved_Discount_Value__c
                              FROM Opportunity WHERE Id = :oppId LIMIT 1][0];
         System.assertEquals('Approved', String.valueOf(after.Discount_Approval__c), 'AC3: approved after level 2.');
-        List<Discount_Approval_Entry__c> entries = [SELECT Action__c FROM Discount_Approval_Entry__c
+System.runAs(lastOps) {
+                    List<Discount_Approval_Entry__c> entries = [SELECT Action__c FROM Discount_Approval_Entry__c
                                                     WHERE Request__c = :afterMgr.Id ORDER BY CreatedDate];
+        }
         System.assertEquals(2, entries.size(), 'AC11: Submitted + Approved.');
     }
 
@@ -397,8 +403,12 @@ private class SCRUM509DiscountApprovalTest {
         }
         // alle drei freigegeben (20 %)
         Map<Id, Id> reqById = new Map<Id, Id>();
-        for (Discount_Request__c r : [SELECT Id, Opportunity__c FROM Discount_Request__c
-                                      WHERE Status__c = 'Pending']) {
+        List<Discount_Request__c> pendR;
+        System.runAs(lastOps) {
+            pendR = [SELECT Id, Opportunity__c FROM Discount_Request__c
+                     WHERE Status__c = 'Pending'];
+        }
+        for (Discount_Request__c r : pendR) {
             reqById.put(r.Opportunity__c, r.Id);
         }
         for (Id id : reqById.values()) {
@@ -428,10 +438,13 @@ private class SCRUM509DiscountApprovalTest {
             Discount_Request__c latest = onlyRequest(oppId);
             System.assertEquals('Pending', latest.Status__c,
                 'AC8: ' + oppId + ' got a fresh pending request after the invalidating change.');
-            List<Discount_Approval_Entry__c> inv = [SELECT Action__c FROM Discount_Approval_Entry__c
-                                                    WHERE Request__c IN (SELECT Id FROM Discount_Request__c
-                                                                         WHERE Opportunity__c = :oppId)
-                                                      AND Action__c = 'Invalidated'];
+            List<Discount_Approval_Entry__c> inv;
+            System.runAs(lastOps) {
+                inv = [SELECT Action__c FROM Discount_Approval_Entry__c
+                       WHERE Request__c IN (SELECT Id FROM Discount_Request__c
+                                            WHERE Opportunity__c = :oppId)
+                         AND Action__c = 'Invalidated'];
+            }
             System.assertEquals(1, inv.size(), 'AC8: ' + oppId + ' has exactly one Invalidated entry.');
             Opportunity o = [SELECT Id, Discount_Approval__c, Approved_Discount_Value__c
                              FROM Opportunity WHERE Id = :oppId LIMIT 1][0];
@@ -480,16 +493,20 @@ private class SCRUM509DiscountApprovalTest {
         Discount_Request__c afterRemind = onlyRequest(remindId);
         System.assertEquals(true, afterRemind.Reminded__c, 'AC9: the overdue request got reminded once.');
         System.assertNotEquals(null, afterRemind.Reminded_On__c, 'AC9: reminder timestamp set.');
-        List<Discount_Approval_Entry__c> rem = [SELECT Action__c FROM Discount_Approval_Entry__c
+System.runAs(lastOps) {
+                    List<Discount_Approval_Entry__c> rem = [SELECT Action__c FROM Discount_Approval_Entry__c
                                                 WHERE Request__c = :r1.Id AND Action__c = 'Reminded'];
+        }
         System.assertEquals(1, rem.size(), 'AC9: exactly one Reminded entry.');
 
         Discount_Request__c afterEsc = onlyRequest(escalateId);
         System.assertEquals('Pending', afterEsc.Status__c, 'AC9: escalation keeps the request pending.');
         System.assertEquals('Head_Of_Sales', afterEsc.Current_Level__c, 'AC9: escalated to level 2.');
         System.assertEquals(hos.Id, afterEsc.Current_Approver__c, 'AC9: level-2 approver resolved.');
-        List<Discount_Approval_Entry__c> esc = [SELECT Action__c FROM Discount_Approval_Entry__c
+System.runAs(lastOps) {
+                    List<Discount_Approval_Entry__c> esc = [SELECT Action__c FROM Discount_Approval_Entry__c
                                                 WHERE Request__c = :r2.Id AND Action__c = 'Escalated'];
+        }
         System.assertEquals(1, esc.size(), 'AC9: exactly one Escalated entry.');
     }
 
@@ -578,7 +595,10 @@ private class SCRUM509DiscountApprovalTest {
             'Bulk: exactly ONE mapping SOQL for the 200-record batch.');
         System.assertEquals(enqBefore, DiscountApprovalService.enqueueCount,
             'Bulk: the second pass created no new requests (already pending) and no new job.');
-        Integer reqCount = [SELECT COUNT() FROM Discount_Request__c WHERE Opportunity__c IN :oppIds];
+        Integer reqCount;
+        System.runAs(lastOps) {
+            reqCount = [SELECT COUNT() FROM Discount_Request__c WHERE Opportunity__c IN :oppIds];
+        }
         System.assertEquals(200, reqCount, 'Bulk: one request per opportunity.');
         Integer pending = [SELECT COUNT() FROM Opportunity WHERE Id IN :oppIds AND Discount_Approval__c = 'Pending'];
         System.assertEquals(200, pending, 'Bulk: all 200 opportunities carry the pending state.');

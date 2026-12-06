@@ -46,9 +46,10 @@ public without sharing class DiscountApprovalService {
     /** Konfig-Singleton; null = Feature nicht konfiguriert (Prod vor Release) → Gate inaktiv. */
     public static Discount_Approval_Config__c getConfig() {
         if (!cfgLoaded) {
-            cfgCache = [SELECT Id, Level2_Approver__c, Reminder_Working_Days__c,
+            List<Discount_Approval_Config__c> rs = [SELECT Id, Level2_Approver__c, Reminder_Working_Days__c,
                                Escalation_Grace_Working_Days__c, Reapproval_Amount_Change_Pct__c
                         FROM Discount_Approval_Config__c ORDER BY CreatedDate DESC LIMIT 1];
+            cfgCache = rs.isEmpty() ? null : rs[0];
             cfgLoaded = true;
             configSoqlCount++;
         }
@@ -103,8 +104,9 @@ public without sharing class DiscountApprovalService {
     public static Map<Id, Id> loadMappings(Set<Id> repIds) {
         Map<Id, Id> repToManager = new Map<Id, Id>();
         if (repIds.isEmpty()) { return repToManager; }
+        List<Id> repList = new List<Id>(repIds); // SCRUM-488: IN :Set wirft tmpVar1 in Testklassen
         for (DiscountApprovalManager__c m : [SELECT Rep__c, Manager__c FROM DiscountApprovalManager__c
-                                             WHERE Rep__c IN :repIds]) {
+                                             WHERE Rep__c IN :repList]) {
             if (m.Rep__c != null && m.Manager__c != null) { repToManager.put(m.Rep__c, m.Manager__c); }
         }
         mappingSoqlCount++;
@@ -115,9 +117,10 @@ public without sharing class DiscountApprovalService {
     public static Map<Id, Discount_Delegation__c> loadActiveDelegations(Set<Id> delegatorIds) {
         Map<Id, Discount_Delegation__c> out = new Map<Id, Discount_Delegation__c>();
         if (delegatorIds.isEmpty()) { return out; }
+        List<Id> delegList = new List<Id>(delegatorIds); // SCRUM-488
         List<Discount_Delegation__c> ds = [SELECT Id, Delegator__c, Stand_In__c, Start_Date__c, End_Date__c
                                            FROM Discount_Delegation__c
-                                           WHERE Delegator__c IN :delegatorIds
+                                           WHERE Delegator__c IN :delegList
                                              AND Start_Date__c <= TODAY AND End_Date__c >= TODAY
                                            ORDER BY Start_Date__c DESC, End_Date__c DESC];
         delegationSoqlCount++;
@@ -193,8 +196,9 @@ public without sharing class DiscountApprovalService {
     public static Map<Id, Integer> loadLicCounts(Set<Id> oppIds) {
         Map<Id, Integer> out = new Map<Id, Integer>();
         if (oppIds.isEmpty()) { return out; }
+        List<Id> licList = new List<Id>(oppIds); // SCRUM-488
         for (AggregateResult ar : [SELECT OpportunityId, COUNT(Id) c FROM OpportunityLineItem
-                                   WHERE OpportunityId IN :oppIds GROUP BY OpportunityId]) {
+                                   WHERE OpportunityId IN :licList GROUP BY OpportunityId]) {
             out.put((Id) ar.get('OpportunityId'), (Integer) ar.get('c'));
         }
         return out;
@@ -291,9 +295,7 @@ public without sharing class DiscountApprovalService {
             update o;
             Discount_Approval_Entry__c e = buildEntry(r, 'Approved', UserInfo.getUserId(), r.Current_Level__c, comment);
             insert e;
-            insert buildEntryShare(e, UserInfo.getUserId());
             if (r.Requested_By__c != null) {
-                insert buildEntryShare(e, r.Requested_By__c);
                 notifyUsers(new Map<Id, List<String>>{ r.Requested_By__c => new List<String>{ noticeLine(r) } },
                             'Your discount approval was approved:');
             }
@@ -309,9 +311,7 @@ public without sharing class DiscountApprovalService {
             update o;
             Discount_Approval_Entry__c e = buildEntry(r, 'Rejected', UserInfo.getUserId(), r.Current_Level__c, comment);
             insert e;
-            insert buildEntryShare(e, UserInfo.getUserId());
             if (r.Requested_By__c != null) {
-                insert buildEntryShare(e, r.Requested_By__c);
                 notifyUsers(new Map<Id, List<String>>{ r.Requested_By__c => new List<String>{ noticeLine(r) } },
                             'Your discount approval was rejected:');
             }

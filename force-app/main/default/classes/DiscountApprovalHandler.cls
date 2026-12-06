@@ -75,11 +75,12 @@ public without sharing class DiscountApprovalHandler {
         if (cfg == null) { return current; }
 
         // eine SOQL: aktuellste nicht-invalidierte Anfrage je Chance
+        List<Id> oppIdList = new List<Id>(oppIds); // SCRUM-488: IN :Set wirft tmpVar1 in Testklassen
         for (Discount_Request__c r : [SELECT Id, Opportunity__c, Status__c, Current_Level__c, Current_Approver__c,
                                              Requested_By__c, Requested_Discount_Pct__c,
                                              Opportunity_Amount_Snapshot__c, Line_Item_Count_Snapshot__c, CreatedDate
                                       FROM Discount_Request__c
-                                      WHERE Opportunity__c IN :oppIds AND Status__c != 'Invalidated'
+                                      WHERE Opportunity__c IN :oppIdList AND Status__c != 'Invalidated'
                                       ORDER BY CreatedDate DESC]) {
             if (!current.containsKey(r.Opportunity__c)) { current.put(r.Opportunity__c, r); }
         }
@@ -94,7 +95,6 @@ public without sharing class DiscountApprovalHandler {
         List<Discount_Request__c> toUpdate = new List<Discount_Request__c>();
         List<Discount_Approval_Entry__c> entries = new List<Discount_Approval_Entry__c>();
         List<Discount_Request__Share> shares = new List<Discount_Request__Share>();
-        List<Discount_Approval_Entry__Share> entryShares = new List<Discount_Approval_Entry__Share>();
         Map<Id, List<String>> notices = new Map<Id, List<String>>();
         Set<Id> oppsWithState = new Set<Id>();
 
@@ -171,17 +171,6 @@ public without sharing class DiscountApprovalHandler {
         }
         if (!entries.isEmpty()) {
             insert entries;
-            for (Discount_Approval_Entry__c e : entries) {
-                Discount_Request__c parent = null;
-                for (Discount_Request__c r : toInsert) { if (r.Id == e.Request__c) { parent = r; } }
-                if (parent == null) {
-                    for (Discount_Request__c r : toUpdate) { if (r.Id == e.Request__c) { parent = r; } }
-                }
-                if (parent != null && parent.Requested_By__c != null) {
-                    entryShares.add(DiscountApprovalService.buildEntryShare(e, parent.Requested_By__c));
-                }
-            }
-            if (!entryShares.isEmpty()) { insert entryShares; }
         }
         if (!shares.isEmpty()) { insert shares; }
         if (!oppUpdates.isEmpty()) { update oppUpdates; }

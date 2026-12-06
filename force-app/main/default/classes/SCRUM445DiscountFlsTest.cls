@@ -49,6 +49,7 @@ private class SCRUM445DiscountFlsTest {
     /** Config-Fixture braucht eigenen Sales-Ops-User: DML ausserhalb runAs laeuft als
      *  Test-Runner-User, der die neuen Objekte (noch) nicht lesen darf (gemessen 2026-12-06). */
     private static Integer opsSeq = 0;
+    private static User lastOps;
     private static User mkOpsUser() {
         opsSeq++;
         Profile p = [SELECT Id, Name FROM Profile WHERE Name = 'Standard User' LIMIT 1];
@@ -60,6 +61,7 @@ private class SCRUM445DiscountFlsTest {
         insert u;
         insert new PermissionSetAssignment(AssigneeId = u.Id,
             PermissionSetId = [SELECT Id FROM PermissionSet WHERE Name = 'SCRUM509_DiscountApproval_SalesOps' LIMIT 1].Id);
+        lastOps = u;
         return u;
     }
 
@@ -218,11 +220,13 @@ private class SCRUM445DiscountFlsTest {
             insert o;
             oppId = o.Id;
         }
-        Discount_Request__c req = [SELECT Id FROM Discount_Request__c WHERE Opportunity__c = :oppId LIMIT 1][0];
+System.runAs(lastOps) {
+                    Discount_Request__c req = [SELECT Id FROM Discount_Request__c WHERE Opportunity__c = :oppId LIMIT 1][0];
         Boolean approved = false;
         System.runAs(appr) {
             DiscountApprovalController.decide(req.Id, true, 'manager ok');
             Opportunity check = [SELECT Id, Discount_Approval__c FROM Opportunity WHERE Id = :oppId LIMIT 1][0];
+        }
             approved = (check.Discount_Approval__c == 'Approved');
         }
         System.assert(approved, 'AC5/AC12: the decision via the controller writes back Approved.');

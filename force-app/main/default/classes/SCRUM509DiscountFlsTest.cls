@@ -45,6 +45,7 @@ private class SCRUM509DiscountFlsTest {
     }
 
     private static Integer opsSeq = 0;
+    private static User lastOps;
     private static User mkOpsUser() {
         opsSeq++;
         Profile p = [SELECT Id, Name FROM Profile WHERE Name = 'Standard User' LIMIT 1];
@@ -56,6 +57,7 @@ private class SCRUM509DiscountFlsTest {
         insert u;
         insert new PermissionSetAssignment(AssigneeId = u.Id,
             PermissionSetId = [SELECT Id FROM PermissionSet WHERE Name = 'SCRUM509_DiscountApproval_SalesOps' LIMIT 1].Id);
+        lastOps = u;
         return u;
     }
     private static Id mkConfigBand() {
@@ -96,7 +98,8 @@ private class SCRUM509DiscountFlsTest {
             insert o;
             oppId = o.Id;
         }
-        Discount_Request__c req = [SELECT Id FROM Discount_Request__c WHERE Opportunity__c = :oppId LIMIT 1][0];
+System.runAs(lastOps) {
+                    Discount_Request__c req = [SELECT Id FROM Discount_Request__c WHERE Opportunity__c = :oppId LIMIT 1][0];
 
         Boolean statusUpdateable = false;
         Boolean reasonUpdateable = false;
@@ -121,7 +124,11 @@ private class SCRUM509DiscountFlsTest {
         }
         System.assert(caught != null,
             'FLS/Guards: a rep without the Approver-PS cannot decide (guard: not the current approver).');
-        Discount_Request__c after = [SELECT Status__c FROM Discount_Request__c WHERE Id = :req.Id LIMIT 1][0];
+        Discount_Request__c after;
+        System.runAs(lastOps) {
+            after = [SELECT Status__c FROM Discount_Request__c WHERE Id = :req.Id LIMIT 1][0];
+        }
+        }
         System.assertEquals('Pending', String.valueOf(after.Status__c),
             'FLS: the request stayed pending after the refused decision.');
     }
@@ -140,9 +147,12 @@ private class SCRUM509DiscountFlsTest {
             insert o;
             oppId = o.Id;
         }
-        Discount_Request__c real = [SELECT Id FROM Discount_Request__c WHERE Opportunity__c = :oppId LIMIT 1][0];
-        List<Discount_Approval_Entry__c> entries = [SELECT Id FROM Discount_Approval_Entry__c
+System.runAs(lastOps) {
+                    Discount_Request__c real = [SELECT Id FROM Discount_Request__c WHERE Opportunity__c = :oppId LIMIT 1][0];
+System.runAs(lastOps) {
+                    List<Discount_Approval_Entry__c> entries = [SELECT Id FROM Discount_Approval_Entry__c
                                                     WHERE Request__c = :real.Id];
+        }
         System.assertNotEquals(0, entries.size(), 'Fixture: the request carries history entries.');
 
         Boolean commentUpdateable = false;
@@ -156,6 +166,7 @@ private class SCRUM509DiscountFlsTest {
         System.runAs(fin) {
             Discount_Approval_Entry__c e = [SELECT Id, Comment__c FROM Discount_Approval_Entry__c
                                             WHERE Request__c = :real.Id LIMIT 1][0];
+        }
             e.Comment__c = 'tampered';
             try {
                 update e;
@@ -189,7 +200,10 @@ private class SCRUM509DiscountFlsTest {
             insert o;
             oppId = o.Id;
         }
-        Discount_Request__c req = [SELECT Id FROM Discount_Request__c WHERE Opportunity__c = :oppId LIMIT 1][0];
+        Discount_Request__c req;
+        System.runAs(lastOps) {
+            req = [SELECT Id FROM Discount_Request__c WHERE Opportunity__c = :oppId LIMIT 1][0];
+        }
 
         Integer ownerSees = 0;
         Integer approverSees = 0;
