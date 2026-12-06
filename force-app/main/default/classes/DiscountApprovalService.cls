@@ -44,13 +44,22 @@ public without sharing class DiscountApprovalService {
 
     // ---------------------------------------------------------------- Config / Bänder
 
-    /** Konfig-Singleton; null = Feature nicht konfiguriert (Prod vor Release) → Gate inaktiv. */
+    /** Konfig-Singleton; null = Feature nicht konfiguriert (Prod vor Release) → Gate inaktiv.
+     *  QueryException (Objekt/Feld im Org noch nicht sichtbar — Prod-Validierung vor Release,
+     *  Metadata-Drift) zaehlt als "nicht konfiguriert": der Trigger darf fremde
+     *  Opportunity-DML nie brechen (Drift-Gate-Historie SCRUM-315/384/386/390,
+     *  gemessen 2026-12-06: 108x 'sObject not supported' + 115x 'No such column'
+     *  in der Prod-Validierung von PR #239). */
     public static Discount_Approval_Config__c getConfig() {
         if (!cfgLoaded) {
-            List<Discount_Approval_Config__c> rs = [SELECT Id, Level2_Approver__c, Reminder_Working_Days__c,
-                               Escalation_Grace_Working_Days__c, Reapproval_Amount_Change_Pct__c
-                        FROM Discount_Approval_Config__c ORDER BY CreatedDate DESC LIMIT 1];
-            cfgCache = rs.isEmpty() ? null : rs[0];
+            try {
+                List<Discount_Approval_Config__c> rs = [SELECT Id, Level2_Approver__c, Reminder_Working_Days__c,
+                                  Escalation_Grace_Working_Days__c, Reapproval_Amount_Change_Pct__c
+                           FROM Discount_Approval_Config__c ORDER BY CreatedDate DESC LIMIT 1];
+                cfgCache = rs.isEmpty() ? null : rs[0];
+            } catch (QueryException e) {
+                cfgCache = null;
+            }
             cfgLoaded = true;
             configSoqlCount++;
         }
@@ -60,11 +69,17 @@ public without sharing class DiscountApprovalService {
     public static List<Discount_Policy_Band__c> getBands() {
         if (!bandsLoaded) {
             Discount_Approval_Config__c c = getConfig();
-            bandsCache = (c == null) ? new List<Discount_Policy_Band__c>() :
-                [SELECT Id, Config__c, Band_Min_Amount__c, Band_Max_Amount__c,
-                        No_Approval_Upto_Pct__c, Manager_Upto_Pct__c, Requires_HeadOfSales_Above__c,
-                        CreatedDate
-                 FROM Discount_Policy_Band__c WHERE Config__c = :c.Id];
+            try {
+                bandsCache = (c == null) ? new List<Discount_Policy_Band__c>() :
+                    [SELECT Id, Config__c, Band_Min_Amount__c, Band_Max_Amount__c,
+                            No_Approval_Upto_Pct__c, Manager_Upto_Pct__c, Requires_HeadOfSales_Above__c,
+                            CreatedDate
+                     FROM Discount_Policy_Band__c WHERE Config__c = :c.Id];
+            } catch (QueryException e) {
+                // Band-Objekt/Felder noch nicht sichtbar → wie "keine Baender" behandeln,
+                // Trigger darf fremde DML nicht brechen (siehe getConfig).
+                bandsCache = new List<Discount_Policy_Band__c>();
+            }
             bandsLoaded = true;
             bandSoqlCount++;
         }

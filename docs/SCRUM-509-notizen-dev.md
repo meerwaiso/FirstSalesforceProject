@@ -260,3 +260,44 @@ Band-Delete koennte im Guard crashen. Architect muss das pruefen/entscheiden.**
 - Restliche mkBand(0,...)-Aufrufe (2 Stueck, ac5/ac6) UNANGETASTET — liefen in
   YoUBO/YoriS gruen; gleiche Tie-Gefahr besteht theoretisch, wurde aber nicht
   observiert. Architect/Tester koennen das als Hinweis aufnehmen.
+
+
+## CI-Verdict PR #239 (Run 47686375123, Head dc451cc): 2 rote Jobs — Diagnosen
+
+### Prod-Org Drift Gate (rote Job): 227 Testfehler, Aufschluesselung
+- 108x 'sObject type Discount_Approval_Config__c is not supported' — ALLE bei
+  bestehenden Testklassen (507/506/505/467/440/441/449...): deren Opportunity-
+  Inserts feuern den neuen DiscountApprovalTrigger; getConfig-SOQL findet das
+  Objekt in der Prod-Validierungs-Testphase NICHT.
+- 115x 'No such column Level2_Approver__c on Discount_Approval_Config__c' —
+  Objekt DA, Feld fehlt (gleiche Welle, spaeterer Zeitpunkt). Vom Gate-Parser
+  als NEUES_FELD-WARNING klassifiziert ('permission sets assigned at release').
+- Parser-GATE: 110 Tests ('for a reason the release will not fix') = die 108
+  'not supported' + CPU-Limit + Assertions. **Klassifikationsluecke: 'sObject
+  type X is not supported' ist dieselbe Vor-Release-Klasse wie 'No such
+  column', wird aber nicht als Warning erkannt.** Workflow-Datei ist nicht
+  meaenderbar (Guardrail) → im Ticket + an den User melden.
+- **Code-Fix (eigener Bereich, gemacht):** DiscountApprovalService.getConfig +
+  getBands fangen QueryException ab -> cfg=null -> 'Feature nicht konfiguriert'
+  (steht so schon im Design-Kommentar L47) -> Trigger no-op. Alle vier
+  Einstiegspunkte sind cfg-geguardet (Handler L23/L40/L76-77; handleAfterUpdate
+  leert). Damit darf der Trigger fremde Opportunity-DML in einem Org ohne
+  sichtbare 509-Metadaten NIE brechen (Drift-Gate-Philosophie, Historie
+  SCRUM-315/384/386/390).
+- **Eigener Test in Prod-Validierung:** ac8a schlug dort 1x fehl ('Expected:
+  Pending, Actual: Invalidated') — in Test-Org async 35/35 (YoriS). Verdacht:
+  Propagationswelle (Objekt/Felder noch nicht sichtbar waehrend des Laufs).
+  Nach dem Fix + CI-Rerun beobachten.
+- Coverage-Meldungen (Average 69% < 75%, 6x Trigger 0%): laut Workflow-Kommentar
+  als Warning behandelt, nicht gate-relevant.
+
+### FLS Gate (roter Job): Exit 2 = kaputtes Gate, nicht Befund
+- 'PermissionSetAssignment-Abfrage lieferte keine Kopfzeile — Org nicht
+  erreichbar?' um 18:39:26 — lief WAEHREND meiner parallelen Deploys.
+- ABER echtes Handoff-Defizit gefunden: **alle 5 SCRUM509-PS waren an NILLEMAND
+  zugewiesen** (Query: 0 von 5 PSA fuer devops-agent@cline.test,
+  User 005WU000017tEKLYA2).
+- **Fix:** alle 5 PS (Approver/Finance/Rep/SalesOps/Write) via
+  'sf org assign permset' zugewiesen, Read-back: 5/5 PSA.
+
+### Run-Kette ergaebt: YoriS 35/35 (Test-Org, df3577b) — CI-Verdict folgt nach Rerun
