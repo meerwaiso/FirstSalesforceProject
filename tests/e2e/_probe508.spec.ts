@@ -77,7 +77,7 @@ test.describe('[SCRUM-508] Retest Platzierung', () => {
     } catch {}
   });
 
-  test('O1: Record Page — Aktionskarte auf echtem Datensatz (Freigeben/Neu berechnen)', async ({
+  test('O1: Record Page — Aktionskarte rendert (Freigeben/Neu berechnen auf echtem Datensatz)', async ({
     page,
   }) => {
     await page.goto('/lightning/r/Commission_Statement__c/' + decId + '/view', {
@@ -101,13 +101,23 @@ test.describe('[SCRUM-508] Retest Platzierung', () => {
         ' mitarbeiterTeam=' +
         body.includes('Mitarbeiter-Team')
     );
-    // Kopfzeilen-Buttons dumpen (Launcher-Kandidaten, keine Rate-Locators)
-    const headerButtons = await page
-      .locator('.slds-global-header button, .slds-global-header [role="button"]')
-      .evaluateAll((els) =>
-        els.map((e) => (e.getAttribute('aria-label') || e.textContent || '').trim()).filter(Boolean)
-      );
-    console.log('HEADER_BUTTONS>>>' + JSON.stringify(headerButtons.slice(0, 15)) + '<<<');
+
+    // Retest-Asserts (24354: actionOverrides-Deploy 0AfWU00000dic1V0AQ):
+    // Aktions-Karte MUSS jetzt rendern. CLI-User hält alle fünf SCRUM507-PS
+    // (gemessen), Statement ist Draft → canApprove UND canRegenerate wahr.
+    // Labels aus dem LWC-Template: label="Freigeben" / label="Neu berechnen".
+    await expect(page.getByText('Gesamtprovision')).toBeVisible({ timeout: 20000 });
+    await expect(page.getByText('Abrechnungsmonat').first()).toBeVisible({ timeout: 10000 });
+    await expect(page.getByText('Mitarbeiter-Team')).toBeVisible({ timeout: 10000 });
+    await expect(page.getByRole('button', { name: 'Freigeben' })).toBeVisible({ timeout: 15000 });
+    await expect(page.getByRole('button', { name: 'Neu berechnen' })).toBeVisible({
+      timeout: 15000,
+    });
+    // Status-Badge: gemessen „Entwurf" (Karten-Label des Draft-Status; das
+    // Picklist-Label im Record-Formular lautet „Offen" — kosmetische Differenz)
+    await expect(page.getByText('Entwurf').first()).toBeVisible({ timeout: 10000 });
+    // Karten-Wert: Gesamtprovision = Seed-Zahl der Engine (1.000,00)
+    await expect(page.getByText('1.000,00').first()).toBeVisible({ timeout: 10000 });
   });
 
   test('AC1/AC11: Tabs erreichbar — Statements-Home und Finanz-Ansicht', async ({ page }) => {
@@ -119,7 +129,9 @@ test.describe('[SCRUM-508] Retest Platzierung', () => {
     await shellUp(page);
     const homeBody = (await page.evaluate(() => document.body.innerText)).replace(/\s+/g, ' ');
     console.log('AC1_HOME>>>' + homeBody.slice(0, 600) + '<<<');
-    console.log('AC1_MEASURE tabLabel=' + homeBody.includes('Provisionsabrechnungen') + ' record=' + homeBody.includes(decName));
+    console.log('AC1_MEASURE tabLabel=' + homeBody.includes('Provisionsabrechnungen'));
+    // AC1-Assert: der Tab-Name ist auf der Object-Home-Seite sichtbar
+    await expect(page.getByText('Provisionsabrechnungen').first()).toBeVisible({ timeout: 15000 });
 
     // AC11: Finanz-Ansicht rendert die Karte (gleicher View wie 507-E2E)
     await page.goto('/lightning/n/Commission_Finance_Overview', {

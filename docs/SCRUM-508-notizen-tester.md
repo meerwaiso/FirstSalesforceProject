@@ -55,14 +55,33 @@ Test-Scope: Platzierung in Test-Org (Inhalt deployed: Deploy 0AfWU00000diQmj0AE,
   (Lizenzen 2/2); Objekt-CRUD/FLS-Negativ = 507-Fls-Suite (6 runAs-Tests, grün).
 - Cleanup: POST_RUN_COUNT statements_total=0 fixture_deals=0.
 
+## Messwerte Retest-Runde 2 (Button-Retest nach actionOverrides-Deploy 0AfWU00000dic1V0AQ, 2/2 grün, 39.7 s)
+- **O1 JETZT AKTIV:** Record CS-000011 (Dez-Fixture) rendert die komplette
+  Aktionskarte: „Abrechnung CS-000011 · Mitarbeiter-Team · Abrechnungsmonat 01.12 ·
+  Status Entwurf · Gesamtprovision 1.000,00 · **Freigeben** · **Neu berechnen**“
+  (beide Buttons per getByRole asserted, Kartenwert = Seed-Zahl der Engine).
+  → **actionOverrides im object-meta.xml ist der deploybare Aktivierungsweg** —
+  kein Setup-UI-Schritt nötig. Der Befund in 24353/Runde 1 („Org-Default-Zuweisung
+  nicht deploybar, Setup-UI nötig“) ist damit **korrigiert**: Haus 460/SCRUM-504
+  galt für die App-Builder-Org-Default-Zuweisung, NICHT für den
+  View-ActionOverride-Pfad. Prod-Release fährt ohne manuellen Schritt mit.
+- Voraussetzung gemessen (PermissionSetAssignment, Tooling): CLI-User hält alle
+  fünf SCRUM507-PS inkl. Manager + SalesOps → canApprove/canRegenerate=true für Draft.
+- AC1: Tab-Label „Provisionsabrechnungen" auf Object-Home asserted.
+  AC11: Karte + 12-Monats-Tabelle (Nov 500,00 (+500,00), Dez 1.000,00 (+500,00)).
+- Kosmetische Beobachtung (KEIN Defekt): Status-Badge der Karte zeigt „Entwurf",
+  Picklist-Label im Record-Formular „Offen" — zwei Labels für Draft.
+- Cleanup: statements_total=0, fixture_deals=0.
+
 ## Befunde / Fazit
-- Platzierungs-FIX wirkt für TABS (AC1, AC11 Playwright-verifiziert) und für die
-  Record-Page-META (deployt, ID zurückgelesen). Die Aktions-Knöpfe (AC8/AC9-UI)
-  bleiben für User unerreichbar, BIS die Record Page einmalig im Setup zugewiesen
-  wurde — das ist ein Plattform-Verhalten (Org-Default-Zuweisung ist kein
-  deploybarer Metadata-Typ), kein Defekt des PR-Inhalts. PR #238-Inhalt ist korrekt.
-- Bug 508 bleibt OPEN bis: (1) Aktivierung in Test-Org erfolgt (User-Aktion),
-  (2) Retest der Buttons grün. Prod-Release: identischer Aktivierungs-Schritt
-  muss im Release-Dokument bei DevOps stehen.
-- Dauerempfehlung (Architect 24350, geteilt): t5-Prämisse id-independent machen —
- Separater Pfad, nicht 508.
+- **Bug 508 funktionally resolved in Test-Org** (Runde 2): Tabs (AC1/AC11) +
+  Record Page mit Aktions-Karte (AC8/AC9-UI) alle Playwright-verifiziert.
+  Fix-Weg: actionOverrides (Developer, Commit e819e15/367b863) + Tabs/FlexiPage/
+  tabSettings (PR #238).
+- Restchain (nicht Tester): PR #238 Head 367b863 — CI-Rerun nach Push ausstehend,
+  Architect-Re-Review ausstehend (24354), dann DevOps-Merge, dann PO-Release-Gate
+  (24347: 507 erst auf Release, wenn Placement auf master).
+- Ticket übergeben an architect-agent (In Überprüfung) — Bug bleibt offen bis der
+  Inhalt auf master liegt.
+- Dauerempfehlung (Architect 24350): t5-Prämisse id-independent machen —
+  Separater Pfad, nicht 508.
