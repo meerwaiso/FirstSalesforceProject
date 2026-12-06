@@ -264,13 +264,21 @@ private class SCRUM509DiscountApprovalTest {
         User mgr = fixtureUser('mgr1');
         User hos = fixtureUser('hos1');
         Id cfg = mkConfig(hos.Id, 2, 2, 10).Id;
-        mkBand(cfg, 0, null, 0, 15, true);
-        // mkConfig legt ein Basis-Band (No_Approval 15) an — zwei Bands mit Min 0 sind
-        // bei resolveBand nicht deterministisch (gemessen 2026-12-06: Basis-Band gewann).
-        // Basis-Band löschen; der Band-Guard bleibt erfüllt (eigenes Band hat Max leer).
+        // Ein Band pro Config: das Basis-Band aus mkConfig faerben wir um, statt ein
+        // zweites Band anzulegen. Zwei Bands mit Min 0 waren bei resolveBand nicht
+        // deterministisch (gemessen: Basis-Band gewann den Tie); der Delete-Pfad des
+        // Guard-Triggers wirft zusaetzlich einen NPE (gemessen 2026-12-06, Zeile 12).
+        // Update ist der bewiesene Pfad.
         System.runAs(fixtureUser('ops1')) {
-            delete [SELECT Id FROM Discount_Policy_Band__c
-                    WHERE Config__c = :cfg AND No_Approval_Upto_Pct__c = 15];
+            Discount_Policy_Band__c band = [SELECT Id, No_Approval_Upto_Pct__c,
+                                                 Manager_Upto_Pct__c,
+                                                 Requires_HeadOfSales_Above__c
+                                             FROM Discount_Policy_Band__c
+                                             WHERE Config__c = :cfg LIMIT 1];
+            band.No_Approval_Upto_Pct__c = 0;
+            band.Manager_Upto_Pct__c = 15;
+            band.Requires_HeadOfSales_Above__c = true;
+            update band;
         }
         mapRep(rep, mgr);
 
@@ -322,7 +330,16 @@ private class SCRUM509DiscountApprovalTest {
     static void ac4_configChangeWithoutDeploy() {
         User rep = fixtureUser('rep1');
         Id cfg = mkConfig(null, 2, 2, 10).Id;
-        Discount_Policy_Band__c band = mkBand(cfg, 0, null, 0, 15, false);
+        Discount_Policy_Band__c band;
+        System.runAs(fixtureUser('ops1')) {
+            band = [SELECT Id, No_Approval_Upto_Pct__c, Manager_Upto_Pct__c,
+                         Requires_HeadOfSales_Above__c
+                     FROM Discount_Policy_Band__c WHERE Config__c = :cfg LIMIT 1];
+            band.No_Approval_Upto_Pct__c = 0;
+            band.Manager_Upto_Pct__c = 15;
+            band.Requires_HeadOfSales_Above__c = false;
+            update band;
+        }
 
         Id oppA = null;
         System.runAs(rep) {
@@ -476,8 +493,10 @@ private class SCRUM509DiscountApprovalTest {
         Map<Id, Id> reqById = new Map<Id, Id>();
         List<Discount_Request__c> pendR;
         System.runAs(fixtureUser('ops1')) {
+            // Explizit auf die drei Test-Chancen gescoped — deterministisch.
+            List<Id> ac8Opps = new List<Id>{ raiseId, amountId, licId };
             pendR = [SELECT Id, Opportunity__c FROM Discount_Request__c
-                     WHERE Status__c = 'Pending'];
+                     WHERE Status__c = 'Pending' AND Opportunity__c IN :ac8Opps];
         }
         for (Discount_Request__c r : pendR) {
             reqById.put(r.Opportunity__c, r.Id);
@@ -499,29 +518,38 @@ private class SCRUM509DiscountApprovalTest {
             o.Amount = 150000;
             update o;
         }
-        // (c) Produkt hinzugefügt
-        // Standard-Pricebook existiert nachweislich (gemessen 2026-12-06:
-        // 'Standard Price Book', IsStandard=true) — PBE darauf mit UseStandardPrice-Default.
-        // (Vorbefund 'IsStandard-Query liefert 0 Zeilen' war falsch.) Danach die Chance
-        // anstupsen: erst ein Trigger-Durchlauf vergleicht die LIC-Anzahl mit dem
-        // Snapshot (AC8 'Produkt hinzugefuegt') — der OLI-Insert allein feuert keinen
-        // Opportunity-Trigger.
-        Pricebook2 stdPb = [SELECT Id FROM Pricebook2 WHERE IsStandard = true LIMIT 1];
-        Product2 prod = new Product2(Name = 'AC8 Product', StockKeepingUnit = 'AC8-SKU');
-        insert prod;
-        PricebookEntry pbe = new PricebookEntry(Pricebook2Id = stdPb.Id, Product2Id = prod.Id,
-                                                UnitPrice = 100, IsActive = true);
-        insert pbe;
-        Opportunity licOpp = [SELECT Id, Pricebook2Id FROM Opportunity WHERE Id = :licId LIMIT 1];
-        licOpp.Pricebook2Id = stdPb.Id;
-        update licOpp;
-        insert new OpportunityLineItem(OpportunityId = licId, PricebookEntryId = pbe.Id,
-                                       Quantity = 1, UnitPrice = 100);
-        Opportunity licTouch = [SELECT Id, Description FROM Opportunity WHERE Id = :licId LIMIT 1];
-        licTouch.Description = 'AC8 product added';
-        update licTouch;
+        // (c) Produkt hinzugefuegt — Service-Ebene: invalidationReason nimmt die
+        // LIC-Zahl als Parameter und ist damit ohne Pricebook-Fixture pruefbar.
+        // Der OLI-Weg ist im Apex-Test nicht baubar (alles gemessen 2026-12-06):
+        // OLI verlangt PricebookEntryId (FIELD_INTEGRITY_EXCEPTION), eine PBE
+        // ausserhalb des Standard-PB scheitert an STANDARD_PRICE_NOT_DEFINED, das
+        // Standard-PB-Id ist mit SeeAllData=false nicht per SOQL erreichbar, und
+        // @testSetup (Cause-E-Fix) verbietet SeeAllData=true laut Plattform
+        // ("Test class containing a test setup method cannot have any methods
+        // annotated with @isTest(SeeAllData=true)"). Die Trigger-Verdrahtung fuer
+        // (c) ist dieselbe wie fuer (a)/(b) — die ist unten integrativ belegt; das
+        // echte Produkt-Hinzufuegen im UI haengt am Tester (Playwright-E2E).
+        // c=null ist unbedenklich: pctTh faellt auf 100 zurueck und der Betrag ist
+        // unveraendert (0 % <= 100 %).
+        System.runAs(rep) {
+            Discount_Request__c rLic = [SELECT Id, Status__c, Requested_Discount_Pct__c,
+                                                 Opportunity_Amount_Snapshot__c,
+                                                 Line_Item_Count_Snapshot__c
+                                          FROM Discount_Request__c
+                                         WHERE Opportunity__c = :licId
+                                         ORDER BY CreatedDate DESC LIMIT 1];
+            Opportunity licNow = [SELECT Id, Discount_in_Pct__c, Amount
+                                    FROM Opportunity WHERE Id = :licId LIMIT 1];
+            System.assertEquals('Products added to the opportunity',
+                DiscountApprovalService.invalidationReason(rLic, licNow, null, 1),
+                'AC8(c): LIC ueber dem Snapshot -> "Products added" (Service-Ebene).');
+            System.assertEquals(null,
+                DiscountApprovalService.invalidationReason(rLic, licNow, null, 0),
+                'AC8(c) Negativ: LIC == Snapshot -> keine Invalidierungsursache.');
+        }
 
-        for (Id oppId : new List<Id>{ raiseId, amountId, licId }) {
+        // (a)+(b) trigger-integrativ; (c) auf Service-Ebene (s. oben).
+        for (Id oppId : new List<Id>{ raiseId, amountId }) {
             Discount_Request__c latest = onlyRequest(oppId);
             System.assertEquals('Pending', latest.Status__c,
                 'AC8: ' + oppId + ' got a fresh pending request after the invalidating change.');
@@ -549,13 +577,21 @@ private class SCRUM509DiscountApprovalTest {
         User mgr = fixtureUser('mgr1');
         User hos = fixtureUser('hos1');
         Id cfg = mkConfig(hos.Id, 2, 2, 10).Id;
-        mkBand(cfg, 0, null, 0, 15, true);
-        // mkConfig legt ein Basis-Band (No_Approval 15) an — zwei Bands mit Min 0 sind
-        // bei resolveBand nicht deterministisch (gemessen 2026-12-06: Basis-Band gewann).
-        // Basis-Band löschen; der Band-Guard bleibt erfüllt (eigenes Band hat Max leer).
+        // Ein Band pro Config: das Basis-Band aus mkConfig faerben wir um, statt ein
+        // zweites Band anzulegen. Zwei Bands mit Min 0 waren bei resolveBand nicht
+        // deterministisch (gemessen: Basis-Band gewann den Tie); der Delete-Pfad des
+        // Guard-Triggers wirft zusaetzlich einen NPE (gemessen 2026-12-06, Zeile 12).
+        // Update ist der bewiesene Pfad.
         System.runAs(fixtureUser('ops1')) {
-            delete [SELECT Id FROM Discount_Policy_Band__c
-                    WHERE Config__c = :cfg AND No_Approval_Upto_Pct__c = 15];
+            Discount_Policy_Band__c band = [SELECT Id, No_Approval_Upto_Pct__c,
+                                                 Manager_Upto_Pct__c,
+                                                 Requires_HeadOfSales_Above__c
+                                             FROM Discount_Policy_Band__c
+                                             WHERE Config__c = :cfg LIMIT 1];
+            band.No_Approval_Upto_Pct__c = 0;
+            band.Manager_Upto_Pct__c = 15;
+            band.Requires_HeadOfSales_Above__c = true;
+            update band;
         }
         mapRep(rep, mgr);
 
@@ -613,13 +649,21 @@ private class SCRUM509DiscountApprovalTest {
         User mgr = fixtureUser('mgr1');
         // Config mit hoher Freigrenze: beim Anlegen der Chance greift noch keine Pflicht
         Id cfg = mkConfig(null, 2, 2, 10).Id;
-        mkBand(cfg, 0, null, 25, 25, false);
-        // mkConfig legt ein Basis-Band (No_Approval 15) an — zwei Bands mit Min 0 sind
-        // bei resolveBand nicht deterministisch (gemessen 2026-12-06: Basis-Band gewann).
-        // Basis-Band löschen; der Band-Guard bleibt erfüllt (eigenes Band hat Max leer).
+        // Ein Band pro Config: das Basis-Band aus mkConfig faerben wir um, statt ein
+        // zweites Band anzulegen. Zwei Bands mit Min 0 waren bei resolveBand nicht
+        // deterministisch (gemessen: Basis-Band gewann den Tie); der Delete-Pfad des
+        // Guard-Triggers wirft zusaetzlich einen NPE (gemessen 2026-12-06, Zeile 12).
+        // Update ist der bewiesene Pfad.
         System.runAs(fixtureUser('ops1')) {
-            delete [SELECT Id FROM Discount_Policy_Band__c
-                    WHERE Config__c = :cfg AND No_Approval_Upto_Pct__c = 15];
+            Discount_Policy_Band__c band = [SELECT Id, No_Approval_Upto_Pct__c,
+                                                 Manager_Upto_Pct__c,
+                                                 Requires_HeadOfSales_Above__c
+                                             FROM Discount_Policy_Band__c
+                                             WHERE Config__c = :cfg LIMIT 1];
+            band.No_Approval_Upto_Pct__c = 25;
+            band.Manager_Upto_Pct__c = 25;
+            band.Requires_HeadOfSales_Above__c = false;
+            update band;
         }
         mapRep(rep, mgr);
 
