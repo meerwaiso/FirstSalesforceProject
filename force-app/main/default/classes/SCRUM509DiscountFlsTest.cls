@@ -98,8 +98,10 @@ private class SCRUM509DiscountFlsTest {
             insert o;
             oppId = o.Id;
         }
-System.runAs(lastOps) {
-                    Discount_Request__c req = [SELECT Id FROM Discount_Request__c WHERE Opportunity__c = :oppId LIMIT 1][0];
+        Discount_Request__c req;
+        System.runAs(lastOps) {
+            req = [SELECT Id FROM Discount_Request__c WHERE Opportunity__c = :oppId LIMIT 1][0];
+        }
 
         Boolean statusUpdateable = false;
         Boolean reasonUpdateable = false;
@@ -147,11 +149,14 @@ System.runAs(lastOps) {
             insert o;
             oppId = o.Id;
         }
-System.runAs(lastOps) {
-                    Discount_Request__c real = [SELECT Id FROM Discount_Request__c WHERE Opportunity__c = :oppId LIMIT 1][0];
-System.runAs(lastOps) {
-                    List<Discount_Approval_Entry__c> entries = [SELECT Id FROM Discount_Approval_Entry__c
-                                                    WHERE Request__c = :real.Id];
+        Discount_Request__c req;
+        System.runAs(lastOps) {
+            req = [SELECT Id FROM Discount_Request__c WHERE Opportunity__c = :oppId LIMIT 1][0];
+        }
+        List<Discount_Approval_Entry__c> entries;
+        System.runAs(lastOps) {
+            entries = [SELECT Id FROM Discount_Approval_Entry__c
+                       WHERE Request__c = :real.Id];
         }
         System.assertNotEquals(0, entries.size(), 'Fixture: the request carries history entries.');
 
@@ -166,7 +171,6 @@ System.runAs(lastOps) {
         System.runAs(fin) {
             Discount_Approval_Entry__c e = [SELECT Id, Comment__c FROM Discount_Approval_Entry__c
                                             WHERE Request__c = :real.Id LIMIT 1][0];
-        }
             e.Comment__c = 'tampered';
             try {
                 update e;

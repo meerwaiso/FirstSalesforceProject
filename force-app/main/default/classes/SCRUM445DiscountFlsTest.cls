@@ -220,13 +220,14 @@ private class SCRUM445DiscountFlsTest {
             insert o;
             oppId = o.Id;
         }
-System.runAs(lastOps) {
-                    Discount_Request__c req = [SELECT Id FROM Discount_Request__c WHERE Opportunity__c = :oppId LIMIT 1][0];
+        Discount_Request__c req;
+        System.runAs(lastOps) {
+            req = [SELECT Id FROM Discount_Request__c WHERE Opportunity__c = :oppId LIMIT 1][0];
+        }
         Boolean approved = false;
         System.runAs(appr) {
             DiscountApprovalController.decide(req.Id, true, 'manager ok');
             Opportunity check = [SELECT Id, Discount_Approval__c FROM Opportunity WHERE Id = :oppId LIMIT 1][0];
-        }
             approved = (check.Discount_Approval__c == 'Approved');
         }
         System.assert(approved, 'AC5/AC12: the decision via the controller writes back Approved.');

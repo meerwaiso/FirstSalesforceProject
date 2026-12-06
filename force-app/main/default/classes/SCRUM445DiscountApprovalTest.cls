@@ -249,14 +249,15 @@ private class SCRUM445DiscountApprovalTest {
             Opportunity o = mkOpp(acc, 'AC5 approved', 20);
             oppId = o.Id;
         }
-System.runAs(lastOps) {
-                    Discount_Request__c req = [SELECT Id FROM Discount_Request__c WHERE Opportunity__c = :oppId LIMIT 1][0];
+        Discount_Request__c req;
+        System.runAs(lastOps) {
+            req = [SELECT Id FROM Discount_Request__c WHERE Opportunity__c = :oppId LIMIT 1][0];
+        }
         System.runAs(appr) {
             DiscountApprovalController.decide(req.Id, true, 'approved');
         }
         System.runAs(mgmt) {
             Opportunity o = [SELECT Id, StageName FROM Opportunity WHERE Id = :oppId LIMIT 1][0];
-        }
             o.StageName = 'Closed Won';
             update o;
             closed = true;
@@ -286,14 +287,15 @@ System.runAs(lastOps) {
             Opportunity o = mkOpp(acc, 'AC7 raise', 20);
             oppId = o.Id;
         }
-System.runAs(lastOps) {
-                    Discount_Request__c req = [SELECT Id FROM Discount_Request__c WHERE Opportunity__c = :oppId LIMIT 1][0];
+        Discount_Request__c req;
+        System.runAs(lastOps) {
+            req = [SELECT Id FROM Discount_Request__c WHERE Opportunity__c = :oppId LIMIT 1][0];
+        }
         System.runAs(appr) {
             DiscountApprovalController.decide(req.Id, true, 'ok');
         }
         System.runAs(mgmt) {
             Opportunity o = [SELECT Id, Discount_in_Pct__c FROM Opportunity WHERE Id = :oppId LIMIT 1][0];
-        }
             o.Discount_in_Pct__c = 22;
             update o;
         }
@@ -323,14 +325,15 @@ System.runAs(lastOps) {
             Opportunity o = mkOpp(acc, 'AC8 lower', 20);
             oppId = o.Id;
         }
-System.runAs(lastOps) {
-                    Discount_Request__c req = [SELECT Id FROM Discount_Request__c WHERE Opportunity__c = :oppId LIMIT 1][0];
+        Discount_Request__c req;
+        System.runAs(lastOps) {
+            req = [SELECT Id FROM Discount_Request__c WHERE Opportunity__c = :oppId LIMIT 1][0];
+        }
         System.runAs(appr) {
             DiscountApprovalController.decide(req.Id, true, 'ok');
         }
         System.runAs(mgmt) {
             Opportunity o = [SELECT Id, Discount_in_Pct__c FROM Opportunity WHERE Id = :oppId LIMIT 1][0];
-        }
             o.Discount_in_Pct__c = 18;
             update o;
             o = [SELECT Id, StageName FROM Opportunity WHERE Id = :oppId LIMIT 1][0];
@@ -415,14 +418,15 @@ System.runAs(lastOps) {
             Opportunity o = mkOpp(acc, 'AC6 rejected discount', 20);
             oppId = o.Id;
         }
-System.runAs(lastOps) {
-                    Discount_Request__c req = [SELECT Id FROM Discount_Request__c WHERE Opportunity__c = :oppId LIMIT 1][0];
+        Discount_Request__c req;
+        System.runAs(lastOps) {
+            req = [SELECT Id FROM Discount_Request__c WHERE Opportunity__c = :oppId LIMIT 1][0];
+        }
         System.runAs(mgr) {
             DiscountApprovalController.decide(req.Id, false, 'Discount too high for this account');
         }
         System.runAs(rep) {
             Opportunity o = [SELECT Id, StageName FROM Opportunity WHERE Id = :oppId LIMIT 1][0];
-        }
             o.StageName = 'Closed Won';
             try {
                 update o;

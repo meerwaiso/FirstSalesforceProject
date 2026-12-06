@@ -121,12 +121,13 @@ private class SCRUM509DiscountApprovalTest {
     }
 
     private static Discount_Request__c onlyRequest(Id oppId) {
-System.runAs(lastOps) {
-                    List<Discount_Request__c> rs = [SELECT Id, Status__c, Current_Level__c, Current_Approver__c,
-                                               Requested_By__c, Requested_Discount_Pct__c,
-                                               Opportunity_Amount_Snapshot__c, Line_Item_Count_Snapshot__c
-                                        FROM Discount_Request__c
-                                        WHERE Opportunity__c = :oppId ORDER BY CreatedDate DESC];
+        List<Discount_Request__c> rs;
+        System.runAs(lastOps) {
+            rs = [SELECT Id, Status__c, Current_Level__c, Current_Approver__c,
+                         Requested_By__c, Requested_Discount_Pct__c,
+                         Opportunity_Amount_Snapshot__c, Line_Item_Count_Snapshot__c
+                  FROM Discount_Request__c
+                  WHERE Opportunity__c = :oppId ORDER BY CreatedDate DESC];
         }
         return rs.isEmpty() ? null : rs[0];
     }
@@ -186,9 +187,10 @@ System.runAs(lastOps) {
         }
         Opportunity won = [SELECT Id, StageName FROM Opportunity WHERE Id = :highId LIMIT 1][0];
         System.assertEquals('Closed Won', String.valueOf(won.StageName), 'AC2: Won passes after approval.');
-System.runAs(lastOps) {
-                    List<Discount_Approval_Entry__c> entries = [SELECT Action__c FROM Discount_Approval_Entry__c
-                                                    WHERE Request__c = :req.Id ORDER BY CreatedDate];
+        List<Discount_Approval_Entry__c> entries;
+        System.runAs(lastOps) {
+            entries = [SELECT Action__c FROM Discount_Approval_Entry__c
+                       WHERE Request__c = :req.Id ORDER BY CreatedDate];
         }
         System.assertEquals(2, entries.size(), 'AC11: Submitted + Approved in the history.');
         System.assertEquals('Submitted', entries[0].Action__c, 'AC11: first entry is Submitted.');
@@ -243,9 +245,10 @@ System.runAs(lastOps) {
         Opportunity after = [SELECT Id, Discount_Approval__c, Approved_Discount_Value__c
                              FROM Opportunity WHERE Id = :oppId LIMIT 1][0];
         System.assertEquals('Approved', String.valueOf(after.Discount_Approval__c), 'AC3: approved after level 2.');
-System.runAs(lastOps) {
-                    List<Discount_Approval_Entry__c> entries = [SELECT Action__c FROM Discount_Approval_Entry__c
-                                                    WHERE Request__c = :afterMgr.Id ORDER BY CreatedDate];
+        List<Discount_Approval_Entry__c> entries;
+        System.runAs(lastOps) {
+            entries = [SELECT Action__c FROM Discount_Approval_Entry__c
+                       WHERE Request__c = :afterMgr.Id ORDER BY CreatedDate];
         }
         System.assertEquals(2, entries.size(), 'AC11: Submitted + Approved.');
     }
@@ -493,9 +496,10 @@ System.runAs(lastOps) {
         Discount_Request__c afterRemind = onlyRequest(remindId);
         System.assertEquals(true, afterRemind.Reminded__c, 'AC9: the overdue request got reminded once.');
         System.assertNotEquals(null, afterRemind.Reminded_On__c, 'AC9: reminder timestamp set.');
-System.runAs(lastOps) {
-                    List<Discount_Approval_Entry__c> rem = [SELECT Action__c FROM Discount_Approval_Entry__c
-                                                WHERE Request__c = :r1.Id AND Action__c = 'Reminded'];
+        List<Discount_Approval_Entry__c> rem;
+        System.runAs(lastOps) {
+            rem = [SELECT Action__c FROM Discount_Approval_Entry__c
+                   WHERE Request__c = :r1.Id AND Action__c = 'Reminded'];
         }
         System.assertEquals(1, rem.size(), 'AC9: exactly one Reminded entry.');
 
@@ -503,9 +507,10 @@ System.runAs(lastOps) {
         System.assertEquals('Pending', afterEsc.Status__c, 'AC9: escalation keeps the request pending.');
         System.assertEquals('Head_Of_Sales', afterEsc.Current_Level__c, 'AC9: escalated to level 2.');
         System.assertEquals(hos.Id, afterEsc.Current_Approver__c, 'AC9: level-2 approver resolved.');
-System.runAs(lastOps) {
-                    List<Discount_Approval_Entry__c> esc = [SELECT Action__c FROM Discount_Approval_Entry__c
-                                                WHERE Request__c = :r2.Id AND Action__c = 'Escalated'];
+        List<Discount_Approval_Entry__c> esc;
+        System.runAs(lastOps) {
+            esc = [SELECT Action__c FROM Discount_Approval_Entry__c
+                   WHERE Request__c = :r2.Id AND Action__c = 'Escalated'];
         }
         System.assertEquals(1, esc.size(), 'AC9: exactly one Escalated entry.');
     }
