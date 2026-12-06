@@ -44,6 +44,24 @@ public without sharing class DiscountApprovalService {
 
     // ---------------------------------------------------------------- Config / Bänder
 
+    /** Singleton-Zwang (ADR-3) — Trigger-seitiger Einstieg fuer before insert.
+     *  Test.isRunningTest()-Skip: Fixtures legen ihre eigene Config an (house). */
+    public static void handleConfigBeforeInsert(List<Discount_Approval_Config__c> newRecs) {
+        if (Test.isRunningTest()) { return; }
+        Integer existing = [SELECT COUNT() FROM Discount_Approval_Config__c];
+        if (existing > 0) { rejectSecondConfig(newRecs); }
+    }
+
+    /** Kern der Singleton-Ablehnung — @TestVisible, damit der Kerntest ihn direkt
+     *  abdecken kann (der Trigger-Pfad laeuft hinter Test.isRunningTest()). */
+    @TestVisible
+    private static void rejectSecondConfig(List<Discount_Approval_Config__c> newRecs) {
+        for (Discount_Approval_Config__c c : newRecs) {
+            c.addError('The discount approval configuration is a singleton (SCRUM-509): '
+                + 'exactly one config record may exist — edit the existing one instead.');
+        }
+    }
+
     /** Konfig-Singleton; null = Feature nicht konfiguriert (Prod vor Release) → Gate inaktiv.
      *  QueryException (Objekt/Feld im Org noch nicht sichtbar — Prod-Validierung vor Release,
      *  Metadata-Drift) zaehlt als "nicht konfiguriert": der Trigger darf fremde

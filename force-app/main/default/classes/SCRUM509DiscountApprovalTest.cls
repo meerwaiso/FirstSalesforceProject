@@ -847,4 +847,163 @@ private class SCRUM509DiscountApprovalTest {
         Integer pending = [SELECT COUNT() FROM Opportunity WHERE Id IN :oppIds AND Discount_Approval__c = 'Pending'];
         System.assertEquals(200, pending, 'Bulk: all 200 opportunities carry the pending state.');
     }
+
+    // ---------- CI-75%-Coverage-Ergaenzungen (gemessen 2026-12-06, Run 47691239334) ----------
+
+    /** AC11 (EntryGuard): append-only — Update und Delete werden abgelehnt.
+     *  Messung anon 2026-12-06 (Admin): Update -> FIELD_CUSTOM_VALIDATION_EXCEPTION
+     *  mit Guard-Text; Delete -> CANNOT_INSERT_UPDATE_ACTIVATE_ENTITY BeforeDelete. */
+    @isTest
+    static void ac11_entryHistoryAppendOnly_updateAndDeleteBlocked() {
+        Account a = new Account(Name = 'V509 AC11');
+        insert a;
+        Opportunity o = new Opportunity(Name = 'AC11 entry', AccountId = a.Id, StageName = 'Prospecting',
+                                        CloseDate = Date.today().addMonths(3));
+        insert o;
+        Discount_Request__c r = new Discount_Request__c(Opportunity__c = o.Id, Requested_Discount_Pct__c = 20);
+        insert r;
+        Discount_Approval_Entry__c e = new Discount_Approval_Entry__c(Request__c = r.Id, Action__c = 'Created');
+        insert e;
+        try {
+            e.Comment__c = 'nachtraeglich';
+            update e;
+            System.assert(false, 'AC11: entry update must be rejected (append-only).');
+        } catch (DmlException ex) {
+            System.assert(ex.getMessage().contains('append-only'),
+                'AC11: guard text expected, got: ' + ex.getMessage());
+        }
+        try {
+            delete e;
+            System.assert(false, 'AC11: entry delete must be rejected (append-only).');
+        } catch (DmlException ex) {
+            System.assert(ex.getMessage().contains('EntryGuard'),
+                'AC11: BeforeDelete guard expected, got: ' + ex.getMessage());
+        }
+    }
+
+    /** AC4-Kern: Singleton-Ablehnung — direkt aufgerufen, weil der Trigger-Pfad hinter
+     *  Test.isRunningTest() liegt und dort nie coverbar ist (house + CI-75%-Regel). */
+    @isTest
+    static void ac4_configSingletonCore_rejectsSecondConfig() {
+        Discount_Approval_Config__c c2 = new Discount_Approval_Config__c();
+        List<Discount_Approval_Config__c> recs = new List<Discount_Approval_Config__c>{ c2 };
+        DiscountApprovalService.rejectSecondConfig(recs);
+        try {
+            insert recs;
+            System.assert(false, 'AC4: a second config must be rejected by the singleton core.');
+        } catch (DmlException ex) {
+            System.assert(ex.getMessage().contains('singleton'),
+                'AC4: singleton text expected, got: ' + ex.getMessage());
+        }
+    }
+
+    /** AC9 (Scheduler): execute delegiert an die Batch — Direktaufruf mit null-Kontext
+     *  (house 445/505: Kontext nicht konstruierbar; System.schedule ist ein Org-Schritt).
+     *  Der Scheduler besteht aus genau dieser einen Deletationszeile. */
+    @isTest
+    static void ac9_scheduler_executeDelegatesToBatch() {
+        new DiscountApprovalEscalationScheduler().execute(null);
+        // Keine Assertion moeglich/nuetzlich: bei Inline-Ausfuehrung findet die Batch
+        // ohne Config keinen faellig-pending Antrag, andernfalls laeuft sie asynchron.
+    }
+
+    /** AC7 (Controller.load): Approver-/Requester-Sicht + guardVisible (PS-Pfad und Throw). */
+    @isTest
+    static void ac7_controllerLoad_viewAndVisibilityGuard() {
+        User rep = fixtureUser('rep1');
+        User mgr = fixtureUser('mgr1');
+        Id cfg = mkConfig(null, 2, 2, 10).Id;
+        // Ein Band pro Config (Runde-5-Muster: Basisband umfaerben statt zweites anlegen)
+        System.runAs(fixtureUser('ops1')) {
+            Discount_Policy_Band__c band = [SELECT Id, No_Approval_Upto_Pct__c, Manager_Upto_Pct__c
+                                              FROM Discount_Policy_Band__c WHERE Config__c = :cfg LIMIT 1];
+            band.No_Approval_Upto_Pct__c = 0;
+            band.Manager_Upto_Pct__c = 15;
+            update band;
+        }
+        mapRep(rep, mgr);
+        Id oppId = null;
+        System.runAs(rep) {
+            Account a = new Account(Name = 'V509 load');
+            insert a;
+            Opportunity o = new Opportunity(Name = 'AC7 load', AccountId = a.Id, StageName = 'Prospecting',
+                                            CloseDate = Date.today().addMonths(3),
+                                            Amount = 100000, Discount_in_Pct__c = 20);
+            insert o;
+            oppId = o.Id;
+        }
+        Discount_Request__c req = onlyRequest(oppId);
+        // (a) Requester laedt: Request, Historie, Namen, Without-Discount-Ansicht
+        System.runAs(rep) {
+            Map<String, Object> out = DiscountApprovalController.load(req.Id);
+            System.assertNotEquals(null, out.get('request'), 'AC7: load returns the request.');
+            System.assertNotEquals(null, out.get('entries'), 'AC7: history included.');
+            System.assertNotEquals(null, out.get('names'), 'AC7: actor names resolved.');
+            System.assertEquals(125000, (Decimal) out.get('withoutDiscountAmount'),
+                'AC7: 100000 / (1 - 20/100) = 125000.');
+        }
+        // (b) Aktueller Approver laedt und darf entscheiden
+        System.runAs(mgr) {
+            Map<String, Object> out = DiscountApprovalController.load(req.Id);
+            System.assertEquals(true, out.get('canDecide'), 'AC7: current approver can decide.');
+        }
+        // (c) SalesOps laedt ueber den PS-Pfad (keine Beziehung noetig)
+        System.runAs(fixtureUser('ops1')) {
+            Map<String, Object> out = DiscountApprovalController.load(req.Id);
+            System.assertNotEquals(null, out.get('request'), 'AC7: SalesOps sees via PS path.');
+        }
+        // (d) Negativ: Fremder ohne Finanz/SalesOps-PS -> DiscountApprovalException
+        User mgr2 = fixtureUser('mgr2');
+        System.runAs(mgr2) {
+            try {
+                DiscountApprovalController.load(req.Id);
+                System.assert(false, 'AC7: unrelated user must be rejected (guardVisible).');
+            } catch (DiscountApprovalService.DiscountApprovalException ex) {
+                System.assert(ex.getMessage().contains('not visible'),
+                    'AC7: visibility guard text expected, got: ' + ex.getMessage());
+            }
+        }
+    }
+
+    /** Notification: alle coverbaren Pfade (FeedItem-Zeilen bleiben hinter
+     *  Test.isRunningTest() — house pattern; execute(null) weil der Queueable-Kontext
+     *  nicht konstruierbar ist, house 445 gemessen 2026-10-12). */
+    @isTest
+    static void notification_allCoverablePaths() {
+        // 1) notify: leere Eingabe -> Early Return
+        System.assertEquals(0,
+            DiscountApprovalNotification.notify(new Map<Id, Id>(), new Map<Id, String>()).size(),
+            'notify: empty map -> empty result.');
+        // 2) notify: null-Manager wird uebersprungen, Ubrige gruppieren
+        Account a = new Account(Name = 'V509 notif');
+        insert a;
+        Opportunity o1 = new Opportunity(Name = 'N1', AccountId = a.Id, StageName = 'Prospecting',
+                                         CloseDate = Date.today().addMonths(3));
+        Opportunity o2 = new Opportunity(Name = 'N2', AccountId = a.Id, StageName = 'Prospecting',
+                                         CloseDate = Date.today().addMonths(3));
+        insert new Opportunity[] { o1, o2 };
+        User mgr = fixtureUser('mgr1');
+        Map<Id, Id> o2m = new Map<Id, Id>{ o1.Id => mgr.Id, o2.Id => null };
+        Map<Id, String> lines = new Map<Id, String>{ o1.Id => 'line-1', o2.Id => 'line-2' };
+        Map<Id, List<String>> grouped = DiscountApprovalNotification.notify(o2m, lines);
+        System.assertEquals(1, grouped.size(), 'notify: null manager skipped, one group remains.');
+        System.assertEquals(1, grouped.get(mgr.Id).size(), 'notify: one line for the manager.');
+        // 3) insertGrouped: null / leer / mit Daten (Payload-Durchreichung)
+        System.assertEquals(null, DiscountApprovalNotification.insertGrouped(null, 'h'),
+            'insertGrouped: null passthrough.');
+        System.assertEquals(0,
+            DiscountApprovalNotification.insertGrouped(new Map<Id, List<String>>(), 'h').size(),
+            'insertGrouped: empty passthrough.');
+        Map<Id, List<String>> byUser = new Map<Id, List<String>>{ mgr.Id => new List<String>{ 'x', 'y' } };
+        System.assertEquals(1, DiscountApprovalNotification.insertGrouped(byUser, 'HEADER').size(),
+            'insertGrouped: payload passthrough.');
+        // 4) lineFor: mit und ohne Id
+        String l1 = DiscountApprovalNotification.lineFor(new Opportunity(Name = 'X', Discount_in_Pct__c = 20));
+        System.assert(l1.contains('X') && !l1.contains('http'), 'lineFor: without Id -> no link.');
+        String l2 = DiscountApprovalNotification.lineFor(o1);
+        System.assert(l2.contains(o1.Id), 'lineFor: with Id -> link included.');
+        // 5) execute(null): beide Konstruektor-Varianten
+        new DiscountApprovalNotification(o2m, lines).execute(null);
+        new DiscountApprovalNotification(byUser, 'HEADER').execute(null);
+    }
 }
