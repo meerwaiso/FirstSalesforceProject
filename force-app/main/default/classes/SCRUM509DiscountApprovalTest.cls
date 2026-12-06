@@ -474,7 +474,11 @@ private class SCRUM509DiscountApprovalTest {
         // hinzugefuegt') — der OLI-Insert allein feuert keinen Opportunity-Trigger.
         Pricebook2 pb = new Pricebook2(Name = 'V509 ac8 PB', IsActive = true);
         insert pb;
-        PricebookEntry pbe = new PricebookEntry(Pricebook2Id = pb.Id, ProductCode = 'AC8-LIC',
+        Product2 prod = new Product2(Name = 'AC8 Product', StockKeepingUnit = 'AC8-SKU');
+        insert prod;
+        // ProductCode ist auf PricebookEntry NICHT writeable (gemessen, Compile-Fehler) —
+        // das Produkt kommt als Product2Id.
+        PricebookEntry pbe = new PricebookEntry(Pricebook2Id = pb.Id, Product2Id = prod.Id,
                                                 UnitPrice = 100, IsActive = true, UseStandardPrice = false);
         insert pbe;
         Opportunity licOpp = [SELECT Id, Pricebook2Id FROM Opportunity WHERE Id = :licId LIMIT 1];
