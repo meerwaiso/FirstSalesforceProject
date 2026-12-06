@@ -44,9 +44,65 @@ seither unverändert bis master (Diff nur docs). Separater scoped Validate entf�
 externen Befund `SCRUM504LastContactTest.ac4_allDayEvent_countsFromActivityDate` rot (Notizen
 507/CI — org-konditioniert, „fails for a reason the release will not fix").
 
-## Deploy
+## Deploy — 2026-12-06, ZWISCHENSTAND: BLOCKIERT (User-Entscheidung noetig)
 
-(siehe Abschnitt unten nach dem Lauf — Job-ID, Komponenten, Fehler)
+### Lauf 1: Einzel-Paket (85 Members, `manifest/scr507-prod-release.xml`)
+
+Job **0Afg500000HWRg1CAH** — **Failed**, 78/79 Komponenten, **vollstaendig zurueckgerollt**
+(rollbackOnError Default; Prod-Baseline danach erneut gemessen: Objekt/Tabs/FlexiPages fehlen,
+0 PS — Org sauber).
+
+Einziger Fehler: `CustomObject Commission_Statement__c` — „Commission_Statement_RecordPage does
+not exist or is not a valid override for action View." Die Plattform verarbeitet das Objekt
+**vor** der FlexiPage und loest diese Abhaengigkeit in einem Paket NICHT. FlexiPage und die
+5 PermissionSets wurden ueberhaupt nicht verarbeitet (nicht in componentSuccesses/Failures).
+Beleg: Report `details.componentSuccesses` (CustomObject nur 5/6, kein FlexiPage-Eintrag).
+
+### Lauf 2: Phase A „Platzierung-Kern voran" (2 LWC + FlexiPage, `scr507-prod-phaseA-placement-core.xml`)
+
+Job **0Afg500000HWSLxCAP** — **Failed**, zurueckgerollt. Zwei Fehler:
+- FlexiPage: „The object type you specified Commission_Statement__c is invalid" → FlexiPage
+  braucht das Objekt **vorher**.
+- LWC commissionFinanceOverview: „Unable to find Apex action class referenced as
+  'CommissionFinanceOverviewController'" → LWC braucht die Klassen vorher.
+
+### Befund: echter Abhaengigkeits-Zyklus, nur von master aus nicht brechbar
+
+    Objekt (actionOverrides) → FlexiPage → LWC → Apex-Klassen → Objekt
+
+Lauf 1 zeigt zudem: im Paket werden die 19 Klassen kompiliert, OBWOHL das Objekt scheitert —
+die Plattform erzeugt das Objekt-Basis-Feld vor der Override-Validierung, rollt aber alles zurueck.
+Ein Master-only-Deploy kann den Zyklus deshalb nicht brechen: jede Objekt-Datei auf master
+(traege actionOverrides, seit 53f8db9), jede FlexiPage braucht das Objekt.
+
+**Die Test-Org hat denselben Zyklus in 3 Schritten gelöst** (SCRUM-508-notizen-dev, bewiesen):
+1. Bundle-Deploy im Zustand `cd1a10b` (Objekt OHNE actionOverrides — gemessen: `grep -c
+   actionOverride` = 0; PS OHNE tabSettings = 0),
+2. Platzierung (tabs + FlexiPage + PS) = `manifest/scr508-placement.xml` (Deploy 0AfWU00000diQmj0AE),
+3. Objekt-Redeploy MIT actionOverrides (Deploy 0AfWU00000dic1V0AQ, 9/9).
+
+Schritt 1 von master aus ist **nicht** moeglich, und der **Prod-Deploy-Guard** blockiert
+Deploys aus Nicht-Master-Checkouts hart („Prod deploys only from current master", Beleg:
+Deploy aus Worktree @ cd1a10b abgelehnt; Guard-Text verweist auf den Zwischenfall vom 29.11.).
+
+### Was vorgelegt wurde (committet auf master)
+
+- `manifest/scr507-prod-release.xml` (85 Members, Gesamt-Delta — fuer Schritt 2/3-Wiederverwendung)
+- `manifest/scr507-prod-phase1.xml` (82 Members = cd1a10b-Bundle, Objekt ohne Override)
+- `manifest/scr507-prod-phase3-object.xml` (nur Commission_Statement__c mit Override)
+- `manifest/scr507-prod-phaseA-placement-core.xml` (fehlgeschlagen, als Befund dokumentiert)
+
+### Optionenumfang fuer den User
+
+1. **Einmalige Freigabe**: Phase 1 aus dem cd1a10b-Worktree deployen (Inhalt = strenges
+   Vorfahren-Subset von master, 0 actionOverrides/0 tabSettings gemessen, loescht nichts —
+   nur Neueinellungen), dann Platzierung + Objekt-Override von master. Guard bleibt unveraendert.
+2. Guard fuer diesen Release vorruebig aussetzen — gleicher 3-Phasen-Ablauf.
+3. Release verschieben.
+
+Nach Phase 1 (irgendeine Option): Phase 2 = `manifest/scr508-placement.xml` (bewaehrtes
+Test-Org-Manifest: 2 Tabs + FlexiPage + 5 PS), Phase 3 = `manifest/scr507-prod-phase3-object.xml`.
+Beide von master. Danach S3 (PS-Zuweisung) + Read-backs.
 
 ## Org-Schritte nach dem Deploy
 
