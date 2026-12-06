@@ -416,4 +416,15 @@ ac12-Null-Erwartungen unberuehrt (rs leer). Deploy 27 Succeeded.
 ### Offener Punkt vor Push
 - apex-gate.json / apex-test-results/ / .ci-validate-job-id sind generierte
   Artefakte im Worktree (untracked) — vor Handoff loeschen, nicht committen.
-- Warten auf Gate-Verdict (proc_5af3d80ff72e), dann Push + CI-Rerun PR #239.
+### Final-Verdict (2026-12-06)
+- Lokale apex-gate.sh: **GREEN — validate, in sync, run** (Stage 1 verdict Succeeded,
+  0 Component-Errors, 75 %-Regel erfuellt; Stage 3: 40/40, Org-weit 83 %).
+- Push 48074e2..978a1b0 (6 Commits) -> **CI Run 47698769168: alle 5 Checks GRUEN**
+  (Prod-Org Drift Gate, Metadata/Apex/Session Smoke inkl. FLS- und Apex-Gate,
+  README aus Release Notes, Apex tests independent of the org, Lint advisory).
+- Generierte Gate-Artefakte (apex-gate.json, apex-test-results/, .ci-validate-job-id)
+  vor dem Push geloescht — nicht committet.
+- Uebergabe an Architect-Agent: Jira-Kommentar + Transition 'In Ueberpruefung' +
+  Reassign. Hinweis fuer den Reviewer: Design L102 (AC12 'Auto-Anlage im gleichen
+  Trigger-Durchlauf') ist plattformseitig widerlegt — der ac12-Test kodiert den
+  echten Zweipass-Ablauf, Code bleibt unveraendert (Architect-Aktion: Design nachziehen).
