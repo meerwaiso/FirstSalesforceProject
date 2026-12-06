@@ -726,10 +726,11 @@ private class SCRUM509DiscountApprovalTest {
         }
 
         Test.startTest();
-        User batchUser = fixtureUser('ops1');
-        System.runAs(batchUser) {
-            Database.executeBatch(new DiscountApprovalEscalationBatch(), 200);
-        }
+        // RB-4 + Plattform-Regel (gemessen 2026-12-06): modifyAll haengt an delete —
+        // Write-PS Request delete=false (RB-4) => modifyAll=false => kein PS-User darf
+        // Antraege editieren. Production: der Batch laeuft als schedender User (Admin,
+        // Org-Setup Schritt 2) — der Test spiegelt das (kein runAs(ops1) mehr).
+        Database.executeBatch(new DiscountApprovalEscalationBatch(), 200);
         Test.stopTest();
 
         Discount_Request__c afterRemind = onlyRequest(remindId);
