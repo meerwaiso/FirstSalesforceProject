@@ -115,9 +115,14 @@ private class SCRUM445DiscountApprovalTest {
 
     private static void grantPS(User u, String[] psNames) {
         if (psNames == null) { return; }
+        Set<Id> have = new Set<Id>();
+        for (PermissionSetAssignment a : [SELECT PermissionSetId FROM PermissionSetAssignment
+                                          WHERE AssigneeId = :u.Id]) { have.add(a.PermissionSetId); }
         for (String psName : psNames) {
             PermissionSet ps = [SELECT Id FROM PermissionSet WHERE Name = :psName LIMIT 1];
-            insert new PermissionSetAssignment(AssigneeId = u.Id, PermissionSetId = ps.Id);
+            if (!have.contains(ps.Id)) {
+                insert new PermissionSetAssignment(AssigneeId = u.Id, PermissionSetId = ps.Id);
+            }
         }
     }
 
@@ -242,7 +247,7 @@ private class SCRUM445DiscountApprovalTest {
         Id oppId = null;
         Boolean closed = false;
         grantPS(mgmt, new String[] { 'SCRUM445_Discount_Read', 'SCRUM445_Discount_Owner', 'SCRUM445_Discount_Manager', 'SCRUM445_DirectManager_Read', 'SCRUM445_Discount_System', 'SCRUM319_OverdueOpportunity', 'SCRUM381_LeadFollowUp', 'SCRUM414_CloseDateOverdue', 'SCRUM416_OpenOpportunities', 'SCRUM440_Rueckrufwunsch', 'SCRUM442_TestObjectAccess', 'SCRUM459_FollowupMonitoring_Read', 'SCRUM459_FollowupMonitoring_Write', 'SCRUM509_DiscountApproval_Rep', 'SCRUM509_DiscountApproval_Write' });
-        grantPS(appr, new String[] { 'SCRUM445_Discount_Read', 'SCRUM509_DiscountApproval_Approver', 'SCRUM509_DiscountApproval_Write', 'SCRUM442_TestObjectAccess' });
+        grantPS(appr, new String[] { 'SCRUM445_Discount_Read', 'SCRUM445_Discount_Owner', 'SCRUM509_DiscountApproval_Approver', 'SCRUM509_DiscountApproval_Write', 'SCRUM445_DirectManager_Read', 'SCRUM442_TestObjectAccess' });
         mkConfig509();
         mapRep(mgmt, appr);
         System.runAs(mgmt) {
@@ -280,7 +285,7 @@ private class SCRUM445DiscountApprovalTest {
         User appr = mkUser('ac7a', null);
         Id oppId = null;
         grantPS(mgmt, new String[] { 'SCRUM445_Discount_Read', 'SCRUM445_Discount_Owner', 'SCRUM445_Discount_Manager', 'SCRUM445_DirectManager_Read', 'SCRUM445_Discount_System', 'SCRUM319_OverdueOpportunity', 'SCRUM381_LeadFollowUp', 'SCRUM414_CloseDateOverdue', 'SCRUM416_OpenOpportunities', 'SCRUM440_Rueckrufwunsch', 'SCRUM442_TestObjectAccess', 'SCRUM459_FollowupMonitoring_Read', 'SCRUM459_FollowupMonitoring_Write', 'SCRUM509_DiscountApproval_Rep', 'SCRUM509_DiscountApproval_Write' });
-        grantPS(appr, new String[] { 'SCRUM445_Discount_Read', 'SCRUM509_DiscountApproval_Approver', 'SCRUM509_DiscountApproval_Write', 'SCRUM442_TestObjectAccess' });
+        grantPS(appr, new String[] { 'SCRUM445_Discount_Read', 'SCRUM445_Discount_Owner', 'SCRUM509_DiscountApproval_Approver', 'SCRUM509_DiscountApproval_Write', 'SCRUM445_DirectManager_Read', 'SCRUM442_TestObjectAccess' });
         mkConfig509();
         mapRep(mgmt, appr);
         System.runAs(mgmt) {
@@ -318,7 +323,7 @@ private class SCRUM445DiscountApprovalTest {
         Id oppId = null;
         Boolean closed = false;
         grantPS(mgmt, new String[] { 'SCRUM445_Discount_Read', 'SCRUM445_Discount_Owner', 'SCRUM445_Discount_Manager', 'SCRUM445_DirectManager_Read', 'SCRUM445_Discount_System', 'SCRUM319_OverdueOpportunity', 'SCRUM381_LeadFollowUp', 'SCRUM414_CloseDateOverdue', 'SCRUM416_OpenOpportunities', 'SCRUM440_Rueckrufwunsch', 'SCRUM442_TestObjectAccess', 'SCRUM459_FollowupMonitoring_Read', 'SCRUM459_FollowupMonitoring_Write', 'SCRUM509_DiscountApproval_Rep', 'SCRUM509_DiscountApproval_Write' });
-        grantPS(appr, new String[] { 'SCRUM445_Discount_Read', 'SCRUM509_DiscountApproval_Approver', 'SCRUM509_DiscountApproval_Write', 'SCRUM442_TestObjectAccess' });
+        grantPS(appr, new String[] { 'SCRUM445_Discount_Read', 'SCRUM445_Discount_Owner', 'SCRUM509_DiscountApproval_Approver', 'SCRUM509_DiscountApproval_Write', 'SCRUM445_DirectManager_Read', 'SCRUM442_TestObjectAccess' });
         mkConfig509();
         mapRep(mgmt, appr);
         System.runAs(mgmt) {

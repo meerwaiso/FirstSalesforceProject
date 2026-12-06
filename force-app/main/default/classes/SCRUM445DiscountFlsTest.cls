@@ -39,9 +39,14 @@ private class SCRUM445DiscountFlsTest {
      * precede a non-setup insert (measured MIXED_DML, house SCRUM-442 Cause E). */
     private static void grantPS(User u, String[] psNames) {
         if (psNames == null) { return; }
+        Set<Id> have = new Set<Id>();
+        for (PermissionSetAssignment a : [SELECT PermissionSetId FROM PermissionSetAssignment
+                                          WHERE AssigneeId = :u.Id]) { have.add(a.PermissionSetId); }
         for (String psName : psNames) {
             PermissionSet ps = [SELECT Id FROM PermissionSet WHERE Name = :psName LIMIT 1];
-            insert new PermissionSetAssignment(AssigneeId = u.Id, PermissionSetId = ps.Id);
+            if (!have.contains(ps.Id)) {
+                insert new PermissionSetAssignment(AssigneeId = u.Id, PermissionSetId = ps.Id);
+            }
         }
     }
 
@@ -203,7 +208,7 @@ private class SCRUM445DiscountFlsTest {
         User rep = mkUser('rep509', null);
         User appr = mkUser('appr509', null);
         grantPS(rep, new String[] { 'SCRUM445_Discount_Read', 'SCRUM445_Discount_Owner', 'SCRUM442_TestObjectAccess', 'SCRUM509_DiscountApproval_Rep', 'SCRUM509_DiscountApproval_Write' });
-        grantPS(appr, new String[] { 'SCRUM445_Discount_Read', 'SCRUM509_DiscountApproval_Approver', 'SCRUM509_DiscountApproval_Write', 'SCRUM442_TestObjectAccess' });
+        grantPS(appr, new String[] { 'SCRUM445_Discount_Read', 'SCRUM445_Discount_Owner', 'SCRUM509_DiscountApproval_Approver', 'SCRUM509_DiscountApproval_Write', 'SCRUM445_DirectManager_Read', 'SCRUM442_TestObjectAccess' });
         mkConfig509();
         insert new DiscountApprovalManager__c(Rep__c = rep.Id, Manager__c = appr.Id);
         Id oppId = null;

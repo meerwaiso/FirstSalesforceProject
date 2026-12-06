@@ -248,7 +248,8 @@ public without sharing class DiscountApprovalService {
      */
     public static void decide(Id requestId, Boolean approve, String comment) {
         Discount_Request__c r = [SELECT Id, Opportunity__c, Status__c, Current_Level__c, Current_Approver__c,
-                                        Requested_By__c, Requested_Discount_Pct__c
+                                        Requested_By__c, Requested_Discount_Pct__c,
+                                        Opportunity_Amount_Snapshot__c, Line_Item_Count_Snapshot__c
                                  FROM Discount_Request__c WHERE Id = :requestId LIMIT 1];
         guardDecidable(r);
 

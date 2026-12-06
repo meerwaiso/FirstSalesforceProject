@@ -38,12 +38,12 @@
         <object>Discount_Delegation__c</object>
     </objectPermissions>
     <fieldPermissions>
-        <editable>false</editable>
+        <editable>true</editable>
         <field>Discount_Delegation__c.Delegator__c</field>
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
-        <editable>false</editable>
+        <editable>true</editable>
         <field>Discount_Delegation__c.Stand_In__c</field>
         <readable>true</readable>
     </fieldPermissions>

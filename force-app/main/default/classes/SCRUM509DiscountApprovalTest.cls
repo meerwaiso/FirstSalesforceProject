@@ -55,9 +55,14 @@ private class SCRUM509DiscountApprovalTest {
 
     private static void grantPS(User u, String[] psNames) {
         if (psNames == null) { return; }
+        Set<Id> have = new Set<Id>();
+        for (PermissionSetAssignment a : [SELECT PermissionSetId FROM PermissionSetAssignment
+                                          WHERE AssigneeId = :u.Id]) { have.add(a.PermissionSetId); }
         for (String psName : psNames) {
             PermissionSet ps = [SELECT Id FROM PermissionSet WHERE Name = :psName LIMIT 1];
-            insert new PermissionSetAssignment(AssigneeId = u.Id, PermissionSetId = ps.Id);
+            if (!have.contains(ps.Id)) {
+                insert new PermissionSetAssignment(AssigneeId = u.Id, PermissionSetId = ps.Id);
+            }
         }
     }
 
