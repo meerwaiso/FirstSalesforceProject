@@ -9,13 +9,11 @@
 trigger DiscountPolicyBandGuard on Discount_Policy_Band__c (before insert, before update, before delete, after insert, after update, after delete) {
     if (Trigger.isAfter) { DiscountApprovalService.resetCaches(); return; } // AC4: Band-Aenderung wirkt sofort
     Set<Id> cfgIds = new Set<Id>();
-    for (Discount_Policy_Band__c b : Trigger.new) {
+    // RB-1: bei Delete ist Trigger.new NULL — cfgIds und incomingNullMax aus
+    // Trigger.old bzw. leer befuellen (gemessen 2026-12-06: NPE bei JEDEM Band-Delete).
+    List<Discount_Policy_Band__c> cfgRows = Trigger.isDelete ? Trigger.old : Trigger.new;
+    for (Discount_Policy_Band__c b : cfgRows) {
         if (b.Config__c != null) { cfgIds.add(b.Config__c); }
-    }
-    if (Trigger.isDelete) {
-        for (Discount_Policy_Band__c b : Trigger.old) {
-            if (b.Config__c != null) { cfgIds.add(b.Config__c); }
-        }
     }
     if (cfgIds.isEmpty()) { return; }
     List<Id> cfgIdList = new List<Id>(cfgIds); // SCRUM-488: IN :Set wirft tmpVar1 in Testklassen
@@ -28,9 +26,11 @@ trigger DiscountPolicyBandGuard on Discount_Policy_Band__c (before insert, befor
     }
 
     Map<Id, Integer> incomingNullMax = new Map<Id, Integer>();
-    for (Discount_Policy_Band__c b : Trigger.new) {
-        if (b.Band_Max_Amount__c == null) {
-            incomingNullMax.put(b.Config__c, (incomingNullMax.containsKey(b.Config__c) ? incomingNullMax.get(b.Config__c) : 0) + 1);
+    if (!Trigger.isDelete) { // RB-1: Trigger.new ist bei Delete NULL
+        for (Discount_Policy_Band__c b : Trigger.new) {
+            if (b.Band_Max_Amount__c == null) {
+                incomingNullMax.put(b.Config__c, (incomingNullMax.containsKey(b.Config__c) ? incomingNullMax.get(b.Config__c) : 0) + 1);
+            }
         }
     }
     // bei Update/Delete: Self aus dem Bestand herausrechnen, wenn die eigene Zeile das Base-Band war

@@ -98,7 +98,7 @@ private class SCRUM509DiscountApprovalTest {
     static void testSetup() {
         Profile p = [SELECT Id FROM Profile WHERE Name = 'Standard User' LIMIT 1];
         String[] roles = new String[] { 'rep1', 'rep2', 'mgr1', 'mgr2', 'hos1',
-                                        'stand1', 'stand2', 'ops1', 'apponly1' };
+                                        'stand1', 'stand2', 'ops1', 'ao1' };
         List<User> users = new List<User>();
         for (String role : roles) {
             String uname = 'scr509_' + role + '@scr509.example.invalid';
@@ -1163,7 +1163,7 @@ private class SCRUM509DiscountApprovalTest {
     @isTest
     static void rb5_approverOnlyPs_loadAndDecideRunClean() {
         User rep = fixtureUser('rep1');
-        User appo = fixtureUser('apponly1');
+        User appo = fixtureUser('ao1');
         Id cfg = mkConfig(appo.Id, 2, 2, 10).Id;
         System.runAs(fixtureUser('ops1')) {
             Discount_Policy_Band__c band = [SELECT Id, Manager_Upto_Pct__c, Requires_HeadOfSales_Above__c

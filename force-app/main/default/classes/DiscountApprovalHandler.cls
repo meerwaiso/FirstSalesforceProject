@@ -160,9 +160,11 @@ public without sharing class DiscountApprovalHandler {
 
         if (toInsert.isEmpty() && toUpdate.isEmpty() && oppUpdates.isEmpty()) { return current; }
 
-        if (!toUpdate.isEmpty()) { update toUpdate; }
+        if (!toUpdate.isEmpty()) { Database.update(toUpdate, true, System.AccessLevel.SYSTEM_MODE); }
         if (!toInsert.isEmpty()) {
-            insert toInsert;
+            // RB-4 + house-449: Trigger-DML laeuft im FLS-Modus des Users; die Write-PS
+            // traegt Entry nur noch read -> Mechanismus-Schreibpfade explizit SYSTEM_MODE.
+            Database.insert(toInsert, true, System.AccessLevel.SYSTEM_MODE);
             DiscountApprovalService.requestInsertCount += toInsert.size();
         }
         // Entries erst nach den Request-Inserts (Lookup auf Id)
@@ -172,7 +174,7 @@ public without sharing class DiscountApprovalHandler {
             entries.add(e);
         }
         if (!entries.isEmpty()) {
-            insert entries;
+            Database.insert(entries, true, System.AccessLevel.SYSTEM_MODE);
         }
         // RB-3 (Architect PR #239): OWD Private + viewAll runter von Approver-/Write-PS —
         // jeder neue/geaenderte Antrag und jeder neue Eintrag bekommt Read-Shares an die
@@ -214,13 +216,13 @@ public without sharing class DiscountApprovalHandler {
                 }
             }
         }
-        if (!reqShares.isEmpty()) { Database.insert(reqShares, false); }
-        if (!entryShares.isEmpty()) { Database.insert(entryShares, false); }
+        if (!reqShares.isEmpty()) { Database.insert(reqShares, false, System.AccessLevel.SYSTEM_MODE); }
+        if (!entryShares.isEmpty()) { Database.insert(entryShares, false, System.AccessLevel.SYSTEM_MODE); }
         if (!oppUpdates.isEmpty()) {
             if (deferStateUpdates) {
                 pendingStateUpdates.addAll(oppUpdates);   // before-update: Self-Reference vermeiden
             } else {
-                update oppUpdates;
+                Database.update(oppUpdates, true, System.AccessLevel.SYSTEM_MODE);
             }
         }
         if (!notices.isEmpty()) {
@@ -238,7 +240,7 @@ public without sharing class DiscountApprovalHandler {
         if (pendingStateUpdates.isEmpty()) { return; }
         List<Opportunity> flush = pendingStateUpdates;
         pendingStateUpdates = new List<Opportunity>();
-        update flush;
+        Database.update(flush, true, System.AccessLevel.SYSTEM_MODE);
     }
 
     /** Close-Won-Gate-Meldung oder null wenn durchgelassen (AC1: unter Schwellen; deckender Approved). */
