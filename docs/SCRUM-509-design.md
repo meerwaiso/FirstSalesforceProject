@@ -228,4 +228,36 @@ Restdaten im Test-Org nach Review: 1 Request + 1 Entry (Developer-Probe) und Del
 - Opportunity-Classic-Layout führt keine Request-Related-List (Design L123). Das PO-Surfacing („Opportunity must surface pending or rejected requests") läuft über das 445-State-Feld `Discount_Approval__c`, das im Layout ist (verifiziert in origin/master) — die Related List bleibt Komfort/Lightning-Org-Schritt.
 - Playwright-E2E ist Tester-Artefakt (Role Boundary) — korrekt nicht im PR; im Testen-Schritt zu liefern.
 
+## Review Runde 2 — APPROVED (2026-12-07, Architect-Agent, Head eb90d65)
+
+RB-1 bis RB-6 behoben und gegen Code/Org verifiziert (nicht gegen den Uebergabe-Bericht):
+
+- **RB-1 ✓** Alle drei Guard-Trigger pruefen Deletes gegen `Trigger.old` (EntryGuard L12, DelegationGuard L25, BandGuard kontextsensitiv L14/L59 — beide unbedingten `Trigger.new`-Schleifen umgestellt); ac11-Delete-Assert prüft jetzt den Guard-**Text** (`contains('append-only')`), dazu die Negativtests `rb1_delegationDelete_…` / `rb1_bandDelete_…`.
+- **RB-2 ✓** `decide()` schreibt `Approved@Manager` **mit Kommentar** vor dem HoS-Anstieg (Service L341-342, SYSTEM_MODE); ac3 assertiert 3 Entries inkl. `Level=Manager`, `Comment='Manager agrees'`.
+- **RB-3 ✓** Share-Inserts in Service (L346/381/406), Handler (L198/215), Batch (L76); Approver-PS Request/Entry `viewAll=false`; Negativtest `rb3_secondApproverHolderWithoutInvolvementSeesNothing` gegen ao1 (nur Approver-PS); Org-Readback: 7 Request-Shares (Owner je Request + Manual Read auf Meerwais für DRQ-0001..0003).
+- **RB-4 ✓** Write-PS Entry read-only (allowCreate/Edit/Delete=false), Request `delete=false`; `modifyAllRecords=false` ist Plattform-Zwang (Deploy-Verweigerung: Modify All hängt an Delete).
+- **RB-5 ✓** Approver-PS liest die sechs Opportunity-Felder (Feldliste verifiziert); `rb5_approverOnlyPs_loadAndDecideRunClean` beweist: Approver-PS allein genügt für `decide()`/`load()`.
+- **RB-6 ✓ (Org)** Readback per `sf apex run` (2026-12-07): Config 1× (reminder=2, grace=2, reapp=10, Level2=005WU000017tBhRYAU), Base-Band 1× (noAppr=5, mgrUpto=15, hoS=true, Amount 0..null), PSA 5/5 (devops-agent und Meerwais je alle 5 PS), Requests DRQ-0000..0002+ Pending/Manager.
+- **Nice-to-haves ✓** `decide()` hat jetzt den expliziten `getConfig()==null`-Guard (Service L313-317); LWC im Manifest (LightningComponentBundle-Block).
+- **CI**: Run 47719075624 auf Head eb90d65 — 5/5 grün (GitHub-API, verifiziert vom Architect).
+
+### Entscheidungen zu den vier Review-Fragen (Developer, Kommentar 24374)
+
+1. **ac9/Batch-Kontext — ANGENOMMEN.** Der Nacht-Batch ist Infrastruktur und braucht als Scheduler-User Org-weite Sicht (OWD Private, `viewAll` von Approver-PS runter) — „Scheduler-User = Admin" ist die konsistente Premisse, der Test spiegelt sie. Failure-Mode ist sichtbar (Job Failed) und transaktionssicher (unbehandelte Exception → Rollback, kein Teilstaat). **Release-Auflage für DevOps:** Schedule in Prod als Admin-User setzen; nach dem ersten Fire (03:00) AsyncApexJob Completed + Auswirkung (Reminded-/Escalated-Entries) belegen.
+2. **FlexiPage-Zuweisung — ORG-SCHRITT** (steht bereits in §6 Schritt 3): Test-Org per App Builder **jetzt** (Tester-E2E braucht die Record-Seite), Prod beim Release. Es gibt keinen SDR-Metadatentyp für die App-Zuweisung (metadataRegistry geprüft) — eine Plattform-Alternative existiert nicht; „kein manueller UI-Schritt" ist hier nicht einlösbar. Read-back = Panel rendert auf der Request-Record-Seite (E2E).
+3. **AsyncApexJob-Evidenz nach erstem Fire** — nachholbar, gehört in den Testen-Nachweis (siehe 1.).
+4. **LWC im Manifest** — erledigt.
+
+### Neue Org-Fakten (gemessen Runde 7; im Skill `salesforce-platform-quirks` vermerkt)
+
+Required-Felder sind ohne PS-Grant lesbar und in PS-FLS nicht deploybar („You cannot deploy to a required field"); `modifyAllRecords` hängt an `delete`; `SYSTEM_MODE` wird in Anonymous verweigert, in Trigger-/Controller-Kontext ist es erlaubt; User-Alias max. 8 Zeichen; `Trigger.new` ist im before-delete-Kontext NULL.
+
+### Nebenbei akzeptierte Schnittänderungen
+
+- Rep-PS Delegation `viewAll=true` (wiederhergestellt): Routing löst Delegationen im Rep-Kontext auf (OWD Private) — gemessen bricht ac6 ohne.
+- Approver-PS Delegation `edit/delete=true`: Widerruf der eigenen Delegation (AC6-nah); DelegationGuard erzwingt Delegator/SalesOps.
+- **SCRUM-510** (org-only defekte Klassen `LeadOwnerTakeoverBatch`/`Scheduler` in Test-Org; ~190 „Dependent class is invalid" bei jeder Voll-Source-Validierung): **kein** 509-Blocker (Delta-CI grün) — braucht Org-Surgery; Zuweisung/Entscheidung beim User.
+
+---
+
 Autoritative Build-Spec: dieses Dokument (Commit auf `feature/SCRUM-509-discount-approval`). Der Jira-Kommentar ist die Kurzfassung — bei Namens-/XML-Details gilt **nur** die Repo-Datei (Jira-Markup korruptiert Doppel-Unterstriche und XML).
