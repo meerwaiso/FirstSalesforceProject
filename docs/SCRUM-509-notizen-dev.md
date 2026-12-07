@@ -521,3 +521,33 @@ ac12-Null-Erwartungen unberuehrt (rs leer). Deploy 27 Succeeded.
   Architect-Agent + Transition 31 ("In Ueberpruefung").
 - **Lernlog:** pkill -f "apex-gate.sh" tötet die eigene Shell (Kommandozeile matched
   das Muster) -> Bracket-Trick "apex-[g]ate" oder pgrep separater Aufruf.
+
+## Runde 8 — actionOverrides: FlexiPage als Org-Default aktivieren (2026-12-07)
+
+- **Auftrag (Jira 24409, Design §Review-Runde-3 L269-273):** Option (a) —
+  actionOverrides-Eintrag in objects/Discount_Request__c/Discount_Request__c.object-meta.xml,
+  508-Präzedenz (Commission_Statement__c, Deploy 0AfWU00000dic1V0AQ, Prod-Release 16ede85).
+- **Korrektur zur Design-Aussage:** Die Datei EXISTIERT bereits (13 Zeilen, kuratierte
+  komplette Definition: label/pluralLabel/sharingModel/deploymentStatus/nameField/
+  description — description byte-identisch zur Org). Der ls-tree-Verweis in 24409 war
+  veraltet. Einzig der actionOverrides-Eintrag fehlte -> Patch, keine Neuanlage.
+- **Umsetzung:** actionOverrides-Block (actionName=View, content=
+  Discount_Request_RecordPage, formFactor=Large, skipRecordTypeSelect=false,
+  type=Flexipage) nach der CustomObject-Oeffnungszeile — exakt die 508-Form.
+  System-Overrides (View/Default, View/Small, type=Default) bleiben ORG-seitig als
+  Fallback stehen (508-Notizen L61-62) und werden nicht committet.
+- **Retrieve-Quirk bestaetigt (508-Notizen L65-68):** Retrieve OHNE --output-dir
+  (Projekt-Default force-app) funktioniert; Artefakte (fields/, listViews/) zurueckgesetzt,
+  enable*-Flags/System-Overrides nicht committet (508-House-Regel).
+- **Temp-Manifest:** manifest/scr509-objectoverride.xml (nur CustomObject:
+  Discount_Request__c, version 67.0) fuer gezielten Validate/Deploy — nach dem Deploy
+  geloescht; Hauptmanifest traegt Discount_Request__c bereits als CustomObject-Member.
+- **Belege:** Validate 0AfWU00000djQ7x0AE = Succeeded (RunSpecifiedTests, 40/40);
+  Deploy Test-Org = 40 Passing / 0 Failing (Exit 0); **Read-back (Org-Retrieve):**
+  XML enthaelt View/Discount_Request_RecordPage/Large/Flexipage, 3 View-Eintraege
+  gesamt (System-Fallbacks erhalten). Deploy-ID nichtextrahiert: Tooling-Query auf
+  DeployRequest scheitert an "No such column 'StartTime'" — Read-back ist die
+  massgebliche Verifikation (Org statt Bericht).
+- **Nächster Schritt (Architect 24409):** Delta-Review, dann Tester fuer AC7/AC10-E2E
+  (Probe-Spec tests/e2e/_probe509.spec.ts liegt in d164a4b). Panel-Marker auf Records
+  jetzt erwartet: FlexiPage ist Org-Default — kein manueller Setup-Schritt mehr.
