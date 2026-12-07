@@ -10,22 +10,22 @@
             <template if:true={data}>
                 <div class="slds-grid slds-wrap">
                     <div class="slds-col slds-size_1-of-2 slds-p-around_x-small">
-                        <strong>Opportunity</strong><br/>{oppName}
+                        <strong>Opportunity</strong><br/>{data.oppName}
                     </div>
                     <div class="slds-col slds-size_1-of-2 slds-p-around_x-small">
-                        <strong>Requested discount</strong><br/>{discountPct} %
+                        <strong>Requested discount</strong><br/>{data.discountPct} %
                     </div>
                     <div class="slds-col slds-size_1-of-2 slds-p-around_x-small">
-                        <strong>Reason (rep)</strong><br/>{reason}
+                        <strong>Reason (rep)</strong><br/>{data.reason}
                     </div>
                     <div class="slds-col slds-size_1-of-2 slds-p-around_x-small">
-                        <strong>Deal without the discount</strong><br/>{withoutDiscount}
+                        <strong>Deal without the discount</strong><br/>{data.withoutDiscount}
                     </div>
                     <div class="slds-col slds-size_1-of-2 slds-p-around_x-small">
-                        <strong>Status</strong><br/>{status} (level {level})
+                        <strong>Status</strong><br/>{data.status} (level {data.level})
                     </div>
                     <div class="slds-col slds-size_1-of-2 slds-p-around_x-small">
-                        <strong>Current approver</strong><br/>{approverName}
+                        <strong>Current approver</strong><br/>{data.approverName}
                     </div>
                 </div>
                 <h3 class="slds-p-around_x-small slds-text-heading_small">Approval history</h3>
@@ -36,7 +36,7 @@
                         </tr>
                     </thead>
                     <tbody>
-                        <template for:each={entries} for:item="e">
+                        <template for:each={data.entries} for:item="e">
                             <tr key={e.Id}>
                                 <td>{e.Action__c}</td>
                                 <td>{e.actorName}</td>
