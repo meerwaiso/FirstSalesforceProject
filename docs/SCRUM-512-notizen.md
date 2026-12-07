@@ -25,6 +25,16 @@
 - Cache-/Compile-/Id-Theorie (24419-24426) FALSCH. Fix: Bindings auf data.* oder Getter, unter SCRUM-509/PR #239 durch Developer; danach Tester-Re-Run AC7/AC10
 - User-Anweisung: SCRUM-512 als SCRUM-509-Defekt schliessen
 
+## RE-RUN nach Fix (2026-12-07 18:18, Fix e95aec0, Deploy 0AfWU00000dkA170AE)
+- Probe _probe509c: 1 passed (15.6s) — ALLE Value-Marker true:
+  RB-6 share probe / 20 % / 12,500 / Pending (level Manager) / Meerwais Osmani /
+  Historien-Zeile Submitted|devops-agent|Manager|2026-12-06T22:44.
+  Reason-Wert leer = Fixture Reason__c=null (erwartet, Label assertbar). Log: cache/scratch/probe509c-r4.log
+- E2E SCRUM-509-discount-panel --all: 3 passed, 0 failed (0m21s) — AC7 rot->gruen.
+  Log: wt-509b/.e2e-run/logs/SCRUM-509-discount-panel-20261207-181810.log
+- Spec + Probe auf PR-#239-Head nachgereicht (test-only): neuer Head im Jira-Kommentar 24438+
+- SIGN-OFF AC7/AC10-UI -> DevOps-Agent, Spalte Deployment
+
 ## Ergebnisse
 - PROBE _probe509c (2026-12-07, 3. Lauf, nach Hebel b): 1 passed (16.2s). Panel vorhanden
   (C-DISCOUNT-APPROVAL-PANEL, Shadow offen), Template-Struktur wie Branch-HTML —
