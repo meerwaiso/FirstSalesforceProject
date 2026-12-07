@@ -104,6 +104,30 @@ bulk*200*requests_oneSoqlOneEnqueue.
   Commit lokal: 2ddcee0 auf tester/SCRUM-509-round2 (Push erst in der Sign-off-Runde,
   damit Story-Head e61ca92 bis dahin der gruen-ci-Merge-Kandidat bleibt).
 
+## Runde 3 (2026-12-07): 512-Ne-Deploy verifiziert — NEGATIV, Plan B noetig
+
+- Developer-Fix (24418): Ne-Deploy identischer Source, 0AfWU00000djZb30AE Succeeded,
+  alle 3 Dateien Changed; Architect-Freigabe (24419); 512 -> Testen/tester-agent.
+- **Re-Verifikation negativ** (alle Marker weiter false):
+  - \_probe509: Value-Marker alle false, Label-Marker 6/6 true.
+  - \_probe509d: 25 s Grace -> kein Spaet-Rendering (tbodyRows 0); pageErrors leer;
+    Konsole nur 2 hueltliche Warnungen -> kein JS-Fehler, kein Error-Div.
+  - \_probe509e: 19 JS-Ressourcen geprueft — KEINE enthaelt 'Deal without the discount'
+    (compiliertes Artefakt nicht als adressierbare .js ausgeliefert).
+  - Tooling: genau EIN Bundle 0RbWU000005ElaT0AS (LastModified 10:10:41Z), genau 3
+    Ressourcen (html/js-meta/js), alle 10:10:41Z, keine geloescht -> KEINE Doppel-ID.
+  - LightningComponentResource.Source (js) vs Branch: IDENTISCH bis EOF-Newline (2976 B).
+- Tooling-Facts (VERIFIED): LightningComponentBundle + LightningComponentResource sind
+  tooling-fragbar; Resource-Felder: FilePath/Format/Source/IsDeleted (NICHT Path).
+  `sf sobject describe -s <Typ> -t` — Typ ist -s-Flag, kein Positional-Argument.
+- **Schlussfolgerung**: gespeicherter Source korrekt+frisch, Compilierung angestossen,
+  ausgeliefertes Artefakt bleibt verhaltensmaessig stale -> Plan B (Bundle loeschen +
+  frisch deployen; neue Component-Id umgeht Cache-Schluessel). Doppel-ID vornegativ.
+- Routing: 512 zurueck an Architect (In Ueberpruefung 31), dann Developer.
+  509 bleibt Testen/tester-agent, blockiert; DevOps nicht mergen (Kommentar posten).
+- Spec-Lauf nach 512-Fix-Versuch: 2/3 (AC5+AC10 gruen, AC7 rot — wie erwartet).
+- Probes d/e lokal auf tester/SCRUM-509-round2 (Commit folgt).
+
 ## 511 + Gate-Lage
 
 - SCRUM-511 (Drift-Gate rot wegen 504.ac4): Rerun 47778510856 auf e61ca92 = **completed/success**
