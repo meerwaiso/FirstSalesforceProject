@@ -78,11 +78,41 @@ bulk*200*requests_oneSoqlOneEnqueue.
 - grep der 509-Testklassen: 4+ Negativ-Methoden (rb3*WithoutInvolvement/seesNothing,
   selfApproval*, *WithoutApproverPS/cannotDecide, *cannotEditHistory) — alle im 44/44-Lauf Passed.
 
-## E2E (AC7/AC10)
+## E2E (AC7/AC10) — Runde 2 (2026-12-07)
 
-- Blockiert (siehe Panel-Status). Spec wird nach Aktivierung geschrieben (Probe-first erfüllt:
-  \_probe509.spec.ts + Marker-Tabelle dokumentiert).
+- **Panel-Aktivierung VERIFIZIERT**: DRQ-0003 rendert die FlexiPage (Standard-Layout weg),
+  c-discount-approval-panel vorhanden (Shadow offen), alle 6 Label-Marker true.
+- **ABER alle Werte leer** (kein Opportunity-Name, kein 20 %, kein Pending, keine
+  Approver-Name, tbody leer, KEINE '-'-Fallbacks, kein Error-Text).
+- Belegkette (→ SCRUM-512, id 15055, Blocks-Link auf 509, Developer-Agent):
+  - Aura-Intercept (\_probe509b): DiscountApprovalController/load → SUCCESS mit VOLLEM Payload
+    (DRQ-0003, 20.00, Pending, Manager, Meerwais, 1x Submitted, canDecide=false, withoutDiscount=12500).
+  - DOM-Dump (\_probe509c): Template-Struktur exakt wie Branch-HTML, Bindings leer.
+  - Org-Retrieve des Bundles == Branch e61ca92 (nur EOF-Newline-Diff).
+  - Branch-JS: this.data EINE Zuweisung (L35) mit Mapping+'-'-Fallbacks → beobachtetes
+    DOM fuer Branch-Stand nicht erzeugbar ⇒ stale compiliertes Bundle (Compile-Cache).
+  - Anon-Apex als CLI-User: load() liefert vollen Payload.
+- Fix-Vorschlag (512): Bundle mit identischem Source neu deployen; Verifikation \_probe509c.
+- **Spec geschrieben**: tests/e2e/SCRUM-509-discount-panel.spec.ts (3 Tests: AC7-Werte
+  [blockiert durch 512], AC5-Buttons-abwesent, AC10-ListView). List-View-Spalten gemessen:
+  Opportunity**c, Requested_Discount_Pct**c, Status**c, Current_Level**c, Current_Approver**c,
+  Reminded**c; filterScope=Mine; KEINE Name-Spalte.
+- Erwarteter Lauf vor 512-Fix: AC5 + AC10 gruen, AC7 rot (dokumentierter Blocker).
+- **Tatsaechlicher Lauf 2026-12-07 11:02** (Log .e2e-run/logs/SCRUM-509-discount-panel-20261207-110206.log):
+  **2 passed, 1 failed of 3** (32 s) — AC5 gruen, AC10-ListView gruen (Pending + RB-6 share probe
+  sichtbar), AC7 rot am ersten Werte-Assert ('RB-6 share probe' unsichtbar) = SCRUM-512-Lage.
+  Commit lokal: 2ddcee0 auf tester/SCRUM-509-round2 (Push erst in der Sign-off-Runde,
+  damit Story-Head e61ca92 bis dahin der gruen-ci-Merge-Kandidat bleibt).
+
+## 511 + Gate-Lage
+
+- SCRUM-511 (Drift-Gate rot wegen 504.ac4): Rerun 47778510856 auf e61ca92 = **completed/success**
+  → gemäss Entscheidungsbaum transient geschlossen (Kommentar 24416, Transition Erledigt).
+  Keine known-reds-Zeile. CI-Merge-Kriterium fuer 509 erfuellt — ABER: DevOps wartet auf 509-Sign-off.
+- 509-Kommentar 24417: Runde-2-Befund + 512-Referenz + DevOps-Hinweis (nicht mergen).
 
 ## Befunde / Fazit
 
-- (folgt)
+- Runde 2: 509 NICHT sign-off-faehig. Blocker = SCRUM-512 (stale compiliertes LWC-Bundle).
+  Nach Fix: Spec erneut laufen lassen (AC7 muss kippen), Coverage-Tabelle posten,
+  an DevOps/Deployment uebergeben. Apex 44/44 bleibt Gruen-Beleg der Semantik.
