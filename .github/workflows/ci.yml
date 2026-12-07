@@ -313,11 +313,39 @@ jobs:
         with:
           node-version: 22
 
-      # Skips cleanly when the secret is absent, exactly like the org job.
+      # A commit that changes nothing the validation reads (docs only, notes, a release
+      # note) does not need another 20-25 min Prod validation. The fingerprint covers
+      # everything that decides the verdict: force-app (the validated source), ci/
+      # (known-red list), scripts/ (the validate script) and this workflow. A green run
+      # stores it in the Actions cache; a later run with the SAME fingerprint on the SAME
+      # day skips the validation and passes. The day is part of the key because Prod
+      # itself changes with every release. Measured on SCRUM-497: 36 of 80 commits
+      # changed no force-app file; on SCRUM-509 a notes-only commit cost 20 min.
+      - name: Fingerprint of what the validation reads
+        id: fp
+        run: |
+          parts="$(git rev-parse HEAD:force-app) $(git rev-parse HEAD:ci 2>/dev/null || echo no-ci) $(git rev-parse HEAD:scripts) $(git rev-parse HEAD:.github/workflows/ci.yml)"
+          key="prod-drift-ok-$(date -u +%Y-%m-%d)-$(printf '%s' "$parts" | sha256sum | cut -c1-40)"
+          echo "key=$key" >> "$GITHUB_OUTPUT"
+          echo "fingerprint key: $key"
+
+      - name: Look for a green validation of the same content today
+        id: seen
+        uses: actions/cache/restore@v4
+        with:
+          path: .prod-drift-ok
+          key: ${{ steps.fp.outputs.key }}
+          lookup-only: true
+
+      # Skips cleanly when the secret is absent, exactly like the org job — and when the
+      # same content already passed today (all later steps hang off has_auth).
       - name: Check for Prod-Org credentials
         id: guard
         run: |
-          if [ -z "$SFDX_AUTH_URL_PROD" ]; then
+          if [ "${{ steps.seen.outputs.cache-hit }}" = "true" ]; then
+            echo "has_auth=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Prod drift gate reused::force-app, ci/, scripts/ and the workflow are identical to a run that passed this gate today (key ${{ steps.fp.outputs.key }}). No new Prod validation needed."
+          elif [ -z "$SFDX_AUTH_URL_PROD" ]; then
             echo "has_auth=false" >> "$GITHUB_OUTPUT"
             echo "::warning title=Prod drift gate skipped::Repository secret SFDX_AUTH_URL_PROD is not set."
           else
@@ -618,3 +646,15 @@ jobs:
           path: prod-validate.json
           retention-days: 14
           if-no-files-found: ignore
+
+      # Only a real, passing validation is remembered (never a reused or skipped run).
+      - name: Remember this green content for today
+        if: success() && steps.guard.outputs.has_auth == 'true'
+        run: echo "${{ github.run_id }}" > .prod-drift-ok
+
+      - name: Store the fingerprint
+        if: success() && steps.guard.outputs.has_auth == 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: .prod-drift-ok
+          key: ${{ steps.fp.outputs.key }}
