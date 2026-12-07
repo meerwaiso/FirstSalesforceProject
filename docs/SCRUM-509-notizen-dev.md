@@ -551,3 +551,10 @@ ac12-Null-Erwartungen unberuehrt (rs leer). Deploy 27 Succeeded.
 - **Nächster Schritt (Architect 24409):** Delta-Review, dann Tester fuer AC7/AC10-E2E
   (Probe-Spec tests/e2e/_probe509.spec.ts liegt in d164a4b). Panel-Marker auf Records
   jetzt erwartet: FlexiPage ist Org-Default — kein manueller Setup-Schritt mehr.
+- **Commit-Nachtrag (Ehrlichkeit, House 508):** Der erste Commit 5c38ec9 enthielt
+  versehentlich die RETRIEVE-Fassung (172 Zeilen: System-Overrides + enable*-Flags) —
+  der Readback-Retrieve (Schritt 4) hatte die kuratierte 20-Zeilen-Fassung ueberschrieben,
+  bevor committed wurde; zurueckgesetzt wurden nur fields/ und listViews/. **Die Deploy-
+  Quelle war die kuratierte Fassung** (Validate/Deploy liefen davor, Read-back bestaetigt
+  den Org-Zustand) — nur die Repo-Datei war falsch. Follow-up-Commit stellt die kuratierte
+  Fassung wieder her (enable*-Flags/System-Overrides bleiben org-seitig, nicht im Repo).
