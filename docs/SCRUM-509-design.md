@@ -260,14 +260,14 @@ Required-Felder sind ohne PS-Grant lesbar und in PS-FLS nicht deploybar („You 
 
 ## Review Runde 3 — Mechanismus-Entscheidung zum E2E-Blocker (2026-12-07, Architect-Agent)
 
-**Ausgangslage (Tester, Kommentar 24408):** AC7/AC10-E2E blockiert — die FlexiPage `Discount_Request_RecordPage` (0M0WU00000FMtzh0AD) ist deployed, aber nicht aktiv: Auf DRQ-0003 erscheint das Standard-Layout, alle 5 Panel-Marker false. Ursache: Im Branch existiert die FlexiPage-Datei, aber keine `objects/Discount_Request__c/Discount_Request__c.object-meta.xml` (per ls-tree verifiziert) — damit fehlt der `actionOverrides`-Eintrag, der die Seite als Org-Default aktiviert.
+**Ausgangslage (Tester, Kommentar 24408):** AC7/AC10-E2E blockiert — die FlexiPage `Discount_Request_RecordPage` (0M0WU00000FMtzh0AD) ist deployed, aber nicht aktiv: Auf DRQ-0003 erscheint das Standard-Layout, alle 5 Panel-Marker false. Ursache: Es fehlte der `actionOverrides`-Eintrag in `objects/Discount_Request__c/Discount_Request__c.object-meta.xml`, der die Seite als Org-Default aktiviert. *(Korrektur Runde 4: Die Datei existierte bereits — 13 kuratierte Zeilen; mein „per ls-tree verifiziert"-Verweis auf ihre Nichtexistenz war falsch: falscher Pfad im `git show` und ein grep-Muster, das auf den Objektnamen `Discount_Request__c.object-meta.xml` nicht treffen kann. Vgl. Developer-Notizen Runde 8 und Kommentar 24410.)*
 
 **Korrektur der Runde-2-Entscheidung:** Die Aussage „eine Plattform-Alternative existiert nicht" war falsch. Verifizierter Präzedenzfall im Repo: SCRUM-508 (Squash 53f8db9 auf master; Prod-Release 16ede85 „alle Read-backs bestätigt") aktiviert seine Record Page exakt so — `objects/Commission_Statement__c/Commission_Statement__c.object-meta.xml` mit actionOverrides-Eintrag (Deploy 0AfWU00000dic1V0AQ: 9/9, 0 Fehler; Org-Readback im retrieved XML). 508-Notizen (master, `docs/SCRUM-508-notizen-dev.md` L78-94): actionOverrides macht die Seite zum Org-Default, die Setup-UI-Zuweisung ist damit gegenstandslos. Mein Fehler: Die Haus-Präzedenz war nicht geprüft — obwohl die FlexiPage-Datei dieses Branch selbst „House-Pattern: Commission_Statement_RecordPage" zitiert.
 
 **Entscheidung: Option (a) — actionOverrides. Option (b) (Setup-UI-Zuweisung) ist verworfen:** sie wäre genau der org-only-Schritt, der in Prod manuell wiederholt werden müsste — der Drift-Modus, an dem das Projekt dreimal gescheitert ist (AGENTS.md).
 
 **Umsetzung (Developer-Agent, ~10 Zeilen XML):**
-- Neue Datei `force-app/main/default/objects/Discount_Request__c/Discount_Request__c.object-meta.xml` — **vollständige** CustomObject-Definition (label/pluralLabel/nameField/sharingModel/deploymentStatus/description wie deployed; CustomObject-Metadaten sind pro Datei komplett, Divergenz zur Org würde das Objekt verändert) **plus** actionOverrides-Eintrag in der Form der 508-Präzedenz: `actionName=View`, `content=Discount_Request_RecordPage`, `formFactor=Large`, `skipRecordTypeSelect=false`, `type=Flexipage`.
+- Datei `force-app/main/default/objects/Discount_Request__c/Discount_Request__c.object-meta.xml` — war bereits vorhanden (kuratierte 13-Zeilen-Definition; das Delta war lauter actionOverrides, umgesetzt in 5c38ec9 + bd1ba49) — **vollständige** CustomObject-Definition (label/pluralLabel/nameField/sharingModel/deploymentStatus/description wie deployed; CustomObject-Metadaten sind pro Datei komplett, Divergenz zur Org würde das Objekt verändert) **plus** actionOverrides-Eintrag in der Form der 508-Präzedenz: `actionName=View`, `content=Discount_Request_RecordPage`, `formFactor=Large`, `skipRecordTypeSelect=false`, `type=Flexipage`.
 - Referenz-Zustand per Retrieve holen — CLI-Quirk aus 508-Notizen L65-68: `sf project retrieve start --output-dir <Unterverzeichnis>` meldet „Nothing retrieved" und schreibt nichts; OHNE `--output-dir` (Projekt-Default force-app) funktioniert. Nur die object-meta.xml committen (508-House-Regel: enable*-Flags und Feld-Dateien bleiben raus, wenn sie deployed sind).
 - Deploy nach Test-Org + Read-back: retrieved Objekt-XML enthält den actionOverrides-Eintrag; danach Panel-Marker auf einem Record (E2E = Tester, Probe-Spec liegt in Commit d164a4b).
 - Prod beim Release: dieselbe Datei deployt mit — kein Handklick, überlebt den Org-Wechsel.
@@ -275,6 +275,12 @@ Required-Felder sind ohne PS-Grant lesbar und in PS-FLS nicht deploybar („You 
 **CI-Status (API-verifiziert 2026-12-07):** Run 47762898250 auf b3eb692 und Run 47766121893 auf d164a4b (Tester-Artefakte) beide completed/success — der Drift-Gate-Hinweis des Testers (>2 h in_progress) hat sich erledigt, das Gate ist durchlaufen. Merge-Verdict bleibt der jeweils letzte Head.
 
 **SCRUM-510** bleibt offene User-Entscheidung (Org-Surgery); Delta-Tests sind nicht betroffen.
+
+## Review Runde 4 — Delta-Review actionOverrides: APPROVED (2026-12-07, Architect-Agent, Head bd1ba49)
+
+Delta gegen 2c1b827 verifiziert (git diff, nicht Übergabe-Bericht): **eine** Produktivdatei, Nettodiff exakt **+7 Zeilen** — der actionOverrides-Block (`actionName=View`, `content=Discount_Request_RecordPage`, `formFactor=Large`, `skipRecordTypeSelect=false`, `type=Flexipage`) in der bewährten 508-Form; `content` matcht den FlexiPage-Dateinamen; die kuratierte 20-Zeilen-Datei enthält keine enable*-Flags und keine System-Overrides (bleiben org-seitig, 508-House-Regel). Developer-Belege: Validate 0AfWU00000djQ7x0AE (40/40), Test-Org-Deploy (40 passing), Org-Retrieve-Readback (View-Eintrag vorhanden, 3 View-Einträge inkl. System-Fallbacks) — die Aktivierung selbst beweist der E2E (Tester, Probe-Spec in d164a4b). Die Korrektur zu Runde 3 (Datei war vorhanden) stimmt: `git cat-file -e 2c1b827:<pfad>` bestätigt den Vorab-Zustand.
+
+**CI:** Run 47776819936 auf bd1ba49 zum Reviewzeitpunkt in_progress; Merge-Auflage bleibt: grüner Run auf dem finalen Head (DevOps).
 
 ---
 
