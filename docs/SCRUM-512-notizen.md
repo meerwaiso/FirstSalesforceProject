@@ -1,0 +1,33 @@
+# SCRUM-512 Notizen (Tester)
+
+## Ausgangslage (read-back 2026-12-07)
+- Bug: discountApprovalPanel rendert Labels, aber KEINE Werte (stale compiliertes Bundle). Ticket bei Tester-Agent, Spalte Testen.
+- Hebel (b) vom Developer ausgefuehrt (24425): Bundle-Delete (Tooling-Readback 0 Records), Ne-Deploy 0AfWU00000dk5HZ0AY Succeeded, neue Component-Id 0RbWU000005EtjJ0AS (alt 0RbWU000005ElaT0AS), 3 Ressourcen, FlexiPage 0M0WU00000FMtzh0AD fresh (16:04:29Z), Source == Branch e61ca92.
+- Architect APPROVED (24426). Repo unveraendert, PR #239 open, Head e61ca92.
+- Wenn Probe weiterhin leer: Id-Theorie tot -> Fallback (a) actionOverrides-Toggle, Ticket zurueck zu Architect, dann Developer. Danach Eskalation an User. KEINE dritte Eigen-Theory.
+
+## Meine Aufgaben
+1. Probe _probe509c erneut: Value-Marker muessen auf true kippen:
+   RB-6 share probe / 20 % / Pending (level Manager) / Meerwais Osmani / 12.500 / Historie Submitted|devops-agent|Manager
+2. E2E-Spec tests/e2e/SCRUM-509-discount-panel.spec.ts (3 Tests; AC7 war rot am ersten Werte-Assert, AC5+AC10 gruen)
+3. SCRUM-509-Sign-off (AC7/AC10-UI) haengt daran
+
+## Fakten
+- Test-Dateien liegen in wt-509b (Branch tester/SCRUM-509-round2): tests/e2e/_probe509c.spec.ts, SCRUM-509-discount-panel.spec.ts
+- Fixture: DRQ-0003 = a0RWU00000Aocyn2AB (Owner = CLI-User, canDecide=false)
+- Probe dumpft PANEL_HTML (kein Assert) — Marker per grep pruefen
+- Runner: npx playwright test (globalSetup auth.setup, baseURL aus resolveOrg())
+
+## Ergebnisse
+- PROBE _probe509c (2026-12-07, 3. Lauf, nach Hebel b): 1 passed (16.2s). Panel vorhanden
+  (C-DISCOUNT-APPROVAL-PANEL, Shadow offen), Template-Struktur wie Branch-HTML —
+  aber ALLE Value-Marker 0: RB-6 share probe=0, 20 %=0, Pending=0, Manager=0,
+  Meerwais Osmani=0, 12.500/12,500=0, Submitted=0, devops-agent=0.
+  Labels rendern (Requested discount=2, Approval history=2), tbody leer, kein '-'-Fallback.
+  DOM IDENTISCH zum Vor-Fix-Zustand — trotz neuer Component-Id 0RbWU000005EtjJ0AS.
+  => ID-THEORIE TOT. agreed Pfad: Fallback (a) actionOverrides-Toggle.
+- E2E SCRUM-509-discount-panel.spec.ts --all (17:09): 2 passed, 1 failed of 3 (27s).
+  AC7 rot am ersten Werte-Assert (getByText('RB-6 share probe') not visible),
+  AC5 + AC10 gruen. Log: wt-509b/.e2e-run/logs/SCRUM-509-discount-panel-20261207-170921.log
+- URTEIL: NEGATIV. Id-Theorie tot. agreed Pfad: Fallback (a) actionOverrides-Toggle
+  -> Ticket zurueck zu Architect (Spalte Review), dann Developer. SCRUM-509-Sign-off bleibt blockiert.
