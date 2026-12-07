@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Band_Max_Amount__c</fullName>
+    <label>Band Max Amount</label>
+    <description>SCRUM-509: Deal-Band Obergrenze, inclusive; leer = unbegrenzt (Base-Band).</description>
+    <precision>18</precision>
+    <scale>2</scale>
+    <required>false</required>
+    <unique>false</unique>
+    <trackTrending>false</trackTrending>
+    <type>Currency</type>
+</CustomField>

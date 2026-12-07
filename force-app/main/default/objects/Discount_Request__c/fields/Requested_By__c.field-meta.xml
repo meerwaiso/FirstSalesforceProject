@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Requested_By__c</fullName>
+    <label>Requested By</label>
+    <description>SCRUM-509: = OwnerId bei Anlage; Selbstfreigabe-Guard AC5.</description>
+    <referenceTo>User</referenceTo>
+    <relationshipLabel>Requested By</relationshipLabel>
+    <relationshipName>RequestedBy</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

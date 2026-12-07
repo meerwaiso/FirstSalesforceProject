@@ -5,7 +5,7 @@
 <PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>SCRUM445_Discount_Manager</fullName>
     <fieldPermissions>
-        <editable>true</editable>
+        <editable>false</editable>
         <field>Opportunity.Discount_Approval__c</field>
         <readable>true</readable>
     </fieldPermissions>
@@ -16,5 +16,5 @@
     </fieldPermissions>
     <hasActivationRequired>false</hasActivationRequired>
     <label>SCRUM445_Discount_Manager</label>
-    <description>SCRUM-445 Manager-PS (security-critical): Discount_Approval__c + Rejection_Reason__c editable. Direct managers and sales management ONLY — a rep must never set Approved themselves.</description>
+    <description>SCRUM-445 Manager-PS: Rejection_Reason__c editable; Discount_Approval__c read-only since SCRUM-509 (requests replace the picklist edit, decision via DiscountApprovalController). Managers and sales management ONLY.</description>
 </PermissionSet>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Level2_Approver__c</fullName>
+    <label>Head of Sales Approver</label>
+    <description>SCRUM-509: User der zweiten Freigabestufe (Head of Sales). Bewusst ein Config-Wert statt einer Rollen-Name: die Org hat keine solche Rolle (gemessen 2026-12-06, offener Punkt O-1).</description>
+    <referenceTo>User</referenceTo>
+    <relationshipLabel>Head of Sales Approver</relationshipLabel>
+    <relationshipName>Level2Approver</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

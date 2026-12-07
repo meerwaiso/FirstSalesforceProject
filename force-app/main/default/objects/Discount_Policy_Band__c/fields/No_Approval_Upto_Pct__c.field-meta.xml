@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>No_Approval_Upto_Pct__c</fullName>
+    <label>No Approval Up To %</label>
+    <description>SCRUM-509 AC1: Rabatt bis inklusive ohne Freigabe.</description>
+    <precision>5</precision>
+    <scale>2</scale>
+    <required>false</required>
+    <type>Percent</type>
+</CustomField>

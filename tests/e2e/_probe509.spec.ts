@@ -1,0 +1,37 @@
+import { test } from "@playwright/test";
+import { openRecordPage } from "./record-page";
+
+/**
+ * [PROBE-509] Misst, ob das Panel discountApprovalPanel auf der
+ * Discount_Request-Record-Seite rendert — Voraussetzung fuer AC7/AC10-E2E
+ * (Architect 24407: FlexiPage-Zuweisung = ORG-SCHRITT).
+ *
+ * Fixture: DRQ-0003 (a0RWU00000Aocyn2AB), Owner = CLI-User -> sichtbar.
+ * Panel-Marker aus discountApprovalPanel.html (Repo-Stand b3eb692):
+ *   "Opportunity", "Requested discount", "Reason (rep)",
+ *   "Deal without the discount", "Status", "Current approver",
+ *   "Approval history"
+ */
+
+const REQ_ID = "a0RWU00000Aocyn2AB"; // DRQ-0003, Pending, 20 %, Owner CLI-User
+
+test("[PROBE-509] discountApprovalPanel auf Discount_Request-Record", async ({
+  page
+}) => {
+  await openRecordPage(page, `/lightning/r/Discount_Request__c/${REQ_ID}/view`);
+  const body = await page.locator("body").innerText();
+  const markers = [
+    "Requested discount",
+    "Approval history",
+    "Current approver",
+    "Reason (rep)",
+    "Deal without the discount",
+    "Status"
+  ];
+  console.log(
+    "PANEL_MARKER:",
+    markers.map((m) => `${m}=${body.includes(m)}`).join(" ")
+  );
+  console.log("URL:", page.url());
+  console.log("BODY_DUMP:", body.replace(/\s+/g, " ").slice(0, 2500));
+});

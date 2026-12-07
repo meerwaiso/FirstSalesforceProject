@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Manager_Upto_Pct__c</fullName>
+    <label>Manager Up To %</label>
+    <description>SCRUM-509 AC2: Rabatt bis inklusive nur mit Manager-Freigabe.</description>
+    <precision>5</precision>
+    <scale>2</scale>
+    <required>true</required>
+    <type>Percent</type>
+</CustomField>

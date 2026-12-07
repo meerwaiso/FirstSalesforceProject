@@ -37,11 +37,118 @@ private class SCRUM445DiscountFlsTest {
 
     /** PSA inserts AFTER the CMOM mapping insert: PSA is non-setup DML and may not
      * precede a non-setup insert (measured MIXED_DML, house SCRUM-442 Cause E). */
+    private static Map<String, Id> PSIDS;
+    private static Map<String, Id> psIds(String[] names) {
+        if (PSIDS == null) { PSIDS = new Map<String, Id>(); }
+        List<String> missing = new List<String>();
+        for (String n : names) { if (!PSIDS.containsKey(n)) { missing.add(n); } }
+        if (!missing.isEmpty()) {
+            for (PermissionSet ps : [SELECT Id, Name FROM PermissionSet WHERE Name IN :missing]) {
+                PSIDS.put(ps.Name, ps.Id);
+            }
+        }
+        return PSIDS;
+    }
+
     private static void grantPS(User u, String[] psNames) {
         if (psNames == null) { return; }
-        for (String psName : psNames) {
-            PermissionSet ps = [SELECT Id FROM PermissionSet WHERE Name = :psName LIMIT 1];
-            insert new PermissionSetAssignment(AssigneeId = u.Id, PermissionSetId = ps.Id);
+        Map<String, Id> ids = psIds(psNames);
+        Set<Id> have = new Set<Id>();
+        for (PermissionSetAssignment a : [SELECT PermissionSetId FROM PermissionSetAssignment
+                                          WHERE AssigneeId = :u.Id]) { have.add(a.PermissionSetId); }
+        List<PermissionSetAssignment> add = new List<PermissionSetAssignment>();
+        for (String n : psNames) {
+            Id pid = ids.get(n);
+            if (pid != null && !have.contains(pid)) {
+                add.add(new PermissionSetAssignment(AssigneeId = u.Id, PermissionSetId = pid));
+            }
+        }
+        if (!add.isEmpty()) { insert add; }
+    }
+
+
+    // ---------- SCRUM-509 Fixture: @testSetup + fixtureUser ----------
+    // house SCRUM-442 Cause E (gemessen): ein CMOM-Insert (DiscountApprovalManager__c)
+    // darf KEINE User-/PSA-Insert-DML in derselben Transaktion teilen — 'sf apex run
+    // test' (CI Stage 3) erzwingt MIXED_DML_OPERATION. Alle User + PS-Zuweisungen
+    // deshalb in @testSetup (eigene Transaktion, pro Methode zurueckgerollt; im
+    // Test-Kontext kein License-Verbrauch). Testmethoden lesen per fixtureUser().
+    // Config/Band weiterhin im runAs(ops1)-Kontext (SalesOps-PS), denn der Test-Runner
+    // hat auf den neuen Objekten kein CRUD (gemessen 2026-12-06).
+    @testSetup
+    static void testSetup() {
+        Profile p = [SELECT Id FROM Profile WHERE Name = 'Standard User' LIMIT 1];
+        String[] roles = new String[] { 'rep1', 'mgr1', 'ops1', 'nops1' };
+        List<User> users = new List<User>();
+        for (String role : roles) {
+            String uname = 'scr509_' + role + '@scr509.example.invalid';
+            users.add(new User(ProfileId = p.Id, LastName = 'SCRUM509Fixture',
+                Alias = 's5' + role, Email = uname, Username = uname,
+                EmailEncodingKey = 'UTF-8', LanguageLocaleKey = 'en_US',
+                LocaleSidKey = 'en_US', TimeZoneSidKey = 'America/Los_Angeles'));
+        }
+        insert users;
+        Map<String, Id> roleIds = new Map<String, Id>();
+        for (User u : [SELECT Id, Username FROM User WHERE Username LIKE 'scr509_%']) {
+            roleIds.put(u.Username.substringBetween('scr509_', '@'), u.Id);
+        }
+        Map<String, Id> psIds = new Map<String, Id>();
+        for (PermissionSet ps : [SELECT Id, Name FROM PermissionSet]) {
+            psIds.put(ps.Name, ps.Id);
+        }
+        List<PermissionSetAssignment> psa = new List<PermissionSetAssignment>();
+        for (String role : roleIds.keySet()) {
+            String[] names = new String[] { };
+            if (role == 'rep1') {
+                names = new String[] { 'SCRUM445_Discount_Read', 'SCRUM445_Discount_Owner',
+                                       'SCRUM442_TestObjectAccess',
+                                       'SCRUM509_DiscountApproval_Rep',
+                                       'SCRUM509_DiscountApproval_Write',
+                                       'SCRUM445_DirectManager_Read' };
+            }
+            else if (role == 'mgr1') {
+                names = new String[] { 'SCRUM445_Discount_Read', 'SCRUM445_Discount_Owner',
+                                       'SCRUM509_DiscountApproval_Approver',
+                                       'SCRUM509_DiscountApproval_Write',
+                                       'SCRUM445_DirectManager_Read',
+                                       'SCRUM442_TestObjectAccess' };
+            }
+            else if (role == 'nops1') {
+                // Negativ-Akteur fuer ac12b: read auf Opportunity (445-Read-PS),
+                // KEIN Edit auf Discount_Approval__c.
+                names = new String[] { 'SCRUM445_Discount_Read' };
+            }
+            else if (role == 'ops1') {
+                names = new String[] { 'SCRUM509_DiscountApproval_SalesOps',
+                                       'SCRUM509_DiscountApproval_Write',
+                                       'SCRUM445_Discount_Read', 'SCRUM445_Discount_System',
+                                       'SCRUM445_DirectManager_Read' };
+            }
+            for (String n : names) {
+                psa.add(new PermissionSetAssignment(AssigneeId = roleIds.get(role),
+                                                    PermissionSetId = psIds.get(n)));
+            }
+        }
+        insert psa;
+    }
+
+    private static User fixtureUser(String role) {
+        return [SELECT Id FROM User
+                WHERE Username = :('scr509_' + role + '@scr509.example.invalid') LIMIT 1];
+    }
+
+
+    /** SCRUM-509 Config-Fixture: Base-Band mit 445-Schwellen-Semantik (<=15 keine Freigabe).
+     *  Im ops1-Kontext (SalesOps-PS aus @testSetup) — KEIN User-/PSA-Insert (house Cause E). */
+    private static void mkConfig509() {
+        System.runAs(fixtureUser('ops1')) {
+            Discount_Approval_Config__c c = new Discount_Approval_Config__c(
+                Reminder_Working_Days__c = 2, Escalation_Grace_Working_Days__c = 2,
+                Reapproval_Amount_Change_Pct__c = 10);
+            insert c;
+            insert new Discount_Policy_Band__c(Config__c = c.Id, Band_Min_Amount__c = 0,
+                No_Approval_Upto_Pct__c = 15, Manager_Upto_Pct__c = 15,
+                Requires_HeadOfSales_Above__c = false);
         }
     }
 
@@ -98,7 +205,7 @@ private class SCRUM445DiscountFlsTest {
     @isTest
     static void ownerRep_cannotSetApproved() {
         User rep = mkUser('ownerrep', null);
-        grantPS(rep, new String[] { 'SCRUM445_Discount_Read', 'SCRUM445_Discount_Owner', 'SCRUM445_DirectManager_Read', 'SCRUM445_Discount_System', 'SCRUM319_OverdueOpportunity', 'SCRUM381_LeadFollowUp', 'SCRUM414_CloseDateOverdue', 'SCRUM416_OpenOpportunities', 'SCRUM440_Rueckrufwunsch', 'SCRUM442_TestObjectAccess' });
+        grantPS(rep, new String[] { 'SCRUM445_Discount_Read', 'SCRUM445_Discount_Owner', 'SCRUM445_DirectManager_Read', 'SCRUM445_Discount_System', 'SCRUM509_DiscountApproval_Rep', 'SCRUM319_OverdueOpportunity', 'SCRUM381_LeadFollowUp', 'SCRUM414_CloseDateOverdue', 'SCRUM416_OpenOpportunities', 'SCRUM440_Rueckrufwunsch', 'SCRUM442_TestObjectAccess' });
         Id acc = null;
         Id oppId = null;
         Boolean selfApproved = false;
@@ -134,7 +241,8 @@ private class SCRUM445DiscountFlsTest {
     @isTest
     static void ac12a_ownerEditsDiscount() {
         User owner = mkUser('own', null);
-        grantPS(owner, new String[] { 'SCRUM445_Discount_Read', 'SCRUM445_Discount_Owner', 'SCRUM445_DirectManager_Read', 'SCRUM445_Discount_System', 'SCRUM319_OverdueOpportunity', 'SCRUM381_LeadFollowUp', 'SCRUM414_CloseDateOverdue', 'SCRUM416_OpenOpportunities', 'SCRUM440_Rueckrufwunsch', 'SCRUM442_TestObjectAccess' });
+        grantPS(owner, new String[] { 'SCRUM445_Discount_Read', 'SCRUM445_Discount_Owner', 'SCRUM445_DirectManager_Read', 'SCRUM445_Discount_System', 'SCRUM319_OverdueOpportunity', 'SCRUM381_LeadFollowUp', 'SCRUM414_CloseDateOverdue', 'SCRUM416_OpenOpportunities', 'SCRUM440_Rueckrufwunsch', 'SCRUM442_TestObjectAccess', 'SCRUM509_DiscountApproval_Rep', 'SCRUM509_DiscountApproval_Write' });
+        mkConfig509();
         Id acc = null;
         Id oppId = null;
         System.runAs(owner) {
@@ -161,34 +269,55 @@ private class SCRUM445DiscountFlsTest {
             'AC12: above 15 % the system created the approval request.');
     }
 
-    // ---- AC12b: the manager/sales-management shape sets Approved (own record,
-    // own runAs — MIXED_DML rule SCRUM-442: one user per transaction) ----
+    // ---- AC12b (SCRUM-509): the decision runs through the controller; the picklist path
+    // is closed for everyone (SCRUM445_Discount_Manager is read-only on Discount_Approval__c) ----
     @isTest
-    static void ac12b_managerShapeSetsApproved() {
-        User mgmt = mkUser('mgmt', null);
-        grantPS(mgmt, new String[] { 'SCRUM445_Discount_Read', 'SCRUM445_Discount_Owner', 'SCRUM445_Discount_Manager', 'SCRUM445_DirectManager_Read', 'SCRUM445_Discount_System', 'SCRUM319_OverdueOpportunity', 'SCRUM381_LeadFollowUp', 'SCRUM414_CloseDateOverdue', 'SCRUM416_OpenOpportunities', 'SCRUM440_Rueckrufwunsch', 'SCRUM442_TestObjectAccess' });
-        Id acc = null;
+    static void ac12b_decisionRunsThroughController() {
+        User rep = fixtureUser('rep1');
+        User appr = fixtureUser('mgr1');
+        mkConfig509();
+        insert new DiscountApprovalManager__c(Rep__c = rep.Id, Manager__c = appr.Id);
         Id oppId = null;
-        Boolean approved = false;
-        System.runAs(mgmt) {
+        System.runAs(rep) {
             // house SCRUM-440: Account insert INSIDE runAs, before the Opportunity
 
             Account a = new Account(Name = 'V445 ac12b');
 
             insert a;
-            acc = a.Id;
             Opportunity o = new Opportunity(
-                Name = 'AC12b manager approves', AccountId = acc, StageName = 'Prospecting',
+                Name = 'AC12b manager approves', AccountId = a.Id, StageName = 'Prospecting',
                 CloseDate = Date.today().addMonths(3), Discount_in_Pct__c = 20
             );
             insert o;
             oppId = o.Id;
-            o = [SELECT Id, Discount_Approval__c FROM Opportunity WHERE Id = :oppId LIMIT 1][0];
-            o.Discount_Approval__c = 'Approved';
-            update o;
-            o = [SELECT Id, Discount_Approval__c FROM Opportunity WHERE Id = :oppId LIMIT 1][0];
-            approved = (o.Discount_Approval__c == 'Approved');
         }
-        System.assert(approved, 'AC5/AC12: the manager/sales-management shape can set Approved.');
+        Discount_Request__c req;
+        System.runAs(fixtureUser('ops1')) {
+            req = [SELECT Id FROM Discount_Request__c WHERE Opportunity__c = :oppId LIMIT 1][0];
+        }
+        Boolean approved = false;
+        System.runAs(appr) {
+            DiscountApprovalController.decide(req.Id, true, 'manager ok');
+            Opportunity check = [SELECT Id, Discount_Approval__c FROM Opportunity WHERE Id = :oppId LIMIT 1][0];
+            approved = (check.Discount_Approval__c == 'Approved');
+        }
+        System.assert(approved, 'AC5/AC12: the decision via the controller writes back Approved.');
+        // Der Picklist-Weg bleibt fuer alle geschlossen (SCRUM-509): Ein User ohne
+        // Write-PS kann das Feld nicht setzen (FLS verwehrt den Edit). appr selbst
+        // traegt Write-PS, weil decide() den Writeback im User-Kontext macht —
+        // Architect-Hinweis: Approver-PS allein reicht fuer decide nicht (Entry-Create
+        // und Opportunity-Edit fehlen), s. Handoff-Kommentar.
+        System.runAs(fixtureUser('nops1')) {
+            Opportunity o = [SELECT Id, Discount_Approval__c FROM Opportunity WHERE Id = :oppId LIMIT 1][0];
+            o.Discount_Approval__c = 'Pending';
+            try {
+                update o;
+            } catch (DmlException e) {
+                // erwartet: FLS verwehrt den Edit
+            }
+        }
+        Opportunity after = [SELECT Id, Discount_Approval__c FROM Opportunity WHERE Id = :oppId LIMIT 1][0];
+        System.assertEquals('Approved', String.valueOf(after.Discount_Approval__c),
+            'SECURITY: the picklist edit did not stick — the decision path is the controller only.');
     }
 }

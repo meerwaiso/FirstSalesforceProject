@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Actor__c</fullName>
+    <label>Actor</label>
+    <description>SCRUM-509: User der Aktion; leer bei System-Aktionen (Eskalations-Batch).</description>
+    <referenceTo>User</referenceTo>
+    <relationshipLabel>Actor</relationshipLabel>
+    <relationshipName>Actor</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

@@ -1,0 +1,64 @@
+<template>
+    <lightning-card title="Discount Approval" icon-name="standard:approval">
+        <div class="slds-p-around_medium">
+            <template if:true={loading}>
+                <div class="slds-text-align_center"><lightning-spinner alternative-text="Loading"></lightning-spinner></div>
+            </template>
+            <template if:true={error}>
+                <div class="slds-text-color_error slds-p-around_small">{error}</div>
+            </template>
+            <template if:true={data}>
+                <div class="slds-grid slds-wrap">
+                    <div class="slds-col slds-size_1-of-2 slds-p-around_x-small">
+                        <strong>Opportunity</strong><br/>{data.oppName}
+                    </div>
+                    <div class="slds-col slds-size_1-of-2 slds-p-around_x-small">
+                        <strong>Requested discount</strong><br/>{data.discountPct} %
+                    </div>
+                    <div class="slds-col slds-size_1-of-2 slds-p-around_x-small">
+                        <strong>Reason (rep)</strong><br/>{data.reason}
+                    </div>
+                    <div class="slds-col slds-size_1-of-2 slds-p-around_x-small">
+                        <strong>Deal without the discount</strong><br/>{data.withoutDiscount}
+                    </div>
+                    <div class="slds-col slds-size_1-of-2 slds-p-around_x-small">
+                        <strong>Status</strong><br/>{data.status} (level {data.level})
+                    </div>
+                    <div class="slds-col slds-size_1-of-2 slds-p-around_x-small">
+                        <strong>Current approver</strong><br/>{data.approverName}
+                    </div>
+                </div>
+                <h3 class="slds-p-around_x-small slds-text-heading_small">Approval history</h3>
+                <table class="slds-table slds-table_bordered slds-table_cell-buffer">
+                    <thead>
+                        <tr>
+                            <th>Action</th><th>Actor</th><th>Level</th><th>Comment</th><th>When</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <template for:each={data.entries} for:item="e">
+                            <tr key={e.Id}>
+                                <td>{e.Action__c}</td>
+                                <td>{e.actorName}</td>
+                                <td>{e.Level__c}</td>
+                                <td>{e.Comment__c}</td>
+                                <td>{e.when}</td>
+                            </tr>
+                        </template>
+                    </tbody>
+                </table>
+                <template if:true={canDecide}>
+                    <div class="slds-p-around_small">
+                        <lightning-textarea label="Comment (optional)" value={comment}
+                                            onchange={onCommentChange}></lightning-textarea>
+                        <lightning-button label="Approve" variant="success" onclick={onApprove}
+                                          disabled={busy}></lightning-button>
+                        <lightning-button label="Reject" variant="destructive" onclick={onReject}
+                                          disabled={busy}></lightning-button>
+                        <template if:true={busy}><span> Working…</span></template>
+                    </div>
+                </template>
+            </template>
+        </div>
+    </lightning-card>
+</template>

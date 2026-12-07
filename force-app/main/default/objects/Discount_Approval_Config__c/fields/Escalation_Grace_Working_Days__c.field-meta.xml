@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Escalation_Grace_Working_Days__c</fullName>
+    <label>Escalation Grace Working Days</label>
+    <description>SCRUM-509 AC9/O-2: Werktage nach der Mahnung bis zur Eskalation naechste Stufe (Default 2).</description>
+    <precision>3</precision>
+    <scale>0</scale>
+    <defaultValue>2</defaultValue>
+    <required>false</required>
+    <unique>false</unique>
+    <type>Number</type>
+</CustomField>

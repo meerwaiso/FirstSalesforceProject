@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <actionOverrides>
+        <actionName>View</actionName>
+        <content>Discount_Request_RecordPage</content>
+        <formFactor>Large</formFactor>
+        <skipRecordTypeSelect>false</skipRecordTypeSelect>
+        <type>Flexipage</type>
+    </actionOverrides>
+    <label>Discount Request</label>
+    <pluralLabel>Discount Requests</pluralLabel>
+    <sharingModel>Private</sharingModel>
+    <deploymentStatus>Deployed</deploymentStatus>
+    <nameField>
+        <displayFormat>DRQ-{0000}</displayFormat>
+        <label>Request No.</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <description>SCRUM-509: Freigabe-Antrag fuer einen Rabatt auf einer Chance. Lookup (nicht Master-Detail) damit Antrag+Historie ein Chance-Uedeschen ueberleben (AC11). Owner = Requester; Zugriff fuer Approver ueber Apex-managed Shares; Finance/SalesOps ueber viewAllRecords-PS.</description>
+</CustomObject>

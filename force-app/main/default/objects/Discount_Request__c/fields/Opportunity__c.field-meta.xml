@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Opportunity__c</fullName>
+    <label>Opportunity</label>
+    <description>SCRUM-509: bezogene Chance.</description>
+    <referenceTo>Opportunity</referenceTo>
+    <relationshipLabel>Opportunity</relationshipLabel>
+    <relationshipName>DiscountRequests</relationshipName>
+    <required>true</required>
+    <deleteConstraint>Restrict</deleteConstraint>
+    <type>Lookup</type>
+</CustomField>

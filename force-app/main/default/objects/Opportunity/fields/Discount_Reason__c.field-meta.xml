@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Discount_Reason__c</fullName>
+    <label>Discount Reason</label>
+    <description>SCRUM-509 AC7: Grund des Reps fuer den Rabatt; wird beim Auto-Anlegen des Antrags kopiert. Editierbar in SCRUM509_DiscountApproval_Rep, fuer alle anderen PS read-only (expliziter Eintrag pro PS).</description>
+    <length>1000</length>
+    <visibleLines>3</visibleLines>
+    <required>false</required>
+    <type>LongTextArea</type>
+</CustomField>
