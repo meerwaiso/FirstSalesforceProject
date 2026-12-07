@@ -109,3 +109,97 @@ Nicht von mir ausgeführt — das Ticket steht in **Deployment**, nicht in **Rel
 - **AC12/Volumen.** „many simultaneous requests at quarter end" ist im Test nicht als
   Lasttest messbar; falls der PO das als Abnahmekriterium führt, braucht das einen
   eigenen Termin.
+
+---
+
+## Prod-Release Freigabe — Entscheidung des Users, 07.12.2026 21:00 CET
+
+**Variante A, KEINE Guard-Ausnahme.** `prod-deploy-from-master.py` bleibt unverändert —
+kein temporäres Absenken, kein Backup/Restore. Ticketstand read-back: Status **Release**,
+Assignee **devops-agent** (beide Gate-Bedingungen gleichzeitig erfüllt).
+
+### Prod-Config-Werte (User-Angabe)
+
+`Discount_Approval_Config__c` — ein Satz:
+
+| Feld | Wert | Quelle |
+|---|---|---|
+| `Level2_Approver__c` | `005g5000009C38DAAS` | **in Prod gemessen**: `meerwais.osmani.3ecaf61ebe28@agentforce.com`, „Meerwais Osmani", `IsActive=true`. Einziger Passer in Prod. Der Test-Org-User `005WU000017tBhRYAU` existiert in Prod **nicht** und wurde bewusst nicht übernommen. |
+| `Reminder_Working_Days__c` | 2 | `<defaultValue>` im Feld-Meta (gemessen) = Design Z. 47 = Code-Fallback `EscalationBatch:46`. User hat es nicht genannt. |
+| `Escalation_Grace_Working_Days__c` | 2 | wie oben, Feld-Meta `defaultValue`, Design Z. 48, `EscalationBatch:47` |
+| `Reapproval_Amount_Change_Pct__c` | 10 | wie oben, Feld-Meta `defaultValue`, Design Z. 49 |
+| `Name` | **weglassen** | 0 `<fields>`-Blöcke im object-meta → Auto-Number, kein Insert-Wert |
+
+`Discount_Policy_Band__c` — **zwei** Sätze. Der User hat die 50.000-Grenze auf Nachfragen
+eindeutig bestätigt: *„Harte Ablehnung: <=50k ueber 15% kann nicht auf Won"*.
+
+| | Band_Min | Band_Max | No_Approval_Upto | Manager_Upto | Requires_HeadOfSales |
+|---|---|---|---|---|---|
+| Band 1 | 0 | 50000 | 5 | 15 | **false** |
+| Band 2 | **50000.01** | **leer** | 5 | 15 | **true** |
+
+**Rand-Semantik — der Grund für `50000.01` und nicht `50000`:**
+`resolveBand` (`DiscountApprovalService.cls:108-121`) wählt das Band mit dem **höchsten
+Min**, bei Gleichstand das jüngere. Bei `Min=50000` würde ein Deal über **genau** 50.000
+schon auf Band 2 fallen — die user-seitige Formulierung war aber „over 50,000", also
+strikt. `50000.01` schließt diese Lücke. Currency ist `scale=2, precision=18` (gemessen),
+der Wert ist also darstellbar.
+
+**Zwei Insert-Fallstricke, beide aus dem Code gemessen:**
+1. `Config__c` ist REQUIRED → Config zuerst anlegen, dann die Bänder.
+2. **Beide Bänder in EINER DML-Anweisung.** `DiscountPolicyBandGuard` prüft im
+   *Before-Insert* die Base-Band-Invariante (mind. ein Band mit leerem Max je Config).
+   Separat inserted scheitert Band 1 am fehlenden Null-Max-Band.
+3. Base-Band-Invariante erfüllt: genau ein Band mit leerem Max = Band 2.
+
+### Fenster-Minimierung (warum Config direkt nach Phase 1)
+
+Die 445-ValRule-Schaltung (`active` true → false) fährt **im** Metadata-Deploy mit.
+Die Config-Sätze können vorher nicht existieren — gemessen: `SELECT COUNT()` auf alle
+drei 509-Objekte schlägt in Prod fehl (`sObject not found`), und `EntityDefinition
+WHERE QualifiedApiName LIKE 'Discount%'` liefert nur die 445-Objekte. Deshalb:
+**Config-Insert + SOQL-Readback als allererster Schritt nach Phase 1**, vor Phase 2/3.
+Damit ist dasGate unter einer Minute offen statt über den gesamten Release.
+
+### KORREKTUR zum Auftrag: PR #239 ist bereits gemergt
+
+Der Auftrag lautete, die actionOverrides „aus PR #239 herauszulösen". **Das ist nicht
+möglich** — PR #239 ist squash-gemergt als `ff345fe`, und `origin/master` = `ff2aca2`
+trägt den Block weiterhin (gemessen: `git show origin/master:…object-meta.xml`,
+Zeilen 3-9). Aus einem gemergten PR lässt sich nichts mehr entfernen.
+
+Nötig ist ein **neuer PR auf master**, der den actionOverrides-Block aus
+`objects/Discount_Request__c/Discount_Request__c.object-meta.xml` entfernt.
+Geprüft: offene PRs sind nur #240 (CI drift gate) und #241 (SCRUM-513); kein
+entsprechender Branch auf remote (`feature/SCRUM-445-…`, `feature/SCRUM-509-…`,
+`tester/SCRUM-509-round2` — alle schon gemergt/veraltet).
+
+Der Abhängigkeitszyklus bleibt derselbe (Objekt → FlexiPage → LWC → Apex → Objekt);
+nur dass der Break jetzt in Git lebt statt in einem uncommitted Strip. Damit ist die
+Guard-Ausnahme entbehrlich — genau das, was der User wollte.
+
+### Reihenfolge, sobald der Remove-PR auf master liegt
+
+0. `git fetch`, frischer detached Worktree auf `origin/master`, `git status --porcelain` = 0
+1. `sf project deploy validate` mit **`-l RunRelevantTests`** (nicht `RunLocalTests` —
+   das wäre die gesamte Suite, >10 min, rot auf fremden Fehlern)
+2. Phase 1: Deploy `NoTestRun`
+3. **Config-Insert + SOQL-Readback** (Fenster schließt hier)
+4. Phase 2: FlexiPage
+5. Phase 3: Objekt **mit** actionOverrides
+6. S3: 5 PS × 2 Nutzer = **10 PSA-Zeilen** + Readback (`PermissionSet.Name`, nicht `…SetName`)
+7. Scheduler + Release-Tag
+
+**Manifest-Verifikation bereits erledigt:** `manifest/scr509-discount-approval.xml` —
+**72/72 Members gegen Disk aufgelöst, missing 0, führende Schraegstriche 0**.
+Achtung bei einem neuen Versuch: Listen liegen unter `objects/<Objekt>/listViews/`
+(großes V), **nicht** `lists/` — mein erster Lauf meldete 2 „missing", weil ich
+`lists/` geraten hatte.
+
+### Offener Punkt, weiterhin nicht klärbar
+
+Ob die 445-ValRule `No_Won_Without_Approval` in Prod derzeit `active=true` ist.
+Alle drei Retrieve-Formen liefern nur einen Platzhalter (`unpackaged/objects/Opportunity.object`);
+die **Kontrollprobe gegen Test-Org war ebenfalls blind** (0 Dateien, obwohl die Rule dort
+existiert) — das Verfahren liefert also keinen Org-Beweis. Die Aussage stützt sich auf
+Repo-Zustand (`active` true → false im Delta), nicht auf einen Org-Read.
