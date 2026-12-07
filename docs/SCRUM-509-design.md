@@ -244,7 +244,7 @@ RB-1 bis RB-6 behoben und gegen Code/Org verifiziert (nicht gegen den Uebergabe-
 ### Entscheidungen zu den vier Review-Fragen (Developer, Kommentar 24374)
 
 1. **ac9/Batch-Kontext — ANGENOMMEN.** Der Nacht-Batch ist Infrastruktur und braucht als Scheduler-User Org-weite Sicht (OWD Private, `viewAll` von Approver-PS runter) — „Scheduler-User = Admin" ist die konsistente Premisse, der Test spiegelt sie. Failure-Mode ist sichtbar (Job Failed) und transaktionssicher (unbehandelte Exception → Rollback, kein Teilstaat). **Release-Auflage für DevOps:** Schedule in Prod als Admin-User setzen; nach dem ersten Fire (03:00) AsyncApexJob Completed + Auswirkung (Reminded-/Escalated-Entries) belegen.
-2. **FlexiPage-Zuweisung — ORG-SCHRITT** (steht bereits in §6 Schritt 3): Test-Org per App Builder **jetzt** (Tester-E2E braucht die Record-Seite), Prod beim Release. Es gibt keinen SDR-Metadatentyp für die App-Zuweisung (metadataRegistry geprüft) — eine Plattform-Alternative existiert nicht; „kein manueller UI-Schritt" ist hier nicht einlösbar. Read-back = Panel rendert auf der Request-Record-Seite (E2E).
+2. **FlexiPage-Zuweisung — SUPERSEDED von §Review-Runde-3 (Mechanismus-Entscheidung: actionOverrides, deploybar).** Meine Runde-2-Aussage „eine Plattform-Alternative existiert nicht" war falsch — der Tester hat den Widerspruch nachgewiesen (Kommentar 24408), und er ist am Repo verifiziert (SCRUM-508-Präzedenz, Details in §Review-Runde-3). Richtig bleibt nur: Die App-Zuweisung im App Builder selbst ist nicht SDR-deploybar — gebraucht wird sie aber nicht, die Aktivierung läuft über den CustomObject-Metadatentyp.
 3. **AsyncApexJob-Evidenz nach erstem Fire** — nachholbar, gehört in den Testen-Nachweis (siehe 1.).
 4. **LWC im Manifest** — erledigt.
 
@@ -257,6 +257,24 @@ Required-Felder sind ohne PS-Grant lesbar und in PS-FLS nicht deploybar („You 
 - Rep-PS Delegation `viewAll=true` (wiederhergestellt): Routing löst Delegationen im Rep-Kontext auf (OWD Private) — gemessen bricht ac6 ohne.
 - Approver-PS Delegation `edit/delete=true`: Widerruf der eigenen Delegation (AC6-nah); DelegationGuard erzwingt Delegator/SalesOps.
 - **SCRUM-510** (org-only defekte Klassen `LeadOwnerTakeoverBatch`/`Scheduler` in Test-Org; ~190 „Dependent class is invalid" bei jeder Voll-Source-Validierung): **kein** 509-Blocker (Delta-CI grün) — braucht Org-Surgery; Zuweisung/Entscheidung beim User.
+
+## Review Runde 3 — Mechanismus-Entscheidung zum E2E-Blocker (2026-12-07, Architect-Agent)
+
+**Ausgangslage (Tester, Kommentar 24408):** AC7/AC10-E2E blockiert — die FlexiPage `Discount_Request_RecordPage` (0M0WU00000FMtzh0AD) ist deployed, aber nicht aktiv: Auf DRQ-0003 erscheint das Standard-Layout, alle 5 Panel-Marker false. Ursache: Im Branch existiert die FlexiPage-Datei, aber keine `objects/Discount_Request__c/Discount_Request__c.object-meta.xml` (per ls-tree verifiziert) — damit fehlt der `actionOverrides`-Eintrag, der die Seite als Org-Default aktiviert.
+
+**Korrektur der Runde-2-Entscheidung:** Die Aussage „eine Plattform-Alternative existiert nicht" war falsch. Verifizierter Präzedenzfall im Repo: SCRUM-508 (Squash 53f8db9 auf master; Prod-Release 16ede85 „alle Read-backs bestätigt") aktiviert seine Record Page exakt so — `objects/Commission_Statement__c/Commission_Statement__c.object-meta.xml` mit actionOverrides-Eintrag (Deploy 0AfWU00000dic1V0AQ: 9/9, 0 Fehler; Org-Readback im retrieved XML). 508-Notizen (master, `docs/SCRUM-508-notizen-dev.md` L78-94): actionOverrides macht die Seite zum Org-Default, die Setup-UI-Zuweisung ist damit gegenstandslos. Mein Fehler: Die Haus-Präzedenz war nicht geprüft — obwohl die FlexiPage-Datei dieses Branch selbst „House-Pattern: Commission_Statement_RecordPage" zitiert.
+
+**Entscheidung: Option (a) — actionOverrides. Option (b) (Setup-UI-Zuweisung) ist verworfen:** sie wäre genau der org-only-Schritt, der in Prod manuell wiederholt werden müsste — der Drift-Modus, an dem das Projekt dreimal gescheitert ist (AGENTS.md).
+
+**Umsetzung (Developer-Agent, ~10 Zeilen XML):**
+- Neue Datei `force-app/main/default/objects/Discount_Request__c/Discount_Request__c.object-meta.xml` — **vollständige** CustomObject-Definition (label/pluralLabel/nameField/sharingModel/deploymentStatus/description wie deployed; CustomObject-Metadaten sind pro Datei komplett, Divergenz zur Org würde das Objekt verändert) **plus** actionOverrides-Eintrag in der Form der 508-Präzedenz: `actionName=View`, `content=Discount_Request_RecordPage`, `formFactor=Large`, `skipRecordTypeSelect=false`, `type=Flexipage`.
+- Referenz-Zustand per Retrieve holen — CLI-Quirk aus 508-Notizen L65-68: `sf project retrieve start --output-dir <Unterverzeichnis>` meldet „Nothing retrieved" und schreibt nichts; OHNE `--output-dir` (Projekt-Default force-app) funktioniert. Nur die object-meta.xml committen (508-House-Regel: enable*-Flags und Feld-Dateien bleiben raus, wenn sie deployed sind).
+- Deploy nach Test-Org + Read-back: retrieved Objekt-XML enthält den actionOverrides-Eintrag; danach Panel-Marker auf einem Record (E2E = Tester, Probe-Spec liegt in Commit d164a4b).
+- Prod beim Release: dieselbe Datei deployt mit — kein Handklick, überlebt den Org-Wechsel.
+
+**CI-Status (API-verifiziert 2026-12-07):** Run 47762898250 auf b3eb692 und Run 47766121893 auf d164a4b (Tester-Artefakte) beide completed/success — der Drift-Gate-Hinweis des Testers (>2 h in_progress) hat sich erledigt, das Gate ist durchlaufen. Merge-Verdict bleibt der jeweils letzte Head.
+
+**SCRUM-510** bleibt offene User-Entscheidung (Org-Surgery); Delta-Tests sind nicht betroffen.
 
 ---
 
