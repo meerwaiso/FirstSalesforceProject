@@ -18,6 +18,13 @@
 - Probe dumpft PANEL_HTML (kein Assert) — Marker per grep pruefen
 - Runner: npx playwright test (globalSetup auth.setup, baseURL aus resolveOrg())
 
+## ROOT CAUSE (User, verifiziert am Code e61ca92, 2026-12-07)
+- discountApprovalPanel.js L35: this.data = {oppName, discountPct, reason, status, level, approverName, withoutDiscount, entries}; einziger Getter: canDecide (L56)
+- discountApprovalPanel.html bindet BARE Names: {oppName} L13, {discountPct} L16, {reason} L19, {withoutDiscount} L22, {status}+{level} L25, {approverName} L28, for:each={entries} L39 -> Properties existieren nicht am Component
+- Ergibt exakt das beobachtete DOM (Labels, leere Werte, leerer tbody, kein '-'-Fallback); jeder Redeploy war No-Op (Source veraendert nie)
+- Cache-/Compile-/Id-Theorie (24419-24426) FALSCH. Fix: Bindings auf data.* oder Getter, unter SCRUM-509/PR #239 durch Developer; danach Tester-Re-Run AC7/AC10
+- User-Anweisung: SCRUM-512 als SCRUM-509-Defekt schliessen
+
 ## Ergebnisse
 - PROBE _probe509c (2026-12-07, 3. Lauf, nach Hebel b): 1 passed (16.2s). Panel vorhanden
   (C-DISCOUNT-APPROVAL-PANEL, Shadow offen), Template-Struktur wie Branch-HTML —
