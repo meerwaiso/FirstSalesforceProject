@@ -235,29 +235,33 @@ private class SCRUM507CommissionEngineTest {
       );
 
       Date sameDay = Date.newInstance(2026, 2, 10);
-      Opportunity lower = SCRUM507CommissionFixtures.mkDeal(
-        'SCRUM-507 T5 lower',
+      // Insert order names only; the engine rule (DealOrder: DESC by Id on equal
+      // CloseDate) decides the allocation order — and Id order is NOT guaranteed
+      // in insert order (SCRUM-476, SCRUM-513).
+      Opportunity insertFirst = SCRUM507CommissionFixtures.mkDeal(
+        'SCRUM-507 T5 insertFirst',
         40000.00,
         sameDay,
         true,
         null
       );
-      Opportunity higher = SCRUM507CommissionFixtures.mkDeal(
-        'SCRUM-507 T5 higher',
+      Opportunity insertSecond = SCRUM507CommissionFixtures.mkDeal(
+        'SCRUM-507 T5 insertSecond',
         40000.00,
         sameDay,
         true,
         null
       );
-      SCRUM507CommissionFixtures.mkSplit(lower.Id, engine.Id, 100.00);
-      SCRUM507CommissionFixtures.mkSplit(higher.Id, engine.Id, 100.00);
+      SCRUM507CommissionFixtures.mkSplit(insertFirst.Id, engine.Id, 100.00);
+      SCRUM507CommissionFixtures.mkSplit(insertSecond.Id, engine.Id, 100.00);
 
-      // the assertion that makes this test meaningful at all: the two Ids
-      // really are ordered the way the rule assumes
-      System.assert(
-        String.valueOf(higher.Id) > String.valueOf(lower.Id),
-        'Fixture precondition: higher Id is the later-inserted deal'
-      );
+      // Which deal the rule allocates first is derived from the Ids themselves
+      // (the rule's own key), never from the insert order.
+      Opportunity dealFirstAllocated =
+          String.valueOf(insertSecond.Id) > String.valueOf(insertFirst.Id)
+              ? insertSecond : insertFirst;
+      Opportunity dealSecondAllocated =
+          dealFirstAllocated.Id == insertFirst.Id ? insertSecond : insertFirst;
 
       List<Commission_Statement__c> written = CommissionStatementService.calculate(
         new Set<Id>{ engine.Id },
@@ -283,9 +287,9 @@ private class SCRUM507CommissionEngineTest {
         'höher Id zuerst zugeordnet → nur 20.000 des niedrigeren Deals überschreiten die Schwelle'
       );
       System.assertEquals(
-        lower.Id,
+        dealSecondAllocated.Id,
         dealAtAboveRate,
-        'die Über-Schwelle-Zeile gehört dem Deal mit der NIEDRIGEREN Id'
+        'the above-threshold line belongs to the LOWER Id — the rule allocates the HIGHER Id first'
       );
     }
     Test.stopTest();
