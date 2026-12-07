@@ -42,5 +42,22 @@ damit RunLocalTests/Voll-Source-Validierungen wieder gruen laufen.
 - Verbrauch 24h: 503 ApexTestQueueItem-Zeilen → Platz fuer einen breiten Lauf
   (RunLocalTests ~190 Zeilen → 693/1520).
 
-## Verifikation (Ergebnis folgt)
-- Breiter RunLocalTests-Lauf nach Loeschung: /tmp/runlocaltests-510.log (Wird hier nachgetragen.)
+## Verifikation (Ergebnis)
+- Breiter RunLocalTests-Lauf NACH der Loeschung: Run 707WU00001YvLw7
+  (Start 2026-12-07T08:46:06Z, 24.4 min): **817 Tests, 810 Passed, 7 Failed (99 %)**.
+- Die 190er-Kaskade ist WEG. Keiner der 7 Failure-Texte referenziert
+  LeadOwnerTakeover* — sie sind vorbestehend und gehoeren in andere Ticket-Domaenen:
+  - SCRUM388.ac7 (CPU-Limit) + SCRUM441.ac3 (Query-Count): bereits als Known-Reds
+    aus SCRUM-500 in ci/prod-known-test-failures.txt gelistet.
+  - SCRUM410.ac1 x2: "No such column 'Contacts_Without_Mark__c' on Account" aus
+    ContactLeftGuardTrigger — ABER das Feld existiert in Repo UND Org (describe: True)
+    → klassischer FLS-Falle-Fall ("No such column" ist nie Beweis fuer Abwesenheit),
+    kein 510-Thema.
+  - SCRUM410.ac2/ac3/ac4/ac6/ac7: CPU-Limit (CustomerDuplicateService).
+  - SCRUM449.ac7: "No such column 'Followup_...'" aus OpportunityFollowupMonitorTrigger
+    — Followup_Required__c/Followup_Status__c existieren in der Org → gleiche Einordnung.
+  - SCRUM434Probe.openCaseInRunAs: Validation-Rule "Kundansatisfaction" blockt das
+    Probe-Update → Test-Artefakt-Thema.
+- Fazit 510: RunLocalTests/Voll-Source-Validierung ist wieder LAUFFAEHIG (99 %);
+  die Ticket-Ziel-Kaskade ist beseitigt. Die 7 Rest-Rots sind Befunde fuer den
+  Uebergabe-Kommentar (Architect/User entscheidet ueb eventuelle Bugs).
