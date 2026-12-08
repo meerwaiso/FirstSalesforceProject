@@ -33,13 +33,26 @@ public class SCRUM516LeadScoreTest {
 
     private static Profile stdUser;
 
+    private static User adminUser;
+
     private static void baseSetup() {
-        // SOQL ONLY — no DML in here. MIXED_DML house rule: setup DML (User,
-        // PermissionSetAssignment) strictly FIRST, then non-setup DML (config
-        // fixtures, business). The config clean slate happens in clearConfig/
-        // resetFixtureConfig, which every test calls AFTER user setup.
+        // SOQL ONLY — no DML in here. MIXED_DML house rule (SCRUM487 shape,
+        // measured red otherwise in this org): every SETUP write (User,
+        // PermissionSetAssignment) runs first in system context; EVERY non-setup
+        // write (config fixtures, business DML) then runs INSIDE a runAs
+        // savepoint. setupConfig() wraps the config fixtures in runAs(admin).
         psRead = lookupPs('SCRUM516_LeadScore_Read');
         stdUser = [SELECT Id FROM Profile WHERE Name = 'Standard User' LIMIT 1];
+    }
+
+    // Running user = the test runner (System Administrator here). runAs on it
+    // gives the config-fixture savepoint full CRUD (delete + create) without
+    // granting anyone a delete PS. House: SCRUM488AbsenceFixtureTest.
+    private static User admin() {
+        if (adminUser == null) {
+            adminUser = new User(Id = UserInfo.getUserId());
+        }
+        return adminUser;
     }
 
     private static void clearConfig() {
@@ -49,8 +62,10 @@ public class SCRUM516LeadScoreTest {
         DELETE [SELECT Id FROM Lead_Score_Config__c];
     }
 
-    private static void resetFixtureConfig() {
-        clearConfig();
+    // Config fixture rows, written inside the admin savepoint so the config
+    // trigger's executeBatch is enqueued but NOT run (no stopTest here) — the
+    // lead trigger scores synchronously in the business savepoint instead.
+    private static void seedFixtureConfig() {
         insert new Lead_Score_Config__c(
             Signal__c = 'Size', Band_von__c = 0, Band_bis__c = 100, Points__c = 10);
         insert new Lead_Score_Config__c(
@@ -62,6 +77,14 @@ public class SCRUM516LeadScoreTest {
         insert new Lead_Score_Config__c(
             Signal__c = 'Interest', Match_Value__c = 'Completed_Activity',
             Points__c = 25);
+    }
+
+    // Full clean-slate + standard fixture, all inside the admin savepoint.
+    private static void resetFixtureConfig() {
+        System.runAs(admin()) {
+            clearConfig();
+            seedFixtureConfig();
+        }
     }
 
     private static User mkSalesUser(String n) {
@@ -305,19 +328,22 @@ public class SCRUM516LeadScoreTest {
         baseSetup();
         User u = mkSalesUser('clamp');
         giveReadPs(u);
-        clearConfig();
-        // Pfleme a sum above 100 on purpose: size 60 + industry 50 +
-        // source 40 + interest 30 = 180 -> clamp holds AC1.
-        insert new Lead_Score_Config__c(
-            Signal__c = 'Size', Band_von__c = 0, Points__c = 60);
-        insert new Lead_Score_Config__c(
-            Signal__c = 'Industry', Match_Value__c = 'Technology', Points__c = 50);
-        insert new Lead_Score_Config__c(
-            Signal__c = 'Source', Match_Value__c = 'Web', Points__c = 40);
-        insert new Lead_Score_Config__c(
-            Signal__c = 'Interest', Match_Value__c = 'Completed_Activity',
-            Points__c = 30);
         Id leadId;
+        // Config fixtures inside the admin savepoint (MIXED_DML house rule).
+        System.runAs(admin()) {
+            clearConfig();
+            // Pfleme a sum above 100 on purpose: size 60 + industry 50 +
+            // source 40 + interest 30 = 180 -> clamp holds AC1.
+            insert new Lead_Score_Config__c(
+                Signal__c = 'Size', Band_von__c = 0, Points__c = 60);
+            insert new Lead_Score_Config__c(
+                Signal__c = 'Industry', Match_Value__c = 'Technology', Points__c = 50);
+            insert new Lead_Score_Config__c(
+                Signal__c = 'Source', Match_Value__c = 'Web', Points__c = 40);
+            insert new Lead_Score_Config__c(
+                Signal__c = 'Interest', Match_Value__c = 'Completed_Activity',
+                Points__c = 30);
+        }
         System.runAs(u) {
             Lead l = mkLead('TEST-516-CLAMP', 'Technology', 'Web', 50);
             insert l;
@@ -339,15 +365,18 @@ public class SCRUM516LeadScoreTest {
         baseSetup();
         User u = mkSalesUser('ovl');
         giveReadPs(u);
-        clearConfig();
-        // Two overlapping bands (a Pflege error): 0-100 -> 10 P AND 50-150
-        // -> 30 P. A lead with 50 employees matches both -> 30 wins (ADR-4,
-        // deterministic, not "first hit").
-        insert new Lead_Score_Config__c(
-            Signal__c = 'Size', Band_von__c = 0, Band_bis__c = 100, Points__c = 10);
-        insert new Lead_Score_Config__c(
-            Signal__c = 'Size', Band_von__c = 50, Band_bis__c = 150, Points__c = 30);
         Id leadId;
+        // Config fixtures inside the admin savepoint (MIXED_DML house rule).
+        System.runAs(admin()) {
+            clearConfig();
+            // Two overlapping bands (a Pflege error): 0-100 -> 10 P AND 50-150
+            // -> 30 P. A lead with 50 employees matches both -> 30 wins (ADR-4,
+            // deterministic, not "first hit").
+            insert new Lead_Score_Config__c(
+                Signal__c = 'Size', Band_von__c = 0, Band_bis__c = 100, Points__c = 10);
+            insert new Lead_Score_Config__c(
+                Signal__c = 'Size', Band_von__c = 50, Band_bis__c = 150, Points__c = 30);
+        }
         System.runAs(u) {
             Lead l = mkLead('TEST-516-OVL', null, null, 50);
             insert l;
@@ -380,6 +409,8 @@ public class SCRUM516LeadScoreTest {
         }
         // Simulate the pre-backfill state: scores null on every open lead
         // (admin DML bypasses FLS — the same write the live backfill does).
+        // Inside the admin savepoint: non-setup DML after the PSA would be
+        // MIXED_DML otherwise (house rule, measured red 2026-12-08).
         List<Lead> toNull = [SELECT Id FROM Lead
                              WHERE Company LIKE 'TEST-516-RB%'];
         List<Lead> nullWrite = new List<Lead>();
@@ -387,7 +418,9 @@ public class SCRUM516LeadScoreTest {
             nullWrite.add(new Lead(Id = l.Id, Lead_Score__c = null,
                                    Lead_Score_Reason__c = null));
         }
-        update nullWrite;
+        System.runAs(admin()) {
+            update nullWrite;
+        }
 
         // Config arrives only now (the live order: fields deploy first,
         // Marketing fills the points later).
@@ -427,10 +460,14 @@ public class SCRUM516LeadScoreTest {
             insert l;
             leadId = l.Id;
         }
-        // Null it out, then heal via the anonymous entry point.
-        update new Lead(Id = leadId, Lead_Score__c = null,
-                        Lead_Score_Reason__c = null);
-        Integer processed = LeadScoreService.recomputeAll();
+        // Null it out, then heal via the anonymous entry point. Both inside
+        // the admin savepoint (non-setup DML after the PSA = MIXED_DML).
+        Integer processed;
+        System.runAs(admin()) {
+            update new Lead(Id = leadId, Lead_Score__c = null,
+                            Lead_Score_Reason__c = null);
+            processed = LeadScoreService.recomputeAll();
+        }
         System.assert(processed > 0, 'recomputeAll must report progress');
         Lead check = requery(leadId);
         System.assertEquals(45, check.Lead_Score__c,
@@ -446,8 +483,11 @@ public class SCRUM516LeadScoreTest {
         baseSetup();
         User u = mkSalesUser('ac2');
         giveReadPs(u);
-        clearConfig(); // clean slate: empty config -> the insert scores 0
         Id leadId;
+        // Clean slate inside the admin savepoint: empty config -> insert scores 0.
+        System.runAs(admin()) {
+            clearConfig();
+        }
         System.runAs(u) {
             Lead l = mkLead('TEST-516-AC2', 'Technology', 'Web', 50);
             insert l; // empty config -> score 0 (not loadFailed)
@@ -455,12 +495,14 @@ public class SCRUM516LeadScoreTest {
         }
         System.assertEquals(0, requery(leadId).Lead_Score__c,
             'precondition: without config the score is 0');
-        // Marketing adds a point value (setup phase, admin context). The
-        // config trigger enqueues the rebuild; the window runs it.
+        // Marketing adds a point value (admin savepoint). The config trigger
+        // enqueues the rebuild; the window runs it.
         Test.startTest();
-        insert new Lead_Score_Config__c(
-            Signal__c = 'Industry', Match_Value__c = 'Technology',
-            Points__c = 15);
+        System.runAs(admin()) {
+            insert new Lead_Score_Config__c(
+                Signal__c = 'Industry', Match_Value__c = 'Technology',
+                Points__c = 15);
+        }
         Test.stopTest();
         Lead check = requery(leadId);
         System.assertEquals(15, check.Lead_Score__c,

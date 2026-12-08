@@ -1,45 +1,49 @@
 /**
- * [SCRUM-516] FLS / negative-access fixtures (AC7, AC8, T1 support).
+ * [SCRUM-516] FLS positive + negative proof for the two new Lead fields and
+ * the config object — AC7 (config read-only for reps), AC8 (nobody edits the
+ * score by hand), T1/AC6 (without the PS the score is invisible).
  *
- * What this class proves in APEX (the UI-level negatives belong to the
- * Tester's Playwright run):
- *  - AC8: the Read PS grants the score fields readable + editable=false; a
- *    user-mode write attempt on Lead_Score__c must be refused (house 449:
- *    "fields being inaccessible").
- *  - AC7 (OP-1/R1 refined): a user WITHOUT the Config PS may READ the point
- *    values but must not be able to WRITE them.
- *  - Positive controls: the Read PS user reads score+config fields; a user
- *    WITH the Config PS writes them — so a refusal is a permission fact, not
- *    a broken fixture.
+ * House pattern SCRUM515PreferredContactLanguageFlsTest (newest) +
+ * SCRUM472CompanySizeFlsTest (SAME object — Lead):
+ *   - a temp User on the "Standard User" profile, PS assigned INSIDE the test;
+ *   - the negatives are asserted ONLY via getDescribe().isAccessible() /
+ *     isUpdateable() READ inside System.runAs and asserted OUTSIDE any try.
+ *     NO try/catch-SELECT or DML-write probes: house lesson 430/470/515 —
+ *     they cannot fail reliably, because Apex DML bypasses an edit=false on a
+ *     field the user may READ (SCRUM-436), and a plain SOQL in runAs does not
+ *     enforce field FLS. The UI-level refusal is the Tester's Playwright job.
+ *   - PRECONDITION first: the Standard User has object-level Lead access, else
+ *     every field assert below would be green for the WRONG reason (missing
+ *     Lead CRUD, not missing FLS). House SCRUM472/515.
  *
- * MIXED_DML (house rule): setup writes (User, PermissionSetAssignment,
- * config fixture) strictly before the first business write; business DML and
- * SOQL inside System.runAs.
+ * MIXED_DML (house rule, SCRUM487 shape): setup writes (User,
+ * PermissionSetAssignment) run first in system context; every non-setup write
+ * (the config fixture row, the marketing write control) runs INSIDE a
+ * runAs savepoint — the fixture as the test runner (admin), who has full CRUD
+ * without any delete PS.
+ *
+ * Grants under test (measured from the deployed PS metadata):
+ *   SCRUM516_LeadScore_Read   : Lead_Score__c / Lead_Score_Reason__c
+ *                               readable=true editable=false (AC8);
+ *                               config Match_Value/Band_* readable=true
+ *                               editable=false (OP-1/R1: reps read the points);
+ *                               object Lead_Score_Config__c allowRead only.
+ *   SCRUM516_LeadScore_Config : config readable+editable (no delete) -> the
+ *                               marketing write control (AC2).
  *
  * @author developer-agent
  * @date 2026-12-08
  */
 @isTest
-public class SCRUM516LeadScoreFlsTest {
+private class SCRUM516LeadScoreFlsTest {
 
-    private static Id psRead;
-    private static Id psConfig;
     private static Profile stdUser;
 
-    private static void baseSetup() {
-        psRead = lookupPs('SCRUM516_LeadScore_Read');
-        psConfig = lookupPs('SCRUM516_LeadScore_Config');
-        stdUser = [SELECT Id FROM Profile WHERE Name = 'Standard User' LIMIT 1];
-    }
+    private static User adminUser;
 
-    private static Id lookupPs(String psName) {
-        List<PermissionSet> found =
-            [SELECT Id FROM PermissionSet WHERE Name = :psName LIMIT 1];
-        System.assert(
-            !found.isEmpty(),
-            'precondition: Permission Set ' + psName
-                + ' is deployed in Test-Org (phase 3 of the deploy)');
-        return found[0].Id;
+    private static void baseSetup() {
+        // SOQL only — no DML here (MIXED_DML house rule).
+        stdUser = [SELECT Id FROM Profile WHERE Name = 'Standard User' LIMIT 1];
     }
 
     private static User mkUser(String n) {
@@ -55,189 +59,170 @@ public class SCRUM516LeadScoreFlsTest {
             LocaleSidKey = 'en_US',
             TimeZoneSidKey = 'Europe/Berlin'
         );
-        insert u;
+        insert u; // setup DML — first, system context
         return u;
+    }
+
+    private static Id lookupPs(String psName) {
+        List<PermissionSet> found =
+            [SELECT Id FROM PermissionSet WHERE Name = :psName LIMIT 1];
+        System.assert(
+            !found.isEmpty(),
+            'precondition: Permission Set ' + psName
+                + ' is deployed in Test-Org (phase 3 of the deploy)');
+        return found[0].Id;
     }
 
     private static void assign(Id psId, Id userId) {
         insert new PermissionSetAssignment(
-            AssigneeId = userId, PermissionSetId = psId);
+            AssigneeId = userId, PermissionSetId = psId); // setup DML
     }
 
-    // ----------------------------------------------------------------------
-    // Positive: the Read PS user reads the score fields AND the config values
-    // (OP-1/R1: config READ for every user with lead access).
-    // ----------------------------------------------------------------------
-    @isTest
-    static void readPs_user_readsScoreAndConfigFields() {
-        baseSetup();
-        User u = mkUser('read');
-        assign(psRead, u.Id);
-        // Config fixture AFTER setup DML (MIXED_DML house rule).
-        insert new Lead_Score_Config__c(
-            Signal__c = 'Industry', Match_Value__c = 'Technology',
-            Points__c = 15);
-        Id leadId;
-        System.runAs(u) {
-            Lead l = new Lead(
-                Company = 'TEST-516-FLSREAD', LastName = 'Scoring',
-                Status = 'Open - Not Contacted');
-            insert l;
-            leadId = l.Id;
-            // Reading both new fields must work under the Read PS:
-            Lead check = [SELECT Lead_Score__c, Lead_Score_Reason__c
-                          FROM Lead WHERE Id = :leadId];
-            // The config values are readable too (OP-1/R1):
-            List<Lead_Score_Config__c> rows =
-                [SELECT Signal__c, Match_Value__c, Points__c
-                 FROM Lead_Score_Config__c];
-            System.assert(!rows.isEmpty(), 'config fixture must be visible');
+    // Running user = the test runner (System Administrator here). The config
+    // fixture runs inside this savepoint: full CRUD without a delete PS, and
+    // the non-setup DML stays inside runAs (MIXED_DML house rule).
+    private static User admin() {
+        if (adminUser == null) {
+            adminUser = new User(Id = UserInfo.getUserId());
         }
+        return adminUser;
+    }
+
+    // ---- describe helpers: read INSIDE runAs, assert OUTSIDE the try -------
+    private static Boolean leadObjAccessibleBy(User u) {
+        Boolean r = false;
+        System.runAs(u) { r = Lead.SObjectType.getDescribe().isAccessible(); }
+        return r;
+    }
+
+    private static Boolean scoreAccessibleBy(User u) {
+        Boolean r = false;
+        System.runAs(u) { r = Lead.Lead_Score__c.getDescribe().isAccessible(); }
+        return r;
+    }
+
+    private static Boolean scoreUpdateableBy(User u) {
+        Boolean r = false;
+        System.runAs(u) { r = Lead.Lead_Score__c.getDescribe().isUpdateable(); }
+        return r;
+    }
+
+    private static Boolean matchValueAccessibleBy(User u) {
+        Boolean r = false;
+        System.runAs(u) {
+            r = Lead_Score_Config__c.Match_Value__c.getDescribe().isAccessible();
+        }
+        return r;
+    }
+
+    private static Boolean matchValueUpdateableBy(User u) {
+        Boolean r = false;
+        System.runAs(u) {
+            r = Lead_Score_Config__c.Match_Value__c.getDescribe().isUpdateable();
+        }
+        return r;
     }
 
     // ----------------------------------------------------------------------
-    // AC8: nobody edits the score fields by hand — a user-mode write attempt
-    // under the Read PS (editable=false) must be refused.
+    // PRECONDITION: the Standard User reads the Lead OBJECT. Without it every
+    // field negative below would be green for the wrong reason (missing Lead
+    // CRUD, not missing FLS). House SCRUM472/515.
     // ----------------------------------------------------------------------
     @isTest
-    static void ac8_readPsUser_cannotManuallyWriteScoreField() {
+    static void precondition_standardUser_readsLeadObject() {
+        baseSetup();
+        User u = mkUser('pre');
+        System.assert(
+            leadObjAccessibleBy(u),
+            'Precondition: the Standard User has no object-level Lead access — '
+                + 'the FLS negatives below would then test missing CRUD, not '
+                + 'missing FLS. A test-local Lead-object-access PS is needed '
+                + 'then (house SCRUM442/451/467).');
+    }
+
+    // ----------------------------------------------------------------------
+    // T1 / AC6 NEGATIVE: no PS at all -> the score field is invisible AND not
+    // writable. (House 505/515: describe-only, the reliable FLS wall.)
+    // ----------------------------------------------------------------------
+    @isTest
+    static void noPs_scoreField_invisible_and_unwritable() {
+        baseSetup();
+        User u = mkUser('nops');
+        System.assert(leadObjAccessibleBy(u),
+            'Precondition: Standard User must read Lead, else the wall below '
+                + 'is missing CRUD, not FLS.');
+        System.assertEquals(false, scoreAccessibleBy(u),
+            'T1/AC6: without any PS the score must NOT be readable.');
+        System.assertEquals(false, scoreUpdateableBy(u),
+            'T1/AC6: without any PS the score must NOT be writable.');
+    }
+
+    // ----------------------------------------------------------------------
+    // AC8: the Read PS grants the score fields READABLE but editable=false —
+    // nobody edits them by hand; only the system (Apex DML, SCRUM-436) writes
+    // them. Positive read + negative write, both via describe under runAs.
+    // ----------------------------------------------------------------------
+    @isTest
+    static void ac8_readPs_scoreReadableButNotEditable() {
         baseSetup();
         User u = mkUser('ac8');
-        assign(psRead, u.Id);
-        Id leadId;
-        System.runAs(u) {
-            Lead l = new Lead(
-                Company = 'TEST-516-AC8', LastName = 'Scoring',
-                Status = 'Open - Not Contacted');
-            insert l;
-            leadId = l.Id;
-        }
-        // The manual attempt: fresh sObject, Id + the field only.
-        Boolean refused = false;
-        String diag = 'not-run';
-        System.runAs(u) {
-            Schema.DescribeFieldResult d =
-                Schema.sObjectType.Lead.fields.Lead_Score__c;
-            diag = 'accessible=' + d.isAccessible()
-                 + ' updateable=' + d.isUpdateable();
-            try {
-                update new Lead(Id = leadId, Lead_Score__c = 99);
-            } catch (Exception e) {
-                refused = true;
-                System.assert(
-                    e.getMessage().contains('inaccessible')
-                        || e.getMessage().toLowerCase().contains('permission'),
-                    'expected an FLS refusal, got: ' + e.getMessage());
-            }
-        }
-        System.assert(refused,
-            'AC8: a sales user must not be able to write the score field ['
-                + diag + ']');
-        // And the value stayed untouched (the system wrote 0 on insert):
-        Lead check = [SELECT Lead_Score__c FROM Lead WHERE Id = :leadId];
-        System.assertNotEquals(99, check.Lead_Score__c,
-            'AC8: the manual value must not have landed');
+        assign(lookupPs('SCRUM516_LeadScore_Read'), u.Id); // setup DML first
+        System.assert(leadObjAccessibleBy(u),
+            'Precondition: the Read-PS user must read Lead.');
+        System.assertEquals(true, scoreAccessibleBy(u),
+            'AC8: with SCRUM516_LeadScore_Read the score IS readable.');
+        System.assertEquals(false, scoreUpdateableBy(u),
+            'AC8: the score must NOT be editable by hand (editable=false).');
     }
 
     // ----------------------------------------------------------------------
     // AC7 (OP-1/R1): a user WITHOUT the Config PS reads the point values but
-    // cannot change them.
+    // cannot change them. Match_Value__c carries an explicit fieldPermission
+    // (readable=true editable=false) in the Read PS — the unambiguous probe.
     // ----------------------------------------------------------------------
     @isTest
-    static void ac7_readPsUser_cannotWriteConfigValues() {
+    static void ac7_readPs_configReadableButNotEditable() {
         baseSetup();
         User u = mkUser('ac7');
-        assign(psRead, u.Id); // read only — NO Config PS
-        // Config fixture AFTER setup DML (MIXED_DML house rule).
-        insert new Lead_Score_Config__c(
-            Signal__c = 'Industry', Match_Value__c = 'Technology',
-            Points__c = 15);
-        Id rowId = [SELECT Id FROM Lead_Score_Config__c LIMIT 1].Id;
-        Boolean refused = false;
-        System.runAs(u) {
-            // Reading is allowed (OP-1/R1):
-            Lead_Score_Config__c row =
-                [SELECT Points__c FROM Lead_Score_Config__c WHERE Id = :rowId];
-            System.assertEquals(15, row.Points__c.intValue());
-            // Changing is refused:
-            try {
-                row.Points__c = 999;
-                update row;
-            } catch (Exception e) {
-                refused = true;
-            }
-        }
-        System.assert(refused,
-            'AC7: a user without the Config PS must not change point values');
-        Lead_Score_Config__c after =
-            [SELECT Points__c FROM Lead_Score_Config__c WHERE Id = :rowId];
-        System.assertEquals(15, after.Points__c.intValue(),
-            'AC7: the value must be unchanged');
+        assign(lookupPs('SCRUM516_LeadScore_Read'), u.Id); // setup DML first
+        System.assertEquals(true, matchValueAccessibleBy(u),
+            'AC7/OP-1: a rep reads the config point values.');
+        System.assertEquals(false, matchValueUpdateableBy(u),
+            'AC7: a rep without the Config PS must NOT change them.');
     }
 
     // ----------------------------------------------------------------------
-    // Positive control: WITH the Config PS the same write succeeds — the
-    // refusal above is a permission fact, not a broken fixture.
+    // AC2 positive control: WITH the Config PS the marketing user writes the
+    // point values — so the refusals above are a permission fact, not a broken
+    // fixture. The write is a real DML inside runAs (Config PS = edit), the
+    // fixture row is created in the admin savepoint. Config trigger enqueues a
+    // rebuild; no stopTest here, so it does not run (this proves the WRITE
+    // permission only, not the rebuild).
     // ----------------------------------------------------------------------
     @isTest
-    static void configPs_marketingUser_canWriteConfigValues() {
+    static void configPs_marketingUser_canWritePointValues() {
         baseSetup();
         User u = mkUser('mkt');
-        assign(psRead, u.Id);
-        assign(psConfig, u.Id);
-        // Config fixture AFTER setup DML (MIXED_DML house rule).
-        insert new Lead_Score_Config__c(
-            Signal__c = 'Industry', Match_Value__c = 'Technology',
-            Points__c = 15);
+        assign(lookupPs('SCRUM516_LeadScore_Read'), u.Id);   // setup DML first
+        assign(lookupPs('SCRUM516_LeadScore_Config'), u.Id); // setup DML first
+        System.assertEquals(true, matchValueUpdateableBy(u),
+            'AC2: with SCRUM516_LeadScore_Config marketing CAN edit the points.');
+        // Fixture row in the admin savepoint (non-setup DML inside runAs).
+        System.runAs(admin()) {
+            insert new Lead_Score_Config__c(
+                Signal__c = 'Industry', Match_Value__c = 'Technology',
+                Points__c = 15);
+        }
         Id rowId = [SELECT Id FROM Lead_Score_Config__c LIMIT 1].Id;
         System.runAs(u) {
             Lead_Score_Config__c row =
                 [SELECT Points__c FROM Lead_Score_Config__c WHERE Id = :rowId];
             row.Points__c = 30;
-            update row; // must not throw
+            update row; // must not throw — Config PS carries edit
         }
         Lead_Score_Config__c after =
             [SELECT Points__c FROM Lead_Score_Config__c WHERE Id = :rowId];
         System.assertEquals(30, after.Points__c.intValue(),
-            'Marketing must be able to change point values (AC2)');
-    }
-
-    // ----------------------------------------------------------------------
-    // T1 support: a user WITHOUT any PS cannot even read the score fields
-    // (house 505: "No such column" for a user without the field grant).
-    // ----------------------------------------------------------------------
-    @isTest
-    static void noPs_user_cannotReadScoreField() {
-        baseSetup();
-        User u = mkUser('nops');
-        Id leadId;
-        System.runAs(u) {
-            Lead l = new Lead(
-                Company = 'TEST-516-NOP', LastName = 'Scoring',
-                Status = 'Open - Not Contacted');
-            insert l;
-            leadId = l.Id;
-        }
-        Boolean refused = false;
-        String diag = 'not-run';
-        System.runAs(u) {
-            Schema.DescribeFieldResult d =
-                Schema.sObjectType.Lead.fields.Lead_Score__c;
-            diag = 'accessible=' + d.isAccessible()
-                 + ' updateable=' + d.isUpdateable();
-            try {
-                List<Lead> rows = [SELECT Lead_Score__c FROM Lead
-                                   WHERE Id = :leadId];
-            } catch (Exception e) {
-                refused = true;
-                System.assert(
-                    e.getMessage().contains('No such column')
-                        || e.getMessage().contains('inaccessible'),
-                    'expected an FLS read refusal, got: ' + e.getMessage());
-            }
-        }
-        System.assert(refused,
-            'a user without the Read PS must not see the score field ['
-                + diag + ']');
+            'AC2: marketing changed the point value without IT.');
     }
 }
