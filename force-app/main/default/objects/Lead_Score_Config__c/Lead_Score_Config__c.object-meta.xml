@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>SCRUM-516: Punktwerte der automatischen Lead-Bewertung, von Marketing jederzeit selbst pflegbar (ohne IT). Eine Zeile = ein Signalwert mit Punkten. Neutralisierung einer Zeile = Points auf 0 (Delete ist nicht noetig). Sharing ReadWrite: der Score-Trigger liest die Werte im Kontext jedes Leads speichernden Benutzers (OP-1/R1: READ fuer alle, EDIT nur Marketing per PS).</description>
+    <enableHistory>false</enableHistory>
+    <label>Lead-Score-Konfiguration</label>
+    <pluralLabel>Lead-Score-Konfigurationen</pluralLabel>
+    <nameField>
+        <displayFormat>SCORE-{0000}</displayFormat>
+        <label>Config No.</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <sharingModel>ReadWrite</sharingModel>
+</CustomObject>

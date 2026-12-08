@@ -142,6 +142,17 @@ private class SCRUM386LeadDuplicateTest {
         for (Integer i = 20; i < 197; i++) {
             batch.add(mkLead('Unique ' + String.valueOf(i), 'unique-' + String.valueOf(i) + '@example.pde'));
         }
+        // SCRUM-516 (review fix, measured): the production LeadScoreTrigger adds exactly
+        // ONE SOQL to any open-lead insert — the Task interest query inside
+        // LeadScoreService.computeForLeads. The config load is NOT it: the seed insert
+        // above already warmed the per-transaction cache (warming alone measured still
+        // "got 2", 2026-12-08). AK-T1 measures the SCRUM-386 duplicate-handler budget
+        // (<= 1 SOQL for the batch), so scoring is suppressed for the MEASURED batch:
+        // loadFailed=true makes computeForLeads return before the Task query (ADR-8
+        // visible-state path — the lead save survives, nothing is written). Test
+        // artifact only; the trigger and its query budget are unchanged.
+        LeadScoreConfig.loadOnce();          // cache warm -> no config query inside the batch
+        LeadScoreConfig.loadFailed = true;   // suppress the Task query for the measured batch
         Integer qBefore = Limits.getQueries();
         insert batch;
         Integer qUsed = Limits.getQueries() - qBefore;

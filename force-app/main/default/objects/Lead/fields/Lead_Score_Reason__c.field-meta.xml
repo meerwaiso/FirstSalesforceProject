@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Lead_Score_Reason__c</fullName>
+    <description>SCRUM-516: Kurzbegruendung zum Lead-Score (Punkte je Signal + Summe). Geschrieben nur per Apex-DML; fuer niemanden manuell editierbar (FLS edit=false fuer alle, AC8).</description>
+    <externalId>false</externalId>
+    <label>Lead Score Begruendung</label>
+    <length>255</length>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

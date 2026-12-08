@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<WebLink xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Lead_Score_Rebuild</fullName>
+    <availability>online</availability>
+    <displayType>button</displayType>
+    <linkType>javascript</linkType>
+    <masterLabel>Lead-Score zurückrechnen</masterLabel>
+    <openType>onClickJavaScript</openType>
+    <protected>false</protected>
+    <url>if (confirm('Lead-Scores fuer ALLE offenen Leads neu berechnen? Der Lauf laeuft im Hintergrund und ist wiederholbar (SCRUM-516).')) { var re = sforce.apex.execute('LeadScoreRebuilder','startRebuild',[]); alert('Neuberechnung gestartet (Apex-Id ' + re + ').'); }</url>
+</WebLink>
