@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <!-- SCRUM-515 Phase 3: die beiden Testklassen, Deploy mit RunSpecifiedTests (eine breite Runde pro Org). -->
+    <types>
+        <members>SCRUM515PreferredContactLanguageTest</members>
+        <members>SCRUM515PreferredContactLanguageFlsTest</members>
+        <name>ApexClass</name>
+    </types>
+    <version>67.0</version>
+</Package>
