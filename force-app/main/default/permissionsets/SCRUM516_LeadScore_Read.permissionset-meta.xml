@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- No User objectPermissions entry: measured 2026-11-29, Test-Org drops such an entry (house SCRUM-483). -->
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>SCRUM516_LeadScore_Read</fullName>
+    <description>SCRUM-516 Lead-Scoring lesen: Score+Begruendung read-only (AC8: nur das System schreibt), Konfig-Werte fuer alle lesbar (OP-1/R1), editierbar nur per SCRUM516_LeadScore_Config. Class-Zugang fuer den Rebuild-Button.</description>
+    <classAccesses>
+        <apexClass>LeadScoreConfig</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <classAccesses>
+        <apexClass>LeadScoreHandler</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <classAccesses>
+        <apexClass>LeadScoreService</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <classAccesses>
+        <apexClass>LeadScoreRebuilder</apexClass>
+        <enabled>true</enabled>
+    </classAccesses>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Lead.Lead_Score__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Lead.Lead_Score_Reason__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <!-- Signal__c and Points__c are REQUIRED fields: the platform refuses PS
+         fieldPermissions entries for them ("You cannot deploy to a required
+         field", measured 2026-12-08). Required fields are readable/editable
+         with object access alone — objectPermissions below carry the grant. -->
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Lead_Score_Config__c.Match_Value__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Lead_Score_Config__c.Band_von__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Lead_Score_Config__c.Band_bis__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <objectPermissions>
+        <allowCreate>false</allowCreate>
+        <allowDelete>false</allowDelete>
+        <allowEdit>false</allowEdit>
+        <allowRead>true</allowRead>
+        <modifyAllRecords>false</modifyAllRecords>
+        <object>Lead_Score_Config__c</object>
+        <viewAllRecords>false</viewAllRecords>
+    </objectPermissions>
+    <hasActivationRequired>false</hasActivationRequired>
+    <label>SCRUM516_LeadScore_Read</label>
+</PermissionSet>
