@@ -32,12 +32,26 @@ function sfJson(command: string): any {
   return JSON.parse(raw.replace(/\x1b\[[0-9;]*[a-zA-Z]/g, ''));
 }
 
-/** In-app Guidance-Dialog stiehlt Klicks auf Record-Page-Buttons (Skill 4c). */
+/**
+ * In-app Guidance-Dialoge stehlen Klicks und DIMMEN/DEAKTIVIEREN das Formular
+ * (Skill 4c). Der Dialogtitel ist NICHT fix: gemessen 2026-12-08 (SCRUM-515)
+ * erschien "Try the new Field Service Setup" statt "…Salesforce Setup" —
+ * die alte exakte Regex matchte nicht, das Formular blieb disabled und der
+ * Combobox-Klick lief in den Test-Timeout. Also: breites /Try the new/i,
+ * Dismiss-Knopf bevorzugt, mehrstufig (der Dialog kann nach dem Edit-Klick
+ * erneut aufgehen).
+ */
 async function dismissGuidance(page: Page) {
-  const dlg = page.getByRole('dialog', { name: /Try the new Salesforce Setup/i });
-  if (await dlg.count()) {
-    await dlg.getByRole('button').first().click({ timeout: 5000 }).catch(() => {});
-    await page.waitForTimeout(500);
+  for (let i = 0; i < 3; i++) {
+    const dlg = page.getByRole('dialog', { name: /Try the new/i }).first();
+    if (!(await dlg.isVisible().catch(() => false))) return;
+    const dismiss = dlg.getByRole('button', { name: /Dismiss/i }).first();
+    if (await dismiss.isVisible().catch(() => false)) {
+      await dismiss.click({ timeout: 5000 }).catch(() => {});
+    } else {
+      await dlg.getByRole('button').first().click({ timeout: 5000 }).catch(() => {});
+    }
+    await page.waitForTimeout(700);
   }
 }
 
@@ -76,11 +90,18 @@ test.describe('[SCRUM-515] Bevorzugte Kontaktsprache', () => {
     const editBtn = page.getByRole('button', { name: `Edit ${FIELD_LABEL}` });
     await expect(editBtn, `"Edit ${FIELD_LABEL}"-Button nicht gefunden — Feld nicht editierbar?`).toBeVisible({ timeout: 15000 });
     await editBtn.click();
+    // Der Guidance-Dialog kann erst NACH dem Edit-Klick aufgehen und dann das
+    // ganze Formular deaktivieren (gemessen 2026-12-08: "Field Service Setup"
+    // ueber dem Edit-Formular, Combobox aria-disabled=true) — erneut pruefen.
+    await dismissGuidance(page);
 
     // Picklist im Edit-Modus: BUTTON[role=combobox] + versteckte LISTBOX tragen
     // beide das aria-label (Skill, verifiziert SCRUM-430) -> nth(0) = der Button.
     const combobox = page.getByLabel(FIELD_LABEL, { exact: true }).nth(0);
     await expect(combobox, 'Picklist-Combobox nach Edit-Klick nicht sichtbar').toBeVisible({ timeout: 15000 });
+    // Explizit auf ENABLED pollen: ein disabled-Formular (Guidance-Dialog)
+    // wuerde sonst erst beim Klick in den 180-s-Timeout laufen.
+    await expect(combobox, 'Picklist-Combobox bleibt disabled — Guidance-Dialog nicht weg?').toBeEnabled({ timeout: 15000 });
     await combobox.click();
 
     // AC1 (UI-Anteil): im offenen Dropdown sind genau die 4 Werte des Feldes waählbar.
