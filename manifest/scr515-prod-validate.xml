@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <!-- SCRUM-515 Prod-Pre-Deploy-Validate: Metadata-Anteil OHNE ApexClass
+         (neue ApexClass kann ein Validate nie bestehen - es laeuft immer Tests). -->
+    <types>
+        <members>Contact.Preferred_Contact_Language__c</members>
+        <name>CustomField</name>
+    </types>
+    <types>
+        <members>SCRUM515_PreferredContactLanguage</members>
+        <name>PermissionSet</name>
+    </types>
+    <types>
+        <members>Contact-Contact Layout</members>
+        <name>Layout</name>
+    </types>
+    <types>
+        <members>Contact.AllContacts</members>
+        <name>ListView</name>
+    </types>
+    <version>67.0</version>
+</Package>
