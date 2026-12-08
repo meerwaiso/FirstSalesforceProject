@@ -42,7 +42,14 @@ public without sharing class LeadScoreRebuilder
     public Database.QueryLocator start(Database.BatchableContext ctx) {
         // The WHOLE open-lead stock: IsConverted=false and not disqualified.
         // Closed leads keep their nulled score (AC4) and are not rescanned.
-        String soql = 'SELECT Id FROM Lead WHERE IsConverted = false'
+        // The SELECT must carry EVERY field computeForLeads/isOpen/signals
+        // read (IsConverted, Status, Industry, LeadSource, NumberOfEmployees)
+        // — a QueryLocator row only has the queried fields, so selecting Id
+        // alone made isOpen hit "SObject row was retrieved via SOQL without
+        // querying the requested field: Lead.IsConverted" (measured red in
+        // Test-Org 2026-12-08). Same field list as LeadScoreService.recomputeAll.
+        String soql = 'SELECT Id, IsConverted, Status, Industry, LeadSource,'
+            + ' NumberOfEmployees FROM Lead WHERE IsConverted = false'
             + ' AND Status != \'Closed - Converted\''
             + ' AND Status != \'Closed - Not Converted\'';
         return Database.getQueryLocator(soql);
