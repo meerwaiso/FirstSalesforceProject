@@ -14,4 +14,12 @@ Phase 1 Feld → Phase 2 PS+Layout+ListView → PS-Zuweisung + Readback → Phas
 Probes NUR `sf project deploy start --dry-run --test-level NoTestRun -m ...` (Queue-Regel, ~1.4 s).
 
 ## Befunde (laufend)
-- (offen)
+- (offen)## Befunde (Developer, 2026-12-08)
+- Phase 1 Feld: deployt (Created Contact.Preferred_Contact_Language__c), Dry-run vorher NoTestRun ~1.4s.
+- Phase 2 (PS+Layout+ListView): deployt. PS-Zuweisung via `sf org assign permset -n SCRUM515_PreferredContactLanguage -o Test-Org -b <user1> -b <user2>`.
+- PSA-Read-back: PermissionSetAssignment hat KEINE Query-fähigen Relationship-Spalten (PermissionSet.DeveloperName → "No such column"). Funktioniert: `WHERE PermissionSetId IN (SELECT Id FROM PermissionSet WHERE Name='...')` → 2 Zeilen (devops-agent@cline.test, meerwais.osmani@…).
+- fls-check.sh Contact Preferred_Contact_Language__c: Existenz ja (Picklist), Rechte via SCRUM515_PS read+edit, Zuweisung 2 Benutzer, Sichtbarkeit für CLI-User bestätigt. Zusatzbefund: PS `AncCrmIntegrationUser` grantet read=true edit=false, ist aber an NIEMAND zugewiesen → wirkungslos.
+- AC4: `SELECT COUNT(Id) FROM Contact WHERE Preferred_Contact_Language__c != null` = **0** direkt nach Deploy (Soll-Zustand).
+- Phase 3: Compile-Fehler `Schema.DescribeFieldResult.getRestricted()` existiert NICHT (177:87) → Assert raus, restricted wird behavioral über invalid_value_rejected() bewiesen. Danach: **12/12 Tests passing** (9 Semantik + 3 FLS), Deploy 22s.
+- G1 Gate: Retrieve-Round-trip `ListView:Contact.AllContacts` → alle 5 Spalten in der Org, Custom-Feld-Spalte kommt ohne `Contact.`-Präfix zurück (`Preferred_Contact_Language__c`) + andere Element-Reihenfolge. Semantisch bestanden; Quelle bleibt in der validierten Präfix-Form (Notizen: unpräfixt = resolve-Fehler beim Deploy). UI-Check (G1 Schritt 2) in dieser Session nicht möglich (kein Browser/frontdoor) → belongs to Tester-E2E (AC3); falls UI die Metadaten-Spalte nicht zeigt → Route B.
+- Test-Org-Queue-Regel hat zugesehen: alle Deploys/Probes mit NoTestRun bzw. RunSpecifiedTests, kein validate ohne Test-Level.
