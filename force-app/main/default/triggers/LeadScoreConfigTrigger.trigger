@@ -13,9 +13,6 @@
  * neutralisation = 0 points).
  */
 trigger LeadScoreConfigTrigger on Lead_Score_Config__c (after insert, after update) {
-    if (Trigger.new == null || Trigger.new.isEmpty()) {
-        return;
-    }
     // A changed point value makes the per-transaction cache stale — drop it so
     // the rebuild below (and any loadOnce later in this transaction) re-reads.
     // Belt-and-braces in prod (each batch chunk resets statics anyway);
