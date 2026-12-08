@@ -63,6 +63,25 @@ Prod deploy `0Afg500000HZpdlCAD` — **Succeeded, 17/17 components, 0 errors** (
 
 ---
 
+## 06.12.2026 — Commission statements are calculated automatically, monthly per rep (SCRUM-507, placement SCRUM-508)
+
+**What changes for you**
+- Finance no longer rebuilds the commission spreadsheet by hand: each month a statement is calculated per rep from that rep's won deals — base rate up to the quarterly target, higher rate above it. Splits on shared deals follow maintained percentages that sum to 100; a cancellation or reduction within 90 days of close is clawed back in the month of the event, never by editing a past month.
+- The rep's manager reviews and approves the statement; approved statements are locked and later corrections appear in the following month. Sales Ops maintains targets and rates per rep, quarter and product family — no IT.
+- Placement (SCRUM-508): the commission tabs and the statement record page are live, so reps, managers and finance can reach the statements.
+
+**Where you see it**
+- The commission tabs and the commission statement record page in Prod. The monthly figures themselves arrive with the first scheduled run: cron `0 0 4 1 * ?` (established 08.12. 08:04 UTC, state WAITING) fires on the 1st of the month in the Prod org timezone (America/Los_Angeles), about 12:00–14:00 German time — first automatic generation on 01.01.
+
+**Deploy evidence (DevOps release record, comment 24365, tag commit 16ede85)**
+- Phase 1 `0Afg500000HWUHJCA5` Succeeded 82/82 (6 objects, 42 fields, 19 classes, 7 triggers, 5 permission sets, 2 LWCs, list view); Phase 2 placement `0Afg500000HWUnZCAX` 8/8 (2 tabs, record page FlexiPage `0M0g50000075JpBCAU`, tab settings on 5 sets); Phase 3 object override `0Afg500000HWWarCAH` 9/9; 10/10 permission set assignments read back. Tags `release/2026-12-06-SCRUM-507` and `release/2026-12-06-SCRUM-508` on `16ede85` (remote-verified, ancestor of current master).
+
+**Consciously not in it (as of 06.12.)**
+- The scheduler was not yet established at release time (it followed on 08.12.); Prod held no business data, so no statement existed yet — the first real statement comes from the 01.01. run, and counting it against the acceptance numbers is a separate ops step.
+- The test classes were not run in Prod (house rule); their green verdicts come from Test-Org (49/49) and CI.
+
+---
+
 ## 05.12.2026 — High-value deals now say whether a decision maker is on the deal, and block the late stage without one (SCRUM-506)
 
 **What changes for you**
