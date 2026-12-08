@@ -441,10 +441,14 @@ public class SCRUM516LeadScoreTest {
         }
 
         // Config arrives only now (the live order: fields deploy first,
-        // Marketing fills the points later).
-        resetFixtureConfig();
-
+        // Marketing fills the points later). It MUST be seeded INSIDE the test
+        // window: resetFixtureConfig()'s insert fires the config trigger, which
+        // enqueues the AC2 rebuild batch. Enqueued OUTSIDE a window (the old
+        // position), that orphan job corrupted the window state and the SECOND
+        // startTest() below died with "Testing already started" — measured red
+        // 2026-12-08. Same shape as the passing ac2 test (config inside window).
         Test.startTest();
+        resetFixtureConfig();
         Database.executeBatch(new LeadScoreRebuilder(), 2);
         Test.stopTest();
 
