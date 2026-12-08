@@ -1,0 +1,23 @@
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <!-- SCRUM-516 Phase 1: neue Lead-Felder, Config-Objekt mit Feldern + ValidationRule.
+         Wird ZUERST deployed, da Layout/ListView/PS/Apex darauf referenzieren. -->
+    <types>
+        <members>Lead.Lead_Score__c</members>
+        <members>Lead.Lead_Score_Reason__c</members>
+        <members>Lead_Score_Config__c.Signal__c</members>
+        <members>Lead_Score_Config__c.Match_Value__c</members>
+        <members>Lead_Score_Config__c.Band_von__c</members>
+        <members>Lead_Score_Config__c.Band_bis__c</members>
+        <members>Lead_Score_Config__c.Points__c</members>
+        <name>CustomField</name>
+    </types>
+    <types>
+        <members>Lead_Score_Config__c</members>
+        <name>CustomObject</name>
+    </types>
+    <types>
+        <members>Lead_Score_Config__c.Row_Konsistent</members>
+        <name>ValidationRule</name>
+    </types>
+    <version>67.0</version>
+</Package>

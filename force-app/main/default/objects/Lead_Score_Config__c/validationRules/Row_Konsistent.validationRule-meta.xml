@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Row_Konsistent</fullName>
+    <active>true</active>
+    <description>SCRUM-516: Size-Zeilen haben Band_von (Pflicht) und kein Match_Value; Band_bis darf leer sein (= unbegrenzt). Nicht-Size-Zeilen haben Match_Value (Pflicht) und keine Bänder.</description>
+    <errorConditionFormula>OR(
+  AND( ISPICKVAL( Signal__c, &quot;Size&quot; ),
+       OR( ISBLANK( Band_von__c ), NOT( ISBLANK( Match_Value__c ) ) ) ),
+  AND( NOT( ISPICKVAL( Signal__c, &quot;Size&quot; ) ),
+       OR( ISBLANK( Match_Value__c ),
+           NOT( ISBLANK( Band_von__c ) ),
+           NOT( ISBLANK( Band_bis__c ) ) ) )
+)</errorConditionFormula>
+    <errorMessage>Inkonsistente Konfigurationszeile: Size braucht &quot;Band von&quot; (ohne Match-Wert); alle anderen Signale brauchen &quot;Match-Wert&quot; (ohne Bänder).</errorMessage>
+</ValidationRule>
