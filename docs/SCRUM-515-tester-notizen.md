@@ -36,4 +36,21 @@
 
 ## Offene Punkte
 
-- CI-Status PR #246 Head 74187e8 prüfen (Drift Gate war beim Review in_progress).
+- CI-Status PR #246: Head 2708002 (erster Spec-Commit) → Checks liefen; Head 35aae25
+  (Guidance-Fix) ist der Merge-Kandidat.
+
+## Befunde E2E-Runde 1 (2026-12-08, Run 13:49)
+
+- AC3 PASS: Spaltenheader "Bevorzugte Kontaktsprache" in
+  /lightning/o/Contact/list?filterName=AllContacts gerendert → Route A wirkt,
+  Route B nicht noetig.
+- AC2 FAIL (erstes rounds): Test-Timeout beim Combobox-Klick. URSACHE (Screenshot +
+  Diag): Guidance-Dialog "Try the new **Field Service** Setup" (nicht "Salesforce
+  Setup" wie in Skill 4c) ging NACH dem Edit-Klick auf und deaktivierte das
+  Formular → Combobox aria-disabled=true, Klick wartet 180 s.
+  FIX (Commit 35aae25): dismissGuidance mit /Try the new/i + Dismiss-Knopf,
+  zweiter Aufruf nach Edit-Klick, expect(combobox).toBeEnabled() als Polling.
+- Diag belegt: auf frischem Fixture-Kontakt (003WU00001wSVyDYAW, ohne Account,
+  ohne Daten) ist die Combobox nach Edit-Klick ENABLED — das Feld ist nicht
+  systemseitig disabled. Diag-Fixture danach per sf data delete entfernt
+  (LIKE 'SCRUM515%' → 0).
