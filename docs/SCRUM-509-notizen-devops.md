@@ -285,3 +285,29 @@ Deploy nach Merge von #241.
   Account dieser Session), `merge_commit_sha ff345fe…` ✓ — die Notizen-Aussage
   „nicht von dieser Session" bezog sich auf die manuelle Ausführung; das Merge-
   Ergebnis ist verifiziert (0-Diff Landing, s.o.).
+
+### Phase-3-Deploy 08.12. — ausgefuehrt, Readbacks gruen
+
+- Validate `0Afg500000HZpU5CAL` (RunRelevantTests): Succeeded, 0 Component-
+  Failures, 0 Tests relevant (Objekt-/ListView-Paket).
+- Deploy `0Afg500000HZpdlCAD` (`--test-level NoTestRun`): **Succeeded, 17/17**.
+  Manifest `manifest/scr509-phase3-prod.xml` (object-only) committet auf master
+  in `468353d` zusammen mit diesen Notizen.
+- Record-Page-Aktivierung read-back: `CustomObject:Discount_Request__c` aus
+  Prod retrieved (Throwaway-Worktree) — View-Override
+  `<content>Discount_Request_RecordPage</content><type>Flexipage</type>`
+  praesent; FlexiPage existiert (`0M0g50000076DxpCAE`).
+- Feature-Flaeche in Prod per Tooling-Query verifiziert: **8 ApexClass**
+  (DiscountApproval{Controller,Handler,Service,Notification,EscalationBatch,
+  EscalationScheduler} + SCRUM509Discount{Approval,Fls}Test), **5 ApexTrigger**
+  (DiscountApprovalTrigger + Config/Entry/Band/Delegation-Guards), LWC
+  `discountApprovalPanel` retrieved mit **7 `data.*`-Bindungen** = der
+  SCRUM-512-Fix laeuft in Prod.
+- 513-Klassen-Deploy verschoben: PR #241 offen (Architect-Approval ausstehend);
+  der Repo-Hook „only committed master content goes to Prod" erzwang das
+  object-only Manifest. Zweiter kleiner Deploy nach Merge von #241.
+- RELEASE-NOTES-Eintrag + README-Rebuild (`scripts/build-readme.sh`,
+  blockierender CI-Job) + Tag `release/2026-12-08-SCRUM-509` im selben Commit.
+- Beobachtung fuer den PO (nicht hier gefixt — fremder Scope): fuer das
+  507/508-Release (06.12., Tag `release/2026-12-06-SCRUM-507`) existiert
+  **kein Eintrag** in `docs/RELEASE-NOTES.md` (grep `SCRUM-50[78]` = 0 Treffer).

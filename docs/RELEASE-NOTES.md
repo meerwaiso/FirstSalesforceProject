@@ -16,6 +16,33 @@ Was in der Prod-Org angekommen ist — neueste Auslieferung oben.
 
 <!-- Neue Eintraege hier oben einfuegen, direkt unter dieser Zeile. -->
 
+## 08.12.2026 — Discounts now need approval before a deal is closed Won (SCRUM-509)
+
+**What changes for you**
+- A discount on an opportunity no longer rides straight through to a closed-Won deal. Under the new policy, the request follows the band it falls into — measured from the policy records now live in Prod: up to **5 %** of the deal amount needs no approval, up to **15 %** the responsible manager decides, and above the band limits the **Head of Sales** approves; for deals above **50 000** the Head-of-Sales step is mandatory (the flag is set on the upper band record). The thresholds live in one config record and two policy bands — Sales Ops changes them without IT and without a deploy.
+- The **Discount Request record page** is active in Prod again: the object's View override points to the FlexiPage *Discount_Request_RecordPage* (read back from the org after the deploy).
+- Two schedulers were set up in Prod on 08.12. (08:04 UTC, both state WAITING): the **monthly commission run** (SCRUM-507, `0 0 4 1 * ?`) and the **daily discount escalation** (SCRUM-509, `0 0 6 * * ?`). Class-level mapping was not queryable via SOQL (`CronTrigger` exposes no job-name field); the names come from the release owner, the creation timestamps corroborate them.
+
+**Measured in the production org on 08.12.2026 after the deploy**
+- Deploy `0Afg500000HZpdlCAD`: **Succeeded, 17/17 components, 0 errors**. Pre-deploy validation `0Afg500000HZpU5CAL` (RunRelevantTests): 0 component failures, no Apex test relevant to this object/list-view package.
+- Org read-back (retrieve): the stored `Discount_Request__c` carries the View override `<content>Discount_Request_RecordPage</content><type>Flexipage</type>`; the FlexiPage itself exists in Prod (`0M0g50000076DxpCAE`).
+- Config record `a0Mg50000014iY9EAI` (Level-2 approver = Head of Sales `005g5000009C38DAAS`, reminder 2 working days, escalation grace 2 working days, re-approval threshold on amount change 10 %) and both bands (`a0Pg5000001EYkPEAW` 0–50 000, `a0Pg5000001EYkQEAW` above 50 000.01 — each 5 % / 15 %, Head-of-Sales flag only on the upper band) were inserted in **one DML** and read back by SOQL: values exact, the guard triggers ran clean.
+- Feature surface confirmed live in Prod by tooling query: **8 Apex classes** (approval controller/service/handler/notification, escalation batch+scheduler, both test classes) and **5 triggers** (approval trigger plus the config/entry/band/delegation guards); the retrieved `discountApprovalPanel` bundle carries the SCRUM-512 template fix (**7 `data.*` bindings**).
+- **20 PermissionSetAssignment rows**: all ten discount permission sets (`SCRUM509_DiscountApproval_{Write,Rep,Approver,Finance,SalesOps}` and `SCRUM445_Discount_{Manager,Notice,Owner,Read,System}`) assigned to both business users.
+
+**Where you see it**
+- The Discount Request record page (reactivated), the discount approval panel on the opportunity, and the single config record plus the two bands for threshold tuning.
+
+**What is consciously not in it**
+- The **SCRUM-513 fix** (test-only: removes a flaky fixture precondition in `SCRUM507CommissionEngineTest`) is **not** in Prod yet — PR #241 awaits Architect approval, and nothing merges without it. Prod holds the flaky version until the second, small deploy lands; until then the Prod-Org Drift Gate can go red intermittently on that one test.
+- The two test classes are deployed (org == repository) but were **never run in Prod** — they create user fixtures, and a Prod run would keep them permanently. Their green verdicts come from Test-Org (E2E 3/3, AC7/AC10 sign-off in comment 24438) and from CI.
+- Whether the 445 validation rule `No_Won_Without_Approval` is active in Prod could not be read from the org (every retrieve form returns a placeholder — documented in `docs/SCRUM-509-notizen-devops.md`); the repository state says inactive.
+
+**Deploy-ID**
+Prod deploy `0Afg500000HZpdlCAD` — **Succeeded, 17/17 components, 0 errors** (Prod-Org `00Dg500000DkTtzEAF`). Pre-deploy validation `0Afg500000HZpU5CAL` (RunRelevantTests, 0 component failures). Feature merge `ff345fe` on master (PR #239, head `7856f81`, CI run 47877539146 — green on attempt 2 after one rerun, 5/5 checks including the Prod-Org Drift Gate; landing byte-identical to the CI head). Record-page re-activation `58a67e1` (PR #243, CI run 47934074086, 5/5 green). Release manifest `manifest/scr509-phase3-prod.xml`. Release tag `release/2026-12-08-SCRUM-509`.
+
+---
+
 ## 05.12.2026 — High-value deals now say whether a decision maker is on the deal, and block the late stage without one (SCRUM-506)
 
 **What changes for you**
