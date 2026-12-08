@@ -34,14 +34,23 @@ public class SCRUM516LeadScoreTest {
     private static Profile stdUser;
 
     private static void baseSetup() {
-        // Clean slate: the live Test-Org may hold seeded config rows (AC2/AC5
-        // demo data); the trigger reads ALL rows, so fixtures must own them.
-        DELETE [SELECT Id FROM Lead_Score_Config__c];
+        // SOQL ONLY — no DML in here. MIXED_DML house rule: setup DML (User,
+        // PermissionSetAssignment) strictly FIRST, then non-setup DML (config
+        // fixtures, business). The config clean slate happens in clearConfig/
+        // resetFixtureConfig, which every test calls AFTER user setup.
         psRead = lookupPs('SCRUM516_LeadScore_Read');
         stdUser = [SELECT Id FROM Profile WHERE Name = 'Standard User' LIMIT 1];
     }
 
-    private static void seedFixtureConfig() {
+    private static void clearConfig() {
+        // Clean slate: the live Test-Org may hold seeded config rows (AC2/AC5
+        // demo data); the trigger reads ALL rows, so fixtures must own them.
+        // (Test context: the delete rolls back with the test.)
+        DELETE [SELECT Id FROM Lead_Score_Config__c];
+    }
+
+    private static void resetFixtureConfig() {
+        clearConfig();
         insert new Lead_Score_Config__c(
             Signal__c = 'Size', Band_von__c = 0, Band_bis__c = 100, Points__c = 10);
         insert new Lead_Score_Config__c(
@@ -110,9 +119,9 @@ public class SCRUM516LeadScoreTest {
     @isTest
     static void insert_openLeadWithAllSignals_getsScoreAndReason() {
         baseSetup();
-        seedFixtureConfig();
         User u = mkSalesUser('all');
         giveReadPs(u);
+        resetFixtureConfig();
         Id leadId;
         System.runAs(u) {
             Lead l = mkLead('TEST-516-ALL', 'Technology', 'Web', 50);
@@ -132,9 +141,9 @@ public class SCRUM516LeadScoreTest {
     @isTest
     static void completedTask_addsInterestSignal() {
         baseSetup();
-        seedFixtureConfig();
         User u = mkSalesUser('task');
         giveReadPs(u);
+        resetFixtureConfig();
         Id leadId;
         System.runAs(u) {
             Lead l = mkLead('TEST-516-TASK', 'Technology', 'Web', 50);
@@ -156,9 +165,9 @@ public class SCRUM516LeadScoreTest {
     @isTest
     static void nonCompletedTask_addsNoInterest() {
         baseSetup();
-        seedFixtureConfig();
         User u = mkSalesUser('notask');
         giveReadPs(u);
+        resetFixtureConfig();
         Id leadId;
         System.runAs(u) {
             Lead l = mkLead('TEST-516-NT', 'Technology', 'Web', 50);
@@ -176,9 +185,9 @@ public class SCRUM516LeadScoreTest {
     @isTest
     static void missingValues_scoreZeroPerSignal() {
         baseSetup();
-        seedFixtureConfig();
         User u = mkSalesUser('blank');
         giveReadPs(u);
+        resetFixtureConfig();
         Id leadId;
         System.runAs(u) {
             // No Industry, no LeadSource, no NumberOfEmployees (PO assumption:
@@ -203,9 +212,9 @@ public class SCRUM516LeadScoreTest {
     @isTest
     static void update_relevantField_recomputes() {
         baseSetup();
-        seedFixtureConfig();
         User u = mkSalesUser('upd');
         giveReadPs(u);
+        resetFixtureConfig();
         Id leadId;
         System.runAs(u) {
             Lead l = mkLead('TEST-516-UPD', 'Technology', 'Web', 50);
@@ -222,9 +231,9 @@ public class SCRUM516LeadScoreTest {
     @isTest
     static void update_irrelevantField_keepsScore() {
         baseSetup();
-        seedFixtureConfig();
         User u = mkSalesUser('keep');
         giveReadPs(u);
+        resetFixtureConfig();
         Id leadId;
         System.runAs(u) {
             Lead l = mkLead('TEST-516-KEEP', 'Technology', 'Web', 50);
@@ -244,9 +253,9 @@ public class SCRUM516LeadScoreTest {
     @isTest
     static void disqualify_clearsScore() {
         baseSetup();
-        seedFixtureConfig();
         User u = mkSalesUser('dq');
         giveReadPs(u);
+        resetFixtureConfig();
         Id leadId;
         System.runAs(u) {
             Lead l = mkLead('TEST-516-DQ', 'Technology', 'Web', 50);
@@ -265,9 +274,9 @@ public class SCRUM516LeadScoreTest {
     @isTest
     static void convert_clearsScore() {
         baseSetup();
-        seedFixtureConfig();
         User u = mkSalesUser('conv');
         giveReadPs(u);
+        resetFixtureConfig();
         Id leadId;
         System.runAs(u) {
             Lead l = mkLead('TEST-516-CONV', 'Technology', 'Web', 50);
@@ -294,6 +303,9 @@ public class SCRUM516LeadScoreTest {
     @isTest
     static void clamp_above100_stores100() {
         baseSetup();
+        User u = mkSalesUser('clamp');
+        giveReadPs(u);
+        clearConfig();
         // Pfleme a sum above 100 on purpose: size 60 + industry 50 +
         // source 40 + interest 30 = 180 -> clamp holds AC1.
         insert new Lead_Score_Config__c(
@@ -305,8 +317,6 @@ public class SCRUM516LeadScoreTest {
         insert new Lead_Score_Config__c(
             Signal__c = 'Interest', Match_Value__c = 'Completed_Activity',
             Points__c = 30);
-        User u = mkSalesUser('clamp');
-        giveReadPs(u);
         Id leadId;
         System.runAs(u) {
             Lead l = mkLead('TEST-516-CLAMP', 'Technology', 'Web', 50);
@@ -327,6 +337,9 @@ public class SCRUM516LeadScoreTest {
     @isTest
     static void overlappingBands_highestPointsWins() {
         baseSetup();
+        User u = mkSalesUser('ovl');
+        giveReadPs(u);
+        clearConfig();
         // Two overlapping bands (a Pflege error): 0-100 -> 10 P AND 50-150
         // -> 30 P. A lead with 50 employees matches both -> 30 wins (ADR-4,
         // deterministic, not "first hit").
@@ -334,8 +347,6 @@ public class SCRUM516LeadScoreTest {
             Signal__c = 'Size', Band_von__c = 0, Band_bis__c = 100, Points__c = 10);
         insert new Lead_Score_Config__c(
             Signal__c = 'Size', Band_von__c = 50, Band_bis__c = 150, Points__c = 30);
-        User u = mkSalesUser('ovl');
-        giveReadPs(u);
         Id leadId;
         System.runAs(u) {
             Lead l = mkLead('TEST-516-OVL', null, null, 50);
@@ -380,7 +391,7 @@ public class SCRUM516LeadScoreTest {
 
         // Config arrives only now (the live order: fields deploy first,
         // Marketing fills the points later).
-        seedFixtureConfig();
+        resetFixtureConfig();
 
         Test.startTest();
         Database.executeBatch(new LeadScoreRebuilder(), 2);
@@ -407,9 +418,9 @@ public class SCRUM516LeadScoreTest {
     @isTest
     static void recomputeAll_processesOpenLeads_only() {
         baseSetup();
-        seedFixtureConfig();
         User u = mkSalesUser('rc');
         giveReadPs(u);
+        resetFixtureConfig();
         Id leadId;
         System.runAs(u) {
             Lead l = mkLead('TEST-516-RC', 'Technology', 'Web', 50);
@@ -432,9 +443,10 @@ public class SCRUM516LeadScoreTest {
     // ----------------------------------------------------------------------
     @isTest
     static void ac2_configChange_rebuildsOpenLeads() {
-        baseSetup(); // no config rows yet (deleted clean slate)
+        baseSetup();
         User u = mkSalesUser('ac2');
         giveReadPs(u);
+        clearConfig(); // clean slate: empty config -> the insert scores 0
         Id leadId;
         System.runAs(u) {
             Lead l = mkLead('TEST-516-AC2', 'Technology', 'Web', 50);
@@ -521,9 +533,9 @@ public class SCRUM516LeadScoreTest {
     @isTest
     static void t2_readOnlyFlsUser_saveWritesScore_noException() {
         baseSetup();
-        seedFixtureConfig();
         User u = mkSalesUser('t2');
-        giveReadPs(u); // score fields readable, editable=FALSE; config readable
+        giveReadPs(u);
+        resetFixtureConfig(); // score fields readable, editable=FALSE; config readable
         Id leadId;
         System.runAs(u) {
             Lead l = mkLead('TEST-516-T2', 'Technology', 'Web', 50);
@@ -544,8 +556,8 @@ public class SCRUM516LeadScoreTest {
     @isTest
     static void t4_loadFailed_userWithoutReadPs_saveSucceeds_noScore() {
         baseSetup();
-        seedFixtureConfig(); // config EXISTS; the user just cannot read it
         User u = mkSalesUser('nf'); // no permission set at all
+        resetFixtureConfig(); // config EXISTS; the user just cannot read it
         Id leadId;
         System.runAs(u) {
             Lead l = mkLead('TEST-516-NF', 'Technology', 'Web', 50);

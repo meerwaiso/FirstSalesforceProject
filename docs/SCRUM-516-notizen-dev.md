@@ -59,7 +59,19 @@ OP-2 (Interesse = abgeschlossene Tasks), OP-3 (Ein-Klick-Sortierung).
       andere Standard-Spalten = `LEAD.COMPANY`, `LEAD.LEAD_SOURCE`; Custom-Spalten =
       `Lead.Lead_Score__c` (Singular-Objekt-Prefix); Filter-Feld = `LEAD.STATUS`
       (blosses `Status` im Filter rejected: "Could not resolve list view column: Status").
-- [ ] T2: 436-Probe-Form (read-only-FLS-User speichert Lead -> Trigger schreibt, keine Exception).
-- [ ] Config-Seeds in Test-Org (Default-Punktwerte) damit AC2/AC5 aussagekraeftig — Org-Datum,
-      nicht Repo; in Notizen + Handoff dokumentieren.
+- [x] Phase 3 Apex + PS geschrieben, Dry-Run gruen, committet (24dae12), deployed (NoTestRun).
+- [x] PS-Befund: required fields (Signal__c, Points__c) DUERFEN KEINE fieldPermissions-
+      Eintraege in PS haben ("You cannot deploy to a required field", gemessen 2026-12-08).
+      Grant erfolgt ueber objectPermissions (allowRead/allowEdit). Beide PS korrigiert.
+- [x] ApexClass-Befund: ohne .cls-meta.xml ist die Klasse in diesem Projekt NICHT
+      source-backed ("No source-backed components present"). Meta-Dateien (apiVersion 62.0,
+      status Active) fuer alle 6 Klassen angelegt — IMMER beide Dateien committen.
+- [x] `exit` ist reserviert (Identifier name is reserved) -> Variable `exiting`.
+- [ ] Tests gruen: sf apex run test (läuft, Background proc_626f80022b6b)
+- [ ] PS-Zuweisung: Read+Config an devops-agent (005WU000017tEKLYA2) UND Meerwais Osmani
+      (005WU000017tBhRYAU) — die einzigen zwei echten User in Test-Org (6 Systemkonten
+      bleiben raus). Readback: PermissionSetAssignment-Query + fls-check.sh.
+- [ ] Config-Seeds in Test-Org (Default-Punktwerte) + Backfill + AC5-Zahlen.
 - [ ] OP-4: Lightning-Platzierung (FlexiPage/App Builder) = Org-Schritt; Classic-Layout im Repo.
+- [ ] apex-gate.sh --base origin/master --tests SCRUM516LeadScoreTest,SCRUM516LeadScoreFlsTest
+- [ ] PR + Handoff (4 Aktionen: Comment, Reassign, Column, Ping)

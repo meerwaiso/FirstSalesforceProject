@@ -71,11 +71,12 @@ public class SCRUM516LeadScoreFlsTest {
     @isTest
     static void readPs_user_readsScoreAndConfigFields() {
         baseSetup();
+        User u = mkUser('read');
+        assign(psRead, u.Id);
+        // Config fixture AFTER setup DML (MIXED_DML house rule).
         insert new Lead_Score_Config__c(
             Signal__c = 'Industry', Match_Value__c = 'Technology',
             Points__c = 15);
-        User u = mkUser('read');
-        assign(psRead, u.Id);
         Id leadId;
         System.runAs(u) {
             Lead l = new Lead(
@@ -113,20 +114,25 @@ public class SCRUM516LeadScoreFlsTest {
         }
         // The manual attempt: fresh sObject, Id + the field only.
         Boolean refused = false;
+        String diag = 'not-run';
         System.runAs(u) {
+            Schema.DescribeFieldResult d =
+                Schema.sObjectType.Lead.fields.Lead_Score__c;
+            diag = 'accessible=' + d.isAccessible()
+                 + ' updateable=' + d.isUpdateable();
             try {
                 update new Lead(Id = leadId, Lead_Score__c = 99);
             } catch (Exception e) {
                 refused = true;
                 System.assert(
                     e.getMessage().contains('inaccessible')
-                        || e.getMessage().contains('FIELD_FLLS')
                         || e.getMessage().toLowerCase().contains('permission'),
                     'expected an FLS refusal, got: ' + e.getMessage());
             }
         }
         System.assert(refused,
-            'AC8: a sales user must not be able to write the score field');
+            'AC8: a sales user must not be able to write the score field ['
+                + diag + ']');
         // And the value stayed untouched (the system wrote 0 on insert):
         Lead check = [SELECT Lead_Score__c FROM Lead WHERE Id = :leadId];
         System.assertNotEquals(99, check.Lead_Score__c,
@@ -140,12 +146,13 @@ public class SCRUM516LeadScoreFlsTest {
     @isTest
     static void ac7_readPsUser_cannotWriteConfigValues() {
         baseSetup();
+        User u = mkUser('ac7');
+        assign(psRead, u.Id); // read only — NO Config PS
+        // Config fixture AFTER setup DML (MIXED_DML house rule).
         insert new Lead_Score_Config__c(
             Signal__c = 'Industry', Match_Value__c = 'Technology',
             Points__c = 15);
         Id rowId = [SELECT Id FROM Lead_Score_Config__c LIMIT 1].Id;
-        User u = mkUser('ac7');
-        assign(psRead, u.Id); // read only — NO Config PS
         Boolean refused = false;
         System.runAs(u) {
             // Reading is allowed (OP-1/R1):
@@ -175,13 +182,14 @@ public class SCRUM516LeadScoreFlsTest {
     @isTest
     static void configPs_marketingUser_canWriteConfigValues() {
         baseSetup();
+        User u = mkUser('mkt');
+        assign(psRead, u.Id);
+        assign(psConfig, u.Id);
+        // Config fixture AFTER setup DML (MIXED_DML house rule).
         insert new Lead_Score_Config__c(
             Signal__c = 'Industry', Match_Value__c = 'Technology',
             Points__c = 15);
         Id rowId = [SELECT Id FROM Lead_Score_Config__c LIMIT 1].Id;
-        User u = mkUser('mkt');
-        assign(psRead, u.Id);
-        assign(psConfig, u.Id);
         System.runAs(u) {
             Lead_Score_Config__c row =
                 [SELECT Points__c FROM Lead_Score_Config__c WHERE Id = :rowId];
@@ -211,7 +219,12 @@ public class SCRUM516LeadScoreFlsTest {
             leadId = l.Id;
         }
         Boolean refused = false;
+        String diag = 'not-run';
         System.runAs(u) {
+            Schema.DescribeFieldResult d =
+                Schema.sObjectType.Lead.fields.Lead_Score__c;
+            diag = 'accessible=' + d.isAccessible()
+                 + ' updateable=' + d.isUpdateable();
             try {
                 List<Lead> rows = [SELECT Lead_Score__c FROM Lead
                                    WHERE Id = :leadId];
@@ -224,6 +237,7 @@ public class SCRUM516LeadScoreFlsTest {
             }
         }
         System.assert(refused,
-            'a user without the Read PS must not see the score field');
+            'a user without the Read PS must not see the score field ['
+                + diag + ']');
     }
 }
