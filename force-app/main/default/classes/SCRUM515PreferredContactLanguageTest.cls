@@ -174,8 +174,8 @@ private class SCRUM515PreferredContactLanguageTest {
         Set<String> expected = new Set<String>{ 'Deutsch', 'English', 'Français', 'Italiano' };
         System.assertEquals(4, values.size(), 'AC1: exactly 4 Picklist values.');
         System.assertEquals(expected, values, 'AC1: the values are exactly Deutsch / English / Français / Italiano.');
-        System.assertEquals(true, Contact.Preferred_Contact_Language__c.getDescribe().getRestricted(),
-            'AC1/ADR-2: the Picklist is restricted — only the four PO values are valid.');
+        // restricted=true is proven behaviorally in invalid_value_rejected() below —
+        // Schema.DescribeFieldResult has NO getRestricted()/isRestricted() (compile error, measured).
     }
 
     // ---- AC1: an invalid value is rejected -------------------------------------
