@@ -16,6 +16,11 @@ trigger LeadScoreConfigTrigger on Lead_Score_Config__c (after insert, after upda
     if (Trigger.new == null || Trigger.new.isEmpty()) {
         return;
     }
+    // A changed point value makes the per-transaction cache stale — drop it so
+    // the rebuild below (and any loadOnce later in this transaction) re-reads.
+    // Belt-and-braces in prod (each batch chunk resets statics anyway);
+    // load-bearing for same-transaction config+rebuild flows (AC2).
+    LeadScoreConfig.invalidate();
     try {
         Database.executeBatch(new LeadScoreRebuilder(),
                               LeadScoreRebuilder.DEFAULT_BATCH_SIZE);

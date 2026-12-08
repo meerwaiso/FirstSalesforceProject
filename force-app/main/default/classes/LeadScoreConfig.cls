@@ -88,6 +88,22 @@ public without sharing class LeadScoreConfig {
         }
     }
 
+    /**
+     * Drop the per-transaction cache so the next loadOnce() re-reads. Called by
+     * LeadScoreConfigTrigger on every insert/update: a changed point value makes
+     * the cache stale, and AC2 requires the rebuild to see the NEW values.
+     *
+     * In production each rebuild batch chunk is its own transaction, so statics
+     * reset between chunks and this is belt-and-braces. It is load-bearing in
+     * the AC2/rebuilder tests, where the lead is saved and the config seeded in
+     * ONE transaction: without it the batch reuses the empty cache from the
+     * first (pre-config) loadOnce and scores 0 — measured red 2026-12-08.
+     */
+    public static void invalidate() {
+        loaded = false;
+        loadFailed = false;
+    }
+
     /** True when the acting user cannot read the config at all (ADR-8). */
     private static Boolean configFieldsInvisible() {
         return !Lead_Score_Config__c.Signal__c.getDescribe().isAccessible()
