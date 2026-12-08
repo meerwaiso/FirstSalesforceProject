@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Preferred_Contact_Language__c</fullName>
+    <description>Bevorzugte Sprache der Kontaktperson (SCRUM-515): Deutsch / English / Français / Italiano. Optional — leer = unbekannt, kein Backfill von Bestandskontakten.</description>
+    <externalId>false</externalId>
+    <label>Bevorzugte Kontaktsprache</label>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>Deutsch</fullName>
+                <default>false</default>
+                <label>Deutsch</label>
+            </value>
+            <value>
+                <fullName>English</fullName>
+                <default>false</default>
+                <label>English</label>
+            </value>
+            <value>
+                <fullName>Français</fullName>
+                <default>false</default>
+                <label>Français</label>
+            </value>
+            <value>
+                <fullName>Italiano</fullName>
+                <default>false</default>
+                <label>Italiano</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>
