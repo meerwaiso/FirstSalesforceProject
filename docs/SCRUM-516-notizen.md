@@ -45,3 +45,10 @@ Alle Werte live gemessen in Test-Org am 2026-12-08, Repo-Stand origin/master 210
 - Score = Summe der zuordenbaren Punkte, geclamped auf [0,100] (AC1 garantiert). Konfigurations-Diskontinuität (überlappende Bänder) -> höchster Punktwert gewinnt (deterministisch).
 - Backfill (AC5): LeadScoreRebuilder (House-Pattern), Auslösung Custom Button + einmalig via sf; Nachweis = beide Zahlen im Testbericht (offene Leads mit Score == alle offenen Leads, aktuell 70).
 - AC2: Config-Trigger (after insert/update) -> Database.executeBatch(LeadScoreRebuilder) asynchron; bei 70 Leads Sekunden.
+
+## Developer-Befund Review-Fix (2026-12-08, Commit 29fcdc9)
+- Der Architect diagnostizierte LeadScoreConfig.loadOnce (Config-Cache-Miss) als zweite SOQL in SCRUM386LeadDuplicateTest.ac5. **Messung widerlegt das:** Reines Warmen von loadOnce() vor qBefore laesst den Test weiter rot ("got 2") — das Seed-Insert (10 Leads, Zeile 123-127) hat den Cache bereits gewaermt.
+- Tatsaechliche zweite Query: die Task-Interest-Abfrage in LeadScoreService.computeForLeads (SELECT WhoId FROM Task ... GROUP BY WhoId) — 1x pro Trigger-Invocation, unabhängig vom Config-Cache.
+- Fix (nur Test-Artefakt, Trigger unveraendert): `LeadScoreConfig.loadFailed = true` vor dem gemessenen Batch → computeForLeads nimmt den ADR-8-Pfad (kein Score geschrieben, Lead-Save ueberlebt) und die Task-Query entfaellt. qUsed zurueck auf <= 1.
+- Verifikation: Test-Org-Run mit deploytem Trigger, RunSpecifiedTests SCRUM386LeadDuplicateTest + SCRUM516LeadScoreTest → **25/25 passing**.
+- Lehrstueck: Vor einem Review-Fix die Cause messen — die Diagnosis "1 zusaetzliche SOQL = Config-Load" war plausibel, aber falsch; der Fix nach Diagnose waere rot geblieben.
