@@ -24,3 +24,33 @@ Eigene Messwerte, damit Kompakterklärung sie nicht verliert. Org: Test-Org (00D
 - Apex (eigenes Run, RunSpecifiedTests): SCRUM516LeadScoreTest (12) + SCRUM516LeadScoreFlsTest (6) — Ergebnis siehe Jira-Kommentar.
 - E2E `tests/e2e/SCRUM-516-lead-scoring.spec.ts`: AC1 (Score+Begründung auf Details), AC6 (ListView Mine, offener Fixture da, geschlossener nicht, Score-Spalte), AC8 (Edit-Modus: Score-Feld nicht editierbar). AC2/3/4/5/7 = Apex-Nachweis + Org-Zählungen.
 - Fixtures: `TEST-SCRUM-516-SCORE` (Technology/Web/50MA → 45), `TEST-SCRUM-516-CLOSED` (Closed - Not Converted → kein Score, nicht in Liste). Cleanup in-spec (Leak pro Run vermeiden).
+
+## Ergebnisse (2026-12-08)
+
+- **Apex: 22/22 PASS** (eigener Run, TestRunId 707WU00001ZE7QF, outcome Passed, 31,2 s; SCRUM516LeadScoreTest 17 + SCRUM516LeadScoreFlsTest 5).
+- **E2E: 3/3 PASS** (48,7 s; `npm run test:e2e -- tests/e2e/SCRUM-516-lead-scoring.spec.ts`, Commit 87f287b, HTML-Report → Shared-Checkout `test-report/index-SCRUM-516.html`).
+- AC5-Zahlen live im E2E-beforeAll: 63 offen / 63 mit Score / 0 geschlossen mit Score (62 = Org-Bestand ohne Fixtures).
+- Cleanup verifiziert: 0 verbleibende TEST-SCRUM-516-Leads.
+
+## AC8-Befund: Admin-Profil editiert Score-Feld (Beobachtung, kein Blocker)
+
+- UI-Probe: im Edit-Modus ist `input[name="Lead_Score__c"]` sichtbar, editierbar; `fill('99')` + Save hat **persistiert** (Score 99, Reason blieb 45 — Inkonsistenz). Fixture danach per `LeadScoreRebuilder.startRebuild()` auf 45 repariert.
+- Ursache (gemessen, Anonymous-Apex als CLI-User): `Lead_Score__c.getDescribe().isUpdateable() == true` für **System Administrator**. Neither PS grantet Edit (Read: editable=false; Config-PS: nur Config-Objekt). Also: Admin-Profil-Default-FLS auf Custom Fields — plattformweites Verhalten, gilt für JEDES Custom Field, nicht 516-spezifisch.
+- AC8 wörtlich = "Vertriebsmitarbeiter kann nicht ändern" → bewiesen via Apex runAs (ac8_readPs_scoreReadableButNotEditable: readable=true, updateable=false). UI-Negativtest mit Einzel-Session nicht möglich (2/2 Lizenzen belegt, beide Admin — Skill 4c).
+- Konsequenz für PO-Annahme "nur das System schreibt": gegen Admins nicht strikt erzwingbar ohne Profil-Edit (hausintern verboten). Als Beobachtung an PO/Architect rapportiert, kein Defect.
+
+## ListView-/Sort-Probe-Befunde (Locator-Wissen)
+
+- `th`-Elemente der Lightning-ListView haben **Höhe 0** (Label im Shadow-Root von `lightning-primitive-header-factory`); Klick muss auf das innere Factory-Element (`th[aria-label="Lead Score"] lightning-primitive-header-factory`, Box 74×32), danach `aria-sort` am th = ascending/descending.
+- Default-Sort der Liste: Name ascending; Fixtures landen daher NICHT auf Seite 1 (46 Leads > 14 Zeilen). Nach Score-Descending ist 45 Maximum im User-Besitz (Org-Messung top=[45,20,0,...]) → Fixture = Zeile 1.
+- Header-Text: "Select 46 items" == SOQL-Zählung (Status-basiert, Owner=Test-User) — der Zaehler ist die belastbare Größen-Aussage, Zeilen rendern max. ~14.
+- Row-Form (ariaSnapshot): `row "Select Item N Choose a Row <Name> … Edit Lead Source <score> Edit Lead Score <reason> Edit Lead Score Begruendung Show Actions"`.
+
+## Altbestand-Datenkomik (nicht 516-spezifisch)
+
+- 7 Leads haben Status 'Closed - Converted'/'Closed - Not Converted' aber IsConverted=false (Created 2026-07-04). "Offen" muss statusbasiert gezählt werden, nicht IsConverted (70 vs 62 — der IsConverted-Zaehler hätte AC5-falsch gemessen).
+
+## Offene Punkte / Übergabe
+
+- CI auf Head 87f287b: Run 48134554278 (in_progress beim Notieren) — Ergebnis im Jira-Kommentar.
+- `apex-gate.json` (untracked, vor Dev Einstieg vorhanden) + fremde M-Dateien (SCRUM-365/424) im Shared Checkout: nicht angefasst.
