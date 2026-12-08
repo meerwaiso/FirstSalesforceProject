@@ -15,12 +15,17 @@ Stand: 2026-12-07, 19:25 CET. Branch-Head beim Merge: `7856f81`.
 | Landing | `git diff --name-only 7856f81 ff345fe` → **0 Dateien** = byte-identisch zum CI-Head |
 | Umfang | **92 Dateien** (84 unter `force-app/`, 3 unter `tests/e2e/`, 1 Manifest, 4 Doku) |
 
-**Kein Rerun ausgeführt.** Die Anweisung lautete, den fehlgeschlagenen Drift-Gate-Job
-einmal neu zu starten. Zum Prüfzeitpunkt (18:08–18:13Z) war das Gate auf `7856f81`
-**nicht rot, sondern `in_progress`** — Step 7 lief bereits ~27 min (Referenz: der grüne
-Lauf auf `e95aec0` brauchte insgesamt 21 min). Es gab keinen Failed-Job, den
-`gh run rerun --failed` hätte treffen können. Der Lauf wurde abgewartet und lief
-**grün** durch. Die Prämise „rot auf 7856f81" hat sich nicht bestätigt.
+**Attempt 1 war rot, ein Rerun wurde ausgeführt (Korrektur 08.12.).** Der
+Drift-Gate-Job auf `7856f81` scheiterte im ersten Versuch (attempt 1,
+17:43:41Z, Job 146833170146) — Fehlerklasse „1 test(s) fail in Prod-Org",
+Ursache: die flake Fixture-Prämisse in
+`SCRUM507CommissionEngineTest.t5_sameCloseDate_higherIdIsAllocatedFirst`
+(→ SCRUM-513). `gh run rerun 47877539146 --failed` wurde ausgeführt;
+attempt 2 (Drift Gate start 17:46:19Z) endete **grün 18:16:53Z**. Beleg:
+`gh api …/actions/runs/47877539146 --jq .run_attempt` → **2** (08.12.
+gelesen). Die frühere Fassung dieser Notizen („Kein Rerun ausgeführt",
+07.12.) war falsch — geschrieben, obwohl der Rerun bereits lief; korrigiert
+nach dem API-Readback.
 
 **Approval-Kette.** Architect-APPROVED Review `6226083287` pinnt auf `e95aec0`
 („SCRUM-512 root-cause fix"). Das Delta `e95aec0..7856f81` ist
@@ -203,3 +208,80 @@ Alle drei Retrieve-Formen liefern nur einen Platzhalter (`unpackaged/objects/Opp
 die **Kontrollprobe gegen Test-Org war ebenfalls blind** (0 Dateien, obwohl die Rule dort
 existiert) — das Verfahren liefert also keinen Org-Beweis. Die Aussage stützt sich auf
 Repo-Zustand (`active` true → false im Delta), nicht auf einen Org-Read.
+
+---
+
+## Phase-3-Ausführung 08.12.2026 (devops-agent)
+
+**User-Auftrag 08.12.:** Config + beide Bänder inserten (Werte aus diesen
+Notizen, Bänder in EINER DML) + Readback; `Discount_Request__c` von master
+deployen (PR #243, Merge-Commit `58a67e1`), Record-Page-Aktivierung readback;
+`SCRUM507CommissionEngineTest` (SCRUM-513-Fix) mitdeployen; finale Release
+Notes. Gate geprüft: SCRUM-509 in „Release", Assignee devops-agent ✓.
+
+### Config + Bänder — insertiert und read-back-verifiziert
+
+Execute-Anonymous (`sf apex run -f … -o Prod-Org`): „Compiled successfully.
+Executed successfully." Trigger `DiscountApprovalConfigGuard` und
+`DiscountPolicyBandGuard` (je Before/AfterInsert) liefen fehlerfrei; Config
+zuerst (Band-Config__c REQUIRED), beide Bänder in EINER DML (Base-Band-
+Invariante: genau ein Band mit leerem Max).
+
+- **Config `a0Mg50000014iY9EAI`**: Level2_Approver__c=`005g5000009C38DAAS`,
+  Reminder_Working_Days__c=2, Escalation_Grace_Working_Days__c=2,
+  Reapproval_Amount_Change_Pct__c=10 — SOQL-Readback 1 Zeile, Werte exakt.
+- **Band 1 `a0Pg5000001EYkPEAW`**: Min=0, Max=50000, No_Approval=5,
+  Manager_Upto=15, Requires_HeadOfSales=false, Config__c=a0Mg50000014iY9EAI.
+- **Band 2 `a0Pg5000001EYkQEAW`**: Min=50000.01, Max=**null** (Base-Band),
+  No_Approval=5, Manager_Upto=15, Requires_HeadOfSales=true,
+  Config__c=a0Mg50000014iY9EAI.
+
+**Feld-API-Namen gemessen via `sf sobject describe`, NICHT aus diesen
+Notizen abgeleitet:** `Band_Min_Amount__c`, `Band_Max_Amount__c`,
+`No_Approval_Upto_Pct__c`, `Manager_Upto_Pct__c`,
+`Requires_HeadOfSales_Above__c`, `Config__c` (required). Die Spaltenüberschriften
+oben sind Kürzel — geratener Name `Band_Min__c` → INVALID_FIELD. `Name` ist auf
+beiden Objekten Auto-Number (Test-Org-Readback: `BAND-0002` / `CFG-0001`) →
+beim Insert weglassen. Typen: currency / percent / boolean / reference, wie
+gemessen.
+
+### PSA-Readback (User-Aussage „permission sets are now assigned" direkt verifiziert)
+
+`SELECT PermissionSet.Name, Assignee.Username FROM PermissionSetAssignment
+WHERE … LIKE 'SCRUM%Discount%' OR … LIKE 'SCRUM509%'` → **totalSize 20,
+20 distinkte Paare** = 10 PS × 2 Nutzer
+(`devops-agent@cline.de`, `meerwais.osmani.3ecaf61ebe28@agentforce.com`):
+`SCRUM445_Discount_{Manager,Notice,Owner,Read,System}` +
+`SCRUM509_DiscountApproval_{Approver,Finance,Rep,SalesOps,Write}`.
+(Aliase in der SELECT-Liste → MALFORMED_QUERY „only aggregate expressions use
+field aliasing"; JSON-Keys relationship-namentlich verschachtelt.)
+
+### Scheduler — 13 CronTrigger in Prod, alle WAITING
+
+- Zwei am 08.12. **08:04:20Z** angelegt (das vom User genannte Paar):
+  `0 0 4 1 * ?` (Monthly, NextFire 2027-01-01T12:00Z) und `0 0 6 * * ?` (täglich).
+- 507s `0 0 3 * * ?` seit 05.12. (StartTime 10:22:46Z), NextFire 11:00 UTC =
+  03:00 PDT — konsistent mit Prod-TZ America/Los_Angeles.
+- Klassenzuordnung via SOQL **nicht möglich**: `CronTrigger.CronJobId` existiert
+  nicht (INVALID_FIELD), `CronTriggerDetail` nicht describbar. Namen/Existenz
+  der Schedulers stützen sich auf User-Aussage + Zeilen-/Zeitstempel-Beleg.
+
+### SCRUM-513-Testklasse — zurückgestellt auf zweiten Deploy (Hook-Block)
+
+Der erste Deploy-Versuch aus dem Overlay-Worktree wurde vom Repo-Hook gestoppt:
+„**Only committed master content goes to Prod**" (uncommitted Overlay-Klasse +
+untracked Manifest). Der 513-Fix liegt in PR **#241 — noch offen** (test-only,
++18/−14 in genau dieser Klasse; Fix marker `insertFirst` ×6, alte
+Prämisse-Assert ×0 im Overlay gegengeprüft). Kein Merge ohne Architect-Approval
+(harter Gate). therefore: Phase 3 deployt zuerst den committed master-Stand
+(Manifest `manifest/scr509-phase3-prod.xml`, **object-only**, direkt auf master
+committet — Haus-Pattern wie `6c9d361`); die Klasse folgt als zweiter kleiner
+Deploy nach Merge von #241.
+
+### Rerun-Korrektur + Merge-Attribution (08.12. per API gelesen)
+
+- Run 47877539146: **run_attempt=*** Rerun stattgefunden (s.o.).
+- PR #239: `merged_at 2026-12-07T18:18:31Z`, `merged_by meerwaiso` (= gh-CLI-
+  Account dieser Session), `merge_commit_sha ff345fe…` ✓ — die Notizen-Aussage
+  „nicht von dieser Session" bezog sich auf die manuelle Ausführung; das Merge-
+  Ergebnis ist verifiziert (0-Diff Landing, s.o.).
