@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ListView xmlns="http://soap.sforce.com/2006/04/metadata">
+    <columns>FULL_NAME</columns>
+    <columns>LEAD.COMPANY</columns>
+    <columns>LEAD.LEAD_SOURCE</columns>
+    <columns>Lead.Lead_Score__c</columns>
+    <columns>Lead.Lead_Score_Reason__c</columns>
+    <filters>
+        <field>LEAD.STATUS</field>
+        <operation>notEqual</operation>
+        <value>Closed - Converted</value>
+    </filters>
+    <filters>
+        <field>LEAD.STATUS</field>
+        <operation>notEqual</operation>
+        <value>Closed - Not Converted</value>
+    </filters>
+    <fullName>Meine_Leads_Nach_Score</fullName>
+    <filterScope>Mine</filterScope>
+    <label>Meine Leads nach Score</label>
+</ListView>

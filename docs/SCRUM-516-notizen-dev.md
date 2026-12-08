@@ -54,7 +54,11 @@ OP-2 (Interesse = abgeschlossene Tasks), OP-3 (Ein-Klick-Sortierung).
 5. Zuweisungen in Test-Org + Readback (PermissionSetAssignment + fls-check.sh + ein Feld via Session).
 
 ## Offene Fragen / To-dos
-- [ ] ListView-Token LEAD.NAME/LEAD.COMPANY/LEAD.LEAD_SOURCE gegen Deploy-Validator pruefen.
+- [x] ListView-Token gemessen (Deploy-Validator-Oracle, 2026-12-08): Lead-Name-Spalte =
+      `FULL_NAME` (bloss, OHNE Prefix — LEAD.NAME/LEADS.NAME/LEAD.FULL_NAME alle rejected),
+      andere Standard-Spalten = `LEAD.COMPANY`, `LEAD.LEAD_SOURCE`; Custom-Spalten =
+      `Lead.Lead_Score__c` (Singular-Objekt-Prefix); Filter-Feld = `LEAD.STATUS`
+      (blosses `Status` im Filter rejected: "Could not resolve list view column: Status").
 - [ ] T2: 436-Probe-Form (read-only-FLS-User speichert Lead -> Trigger schreibt, keine Exception).
 - [ ] Config-Seeds in Test-Org (Default-Punktwerte) damit AC2/AC5 aussagekraeftig — Org-Datum,
       nicht Repo; in Notizen + Handoff dokumentieren.

@@ -1,0 +1,24 @@
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <!-- SCRUM-516 Phase 2: alles, was auf den Phase-1-Feldern/Objekt aufbaut
+         (2-Phasen-Regel wie SCRUM-365/367/378: erst Objekt/Felder, dann Referenzierendes). -->
+    <types>
+        <members>Lead-Lead Layout</members>
+        <members>Lead_Score_Config__c-Lead-Score-Konfiguration Layout</members>
+        <name>Layout</name>
+    </types>
+    <types>
+        <members>Lead_Score_Config__c</members>
+        <name>CustomTab</name>
+    </types>
+    <types>
+        <!-- ListView ist Kind-Typ von CustomObject -> qualifiziertes Member (Haus 367). -->
+        <members>Lead.Meine_Leads_Nach_Score</members>
+        <name>ListView</name>
+    </types>
+    <types>
+        <!-- WebLink ist Kind-Typ von CustomObject -> qualifiziertes Member (Haus 367). -->
+        <members>Lead.Lead_Score_Rebuild</members>
+        <name>WebLink</name>
+    </types>
+    <version>67.0</version>
+</Package>
