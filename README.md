@@ -77,7 +77,7 @@ Prod deploy `0Afg500000HZpdlCAD` — **Succeeded, 17/17 components, 0 errors** (
 - Phase 1 `0Afg500000HWUHJCA5` Succeeded 82/82 (6 objects, 42 fields, 19 classes, 7 triggers, 5 permission sets, 2 LWCs, list view); Phase 2 placement `0Afg500000HWUnZCAX` 8/8 (2 tabs, record page FlexiPage `0M0g50000075JpBCAU`, tab settings on 5 sets); Phase 3 object override `0Afg500000HWWarCAH` 9/9; 10/10 permission set assignments read back. Tags `release/2026-12-06-SCRUM-507` and `release/2026-12-06-SCRUM-508` on `16ede85` (remote-verified, ancestor of current master).
 
 **Consciously not in it (as of 06.12.)**
-- The scheduler was not yet established at release time (it followed on 08.12.); Prod held no business data, so no statement existed yet — the first real statement comes from the 01.01. run, and counting it against the acceptance numbers is a separate ops step.
+- The scheduler was not yet established at release time (it followed on 08.12.). Prod held won deals but no commission configuration — quarterly targets and rates per rep — so no statement could be calculated yet; once the configuration exists, the first statement can be generated (the 01.01 cron fires regardless) and checked against the AC2 figures. That configuration is the open ops step.
 - The test classes were not run in Prod (house rule); their green verdicts come from Test-Org (49/49) and CI.
 
 ---
