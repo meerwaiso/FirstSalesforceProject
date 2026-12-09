@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Contract_End_Date__c</fullName>
+    <label>Vertragsende</label>
+    <description>SCRUM-520: Datum, an dem der Vertrag endet. Auf dem Original-Deal von Hand gepflegt; auf der Renewal-Chance gespiegelt und nightly synchron gehalten (AC3).</description>
+    <type>Date</type>
+    <required>false</required>
+    <trackHistory>false</trackHistory>
+    <trackTrending>false</trackTrending>
+</CustomField>

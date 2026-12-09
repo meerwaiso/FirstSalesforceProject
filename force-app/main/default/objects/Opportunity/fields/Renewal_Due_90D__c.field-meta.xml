@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Renewal_Due_90D__c</fullName>
+    <label>Renewal faellig in 90 Tagen</label>
+    <description>SCRUM-520 AC5-Gate: Renewal-Chance mit Vertragsende heute bis +90 Tage. House-Muster SCRUM-467 (Offer_Expiring_14D__c): Formula-Checkbox als Report-Gate statt relativen Report-Datumsfilters. System-computed, read-only.</description>
+    <formula>AND(Is_Renewal__c, NOT(ISBLANK(Contract_End_Date__c)), Contract_End_Date__c &gt;= TODAY(), Contract_End_Date__c - TODAY() &lt;= 90)</formula>
+    <formulaTreatBlanksAs>BlankAsZero</formulaTreatBlanksAs>
+    <type>Checkbox</type>
+</CustomField>
