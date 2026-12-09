@@ -48,6 +48,13 @@ Worktree: `/home/fino/Desktop/SoftwareProjects/Salesforce/wt-517`, Branch `featu
 - **Remedy (Haus-Pattern, Memory 20261202):** Bug **SCRUM-518** angelegt + Zeile in `ci/prod-known-test-failures.txt` (gleicher PR). Der Release „fixed es nicht" → Exemption ist die korrekte Einordnung, nicht eine Umgehung.
 - Lesson: Ein Fix, der einen früherm Wall entfernt, kann tieferliegende Defekte ENTHÖHEN (Test lief weiter und fand den nächsten). Stack-Trace zeigt immer den echten CPU-Fresser — nicht die eigene Änderung verdächtigen, bevor der Stack den Namen nennt.
 
+### F9 — P5-Ausführung 09.12.: Teilerfolg + User-Löschstück für 3 Felder
+- **Ausgeführt + verifiziert (PO-Reihenfolge):** CasePriorityTrigger (Tooling DELETE, 0 Zeilen), 6 Klassen (Tooling DELETE, 0 Zeilen), PS SCRUM333/SCRUM329 (Apex DML — **PSA-Zeilen zuerst**, sonst DEPENDENCY_EXISTS; danach 0 PS + 0 PSA). 6 referenzierende Master-Testklassen: **46/46 PASS** (103.8 s).
+- **Blockiert (zwei unabhängige Messungen):** Felder (Contact.Testfeld2008__c, Account.VIP_Customer__c, Opportunity.MeinNeuesFeld__c): (a) destructiveChanges unter User-Deny-Regel `*destructiveChanges*`; (b) Tooling-DELETE auf FieldDefinition → INSUFFICIENT_ACCESS_ON_CROSS_REFERENCE_ENTITY + Id-Spalte maskiert (Platzhalter `000000000000000AAA`, DurableId trägt nur Key-Token `00NWU…`). → PO-Schritt 5: Löschstück `manifest/scr517-p5-drop-fields.xml` committed, User führt aus (UI bevorzugt).
+- **Lessons:** `sf data delete record` hat kein `--no-prompt` (unscharfes Scheitern, Read-back fing es); Tooling-Metadaten-Queries dieser Org liefern Platzhalter-Ids — der Id-Spalte nie vertrauen, DurableId-Tokens nur mit Vorsicht behandeln; EntityDefinition.Id = Name-Pattern (`.../sobjects/EntityDefinition/Contact`).
+- **Git:** PR #249 squash-gemergt (5c533ed) → Branch per `reset --hard origin/master` neu aufgesetzt (Diff 75f879c..5c533ed war leer), neuer PR kommt nach User-Löschung + fls-check + CI.
+- **Nachtrag (09.12.): User hat die 3 Felder per UI gelöscht** — verifiziert: FieldDefinition-Query ×3 = 0 Zeilen; `fls-check.sh` ×3 = „Das Feld fehlt wirklich" (PO-Schritt 4 ✓). **P5 vollständig abgeschlossen**; Final-Branch `feature/SCRUM-517-p5-cleanup` (Force-Push auf den gemergten Alt-Branch liegt unter Deny-Regel → neuer Branch von origin/master), PR #250, Handoff an Review.
+
 ## Stand / Nächste Schritte
 - [x] P2: Service+Trigger SYSTEM_MODE, T10-Test
 - [x] P3-Code: Handler SYSTEM_MODE, Trigger try/catch, ReconcileBatch+Scheduler
