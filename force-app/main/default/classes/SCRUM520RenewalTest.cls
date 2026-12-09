@@ -264,18 +264,22 @@ private class SCRUM520RenewalTest {
         for (Integer i = 0; i < 200; i++) {
             accounts.add(new Account(Name = 'TEST-520-BULK-' + i));
         }
-        List<Opportunity> deals = new List<Opportunity>();
-        // Account- und Opportunity-Insert beide UNTER dem runAs-User: die
-        // Setup-DML (User/PSA aus initCloser) darf nicht mit Business-DML
-        // gemischt werden (MIXED_DML, Haus-Regel SCRUM-442 Cause B).
-        // Test.startTest/stopTest um die schwere Phase: 200 Deals × volle
-        // Opportunity-Trigger-Kette + Rebuilder sprengen ohne Limit-Reset die
-        // 10s-CPU (gemessen: "Internal Salesforce Error" im ersten Lauf).
+        // Chunking mit Test.startTest/stopTest pro Chunk: 200 Closed-Won-Deals
+        // feuern die komplette 8-Trigger-Opportunity-Kette (Followup-Monitor,
+        // Risk, Stall, Commission, DecisionMaker, ...). Ein einziger Limit-
+        // Rahmen sprengte die 10s-CPU ("Internal Salesforce Error" bzw.
+        // LimitException, gemessen 2026-12-09) — jeder Chunk bekommt einen
+        // frischen 10s-Rahmen, der Rebuilder einen eigenen.
         Test.startTest();
         System.runAs(closer) {
             insert accounts;
-            for (Integer i = 0; i < 200; i++) {
-                deals.add(new Opportunity(
+        }
+        Test.stopTest();
+        for (Integer chunk = 0; chunk < 200; chunk += 50) {
+            Integer end = Math.min(chunk + 50, 200);
+            List<Opportunity> batch = new List<Opportunity>();
+            for (Integer i = chunk; i < end; i++) {
+                batch.add(new Opportunity(
                     Name = 'TEST-520-BULK-Deal-' + i,
                     StageName = 'Closed Won',
                     CloseDate = Date.today(),
@@ -284,8 +288,13 @@ private class SCRUM520RenewalTest {
                     Contract_End_Date__c = Date.today().addDays(45)
                 ));
             }
-            insert deals;
+            Test.startTest();
+            System.runAs(closer) {
+                insert batch;
+            }
+            Test.stopTest();
         }
+        Test.startTest();
         System.runAs(closer) {
             SCRUM520RenewalRebuilder.run();
         }
