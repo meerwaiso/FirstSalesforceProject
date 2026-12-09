@@ -79,7 +79,7 @@ public without sharing class AccountLastContactHandler {
                 continue;
             }
             Boolean counted = (e.EndDateTime == null)
-                ? (e.ActivityDate <= today)
+                ? countsAllDay(e.ActivityDate, today)
                 : (e.EndDateTime <= now);
             if (counted) {
                 eventWinners.put(e.WhatId, e);
@@ -181,5 +181,17 @@ public without sharing class AccountLastContactHandler {
      */
     public static Boolean contributes(Event e) {
         return e != null && e.WhatId != null && e.ActivityDate != null;
+    }
+
+    /**
+     * Zählregel All-Day-Event (SCRUM-517 ADR-4): EndDateTime = null &&
+     * ActivityDate <= evalToday. Reiner Helper — keine Org-Uhr, keine
+     * Zeitzone; der Aufrufer reicht das Bewertungsdatum. Deterministisch
+     * über alle Grenz-Szenarien unit-getestet (SCRUM504LastContactTest,
+     * scrum517_countsAllDay_boundaryMatrix) — Beweis "zu jeder Uhrzeit und
+     * an jedem Tag dasselbe korrekte Ergebnis" ohne Org-Uhr-Abhängigkeit.
+     */
+    public static Boolean countsAllDay(Date activityDate, Date evalToday) {
+        return activityDate != null && activityDate <= evalToday;
     }
 }

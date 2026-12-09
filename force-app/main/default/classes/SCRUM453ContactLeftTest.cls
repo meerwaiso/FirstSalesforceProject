@@ -456,4 +456,100 @@ private class SCRUM453ContactLeftTest {
                 'AC-8: no leaving date is left behind');
         }
     }
+
+    // ---------- SCRUM-517 T2 (P3): lead conversion WITHOUT any 453 grant ----------
+    /**
+     * Measured defect (516-Review drift-gate log: SCRUM410CustomerTransferTest
+     * x2 at ContactLeftGuardTrigger AfterInsert; SCRUM516LeadScoreTest
+     * convert_clearsScore needed an admin savepoint): the after-insert recompute
+     * SELECTed Account/Contact custom fields in user mode -> "No such column"
+     * -> CANNOT_INSERT_UPDATE_ACTIVATE_ENTITY killed lead conversion for every
+     * user without the 453 PS. Fix: recompute in SYSTEM_MODE (house 506) +
+     * trigger try/catch. This test converts a Lead as a Standard User with NO
+     * permission sets at all. House order: setup DML (User) strictly first,
+     * business DML inside runAs. The aggregate read-back happens AFTER the
+     * runAs block on purpose — the bare user cannot even SELECT those fields
+     * (that is the wall this ticket removes from the WRITE path).
+     */
+    @isTest
+    static void scrum517_convertWithout453Ps_succeeds() {
+        Profile p = [SELECT Id FROM Profile WHERE Name = 'Standard User' LIMIT 1];
+        User u = new User(
+            ProfileId         = p.Id,
+            LastName          = 'SCRUM517 Bare',
+            Alias             = 's517bare',
+            Email             = 's517bare@example.invalid',
+            Username          = 's517bare_' + String.valueOf(System.now().getTime()) + '@example.invalid',
+            EmailEncodingKey  = 'UTF-8',
+            LanguageLocaleKey = 'en_US',
+            LocaleSidKey      = 'en_US',
+            TimeZoneSidKey    = 'America/Los_Angeles'
+        );
+        insert u; // setup DML first (MIXED_DML, house SCRUM-449)
+        // The Lead is seeded in admin context; ONLY the conversion runs under the
+        // bare user — that is the exact path the defect killed.
+        Lead l = new Lead(Company = 'V517 Konvertierung', LastName = 'OhnePS');
+        insert l;
+
+        Database.LeadConvertResult res;
+        System.runAs(u) {
+            Test.startTest();
+            Database.LeadConvert lc = new Database.LeadConvert();
+            lc.setLeadId(l.Id);
+            lc.setConvertedStatus('Closed - Converted');
+            res = Database.convertLead(lc);
+            Test.stopTest();
+        }
+        System.assert(res.isSuccess(),
+            'SCRUM-517 P3: conversion must save for a user without any 453 PS: ' + res.getErrors());
+        System.assertNotEquals(null, res.getAccountId(), 'SCRUM-517 P3: conversion created its Account');
+
+        // Has_Left_Company__c defaults to false -> the converted contact is
+        // "still there": the SYSTEM_MODE recompute healed the aggregates
+        // synchronously during the conversion, no 453 PS involved.
+        Account a = aggregates(res.getAccountId());
+        System.assertEquals(Decimal.valueOf(1), a.Contacts_Without_Mark__c,
+            'SCRUM-517 P3: unmarked aggregate written synchronously without PS');
+        System.assertEquals(Decimal.valueOf(0), a.Contacts_Left_Count__c,
+            'SCRUM-517 P3: left aggregate correct without PS');
+    }
+
+    // ---------- SCRUM-517 T3 (P3): nightly reconcile heals stale aggregates ----------
+    /**
+     * ADR-3 Schritt 4: full recompute of every Account with Contact activity,
+     * chunked à 200, admin context. Chunk processing follows structurally from
+     * the batch size (fixtures < 200 = one chunk); what this test proves is the
+     * Vollbestand run: corrupted aggregates (simulated drift) are healed by the
+     * scheduler-launched batch. Idempotence (second run = 0 writes) is the
+     * handler's own write-only-on-change contract, already covered by
+     * recompute_isIdempotent.
+     */
+    @isTest
+    static void scrum517_reconcileScheduler_healsStaleAggregates() {
+        Account a = new Account(Name = 'V517 Reconcile');
+        insert a;
+        Contact c = new Contact(LastName = 'RC', AccountId = a.Id,
+                                Has_Left_Company__c = true, Left_Company_Date__c = LEFT_WHEN);
+        insert c; // the trigger already healed to 1/0/date synchronously
+        // simulate drift: corrupt the aggregates directly (admin DML)
+        Account stale = new Account(Id = a.Id,
+                                    Contacts_Without_Mark__c = Decimal.valueOf(99),
+                                    Contacts_Left_Count__c = Decimal.valueOf(0),
+                                    Last_Contact_Left_Date__c = null);
+        update stale;
+        System.assertEquals(Decimal.valueOf(99), aggregates(a.Id).Contacts_Without_Mark__c,
+            'precondition: aggregates are corrupted');
+
+        Test.startTest();
+        new SCRUM453ContactLeftReconcileScheduler().execute(null);
+        Test.stopTest();
+
+        Account healed = aggregates(a.Id);
+        System.assertEquals(Decimal.valueOf(0), healed.Contacts_Without_Mark__c,
+            'SCRUM-517 P3: reconcile healed Contacts_Without_Mark__c');
+        System.assertEquals(Decimal.valueOf(1), healed.Contacts_Left_Count__c,
+            'SCRUM-517 P3: reconcile healed Contacts_Left_Count__c');
+        System.assertEquals(LEFT_WHEN, healed.Last_Contact_Left_Date__c,
+            'SCRUM-517 P3: reconcile healed Last_Contact_Left_Date__c');
+    }
 }

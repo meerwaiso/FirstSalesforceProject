@@ -152,12 +152,41 @@ private class SCRUM504LastContactTest {
         initCloser('ad');
         Account aToday = newAccountUnderCloser('TEST-504-ADAY');
         Account aFuture = newAccountUnderCloser('TEST-504-AFUT');
-        insertMeeting(aToday.Id, closerToday(), null);            // All-Day, heute → zählt
+        // SCRUM-517 ADR-4 (511-Flake): der Zaehler vergleicht ActivityDate gegen
+        // Date.today() im Handler-Kontext; Test-Thread (Europe/Berlin) und
+        // runAs-Controller (America/Los_Angeles) koennen um Mitternacht einen Tag
+        // auseinanderliegen. "Gestern in closerToday()" ist in JEDEr Zeitzone
+        // <= heute in JEDEr Zeitzone -> Zaehlfall deterministisch (bewiesenes
+        // Muster wie ac6). Der Zukunftsfall (+2) zaehlt in keiner Konstellation.
+        insertMeeting(aToday.Id, closerToday().addDays(-1), null); // All-Day, gestern → zählt
         insertMeeting(aFuture.Id, closerToday().addDays(2), null); // All-Day, Zukunft → zählt nicht
         System.assertEquals('Meeting', readAccount(aToday.Id).Last_Contact_Channel__c,
             'AC4: All-Day zaehlt ab ActivityDate');
         System.assertEquals(null, readAccount(aFuture.Id).Last_Contact_Date__c,
             'AC4: zukuenftiger All-Day zaehlt nicht');
+    }
+
+    // ------------------------------------- SCRUM-517 ADR-4: countsAllDay boundary matrix
+
+    /**
+     * Reine Grenz-Unit-Tests — keine Org-Uhr, keine Zeitzone: der Helper nimmt
+     * beide Daten selbst. activityDate ∈ {T-1, T, T+1} × evalToday ∈ {T-1, T,
+     * T+1} plus null. Damit ist "zu jeder Uhrzeit und an jedem Tag dasselbe
+     * korrekte Ergebnis" deterministisch bewiesen (ADR-4 Schritt 2).
+     */
+    @isTest
+    static void scrum517_countsAllDay_boundaryMatrix() {
+        Date t = Date.valueOf('2026-12-09');
+        System.assertEquals(true,  AccountLastContactHandler.countsAllDay(t.addDays(-1), t.addDays(-1)), 'A=T-1 E=T-1');
+        System.assertEquals(true,  AccountLastContactHandler.countsAllDay(t.addDays(-1), t),            'A=T-1 E=T');
+        System.assertEquals(true,  AccountLastContactHandler.countsAllDay(t.addDays(-1), t.addDays(1)), 'A=T-1 E=T+1');
+        System.assertEquals(false, AccountLastContactHandler.countsAllDay(t,          t.addDays(-1)),   'A=T   E=T-1');
+        System.assertEquals(true,  AccountLastContactHandler.countsAllDay(t,          t),                'A=T   E=T');
+        System.assertEquals(true,  AccountLastContactHandler.countsAllDay(t,          t.addDays(1)),     'A=T   E=T+1');
+        System.assertEquals(false, AccountLastContactHandler.countsAllDay(t.addDays(1), t.addDays(-1)),  'A=T+1 E=T-1');
+        System.assertEquals(false, AccountLastContactHandler.countsAllDay(t.addDays(1), t),              'A=T+1 E=T');
+        System.assertEquals(true,  AccountLastContactHandler.countsAllDay(t.addDays(1), t.addDays(1)),   'A=T+1 E=T+1');
+        System.assertEquals(false, AccountLastContactHandler.countsAllDay(null, t),                      'A=null E=T');
     }
 
     // ---------------------------------------------------------------- AC6 / ADR-5
