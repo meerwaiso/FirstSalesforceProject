@@ -49,6 +49,6 @@ Worktree: `/home/fino/Desktop/SoftwareProjects/Salesforce/wt-517`, Branch `featu
 - [x] P4: countsAllDay-Helper + ac4-D-1-Fix + Boundary-Matrix (10 Assertions)
 - [x] P5: Inventory fertig (Prod-Spalte OFFEN, keine Löschungen)
 - [x] P1: `docs/SCRUM-517-p1-aktivierung.md` (User-Anleitung)
-- [ ] Deploy validate+start Test-Org (Hintergrund-Prozess, Manifest `manifest/scr517-p2p3p4.xml`) → Ergebnis abwarten
+- [x] Deploy Test-Org: validate `0AfWU00000dmuEL0AY` + deploy `0AfWU00000dmsJu0AI` — **41/41 Tests passing** (SCRUM453ContactLeftTest + SCRUM505_StalledDealsTest + SCRUM504LastContactTest), 10 Komponenten (2 Created: ReconcileBatch/Scheduler). lessons: fehlende `.cls-meta.xml` → Deploy überspringt Klasse → „Invalid type" im consumer; `--tests` als quotierte Liste (Komma ODER Leerzeichen) = EIN Name → Tests Ran 0 → Flag pro Klasse wiederholen.
 - [x] All-Day-Repräsentations-Probe (offener P4-Punkt): ac4 grün BEWEIST sie — Test-Kontext-Event-Insert nutzt dieselbe Org-Representation (EndDateTime null + ActivityDate), der Zähl-Assert läuft über den `EndDateTime = null`-Zweig
 - [ ] PR + Jira-Handoff (4 Aktionen) + finale CI
