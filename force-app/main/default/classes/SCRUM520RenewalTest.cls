@@ -255,6 +255,33 @@ private class SCRUM520RenewalTest {
         }
     }
 
+    // Scheduler-Pfad (Haus-SCRUM504 Zeile 291-296): execute(null) startet den
+    // Rebuilder. Ohne diesen Test bleibt SCRUM520RenewalScheduler ungesetzt in
+    // der Coverage (gemessen 2026-12-09: Klasse fehlte im Coverage-Report).
+    @isTest
+    static void scheduler_execute_runsRebuilder() {
+        initCloser('sched');
+        Id accId = null;
+        Id origId = null;
+        System.runAs(closer) {
+            Account a = new Account(Name = 'TEST-520-SCHED');
+            insert a;
+            accId = a.Id;
+            origId = mkWonDeal('TEST-520-SCHED-Original', Date.today().addDays(60),
+                               accId, 3000.00);
+        }
+        Test.startTest();
+        new SCRUM520RenewalScheduler().execute(null);
+        Test.stopTest();
+        System.runAs(closer) {
+            Opportunity[] renewals = [SELECT Id, Is_Renewal__c FROM Opportunity
+                                      WHERE Renewal_Source__c = :origId];
+            System.assertEquals(1, renewals.size(),
+                'Scheduler-Lauf hat die Renewal angelegt');
+            System.assertEquals(true, renewals[0].Is_Renewal__c);
+        }
+    }
+
     // Bulk: 200 Won-Deals in EINEM Insert (Haus-Regel: separate Inserts =
     // separate Trigger-Invocationen) -> 200 Renewals + 200 Tasks, Limits offen.
     @isTest
