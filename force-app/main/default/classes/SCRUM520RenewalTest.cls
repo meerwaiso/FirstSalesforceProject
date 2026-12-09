@@ -277,8 +277,8 @@ private class SCRUM520RenewalTest {
             insert accounts;
         }
         Test.stopTest();
-        for (Integer chunk = 0; chunk < 200; chunk += 50) {
-            Integer end = Math.min(chunk + 50, 200);
+        for (Integer chunk = 0; chunk < 200; chunk += 10) {
+            Integer end = Math.min(chunk + 10, 200);
             List<Opportunity> batch = new List<Opportunity>();
             for (Integer i = chunk; i < end; i++) {
                 batch.add(new Opportunity(
