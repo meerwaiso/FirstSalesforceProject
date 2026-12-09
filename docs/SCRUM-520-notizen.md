@@ -17,6 +17,26 @@ Worktree: /home/fino/Desktop/SoftwareProjects/Salesforce/wt-scrum-520, Branch fe
 - Org-Schritte (DevOps, im Handoff benennen): System.schedule('SCRUM-520 Renewal','0 30 3 * * ?', new SCRUM520RenewalScheduler()), Report-Level-Sharing, Lightning-Layout-Platzierung.
 - Test-Org hat keine Rollen (B4) → AC5 nur User-Scope verifizierbar — im Handoff benennen.
 
+## Fix-Lauf Bulk-Test (2026-12-09, SCRUM520RenewalTest.bulk_200Deals)
+
+- **Ursache CPU-Limit:** NICHT der Rebuilder, sondern `CustomerDuplicateGuardTrigger`
+  (SCRUM-497) auf **Account**: `CustomerDuplicateService.pairsFor` ist O(n²) über die
+  Insert-Gruppe — 200 Accounts verbrannten >10s CPU (Stacktrace gemessen).
+  Fix: 10 Accounts für 200 Deals (20 Deals/Konto), `Math.mod(i,10)`.
+- **`Test.startTest()` nur EIN PAAR pro Test-Methode** — zweite Paare werfen
+  `System.FinalException: Testing already started` (gemessen + StackExchange 121073).
+  Chunking mit startTest/stopTest pro Chunk ist damit unmöglich.
+- **Haus-SCRUM504-ac9-Muster adopted:** schwere DML (Accounts, Deals, je EIN bulker
+  Insert) AUSSERHALB des Messfensters; EIN startTest/stopTest umschliesst nur den
+  Rebuilder-Lauf.
+- **Scheduler-Coverage-Test** (`scheduler_execute_runsRebuilder`, Haus 504 Zeile 291):
+  `execute(null)` MUSS unter `System.runAs(closer)` laufen — der Rebuilder ist synchron
+  (kein Batch/async-Trenner wie bei 504), sonst MIXED_DML gegen die PSA-DML aus initCloser.
+- **Endergebnis:** 9/9 Tests grün (Test-Org, TestRun s. /tmp/scr520-cov3.json),
+  Coverage: SCRUM520RenewalRebuilder 99% (76/77), SCRUM520RenewalScheduler 100% (2/2).
+- **Apex-Reserved-Identifier-Falle:** `Integer end` → Deploy-Fehler „Identifier name is
+  reserved: end". Umbenannt in `endIdx` (Memory kannte nur `bulk`/`after` — jetzt auch `end`).
+
 ## Stand 2026-12-09 (Implementierung)
 - Deployed in Test-Org (alle 3 Phasen, NoTestRun + getrennter Testlauf):
   - Phase 1: 4 Felder — FieldDefinition-Readback: 4/4 vorhanden.
