@@ -260,9 +260,14 @@ private class SCRUM520RenewalTest {
     @isTest
     static void bulk_200Deals_allGetRenewalAndTask() {
         initCloser('bulk');
+        // NUR 10 Accounts fuer 200 Deals: der Account-Trigger von SCRUM-497
+        // (CustomerDuplicateGuardTrigger -> CustomerDuplicateService.pairsFor)
+        // ist O(n^2) ueber die Insert-Gruppe — 200 Accounts verbrannten >10s
+        // CPU (LimitException, Stacktrace gemessen 2026-12-09). Die Bulk-AC
+        // verlangt 200 DEALS, nicht 200 Konten; 20 Deals je Konto.
         List<Account> accounts = new List<Account>();
-        for (Integer i = 0; i < 200; i++) {
-            accounts.add(new Account(Name = 'TEST-520-BULK-' + i));
+        for (Integer i = 0; i < 10; i++) {
+            accounts.add(new Account(Name = 'TEST-520-BULK-Kunde-' + i));
         }
         // Struktur wie Haus-SCRUM504 ac9 (gemessen 2026-12-09): die schwere
         // DML (200 Accounts + 200 Deals, JEWEELS EIN bulked Insert — Haus-Regel:
@@ -282,7 +287,7 @@ private class SCRUM520RenewalTest {
                 Name = 'TEST-520-BULK-Deal-' + i,
                 StageName = 'Closed Won',
                 CloseDate = Date.today(),
-                AccountId = accounts[i].Id,
+                AccountId = accounts[Math.mod(i, 10)].Id,
                 Amount = 1000.00 + i,
                 Contract_End_Date__c = Date.today().addDays(45)
             ));
