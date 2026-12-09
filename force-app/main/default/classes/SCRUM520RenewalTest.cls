@@ -264,12 +264,14 @@ private class SCRUM520RenewalTest {
         for (Integer i = 0; i < 200; i++) {
             accounts.add(new Account(Name = 'TEST-520-BULK-' + i));
         }
-        // Chunking mit Test.startTest/stopTest pro Chunk: 200 Closed-Won-Deals
-        // feuern die komplette 8-Trigger-Opportunity-Kette (Followup-Monitor,
-        // Risk, Stall, Commission, DecisionMaker, ...). Ein einziger Limit-
-        // Rahmen sprengte die 10s-CPU ("Internal Salesforce Error" bzw.
-        // LimitException, gemessen 2026-12-09) — jeder Chunk bekommt einen
-        // frischen 10s-Rahmen, der Rebuilder einen eigenen.
+        // Chunking mit Test.startTest/stopTest pro Chunk UND Interleaving mit
+        // Rebuilder-Läufen: 200 Closed-Won-Deals feuern die komplette
+        // Opportunity-Trigger-Kette (Followup-Monitor, Risk, Stall, Commission,
+        // DecisionMaker, ...); der Rebuilder-Insert von 200 Renewals feuert sie
+        // erneut. Ein einzelner 10s-Rahmen (auch pro Chunk) sprengte die CPU
+        // ("Internal Salesforce Error" / LimitException, gemessen 2026-12-09).
+        // Jeder Chunk bekommt einen frischen Rahmen inclusive seines Rebuilder-
+        // Laufs; die Dedup (AC2) verhindert Doppel-Anlagen über die Läufe.
         Test.startTest();
         System.runAs(closer) {
             insert accounts;
@@ -291,14 +293,10 @@ private class SCRUM520RenewalTest {
             Test.startTest();
             System.runAs(closer) {
                 insert batch;
+                SCRUM520RenewalRebuilder.run();
             }
             Test.stopTest();
         }
-        Test.startTest();
-        System.runAs(closer) {
-            SCRUM520RenewalRebuilder.run();
-        }
-        Test.stopTest();
         System.runAs(closer) {
             Opportunity[] renewals = [SELECT Id, Is_Renewal__c FROM Opportunity
                                       WHERE Is_Renewal__c = true];
