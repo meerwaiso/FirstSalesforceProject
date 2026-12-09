@@ -63,6 +63,18 @@ trigger StageStallLimitTrigger on Stage_Stall_Limit__c (
         }
     }
     for (String stage : touched) {
-        OpportunityStallService.recomputeForStage(stage);
+        // SCRUM-517 ADR-2 step 2: a limit save must not die on the recompute
+        // error path ("keine Exception killt den Save"). The recompute now runs
+        // in SYSTEM_MODE (OpportunityStallService), so the FLS wall is gone;
+        // the catch is the safety net — if anything else ever fails here, the
+        // limit transaction survives and the nightly run (05:00) heals the
+        // stage's marks.
+        try {
+            OpportunityStallService.recomputeForStage(stage);
+        } catch (Exception e) {
+            System.debug(LoggingLevel.WARN,
+                'SCRUM-517: recomputeForStage(' + stage + ') failed, limit save survives: '
+                + e.getMessage());
+        }
     }
 }

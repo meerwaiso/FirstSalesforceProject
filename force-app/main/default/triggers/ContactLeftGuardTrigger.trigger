@@ -29,6 +29,16 @@ trigger ContactLeftGuardTrigger on Contact (
         } else if (Trigger.isDelete) {
             accIds = SCRUM453ContactLeftHandler.accountIds(Trigger.old);
         }
-        SCRUM453ContactLeftHandler.recompute(accIds);
+        try {
+            SCRUM453ContactLeftHandler.recompute(accIds);
+        } catch (Exception e) {
+            // SCRUM-517 ADR-3 Schritt 3: systemgepflegte Aggregat-Felder duerfen
+            // keine normale Nutzerarbeit blockieren (Lead-Konvertierung, Contact-
+            // Save). Der Recompute laeuft seit 517 in SYSTEM_MODE (house 506),
+            // dieser Catch ist das Sicherheitsnetz fuer alles Uebrige — Heilung
+            // ueber den Nightly-Reconcile (SCRUM453ContactLeftReconcileScheduler).
+            System.debug(LoggingLevel.WARN,
+                'SCRUM-517: ContactLeft recompute failed, save survives: ' + e.getMessage());
+        }
     }
 }
