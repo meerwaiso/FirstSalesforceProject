@@ -278,9 +278,9 @@ private class SCRUM520RenewalTest {
         }
         Test.stopTest();
         for (Integer chunk = 0; chunk < 200; chunk += 10) {
-            Integer end = Math.min(chunk + 10, 200);
+            Integer endIdx = Math.min(chunk + 10, 200);
             List<Opportunity> batch = new List<Opportunity>();
-            for (Integer i = chunk; i < end; i++) {
+            for (Integer i = chunk; i < endIdx; i++) {
                 batch.add(new Opportunity(
                     Name = 'TEST-520-BULK-Deal-' + i,
                     StageName = 'Closed Won',
