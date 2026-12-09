@@ -268,6 +268,10 @@ private class SCRUM520RenewalTest {
         // Account- und Opportunity-Insert beide UNTER dem runAs-User: die
         // Setup-DML (User/PSA aus initCloser) darf nicht mit Business-DML
         // gemischt werden (MIXED_DML, Haus-Regel SCRUM-442 Cause B).
+        // Test.startTest/stopTest um die schwere Phase: 200 Deals × volle
+        // Opportunity-Trigger-Kette + Rebuilder sprengen ohne Limit-Reset die
+        // 10s-CPU (gemessen: "Internal Salesforce Error" im ersten Lauf).
+        Test.startTest();
         System.runAs(closer) {
             insert accounts;
             for (Integer i = 0; i < 200; i++) {
@@ -285,6 +289,7 @@ private class SCRUM520RenewalTest {
         System.runAs(closer) {
             SCRUM520RenewalRebuilder.run();
         }
+        Test.stopTest();
         System.runAs(closer) {
             Opportunity[] renewals = [SELECT Id, Is_Renewal__c FROM Opportunity
                                       WHERE Is_Renewal__c = true];
