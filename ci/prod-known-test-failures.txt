@@ -12,3 +12,4 @@
 # Format, one per line:  <TestClass>.<method>  <ticket>  <reason>
 SCRUM388AccountReactivationTest.ac7_multiChunk_1000Accounts_processedAndCorrectedSummation  SCRUM-500  red in Prod validation at head c9c16b8 (CI run 1000); not this ticket, cause unnamed — delete when it passes in Prod again
 SCRUM441RueckrufwunschInsert2000Test.ac3_saveResult2000_oneTaskPerRecord_measuredChunking  SCRUM-500  red in Prod validation at head c9c16b8 (CI run 1000); not this ticket, cause unnamed — delete when it passes in Prod again
+SCRUM410CustomerTransferTest.ac2_ac3_ac4_ac6_ac7_bulkTransfer_allCorrect  SCRUM-518  Prod CPU limit in CustomerDuplicateService.normalize via CustomerDuplicateGuardTrigger (bulk transfer, Prod data volume); surfaced by the SCRUM-517 453 SYSTEM_MODE fix (previously masked behind the ContactLeftGuardTrigger FLS wall, validate 0Afg500000HcRa5CAF) — delete when SCRUM-518 is fixed

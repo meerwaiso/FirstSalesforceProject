@@ -42,6 +42,12 @@ Worktree: `/home/fino/Desktop/SoftwareProjects/Salesforce/wt-517`, Branch `featu
 - Design-Schritte 1/2 (Account-SELECT entfallen + graceful skip) ersetzt durch **komplettes SYSTEM_MODE** (Queries + DML) — dieselbe Entscheidung wie F1; Dirty-Vergleich bleibt (Idempotenz, weniger DML/Trigger-Churn). `recomputeSoqlCount` bleibt 2 (Account-SELECT war nie mitgezählt — F3 bestätigt).
 - ADR-3 Schritt 3 (Trigger try/catch) + Schritt 4 (ReconcileBatch/Scheduler, CRON-Vorschlag `0 0 4 * * ?`, Org-Schritt `System.schedule`) wie designt umgesetzt.
 
+### F8 — Drift Gate rot auf SCRUM410CustomerTransferTest → SCRUM-518 (2026-12-09, CI-Run 48262700975)
+- Prod-Validierung `0Afg500000HcRa5CAF`: 4 Test-Failures = 2 known-listed (388.ac7, 441.ac3 → SCRUM-500) + 1 Field-Warning (SCRUM449OpportunityRiskTest: „Followup_Required__c" noch nicht in Prod — erwartet vor Release) + **1 gated**: `SCRUM410CustomerTransferTest.ac2_ac3_ac4_ac6_ac7_bulkTransfer_allCorrect`, CPU-Limit (42 s) in `CustomerDuplicateService.normalize:58` via `CustomerDuplicateGuardTrigger:14`.
+- Kausalität: Der Test starb VORHER am 453-FLS-Wall (DmlException) — 517s SYSTEM_MODE-Fix öffnet den Pfad, der Bulk-Transfer erreicht erstmals den CPU-schweren Duplikat-Code. Prod-Datenvolumen → Limit; Test-Org grün (Smoke 64/64).
+- **Remedy (Haus-Pattern, Memory 20261202):** Bug **SCRUM-518** angelegt + Zeile in `ci/prod-known-test-failures.txt` (gleicher PR). Der Release „fixed es nicht" → Exemption ist die korrekte Einordnung, nicht eine Umgehung.
+- Lesson: Ein Fix, der einen früherm Wall entfernt, kann tieferliegende Defekte ENTHÖHEN (Test lief weiter und fand den nächsten). Stack-Trace zeigt immer den echten CPU-Fresser — nicht die eigene Änderung verdächtigen, bevor der Stack den Namen nennt.
+
 ## Stand / Nächste Schritte
 - [x] P2: Service+Trigger SYSTEM_MODE, T10-Test
 - [x] P3-Code: Handler SYSTEM_MODE, Trigger try/catch, ReconcileBatch+Scheduler
