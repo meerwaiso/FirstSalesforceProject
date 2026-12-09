@@ -28,10 +28,27 @@ Worktree: `/home/fino/Desktop/SoftwareProjects/Salesforce/wt-517`, Branch `featu
 - `ac6` nutzt bereits das sichere Muster (gestern 23:00).
 - Handler-Regel All-Day (Z.81–83): `EndDateTime == null` → `ActivityDate <= today` zählt.
 
+### F5 — P5: Ticket-Lista widerspricht sich (2026-12-09, Messung)
+- `Account.Active__c`: **4 master-Layouts referenzieren es** (Account Layout L192, Sales L70, Marketing L88, Support L52) → nach Ticket-Regel „nicht von master-Code genutzt" NICHT löschbar.
+- `Account.Absence_*` (8): `AbsenceSyncHandler.cls` + `AbsenceSyncTrigger.trigger` + SCRUM457AbsenceSyncTest + SCRUM488AbsenceFixtureTest nutzen 5 direkt (Start/End/Deputy/Deputy_Start/Deputy_End) → NICHT löschbar.
+- Entscheidung an PO/Architect; Inventory §4b (`docs/SCRUM-517-inventory.md`).
+- `CasePriorityTrigger`: Master-Tests dokumentieren seinen DEFECT (tmpVar1 bei AccountId-Case-Insert unter runAs) undUmgehen ihn (SCRUM420 L328–345, SCRUM437 L374–388) — **kein Test assertet Trigger-Wirkung** → Löschung macht sie grün UND überflüssig. Er liest `VIP_Customer__c` → Reihenfolge: Trigger → PS-333 → Feld.
+
+### F6 — P5: Kandidaten-Felder fehlen in Test-Org (2026-12-09, describe gemessen)
+- Lead `Takeover*_Count`, Case `Rueckruf_Gewuenschdt`/`Rueckruf_Termin`, `Open_Lead_Limit*` (Discount_Request__c/Discount_Delegation__c/Discount_Approval_Config__c: keine Treffer), Opportunity `Is*_Inactive` → **kein Löschstück in Test-Org**; Prod-Spalte klärt, ob Prod-only.
+- Vorhanden + löschbar (3 Felder + 2 org-only PS): `Contact.Testfeld2008__c`, `Opportunity.MeinNeuesFeld__c`, `Account.VIP_Customer__c`, PS `SCRUM329_Testfeld2008`/`SCRUM333_VIP_Customer`.
+
+### F7 — ADR-3-Abweichung (Umsetzung 2026-12-09)
+- Design-Schritte 1/2 (Account-SELECT entfallen + graceful skip) ersetzt durch **komplettes SYSTEM_MODE** (Queries + DML) — dieselbe Entscheidung wie F1; Dirty-Vergleich bleibt (Idempotenz, weniger DML/Trigger-Churn). `recomputeSoqlCount` bleibt 2 (Account-SELECT war nie mitgezählt — F3 bestätigt).
+- ADR-3 Schritt 3 (Trigger try/catch) + Schritt 4 (ReconcileBatch/Scheduler, CRON-Vorschlag `0 0 4 * * ?`, Org-Schritt `System.schedule`) wie designt umgesetzt.
+
 ## Stand / Nächste Schritte
-- [ ] P2: Service+Trigger patchen, T1-Test, Deploy, Test
-- [ ] P3: Handler+Trigger+neuer Scheduler, T2/T3-Tests, Deploy, Test
-- [ ] P4: ac4-Fix + countsAllDay-Helper + Unit-Tests, All-Day-Repräsentations-Probe, Deploy, Test
-- [ ] P5: Inventory vorbereiten (Prod-Spalte leer, Decision „blocked on DevOps"), Lösch-Mechanismus nur PROBEN (Dry-Run), keine Löschungen ohne Prod-Liste
-- [ ] P1: User-Anleitung ins Ticket
+- [x] P2: Service+Trigger SYSTEM_MODE, T10-Test
+- [x] P3-Code: Handler SYSTEM_MODE, Trigger try/catch, ReconcileBatch+Scheduler
+- [x] P3-Tests: T2 (Konvertierung ohne jegliche PS) + T3 (Reconcile heilt Drift)
+- [x] P4: countsAllDay-Helper + ac4-D-1-Fix + Boundary-Matrix (10 Assertions)
+- [x] P5: Inventory fertig (Prod-Spalte OFFEN, keine Löschungen)
+- [x] P1: `docs/SCRUM-517-p1-aktivierung.md` (User-Anleitung)
+- [ ] Deploy validate+start Test-Org (Hintergrund-Prozess, Manifest `manifest/scr517-p2p3p4.xml`) → Ergebnis abwarten
+- [x] All-Day-Repräsentations-Probe (offener P4-Punkt): ac4 grün BEWEIST sie — Test-Kontext-Event-Insert nutzt dieselbe Org-Representation (EndDateTime null + ActivityDate), der Zähl-Assert läuft über den `EndDateTime = null`-Zweig
 - [ ] PR + Jira-Handoff (4 Aktionen) + finale CI
