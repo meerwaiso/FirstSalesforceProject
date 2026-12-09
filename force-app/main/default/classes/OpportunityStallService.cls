@@ -153,15 +153,62 @@ public without sharing class OpportunityStallService {
      * Recomputes the open Opportunities of ONE stage — called by
      * StageStallLimitTrigger so a limit create/edit/delete applies immediately
      * to all open deals of that stage (AC4).
+     *
+     * SCRUM-517 ADR-2: this path runs in the LIMIT-EDITOR's user context. The
+     * measured wall (505/PR#234): a user without flag FLS got
+     * "No such column 'Is_Stalled__c'" from the SELECT, and the newer house
+     * measurements (SCRUM505_StalledDealsTest header, SCRUM453_ContactLeft_System
+     * PS, SCRUM-506/DecisionMakerService — "from API 67.0 Apex runs in USER
+     * context by default") show the flag DML is FLS-gated too. The design's
+     * ADR-2 premise "Apex-DML ist nicht FLS-gated (436)" is contradicted by
+     * those newer measurements, so BOTH the query and the DML run in explicit
+     * SYSTEM_MODE (house-506 pattern). That satisfies T1 — marks update for an
+     * editor WITHOUT flag FLS — under either FLS truth. The flag columns stay
+     * in the SELECT (SYSTEM_MODE reads them) so the dirty-comparison is kept
+     * and only changed records are written.
      * @return number of records saved
      */
     public static Integer recomputeForStage(String stageName) {
-        List<Opportunity> open = [
-            SELECT Id, StageName, IsClosed, LastStageChangeDate, CreatedDate,
-                   Is_Stalled__c, Is_Early_Warning__c
-            FROM Opportunity
-            WHERE IsClosed = false AND StageName = :stageName
-        ];
-        return recomputeScope(open);
+        List<Opportunity> open = (List<Opportunity>) Database.query(
+            'SELECT Id, StageName, IsClosed, LastStageChangeDate, CreatedDate, '
+            + 'Is_Stalled__c, Is_Early_Warning__c '
+            + 'FROM Opportunity WHERE IsClosed = false AND StageName = :stageName',
+            AccessLevel.SYSTEM_MODE);
+        return recomputeScopeSystem(open);
+    }
+
+    /**
+     * SCRUM-517 ADR-2: system-mode twin of recomputeScope for the user-context
+     * trigger path. Same dirty-comparison + chunking, but the DML runs in
+     * SYSTEM_MODE so a limit editor without flag FLS still gets the marks
+     * written. recomputeScope (batch/nightly, admin context) is unchanged.
+     */
+    private static Integer recomputeScopeSystem(List<Opportunity> scope) {
+        Map<String, Integer> limits = loadLimits();
+        List<Opportunity> dirty = new List<Opportunity>();
+        for (Opportunity o : scope) {
+            if (applyRules(o, limits)) {
+                dirty.add(new Opportunity(
+                    Id = o.Id,
+                    Is_Stalled__c = o.Is_Stalled__c,
+                    Is_Early_Warning__c = o.Is_Early_Warning__c
+                ));
+            }
+        }
+        Integer saved = 0;
+        List<Opportunity> buffer = new List<Opportunity>();
+        for (Opportunity o : dirty) {
+            buffer.add(o);
+            if (buffer.size() >= DML_CHUNK_SIZE) {
+                Database.update(buffer, true, AccessLevel.SYSTEM_MODE);
+                saved += buffer.size();
+                buffer = new List<Opportunity>();
+            }
+        }
+        if (!buffer.isEmpty()) {
+            Database.update(buffer, true, AccessLevel.SYSTEM_MODE);
+            saved += buffer.size();
+        }
+        return saved;
     }
 }

@@ -125,24 +125,43 @@ public without sharing class SCRUM453ContactLeftHandler {
     }
 
     // ---------- 3. AC-8: full recompute of the Account aggregates ----------
+    /**
+     * SCRUM-517 ADR-3: this runs in the SAVING user's context (Contact DML
+     * trigger). The measured wall (516-Review / SCRUM516LeadScoreTest
+     * convert_clearsScore): a Standard User without the 453 grants got
+     * "No such column 'Contacts_Without_Mark__c'" from the Account SELECT and
+     * "No such column 'Has_Left_Company__c'" from the Contact aggregates, so
+     * CANNOT_INSERT_UPDATE_ACTIVATE_ENTITY killed lead conversion / Contact
+     * saves. The design's ADR-3 premise "System-DML umgeht FLS fuer Writes
+     * (436)" is contradicted by the newer house measurements (SCRUM-505 test
+     * header, SCRUM453_ContactLeft_System PS, SCRUM-506/DecisionMakerService:
+     * "from API 67.0 Apex runs in USER context by default"), so EVERY query and
+     * the DML run in explicit SYSTEM_MODE (house-506 pattern). That makes the
+     * recompute robust for ANY saving user — conversion no longer dies, and the
+     * Account aggregates stay fresh synchronously (no dependence on the nightly
+     * heal). The write-only-on-change comparison is kept (it works in SYSTEM
+     * mode) to preserve idempotence and minimise Account DML / trigger churn.
+     */
     public static void recompute(Set<Id> accountIds) {
         if (accountIds.isEmpty()) {
             return;
         }
         Map<Id, Account> current = new Map<Id, Account>(
-            [SELECT Id, Contacts_Without_Mark__c, Contacts_Left_Count__c, Last_Contact_Left_Date__c
-             FROM Account WHERE Id IN :accountIds]);
+            (List<Account>) Database.query(
+                'SELECT Id, Contacts_Without_Mark__c, Contacts_Left_Count__c, Last_Contact_Left_Date__c '
+                + 'FROM Account WHERE Id IN :accountIds',
+                AccessLevel.SYSTEM_MODE));
 
         Map<Id, Integer> leftCnt = new Map<Id, Integer>();
         Map<Id, Integer> unmarkedCnt = new Map<Id, Integer>();
         Map<Id, Date> lastLeft = new Map<Id, Date>();
 
         // Marked: count + newest known leaving date.
-        for (AggregateResult r : [SELECT AccountId, COUNT(Id) cnt, MAX(Left_Company_Date__c) newest
-                                  FROM Contact
-                                  WHERE AccountId IN :accountIds
-                                  AND Has_Left_Company__c = true
-                                  GROUP BY AccountId]) {
+        for (AggregateResult r : (List<AggregateResult>) Database.query(
+            'SELECT AccountId, COUNT(Id) cnt, MAX(Left_Company_Date__c) newest '
+            + 'FROM Contact WHERE AccountId IN :accountIds AND Has_Left_Company__c = true '
+            + 'GROUP BY AccountId',
+            AccessLevel.SYSTEM_MODE)) {
             Id accId = (Id) r.get('AccountId');
             leftCnt.put(accId, (Integer) r.get('cnt'));
             if (r.get('newest') != null) {
@@ -150,11 +169,11 @@ public without sharing class SCRUM453ContactLeftHandler {
             }
         }
         // Not marked: still there, so the customer keeps a contact person.
-        for (AggregateResult r : [SELECT AccountId, COUNT(Id) cnt
-                                  FROM Contact
-                                  WHERE AccountId IN :accountIds
-                                  AND Has_Left_Company__c = false
-                                  GROUP BY AccountId]) {
+        for (AggregateResult r : (List<AggregateResult>) Database.query(
+            'SELECT AccountId, COUNT(Id) cnt FROM Contact '
+            + 'WHERE AccountId IN :accountIds AND Has_Left_Company__c = false '
+            + 'GROUP BY AccountId',
+            AccessLevel.SYSTEM_MODE)) {
             Id accId = (Id) r.get('AccountId');
             unmarkedCnt.put(accId, (Integer) r.get('cnt'));
         }
@@ -179,7 +198,10 @@ public without sharing class SCRUM453ContactLeftHandler {
             }
         }
         if (!toUpdate.isEmpty()) {
-            update toUpdate;
+            // SCRUM-517 ADR-3: SYSTEM_MODE DML — the Account aggregate fields are
+            // system-maintained (SCRUM453_ContactLeft_System PS); a saving user
+            // without that grant must still get the aggregates written (house 506).
+            Database.update(toUpdate, false, AccessLevel.SYSTEM_MODE);
         }
     }
 }

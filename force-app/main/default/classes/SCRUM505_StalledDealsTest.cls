@@ -451,4 +451,29 @@ public class SCRUM505_StalledDealsTest {
                 'T9: the scheduler execution flips the flag — 11 days > 10 limit');
         }
     }
+
+    // ---- T10 / SCRUM-517 P2 (ADR-2): the limit editor WITHOUT flag FLS -------
+    @isTest
+    static void scrum517_limitEditorWithoutFlagFls_saveSucceeds_marksUpdated() {
+        // The measured wall (505/PR#234): recomputeForStage SELECTed the flag
+        // columns in the EDITOR's user context -> "No such column 'Is_Stalled__c'".
+        // SCRUM-517 ADR-2: the recompute now runs in SYSTEM_MODE (query+DML),
+        // so an editor holding ONLY the limit PS saves without an exception and
+        // the marks still update. The read-back happens under a Read-PS holder
+        // because the editor itself cannot see the flag fields.
+        User editor = mkUser('Scr517Ed', 's517ed', new List<String>{ LIMIT_PS });
+        User reader = mkUser('Scr517Rd', 's517rd', new List<String>{ READ_PS });
+        Opportunity aged = mkOpp('TEST-517-T10', 'Prospecting');
+        System.runAs(editor) {
+            insert aged;
+            age(aged.Id, 11);
+            // The limit save must not throw — that IS the test.
+            insert mkLimit('Prospecting', 10);
+        }
+        System.runAs(reader) {
+            System.assertEquals(true, readBack(aged.Id).Is_Stalled__c,
+                'T10/517: limit editor without flag FLS — save succeeded and the '
+                + 'aged deal is marked stalled (SYSTEM_MODE recompute)');
+        }
+    }
 }
