@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>SCRUM520RenewalRebuilder</members>
+        <members>SCRUM520RenewalScheduler</members>
+        <members>SCRUM520RenewalTest</members>
+        <members>SCRUM520RenewalFlsTest</members>
+        <name>ApexClass</name>
+    </types>
+    <version>67.0</version>
+</Package>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>Opportunity.Contract_End_Date__c</members>
+        <members>Opportunity.Is_Renewal__c</members>
+        <members>Opportunity.Renewal_Due_90D__c</members>
+        <members>Opportunity.Renewal_Source__c</members>
+        <name>CustomField</name>
+    </types>
+    <version>67.0</version>
+</Package>

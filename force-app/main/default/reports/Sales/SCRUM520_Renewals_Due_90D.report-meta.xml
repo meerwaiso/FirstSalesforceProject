@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-520 AC5: Awareness-Liste fuer Sales Manager - Renewal-Chancen mit
+     Vertragsende heute bis +90 Tage, geordnet nach Vertragsende (AUFsteigend).
+     Shape = das deploy-gepruefte 467-Muster (SCRUM467_Offer_Renewals_Due_14D):
+     - Filter ueber das Gate-Field Opportunity.Renewal_Due_90D__c equals True
+       (keine relativen Datumsfilter - 467-Hausregel),
+     - Grouping-Feld Contract_End_Date__c NICHT in <columns> wiederholt
+       (Deploy rejectet das - 467-Befund),
+     - Spalten-Tokens alle 467-proven: OPPORTUNITY_NAME, ACCOUNT_NAME,
+       FULL_NAME (Owner), AMOUNT, STAGE_NAME,
+     - timeFrameFilter auf CREATED_DATE mit spanne, der jeden Record erfasst
+       (fiscal/CloseDate-Frame wuerde Zeilen still verschlucken - 467-Befund),
+     - scope team: respektiert Role-Hierarchy + OWD -> "only deals the user is
+       allowed to see" (AC5), source-persistabel (394-Befund).
+     ACHTUNG B4: Test-Org hat keine Rollenzuweisungen (0 User mit UserRoleId) -
+     team degeneriert dort zu user; AC5-Team-Sicht ist dort nur als User-Scope
+     verifizierbar (im Handoff benannt).
+     Report-Level-Sharing (wer darf den Report OEFFNEN) ist NICHT im Source
+     (394-Befund) -> Org-Schritt fuer @devops-agent, im Handoff-Kommentar. -->
+<Report xmlns="http://soap.sforce.com/2006/04/metadata">
+    <columns>
+        <field>OPPORTUNITY_NAME</field>
+    </columns>
+    <columns>
+        <field>ACCOUNT_NAME</field>
+    </columns>
+    <columns>
+        <field>FULL_NAME</field>
+    </columns>
+    <columns>
+        <field>AMOUNT</field>
+    </columns>
+    <columns>
+        <field>STAGE_NAME</field>
+    </columns>
+    <description>SCRUM-520 AC5: Renewal-Chancen mit Vertragsende in den naechsten 90 Tagen (Gate Renewal_Due_90D__c), gruppiert nach Vertragsende aufsteigend. Scope team: nur sichtbare Deals.</description>
+    <filter>
+        <criteriaItems>
+            <column>Opportunity.Renewal_Due_90D__c</column>
+            <columnToColumn>false</columnToColumn>
+            <isUnlocked>false</isUnlocked>
+            <operator>equals</operator>
+            <value>True</value>
+        </criteriaItems>
+        <language>en_US</language>
+    </filter>
+    <format>Summary</format>
+    <groupingsDown>
+        <dateGranularity>Day</dateGranularity>
+        <field>Opportunity.Contract_End_Date__c</field>
+        <sortOrder>Asc</sortOrder>
+    </groupingsDown>
+    <name>SCRUM520_Renewals_Due_90D</name>
+    <params>
+        <name>open</name>
+        <value>all</value>
+    </params>
+    <params>
+        <name>probability</name>
+        <value>&gt;0</value>
+    </params>
+    <params>
+        <name>co</name>
+        <value>1</value>
+    </params>
+    <reportType>Opportunity</reportType>
+    <scope>team</scope>
+    <showDetails>true</showDetails>
+    <showGrandTotal>true</showGrandTotal>
+    <showSubTotals>true</showSubTotals>
+    <timeFrameFilter>
+        <dateColumn>CREATED_DATE</dateColumn>
+        <endDate>2099-12-31</endDate>
+        <interval>INTERVAL_CUSTOM</interval>
+        <startDate>2000-01-01</startDate>
+    </timeFrameFilter>
+</Report>
