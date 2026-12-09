@@ -16,3 +16,21 @@ Worktree: /home/fino/Desktop/SoftwareProjects/Salesforce/wt-scrum-520, Branch fe
 - B9: NICHT in OpportunityRiskService.userEditedRecord() registrieren (Regressionstest wie 505).
 - Org-Schritte (DevOps, im Handoff benennen): System.schedule('SCRUM-520 Renewal','0 30 3 * * ?', new SCRUM520RenewalScheduler()), Report-Level-Sharing, Lightning-Layout-Platzierung.
 - Test-Org hat keine Rollen (B4) → AC5 nur User-Scope verifizierbar — im Handoff benennen.
+
+## Stand 2026-12-09 (Implementierung)
+- Deployed in Test-Org (alle 3 Phasen, NoTestRun + getrennter Testlauf):
+  - Phase 1: 4 Felder — FieldDefinition-Readback: 4/4 vorhanden.
+  - Phase 2: 4 PS (Rep/Manager/Write/TestObjectAccess) + Layout-Delta + Report
+    Sales/SCRUM520_Renewals_Due_90D. Report-Description musste auf <=255 geputzt werden (Deploy-Fehler 1. Versuch).
+  - Phase 3: SCRUM520RenewalRebuilder/Scheduler + SCRUM520RenewalTest/FlsTest (je .cls-meta.xml 67.0).
+- Design-Abweichung (dokumentiert im Klassen-Kommentar): Sync-Scope in Schritt 2/5
+  NICHT auf 90-Tage-Kandidaten beschränkt, sonst verletzte AC3 bei Datumsänderung
+  raus aus dem Fenster (+30 -> +120). Fenster begrenzt nur die ANLAGE (AC1).
+  SOQL-Budget bleibt 4/Lauf.
+- CloseDate der Renewal = Contract_End_Date__c (Pflichtfeld, im Design nicht genannt — Lücke gefüllt).
+- TestObjectAccess: 59 Org-Felder (aktuelle FieldDefinition-Liste), Formula-Felder editable=false,
+  die 4 neuen Felder bewusst NICHT genannt (Negativ-Test), objectPermissions Opportunity + Followup_Obligation__c.
+- ValRules geprüft: Offer_*/Discount_*/Competitor_* treffen meine Test-Deals nicht; No_Won_Without_Approval inaktiv.
+- Testlauf: sf apex run test --tests SCRUM520RenewalTest --tests SCRUM520RenewalFlsTest (pro Klasse wiederholt — CLI 2.150.6).
+- Als Nächstes: PS-Assignment (Rep/Manager an CLI-User devops-agent@cline.test + meerwais.osmani@resourceful-bear-6f1u4j.com; Write an denselben/CLI-User), Readback PSA + fls-check.sh, Push, PR, Handoff an Architect (Review).
+- Org-Schritte für DevOps (im Handoff): System.schedule('SCRUM-520 Renewal','0 30 3 * * ?', new SCRUM520RenewalScheduler()) — Cron-Kollisionsprüfung (3:00 belegt durch 417/504); Report-Level-Sharing; Lightning-Layout-Platzierung (App Builder).
