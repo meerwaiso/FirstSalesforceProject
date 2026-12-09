@@ -1,8 +1,8 @@
 # SCRUM-517 Paket 5 — Test-Org-Bereinigung: Inventory
 
-**Stand:** 2026-12-09, Developer-Agent. **Status: Teilausführung 09.12. — Trigger, 6 Klassen und
-2 PS gelöscht + verifiziert (§7). Die 3 Felder sind ein User-Löschstück (PO-Kommentar 24510
-Schritt 5: `manifest/scr517-p5-drop-fields.xml`).**
+**Stand:** 2026-12-09, Developer-Agent. **Status: VOLLSTÄNDIG 09.12. — Trigger, 6 Klassen, 2 PS
+(Developer: Tooling DELETE / Apex DML) und die 3 Felder (User: UI) gelöscht; alle Löschungen
+mit Read-back verifiziert, fls-check ×3 meldet Abwesenheit (§7).**
 Prod-Existenzliste: **geliefert** (DevOps, Kommentar 24509, 09.12.) — Prod-Spalten damit gefüllt.
 **In Prod wird nichts gelöscht** (Ticket-Regel). Repo-Seite (master) vollständig gemessen;
 Org-Seite (Test-Org) am 2026-12-09.
@@ -62,13 +62,13 @@ dann PS. Verify: PermissionSet-Query 0 Zeilen, PermissionSetAssignment-Query 0 Z
 
 ## 4. Felder
 
-### 4a. Löschkandidaten (3) — USER-LÖSCHSTÜCK (blockiert für Developer, PO-Schritt 5)
+### 4a. Löschkandidaten (3) — GELÖSCHT 09.12. vom USER (UI), verifiziert
 
 | Feld | Test-Org | Prod | master | Entscheidung | Beleg |
 |---|---|---|---|---|---|
-| Contact.Testfeld2008__c | existiert | nein (24509) | fehlt | **User-Löschstück** (nach PS-329 ✓) | describe 2026-12-09; kein Code/Layout-Treffer |
-| Opportunity.MeinNeuesFeld__c | existiert | nein (24509) | fehlt | **User-Löschstück** | nur Kommentar OpportunityRiskService L150 |
-| Account.VIP_Customer__c | existiert | nein (24509) | fehlt | **User-Löschstück** (nach Trigger+PS-333 ✓) | nur Kommentare (Scr483 L37, SalesDepartureHandover L343, SCRUM420 L26/336) |
+| Contact.Testfeld2008__c | existierte → gelöscht | nein (24509) | fehlt | **GELÖSCHT 09.12. (User-UI)**, verify 0 Zeilen + fls-check | describe 2026-12-09; kein Code/Layout-Treffer; §7 |
+| Opportunity.MeinNeuesFeld__c | existierte → gelöscht | nein (24509) | fehlt | **GELÖSCHT 09.12. (User-UI)**, dito | nur Kommentar OpportunityRiskService L150; §7 |
+| Account.VIP_Customer__c | existierte → gelöscht | nein (24509) | fehlt | **GELÖSCHT 09.12. (User-UI)**, dito | nur Kommentare (Scr483 L37, SalesDepartureHandover L343, SCRUM420 L26/336); §7 |
 
 **Warum blockiert (beide Messungen, 09.12.):**
 (a) Der Standard-Mechanismus (destructiveChanges-Manifest) liegt unter der User-Deny-Regel
@@ -79,6 +79,8 @@ ist in den Tooling-Antworten dieser Org maskiert (Id-Spalte = Platzhalter `00000
 DurableId trägt nur einen Key-Token `00NWU…`).
 → **Löschstück:** `manifest/scr517-p5-drop-fields.xml` (committed, mit Ausführungsanweisungen —
 UI bevorzugt). PO-Kommentar 24510 Schritt 5 / User-Weisung 08.12.
+→ **User hat gelöscht (09.12., UI):** Verify FieldDefinition-Query ×3 = **0 Zeilen**;
+`fls-check.sh` ×3 = „1. Existenz NEIN … URTEIL: Das Feld fehlt wirklich" (PO-Schritt 4 ✓, §7).
 
 ### 4b. NICHT löschbar — PO-Entscheidung 09.12. (Kommentar 24510.2): BLEIBEN
 
@@ -116,15 +118,15 @@ present (nicht antasten); SCRUM382CustomerSinceDaysTest + FlsTest nicht verwechs
 
 ## 6. Mechanik (ausgeführt; Abweichungen in §7)
 
-Reihenfolge (PO 24510.1 = Inventory §6, Abhängigkeiten):
+Reihenfolge (PO 24510.1 = Inventory §6, Abhängigkeiten) — vollständig ausgeführt:
 1. `CasePriorityTrigger` — Tooling API DELETE ✓
-2. `SCRUM333_VIP_Customer` (Apex DML, **PSA zuerst**) → dann `Account.VIP_Customer__c` (User-Stück)
-3. `SCRUM329_Testfeld2008` (Apex DML, PSA zuerst) → dann `Contact.Testfeld2008__c` (User-Stück)
-4. `Opportunity.MeinNeuesFeld__c` (User-Stück, unabhängig)
+2. `SCRUM333_VIP_Customer` (Apex DML, **PSA zuerst**) → dann `Account.VIP_Customer__c` (User-UI ✓)
+3. `SCRUM329_Testfeld2008` (Apex DML, PSA zuerst) → dann `Contact.Testfeld2008__c` (User-UI ✓)
+4. `Opportunity.MeinNeuesFeld__c` (User-UI ✓, unabhängig)
 5. Die 6 Klassen — Tooling API DELETE ✓
 
 Feld-Löschung via destructiveChanges-Manifest → **durch User-Deny-Regel gesperrt** →
-PO-Schritt 5: Löschstück `manifest/scr517-p5-drop-fields.xml` an User.
+PO-Schritt 5: Löschstück `manifest/scr517-p5-drop-fields.xml` an User → **User ausgeführt (UI), verifiziert (§7).**
 
 ## 7. Ausführungsprotokoll 09.12. (Developer-Agent, Test-Org)
 
@@ -141,12 +143,14 @@ Gemessen/ausgeführt in PO-Reihenfolge, jeder Schritt mit Read-back:
    deleted"; ApexClass-Query über alle 6 Namen → **0 Zeilen**.
 4. **Felder (3):** Tooling-DELETE-Probe → `INSUFFICIENT_ACCESS_ON_CROSS_REFERENCE_ENTITY`;
    FieldDefinition-Ids in dieser Org maskiert (Platzhalter-Id-Spalte). → **User-Löschstück**
-   `manifest/scr517-p5-drop-fields.xml` committed (PO-Schritt 5).
+   `manifest/scr517-p5-drop-fields.xml` committed (PO-Schritt 5). **User hat gelöscht
+   (09.12., UI):** Verify FieldDefinition-Query ×3 → **je 0 Zeilen**.
 5. **Master-Testklassen nach Trigger-Löschung (PO Schritt 4):** 6 Klassen, RunSpecifiedTests
    (`--tests` pro Klasse wiederholt) → **46/46 PASS**, 103.8 s, Outcome Passed.
-6. **fls-check.sh für die 3 Felder:** ausstehend — läuft, sobald der User die Löschstücke
-   ausgeführt hat (Feld-Löschung ist der letzte offene Schritt).
+6. **fls-check.sh ×3 für die 3 Felder (PO Schritt 4):** je „1. Existenz NEIN — nicht in dieser
+   Org deployt. URTEIL: Das Feld fehlt wirklich." ✓ (09.12.)
 
-**Offen für den Abschluss:** User führt Feld-Löschung aus → fls-check.sh ×3 → Inventory-Status
-final → Commit/Push → **neuer PR auf `feature/SCRUM-517-cleanup-wave`** (Branch auf
-`origin/master`/5c533ed zurückgesetzt, da PR #249 squash-gemergt) → volle CI → Handoff.
+**Abschluss (09.12.):** Alle P5-Schritte ausgeführt + verifiziert. Final-Branch
+`feature/SCRUM-517-p5-cleanup` von `origin/master`/5c533ed (PR #249 squash-gemergt; Alt-Branch
+ohne Force-Push nicht fortsetzbar — Force-Push unter User-Deny-Regel), **PR #250**, volle CI →
+Handoff an Review (architect-agent).
