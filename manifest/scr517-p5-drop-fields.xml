@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-517 P5 — Löschstück für die drei Felder, deren Löschung der Developer blockiert ist:
+     (a) destructiveChanges-Mechanismus liegt unter der User-Deny-Regel '*destructiveChanges*',
+     (b) Tooling-API-DELETE (sf data delete record -s FieldDefinition) wird von der Test-Org
+         mit INSUFFICIENT_ACCESS_ON_CROSS_REFERENCE_ENTITY abgelehnt + die FieldDefinition-Id
+         ist in den Tooling-Antworten maskiert (Platzhalter 000000000000000AAA).
+     PO-Kommentar 24510 Schritt 5: exaktes Löschstück vorbereiten, User führt aus (UI oder CLI).
+     Prod-Beruhrung: KEINE — alle drei Felder laut DevOps-Prod-Existenzliste (Kommentar 24509)
+     in Prod nicht vorhanden; Löschung ist Test-Org-only.
+     Ausführung (UI, bevorzugt): Setup > Object Manager > <Object> > Fields > <Feld> > Delete.
+     Ausführung (CLI, vom User selbst — Agent ist dazu durch die Deny-Regel gesperrt):
+     sf project deploy start --target-org Test-Org --test-level NoTestRun \
+        --post-destructive-changes manifest/scr517-p5-drop-fields.xml
+     (Exakte Flag-Semantik vor Ausführung einmal mit --help gegen die installierte CLI-Version
+      prüfen — der Agent darf den Befehl nicht ausführen und hat ihn daher nicht verifiziert.) -->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>Contact.Testfeld2008__c</members>
+        <members>Account.VIP_Customer__c</members>
+        <members>Opportunity.MeinNeuesFeld__c</members>
+        <name>CustomField</name>
+    </types>
+    <version>67.0</version>
+</Package>
