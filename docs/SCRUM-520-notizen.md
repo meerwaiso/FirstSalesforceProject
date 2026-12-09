@@ -17,6 +17,17 @@ Worktree: /home/fino/Desktop/SoftwareProjects/Salesforce/wt-scrum-520, Branch fe
 - Org-Schritte (DevOps, im Handoff benennen): System.schedule('SCRUM-520 Renewal','0 30 3 * * ?', new SCRUM520RenewalScheduler()), Report-Level-Sharing, Lightning-Layout-Platzierung.
 - Test-Org hat keine Rollen (B4) → AC5 nur User-Scope verifizierbar — im Handoff benennen.
 
+## Drift-Gate-Fix (2026-12-09, ARCHITECT-Rejection zu PR #251)
+
+- Prod-Org Drift Gate rot am Head db90b64: `SCRUM520_TestObjectAccess: no CustomField
+  named Opportunity.Is_Inactive__c found` — das test-lokale PS war aus der
+  Test-Org-Feldliste generiert und enthielt ein Feld, das nur in Test-Org existiert.
+  Fix: fieldPermissions-Block `Opportunity.Is_Inactive__c` entfernt (Architect:
+  die uebrigen 5 nicht-repo-getrackten Felder existieren in BEIDEN Orgs).
+- Regel fuer kuenftig: test-lokale PS duerfen nur Felder referenzieren, die in PROD
+  existieren oder vom Branch selbst angelegt werden.
+- PS in Test-Org neu deployed + Tests erneut ausgefuehrt (Ergebnis s. Commit-Message).
+
 ## Fix-Lauf Bulk-Test (2026-12-09, SCRUM520RenewalTest.bulk_200Deals)
 
 - **Ursache CPU-Limit:** NICHT der Rebuilder, sondern `CustomerDuplicateGuardTrigger`
