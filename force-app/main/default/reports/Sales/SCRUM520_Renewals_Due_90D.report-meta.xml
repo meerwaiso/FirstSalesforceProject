@@ -33,7 +33,7 @@
     <columns>
         <field>STAGE_NAME</field>
     </columns>
-    <description>SCRUM-520 AC5: Renewal-Chancen, deren Vertrag in den naechsten 90 Tagen endet (Gate-Feld Renewal_Due_90D__c). Gruppiert nach Vertragsende, naechstes Ende zuerst; Deal, Kunde, Owner, Betrag und Stage je Zeile. Scope team: nur sichtbare Deals (Role Hierarchy + OWD).</description>
+    <description>SCRUM-520 AC5: Renewal-Chancen mit Vertragsende in den naechsten 90 Tagen (Gate Renewal_Due_90D__c), gruppiert nach Vertragsende aufsteigend. Scope team: nur sichtbare Deals.</description>
     <filter>
         <criteriaItems>
             <column>Opportunity.Renewal_Due_90D__c</column>
