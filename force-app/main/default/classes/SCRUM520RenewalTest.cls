@@ -264,39 +264,37 @@ private class SCRUM520RenewalTest {
         for (Integer i = 0; i < 200; i++) {
             accounts.add(new Account(Name = 'TEST-520-BULK-' + i));
         }
-        // Chunking mit Test.startTest/stopTest pro Chunk UND Interleaving mit
-        // Rebuilder-Läufen: 200 Closed-Won-Deals feuern die komplette
-        // Opportunity-Trigger-Kette (Followup-Monitor, Risk, Stall, Commission,
-        // DecisionMaker, ...); der Rebuilder-Insert von 200 Renewals feuert sie
-        // erneut. Ein einzelner 10s-Rahmen (auch pro Chunk) sprengte die CPU
-        // ("Internal Salesforce Error" / LimitException, gemessen 2026-12-09).
-        // Jeder Chunk bekommt einen frischen Rahmen inclusive seines Rebuilder-
-        // Laufs; die Dedup (AC2) verhindert Doppel-Anlagen über die Läufe.
-        Test.startTest();
+        // Struktur wie Haus-SCRUM504 ac9 (gemessen 2026-12-09): die schwere
+        // DML (200 Accounts + 200 Deals, JEWEELS EIN bulked Insert — Haus-Regel:
+        // separate Inserts = separate Trigger-Invocationen) laeuft AUSSERHALB
+        // des Messfensters; Test.startTest/stopTest gibt es nur EIN MAL pro
+        // Test-Methode (zweite startTest-Paare werfen "FinalException: Testing
+        // already started", gemessen) und umschliessen hier nur den Rebuilder.
+        // Der Rebuilder-Insert von 200 Renewals feuert die komplette
+        // Opportunity-Trigger-Kette erneut — das ist der teilseste Teil und
+        // bekommt den frischen 10s-Rahmen.
         System.runAs(closer) {
             insert accounts;
         }
-        Test.stopTest();
-        for (Integer chunk = 0; chunk < 200; chunk += 10) {
-            Integer endIdx = Math.min(chunk + 10, 200);
-            List<Opportunity> batch = new List<Opportunity>();
-            for (Integer i = chunk; i < endIdx; i++) {
-                batch.add(new Opportunity(
-                    Name = 'TEST-520-BULK-Deal-' + i,
-                    StageName = 'Closed Won',
-                    CloseDate = Date.today(),
-                    AccountId = accounts[i].Id,
-                    Amount = 1000.00 + i,
-                    Contract_End_Date__c = Date.today().addDays(45)
-                ));
-            }
-            Test.startTest();
-            System.runAs(closer) {
-                insert batch;
-                SCRUM520RenewalRebuilder.run();
-            }
-            Test.stopTest();
+        List<Opportunity> deals = new List<Opportunity>();
+        for (Integer i = 0; i < 200; i++) {
+            deals.add(new Opportunity(
+                Name = 'TEST-520-BULK-Deal-' + i,
+                StageName = 'Closed Won',
+                CloseDate = Date.today(),
+                AccountId = accounts[i].Id,
+                Amount = 1000.00 + i,
+                Contract_End_Date__c = Date.today().addDays(45)
+            ));
         }
+        System.runAs(closer) {
+            insert deals;
+        }
+        Test.startTest();
+        System.runAs(closer) {
+            SCRUM520RenewalRebuilder.run();
+        }
+        Test.stopTest();
         System.runAs(closer) {
             Opportunity[] renewals = [SELECT Id, Is_Renewal__c FROM Opportunity
                                       WHERE Is_Renewal__c = true];
