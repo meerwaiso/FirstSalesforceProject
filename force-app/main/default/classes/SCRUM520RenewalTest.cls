@@ -270,8 +270,13 @@ private class SCRUM520RenewalTest {
             origId = mkWonDeal('TEST-520-SCHED-Original', Date.today().addDays(60),
                                accId, 3000.00);
         }
+        // execute(null) UNTER demselben runAs(closer): der Rebuilder laeuft
+        // hier synchron (kein Batch -> kein async-Trenner wie bei Haus 504),
+        // sonst MIXED_DML gegen die Setup-DML aus initCloser (gemessen).
         Test.startTest();
-        new SCRUM520RenewalScheduler().execute(null);
+        System.runAs(closer) {
+            new SCRUM520RenewalScheduler().execute(null);
+        }
         Test.stopTest();
         System.runAs(closer) {
             Opportunity[] renewals = [SELECT Id, Is_Renewal__c FROM Opportunity
