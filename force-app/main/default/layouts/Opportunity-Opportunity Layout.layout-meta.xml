@@ -59,6 +59,15 @@
                 <behavior>Edit</behavior>
                 <field>Loss_Reason__c</field>
             </layoutItems>
+            <!-- SCRUM-520: Vertragsende — vom Sales-Rep von Hand gepflegt auf dem
+                 Original-Deal (Edit-Berechtigung kommt aus SCRUM520_Renewal_Rep).
+                 Bestehende Edit-Section conforme Design; die drei Mechanismus-
+                 Felder sind System-Felder und bewusst NICHT platziert (Design-
+                 Default). Nur das Delta auf master-Basis (B10), kein Org-Retrieve. -->
+            <layoutItems>
+                <behavior>Edit</behavior>
+                <field>Contract_End_Date__c</field>
+            </layoutItems>
             <layoutItems>
                 <behavior>Edit</behavior>
                 <field>Probability</field>

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>SCRUM520_Renewal_Rep</members>
+        <members>SCRUM520_Renewal_Manager</members>
+        <members>SCRUM520_Renewal_Write</members>
+        <members>SCRUM520_TestObjectAccess</members>
+        <name>PermissionSet</name>
+    </types>
+    <types>
+        <members>Opportunity-Opportunity Layout</members>
+        <name>Layout</name>
+    </types>
+    <types>
+        <members>Sales/SCRUM520_Renewals_Due_90D</members>
+        <name>Report</name>
+    </types>
+    <version>67.0</version>
+</Package>

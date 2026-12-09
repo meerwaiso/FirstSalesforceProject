@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-520: Write-PS fuer den Scheduler-User (B11 / 505-Korrektur).
+     Der nightly Rebuilder (SCRUM520RenewalRebuilder) liest und schreibt die drei
+     Mechanismus-Felder im FLS-Kontext des laufenden Users; ohne dieses Set stirbt
+     der Lauf mit "fields being inaccessible". House-Muster SCRUM-449/505:
+     separates Write-PS statt Verbreiterung des freigegebenen Rep-PS.
+     Renewal_Due_90D__c ist eine Formula-Checkbox: nie editable, nur readable.
+     Assignment ist Developer-Pflicht (Deploy != Assign). -->
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>SCRUM-520: Mechanismus-PS fuer den User, der den nightly Renewal-Rebuilder ausfuehrt (System.schedule). Edit auf Contract_End_Date__c, Is_Renewal__c und Renewal_Source__c; Read auf die Formula Renewal_Due_90D__c. Keine Objekt-Rechte. Nie Profiles.</description>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Opportunity.Contract_End_Date__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Opportunity.Is_Renewal__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Opportunity.Renewal_Source__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Opportunity.Renewal_Due_90D__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <hasActivationRequired>false</hasActivationRequired>
+    <label>SCRUM520_Renewal_Write</label>
+</PermissionSet>
