@@ -223,6 +223,15 @@
   171-Fehler-Welle erst nach CI-Ergebnis.
 - Nichts in `ci/prod-known-test-failures.txt` hinzugefügt (User-Anweisung).
 
+- **CI-Coverage-Gate (Run 48589359401, Smoke rot):** NICHT die Prod-Validierung
+  — der Drift Gate auf dem Fix-Head `397d843`/PR #254 ist **PASS** (29m38s).
+  Rot war nur die Coverage-Stufe: der Gate-Scope (ci.yml: Ticket-Prefix
+  `^521…Test` + `eigene` = geänderte Testklassen) wählte bei diesem Diff nur
+  `SCRUM521_GroupFiguresFlsTest` (7 Tests) → GroupRollupService 68,783% < 75%.
+  Fix: `ac15_secondRecalc_unchangedData_idempotent` in GroupRollupServiceTest
+  (Idempotenz + equality-Branch) — die Klassegerät so in den Diff und der
+  Gate-Lauf misst 15+7 Tests.
+
 ## Review-Runde 3 (10. Dez, Architect REQUEST_CHANGES — Kommentar 24543)
 
 ### Pflicht-Fix: ac14 isolierte den Nightly nicht — DIAGNOSE BESTÄTIGT
