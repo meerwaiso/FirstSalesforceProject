@@ -36,3 +36,22 @@
   **Handoff-Flag**: ein Prod-Import von "hunderten Accounts" (AC-Wortlaut) trifft dieselbe
   SCRUM-497-Guard-Schranke unabhaengig von SCRUM-521 — nicht aus diesem Ticket fixbar.
 - PS-Zuweisung an den Test-Runner devops-agent@cline.test: alle drei PSs (FLS-Readback RUNNER-FLS-OK).
+- **Run 6: 21/21 GRUEN** (Test Run Id 707WU00001Zab19, passRate 100%, Fail 0%).
+
+## Report-Layer (Dez 10)
+- Standard-Typ `AccountList` (label "Accounts") exposet unsere Custom-Felder NICHT:
+  Analytics-API-Describe listet 83 Felder, alle 5 Gruppen-Felder MISSING (auch nicht das
+  Haus-Feld Open_Opportunity_Value__c — Describe listet nur Standard-Felder?).
+  -> Design-Fallback: eigener Report-Type `SCRUM521_Schluesselkunden_Gruppen` (baseObject Account,
+  Haus-Form SCRUM483/SCRUM417). Deploy OK.
+- **Spalten-Format fuer Custom-Type-Reports: `Table$Field`** (z.B. `Account$Name`,
+  `Account$Group_Won_Revenue_12M__c`) — validiert + deployed. Filter-Kriterien:
+  `<column>` + `<operator>equals</operator>` + `<value>1</value>` fuer Checkboxen
+  (Haus-SCRUM483-Form). reportType-Referenz im Report: Name MIT `__c`-Suffix
+  (`SCRUM521_Schluesselkunden_Gruppen__c`).
+- Report-Description-Limit 255 Zeichen (Dry-run-Fehler "Value too long" — gleiches Limit
+  wie ValRule/PS-Beschreibungen).
+- Org normalisiert nach Deploy (Hausbefund 484 bestaetigt): fuegt `<params>co=1</params>`,
+  `showGrandTotal`, `showSubTotals` hinzu — die im Repo committete Fassung ist das RETRIEVE.
+- Deploy+Retrieve verifiziert: Deploy ID 0AfWU00000dpISf0AM; Retrieve holte den Report zurueck.
+  Report-Level-Sharing = Org-Step bei @devops-agent (Design, nicht in der Quelle).
