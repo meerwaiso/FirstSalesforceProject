@@ -16,10 +16,6 @@
         <object>Key_Account_Threshold__c</object>
         <viewAllRecords>false</viewAllRecords>
     </objectPermissions>
-    <tabSettings>
-        <tab>Key_Account_Threshold__c</tab>
-        <visibility>Visible</visibility>
-    </tabSettings>
     <hasActivationRequired>false</hasActivationRequired>
     <label>SCRUM521_Threshold_Admin</label>
 </PermissionSet>

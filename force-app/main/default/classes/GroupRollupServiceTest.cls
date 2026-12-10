@@ -170,11 +170,11 @@ private class GroupRollupServiceTest {
             insert c;
             child = c.Id;
             insert new List<Opportunity>{
-                mkOpp(rootA.Id, 'Closed Won', 100,
+                mkOpp(rootA, 'Closed Won', 100,
                       Date.today().addDays(-10)),
-                mkOpp(child.Id, 'Closed Won', 400,
+                mkOpp(child, 'Closed Won', 400,
                       Date.today().addDays(-20)),
-                mkOpp(rootB.Id, 'Closed Won', 50,
+                mkOpp(rootB, 'Closed Won', 50,
                       Date.today().addDays(-30))
             };
             System.runAs(u) {
@@ -182,11 +182,14 @@ private class GroupRollupServiceTest {
                 GroupRollupService.recalc(
                     new Set<Id>{ rootA, rootB, child });
                 Test.stopTest();
-                // the move: child leaves group A for group B
-                update new Account(Id = child, ParentId = rootB);
-                GroupRollupService.recalc(
-                    new Set<Id>{ child, rootA });
             }
+            // the move: child leaves group A for group B (CRUD under the
+            // house admin savepoint), then the synchronous recalc the
+            // design prescribes; child seeds the NEW root's subtree,
+            // rootA the old one
+            update new Account(Id = child, ParentId = rootB);
+            GroupRollupService.recalc(
+                new Set<Id>{ child, rootA });
         }
         Account a = [SELECT Group_Won_Revenue_12M__c, Descendant_Count__c
                      FROM Account WHERE Id = :rootA];
@@ -274,9 +277,9 @@ private class GroupRollupServiceTest {
             insert c;
             child = c.Id;
             insert new List<Opportunity>{
-                mkOpp(root.Id, 'Closed Won', 100,
+                mkOpp(root, 'Closed Won', 100,
                       Date.today().addDays(-10)),
-                mkOpp(child.Id, 'Closed Won', 200,
+                mkOpp(child, 'Closed Won', 200,
                       Date.today().addDays(-10))
             };
             System.runAs(u) {

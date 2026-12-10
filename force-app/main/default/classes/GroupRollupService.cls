@@ -294,8 +294,11 @@ public without sharing class GroupRollupService {
 
         Integer failures = 0;
         for (Integer i = 0; i < toUpdate.size(); i += DML_CHUNK) {
-            List<Account> chunk = toUpdate.sublist(
-                i, Math.min(i + DML_CHUNK, toUpdate.size()));
+            Integer end = Math.min(i + DML_CHUNK, toUpdate.size());
+            List<Account> chunk = new List<Account>();
+            for (Integer j = i; j < end; j++) {
+                chunk.add(toUpdate.get(j));
+            }
             for (Database.SaveResult r : Database.update(chunk, false)) {
                 if (!r.isSuccess()) {
                     failures++;

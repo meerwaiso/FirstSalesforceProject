@@ -26,17 +26,9 @@ public without sharing class GroupRollupJob implements Queueable {
             : accountIds;
     }
 
-    /** Test constructor: explicit chunk. */
-    @TestVisible
-    private GroupRollupJob(List<Id> accountIds, Integer chunkSize) {
-        this.accountIds = accountIds == null
-            ? new List<Id>()
-            : accountIds;
-    }
-
     /**
      * Enqueue the recalc for the given accounts, chunked at
-     * GroupRollupService.JOB_CHUNK with chaining for overflow.
+     * GroupRollupService.JOB_CHUNK — one job per chunk.
      */
     public static void enqueue(Set<Id> accountIds) {
         if (accountIds == null || accountIds.isEmpty()) {
@@ -45,7 +37,11 @@ public without sharing class GroupRollupJob implements Queueable {
         List<Id> ids = new List<Id>(accountIds);
         Integer chunk = GroupRollupService.JOB_CHUNK;
         for (Integer i = 0; i < ids.size(); i += chunk) {
-            List<Id> part = ids.sublist(i, Math.min(i + chunk, ids.size()));
+            Integer end = Math.min(i + chunk, ids.size());
+            List<Id> part = new List<Id>();
+            for (Integer j = i; j < end; j++) {
+                part.add(ids.get(j));
+            }
             System.enqueueJob(new GroupRollupJob(part));
         }
     }
