@@ -160,9 +160,10 @@ private class GroupRollupServiceTest {
     }
 
     // ----------------------------------------------------------------------
-    // AC2: Holding -> Subsidiary -> Branch. The holding shows the sum over
-    // ALL levels; every member carries the identical group value; the
-    // descendant count covers all levels (2 for the holding).
+    // AC2 (Rev 2 §1): Holding -> Subsidiary -> Branch. Each account shows
+    // its OWN subtree: the holding (root) carries the group total, the
+    // subsidiary its own subtree (own + branch), the branch its own figure
+    // only. Only marking + percent use the root total (proven in ac6a).
     // ----------------------------------------------------------------------
     @isTest
     static void ac2_threeLevelGroup_totalsAndDescendantCount() {
@@ -198,8 +199,8 @@ private class GroupRollupServiceTest {
                             Group_Won_Revenue_12M__c, Group_Open_Pipeline__c,
                             Descendant_Count__c
                      FROM Account WHERE Id = :holding.Id];
-        Account s = [SELECT Group_Won_Revenue_12M__c, Descendant_Count__c,
-                            Own_Won_Revenue_12M__c
+        Account s = [SELECT Group_Won_Revenue_12M__c, Group_Open_Pipeline__c,
+                            Descendant_Count__c, Own_Won_Revenue_12M__c
                      FROM Account WHERE Id = :subsidiary.Id];
         Account b = [SELECT Own_Won_Revenue_12M__c, Own_Open_Pipeline__c,
                             Group_Won_Revenue_12M__c, Group_Open_Pipeline__c,
@@ -217,16 +218,24 @@ private class GroupRollupServiceTest {
             'AC2: descendant count = subsidiary + branch');
         System.assertEquals(200, s.Own_Won_Revenue_12M__c.intValue(),
             'AC2: subsidiary own won');
-        System.assertEquals(600, s.Group_Won_Revenue_12M__c.intValue(),
-            'AC2: identical group value on every member');
+        System.assertEquals(500, s.Group_Won_Revenue_12M__c.intValue(),
+            'AC2 (Rev 2): subsidiary shows its OWN subtree (own 200 + '
+            + 'branch 300), NOT the whole-group total');
+        System.assertEquals(75, s.Group_Open_Pipeline__c.intValue(),
+            'AC2 (Rev 2): subsidiary subtree pipeline = the branch\'s 75');
+        System.assertEquals(1, s.Descendant_Count__c.intValue(),
+            'AC2 (Rev 2): subsidiary descendant count = its own subtree '
+            + '(branch only)');
         System.assertEquals(300, b.Own_Won_Revenue_12M__c.intValue(),
             'AC2: branch own won');
         System.assertEquals(75, b.Own_Open_Pipeline__c.intValue(),
             'AC2: branch own pipeline');
-        System.assertEquals(600, b.Group_Won_Revenue_12M__c.intValue(),
-            'AC2: branch carries the whole-group total');
-        System.assertEquals(2, b.Descendant_Count__c.intValue(),
-            'AC2: group descendant count on every member');
+        System.assertEquals(300, b.Group_Won_Revenue_12M__c.intValue(),
+            'AC2 (Rev 2): branch shows its OWN subtree = its own figure');
+        System.assertEquals(75, b.Group_Open_Pipeline__c.intValue(),
+            'AC2 (Rev 2): branch subtree pipeline = its own 75');
+        System.assertEquals(0, b.Descendant_Count__c.intValue(),
+            'AC2 (Rev 2): leaf descendant count = 0, not the root\'s 2');
     }
 
     // ----------------------------------------------------------------------
@@ -283,10 +292,13 @@ private class GroupRollupServiceTest {
             'AC3: new group = own 50 + moved 400');
         System.assertEquals(1, b.Descendant_Count__c.intValue(),
             'AC3: new group gained one descendant');
-        System.assertEquals(450, c.Group_Won_Revenue_12M__c.intValue(),
-            'AC3: moved account carries the new group total');
+        System.assertEquals(400, c.Group_Won_Revenue_12M__c.intValue(),
+            'AC3 (Rev 2): the moved child shows its OWN subtree (its 400), '
+            + 'not the new group total 450');
         System.assertEquals(400, c.Own_Won_Revenue_12M__c.intValue(),
             'AC3: own figures travel with the account');
+        System.assertEquals(0, c.Descendant_Count__c.intValue(),
+            'AC3 (Rev 2): child has no descendants of its own');
     }
 
     // ----------------------------------------------------------------------
@@ -599,10 +611,10 @@ private class GroupRollupServiceTest {
     // 2000, become candidates) and every pair then runs the expensive
     // noCityNameRuleHit path. Fixture accounts therefore carry unique short
     // BillingCities: Rule-C skipped, all three rules fail fast on the city
-    // check. 100 accounts / 1000 deals exercise the full
-    // trigger->enqueue->job->recalc->chunked-DML path at bulk shape. A
-    // production import of "hundreds of accounts" hits the same SCRUM-497
-    // ceiling — flagged in the handoff, not fixable from this ticket.
+    // check. 50 accounts / 400 deals exercise the full
+    // trigger->enqueue->job->recalc->chunked-DML path at bulk shape (the
+    // Rev-2 scale ceiling; production imports chunk at <=50 accounts until
+    // SCRUM-523 lands the one-shot import).
     // ----------------------------------------------------------------------
     @isTest
     static void ac8_bulk50Accounts400Opportunities() {
@@ -679,5 +691,143 @@ private class GroupRollupServiceTest {
             'AC8: 49 descendants under the holding');
         System.assertEquals(80, r.Own_Won_Revenue_12M__c.intValue(),
             'AC8: root own won = the 8 won deals hung directly at the root');
+    }
+
+    // ----------------------------------------------------------------------
+    // AC 5b (design Rev 2 §3): a REAL merge via Database.merge (probe
+    // 2026-12-10, Test-Org: the merge reparents the detail's child account
+    // and opportunities to the master WITHOUT firing triggers on those
+    // records; reparented children carry MasterRecordId = NULL and
+    // Opportunity has no MasterRecordId field at all — the deleted DETAIL
+    // record's own MasterRecordId = master is the compensation's only
+    // signal). Without the compensation the master's subtree stays stale.
+    // ----------------------------------------------------------------------
+    @isTest
+    static void ac9_mergeDetailIntoMaster_compensationRecomputes() {
+        Id masterId, detailId, childId;
+        System.runAs(admin()) {
+            Account m = new Account(Name = '521 Merge Master',
+                                    BillingCity = 'StG1');
+            insert m;
+            masterId = m.Id;
+            Account d = new Account(Name = '521 Merge Detail',
+                                    BillingCity = 'StG2');
+            insert d;
+            detailId = d.Id;
+            Account c = new Account(Name = '521 Merge Child',
+                                    ParentId = d, BillingCity = 'StG3');
+            insert c;
+            childId = c.Id;
+            insert new List<Opportunity>{
+                mkOpp(masterId, 'Closed Won', 100,
+                      Date.today().addDays(-10)),
+                mkOpp(detailId, 'Closed Won', 200,
+                      Date.today().addDays(-10)),
+                mkOpp(childId, 'Closed Won', 300,
+                      Date.today().addDays(-10))
+            };
+            GroupRollupService.recalc(
+                new Set<Id>{ masterId, detailId, childId });
+        }
+        Account mBefore = [SELECT Group_Won_Revenue_12M__c
+                           FROM Account WHERE Id = :masterId];
+        System.assertEquals(100, mBefore.Group_Won_Revenue_12M__c.intValue(),
+            'AC 5b precondition: master group before the merge');
+        System.runAs(admin()) {
+            Test.startTest();
+            Database.merge(new Account(Id = masterId),
+                           new Account(Id = detailId));
+            Test.stopTest(); // the compensation job runs here
+        }
+        Account m = [SELECT Group_Won_Revenue_12M__c, Descendant_Count__c
+                     FROM Account WHERE Id = :masterId];
+        Account c = [SELECT Group_Won_Revenue_12M__c, Descendant_Count__c
+                     FROM Account WHERE Id = :childId];
+        System.assertEquals(600, m.Group_Won_Revenue_12M__c.intValue(),
+            'AC 5b: master subtree = own 100 + merged detail 200 + child 300 '
+            + '— only the compensation can enqueue the master (no trigger '
+            + 'fires on the reparented records)');
+        System.assertEquals(1, m.Descendant_Count__c.intValue(),
+            'AC 5b: master gained the child as descendant');
+        System.assertEquals(300, c.Group_Won_Revenue_12M__c.intValue(),
+            'Rev 2 §1: the reparented child shows its OWN subtree');
+        System.assertEquals(0, c.Descendant_Count__c.intValue(),
+            'Rev 2 §1: child has no descendants of its own');
+    }
+
+    // ----------------------------------------------------------------------
+    // AC 6b/14 (design Rev 2, ADR-4): the nightly full recalc. Two stale
+    // states that NO record event can repair, written directly (admin CRUD;
+    // in production nobody edits these fields by hand — PO CRUD matrix):
+    //  - A: a fat stored figure + marking from "yesterday", NO deals at all
+    //    -> only the full-scan nightly run can zero it. The config-trigger
+    //    reeval batch runs in the same window but reads the STORED figures
+    //    (50000 > threshold keeps the marking) — it can never produce the
+    //    final state, so the asserts below are unique nightly proof.
+    //  - B: a won deal that already LEFT the 12-month window (13 months) +
+    //    stale marking -> the window slide made the marking wrong without
+    //    any event.
+    // ----------------------------------------------------------------------
+    @isTest
+    static void ac14_nightlyWindowSlide_staleMarkingCleared() {
+        User ops = userWithThresholdAdminPs();
+        Id aId, bId;
+        System.runAs(admin()) {
+            Account a = new Account(Name = '521 Nightly Stale A',
+                                    BillingCity = 'StN1');
+            insert a;
+            aId = a.Id;
+            Account b = new Account(Name = '521 Nightly Stale B',
+                                    BillingCity = 'StN2');
+            insert b;
+            bId = b.Id;
+            // B's won deal is OUTSIDE the window already (13 months):
+            insert mkOpp(bId, 'Closed Won', 9000,
+                         Date.today().addMonths(-13));
+            // "Yesterday's" state, written directly:
+            update new List<Account>{
+                new Account(Id = aId,
+                            Group_Won_Revenue_12M__c = 50000,
+                            Group_Open_Pipeline__c = 7000,
+                            Descendant_Count__c = 3,
+                            Is_Key_Account_Group__c = true,
+                            Percent_of_Threshold__c = 5000.0),
+                new Account(Id = bId,
+                            Group_Won_Revenue_12M__c = 9000,
+                            Is_Key_Account_Group__c = true,
+                            Percent_of_Threshold__c = 900.0)
+            };
+            System.runAs(ops) {
+                insert new Key_Account_Threshold__c(
+                    Threshold_Won_Revenue__c = 1000);
+            }
+        }
+        Test.startTest();
+        new GroupRollupNightlyScheduler().execute(null);
+        Test.stopTest();
+        Account a = [SELECT Group_Won_Revenue_12M__c,
+                            Group_Open_Pipeline__c, Descendant_Count__c,
+                            Is_Key_Account_Group__c,
+                            Percent_of_Threshold__c
+                     FROM Account WHERE Id = :aId];
+        Account b = [SELECT Group_Won_Revenue_12M__c,
+                            Is_Key_Account_Group__c,
+                            Percent_of_Threshold__c
+                     FROM Account WHERE Id = :bId];
+        System.assertEquals(0, a.Group_Won_Revenue_12M__c.intValue(),
+            'AC 6b/14: nightly zeroed the stale figure — no record event '
+            + 'could ever have done that');
+        System.assertEquals(0, a.Group_Open_Pipeline__c.intValue(),
+            'AC 6b/14: stale pipeline zeroed too');
+        System.assertEquals(0, a.Descendant_Count__c.intValue(),
+            'AC 6b/14: stale descendant count zeroed');
+        System.assertEquals(false, a.Is_Key_Account_Group__c,
+            'AC 6b/14: stale marking cleared by the nightly run');
+        System.assertEquals(0.0, a.Percent_of_Threshold__c.setScale(1),
+            'AC 6b/14: percent recomputed from the zeroed group figure');
+        System.assertEquals(0, b.Group_Won_Revenue_12M__c.intValue(),
+            'AC 6b/14: the deal that left the window no longer counts');
+        System.assertEquals(false, b.Is_Key_Account_Group__c,
+            'AC 6b/14: marking disappeared with the window slide');
     }
 }

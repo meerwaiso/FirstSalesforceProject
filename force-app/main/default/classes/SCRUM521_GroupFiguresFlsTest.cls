@@ -237,4 +237,50 @@ private class SCRUM521_GroupFiguresFlsTest {
         // The config trigger enqueued the reeval batch; no stopTest here,
         // so it does not run (this proves the WRITE permission only).
     }
+
+    // ----------------------------------------------------------------------
+    // AC 8 probe (design Rev 2 §4): under API 67 a Queueable runs in the
+    // ENQUEUING user's context. A rep holding ONLY the Read-PS edits their
+    // deal; the enqueued recalc job then runs in that user's context, whose
+    // FLS on the rollup fields is READ-only — the writes must still land.
+    // SYSTEM_MODE is what makes that true: remove it and this test goes red
+    // (the job's Database.update hits the FLS wall, figures stay stale).
+    // ----------------------------------------------------------------------
+    @isTest
+    static void systemMode_rollupWritesLand_underReadOnlyUser() {
+        baseSetup();
+        User u = mkUser('sysmode');
+        assign(lookupPs('SCRUM521_GroupFigures_Read'), u.Id); // setup first
+        Id acct, oppId;
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            Account a = new Account(Name = '521 SysMode Write',
+                                    BillingCity = 'StW1');
+            insert a;
+            acct = a.Id;
+            Opportunity o = new Opportunity(
+                Name = 'Opp SysMode Write', AccountId = a.Id,
+                StageName = 'Closed Won', Amount = 100,
+                CloseDate = Date.today().addDays(-10));
+            insert o;
+            oppId = o.Id;
+        }
+        Test.startTest();
+        System.runAs(u) {
+            // The rep edits the deal — standard Opportunity CRUD, allowed.
+            Opportunity o = [SELECT Id, Amount FROM Opportunity
+                             WHERE Id = :oppId];
+            o.Amount = 2500000;
+            update o; // trigger -> enqueues the recalc job
+        }
+        Test.stopTest(); // the job runs HERE, in u's context
+        Account chk = [SELECT Own_Won_Revenue_12M__c,
+                              Group_Won_Revenue_12M__c
+                       FROM Account WHERE Id = :acct];
+        System.assertEquals(2500000, chk.Own_Won_Revenue_12M__c.intValue(),
+            'AC 8 probe: own won figure written while the job ran in a '
+            + 'Read-FLS-only user context');
+        System.assertEquals(2500000, chk.Group_Won_Revenue_12M__c.intValue(),
+            'AC 8 probe: group figure written via SYSTEM_MODE under API 67 '
+            + 'user mode — the regression proof for Rev 2 §4');
+    }
 }
