@@ -1,0 +1,311 @@
+/**
+ * [SCRUM-521] GroupRollupTriggerTest — trigger-level proofs (design
+ * technical ACs 1, 3-enqueue, 5, plus the config trigger's single-record
+ * convention).
+ *
+ * House shape as in GroupRollupServiceTest: temp user + Read-PS assigned
+ * inside the test (setup DML first), fixture DML in a runAs(admin())
+ * savepoint, business DML under runAs, ONE start/stop pair per method,
+ * DmlException messages captured in the catch and asserted OUTSIDE the
+ * try (house FLS-test lesson: asserts belong outside).
+ *
+ * The hierarchy field is ParentId in this org (NOT ParentAccountId —
+ * verified by describe + SOQL, 2026-12-10).
+ *
+ * @author developer-agent
+ * @date 2026-12-10
+ */
+@IsTest
+private class GroupRollupTriggerTest {
+
+    private static Profile stdProfile;
+    private static User readUser;
+
+    private static User userWithReadPs() {
+        if (readUser != null) {
+            return readUser;
+        }
+        if (stdProfile == null) {
+            stdProfile = [SELECT Id FROM Profile WHERE Name = 'Standard User'
+                          LIMIT 1];
+        }
+        String stamp = String.valueOf(DateTime.now().getTime());
+        User u = new User(
+            ProfileId = stdProfile.Id,
+            LastName = 'SCRUM-521 Trigger',
+            Alias = 's521trig',
+            Email = 's521trig_' + stamp + '@example.invalid',
+            Username = 's521trig_' + stamp + '@example.invalid',
+            EmailEncodingKey = 'UTF-8',
+            LanguageLocaleKey = 'en_US',
+            LocaleSidKey = 'en_US',
+            TimeZoneSidKey = 'Europe/Berlin'
+        );
+        insert u; // setup DML — first, system context (MIXED_DML house rule)
+        List<PermissionSet> ps = [SELECT Id FROM PermissionSet
+                                  WHERE Name = 'SCRUM521_GroupFigures_Read'
+                                  LIMIT 1];
+        System.assert(!ps.isEmpty(),
+            'precondition: SCRUM521_GroupFigures_Read deployed (phase 3)');
+        insert new PermissionSetAssignment(
+            AssigneeId = u.Id, PermissionSetId = ps[0].Id); // setup DML
+        readUser = u;
+        return u;
+    }
+
+    private static User admin() {
+        return new User(Id = UserInfo.getUserId());
+    }
+
+    // ----------------------------------------------------------------------
+    // AC1a: direct self-parent is rejected with the clear German message.
+    // ----------------------------------------------------------------------
+    @isTest
+    static void ac1a_directSelfParent_rejected() {
+        User u = userWithReadPs();
+        Id acct;
+        System.runAs(admin()) {
+            Account a = new Account(Name = '521 Self Parent');
+            insert a;
+            acct = a.Id;
+            String msg = null;
+            System.runAs(admin()) {
+                try {
+                    update new Account(Id = acct, ParentId = acct);
+                } catch (DmlException e) {
+                    msg = e.getMessage();
+                }
+            }
+            System.assert(msg != null,
+                'AC1a: a self-parent update MUST be rejected');
+            System.assert(msg.contains('Zyklus'),
+                'AC1a: the rejection must be the clear German cycle '
+                + 'message, got: ' + msg);
+        }
+    }
+
+    // ----------------------------------------------------------------------
+    // AC1b: an indirect 3-level cycle (A -> C closes A->C->B->A) is
+    // rejected with the same clear message.
+    // ----------------------------------------------------------------------
+    @isTest
+    static void ac1b_threeLevelCycle_rejected() {
+        User u = userWithReadPs();
+        Id aId;
+        System.runAs(admin()) {
+            Account a = new Account(Name = '521 Cycle A');
+            insert a;
+            aId = a.Id;
+            Account b = new Account(Name = '521 Cycle B', ParentId = aId);
+            insert b;
+            Account c = new Account(Name = '521 Cycle C', ParentId = b.Id);
+            insert c;
+            String msg = null;
+            System.runAs(admin()) {
+                try {
+                    // A's new parent becomes C: A -> C -> B -> A
+                    update new Account(Id = aId, ParentId = c.Id);
+                } catch (DmlException e) {
+                    msg = e.getMessage();
+                }
+            }
+            System.assert(msg != null,
+                'AC1b: a multi-level cycle MUST be rejected');
+            System.assert(msg.contains('Zyklus'),
+                'AC1b: the rejection must be the clear German cycle '
+                + 'message, got: ' + msg);
+        }
+    }
+
+    // ----------------------------------------------------------------------
+    // AC1c positive counter-proof: legitimate reparenting succeeds and
+    // the guard does not block unrelated saves.
+    // ----------------------------------------------------------------------
+    @isTest
+    static void ac1c_legitimateReparent_succeeds() {
+        User u = userWithReadPs();
+        Id r1, r2, x;
+        System.runAs(admin()) {
+            Account a1 = new Account(Name = '521 Legit R1');
+            insert a1;
+            r1 = a1.Id;
+            Account a2 = new Account(Name = '521 Legit R2');
+            insert a2;
+            r2 = a2.Id;
+            Account child = new Account(Name = '521 Legit Child',
+                                        ParentId = r1);
+            insert child;
+            x = child.Id;
+            System.runAs(admin()) {
+                update new Account(Id = x, ParentId = r2); // must not throw
+            }
+        }
+        Account after = [SELECT ParentId FROM Account WHERE Id = :x];
+        System.assertEquals(r2, after.ParentId,
+            'AC1c: a legitimate move succeeds');
+    }
+
+    // ----------------------------------------------------------------------
+    // AC3 (enqueue half): the move enqueues for OLD and NEW root — proven
+    // by the RESULT after the trigger path ran: both groups updated
+    // without any explicit service call.
+    // ----------------------------------------------------------------------
+    @isTest
+    static void ac3_moveEnqueuesOldAndNewRoot() {
+        User u = userWithReadPs();
+        Id rootA, rootB, child;
+        System.runAs(admin()) {
+            Account a = new Account(Name = '521 Enq A');
+            insert a;
+            rootA = a.Id;
+            Account b = new Account(Name = '521 Enq B');
+            insert b;
+            rootB = b.Id;
+            Account c = new Account(Name = '521 Enq Child', ParentId = rootA);
+            insert c;
+            child = c.Id;
+            insert new List<Opportunity>{
+                new Opportunity(Name = 'Enq A won', AccountId = rootA,
+                                StageName = 'Closed Won', Amount = 100,
+                                CloseDate = Date.today().addDays(-10)),
+                new Opportunity(Name = 'Enq child won', AccountId = child,
+                                StageName = 'Closed Won', Amount = 400,
+                                CloseDate = Date.today().addDays(-20)),
+                new Opportunity(Name = 'Enq B won', AccountId = rootB,
+                                StageName = 'Closed Won', Amount = 50,
+                                CloseDate = Date.today().addDays(-30))
+            };
+            System.runAs(admin()) {
+                Test.startTest();
+                GroupRollupService.recalc(
+                    new Set<Id>{ rootA, rootB, child }); // initial state
+                // the move — ONLY the trigger path, no explicit recalc
+                update new Account(Id = child, ParentId = rootB);
+                Test.stopTest(); // the enqueued job (old + new root) runs
+            }
+        }
+        Account a = [SELECT Group_Won_Revenue_12M__c, Descendant_Count__c
+                     FROM Account WHERE Id = :rootA];
+        Account b = [SELECT Group_Won_Revenue_12M__c, Descendant_Count__c
+                     FROM Account WHERE Id = :rootB];
+        System.assertEquals(100, a.Group_Won_Revenue_12M__c.intValue(),
+            'AC3: old root updated via the trigger path');
+        System.assertEquals(0, a.Descendant_Count__c.intValue(),
+            'AC3: old root lost its descendant');
+        System.assertEquals(450, b.Group_Won_Revenue_12M__c.intValue(),
+            'AC3: new root updated via the trigger path');
+        System.assertEquals(1, b.Descendant_Count__c.intValue(),
+            'AC3: new root gained the descendant');
+    }
+
+    // ----------------------------------------------------------------------
+    // AC5 (trigger half): deleting a child updates the ancestors.
+    // ----------------------------------------------------------------------
+    @isTest
+    static void ac5_accountDeleteUpdatesAncestors() {
+        User u = userWithReadPs();
+        Id root, child;
+        System.runAs(admin()) {
+            Account r = new Account(Name = '521 Del Root');
+            insert r;
+            root = r.Id;
+            Account c = new Account(Name = '521 Del Child', ParentId = root);
+            insert c;
+            child = c.Id;
+            insert new List<Opportunity>{
+                new Opportunity(Name = 'Del root won', AccountId = root,
+                                StageName = 'Closed Won', Amount = 100,
+                                CloseDate = Date.today().addDays(-10)),
+                new Opportunity(Name = 'Del child won', AccountId = child,
+                                StageName = 'Closed Won', Amount = 200,
+                                CloseDate = Date.today().addDays(-10))
+            };
+            System.runAs(admin()) {
+                Test.startTest();
+                GroupRollupService.recalc(new Set<Id>{ root, child });
+                delete [SELECT Id FROM Account WHERE Id = :child];
+                Test.stopTest(); // the delete-enqueued job runs
+            }
+        }
+        Account r = [SELECT Group_Won_Revenue_12M__c, Descendant_Count__c
+                     FROM Account WHERE Id = :root];
+        System.assertEquals(100, r.Group_Won_Revenue_12M__c.intValue(),
+            'AC5: ancestor updated via the delete path');
+        System.assertEquals(0, r.Descendant_Count__c.intValue(),
+            'AC5: descendant count dropped via the delete path');
+    }
+
+    // ----------------------------------------------------------------------
+    // AC4 (opportunity trigger half): a new won deal updates the account
+    // figures through the Opportunity trigger alone.
+    // ----------------------------------------------------------------------
+    @isTest
+    static void ac4_wonOppInsert_updatesFigures() {
+        User u = userWithReadPs();
+        Id acct;
+        System.runAs(admin()) {
+            Account a = new Account(Name = '521 Opp Trig');
+            insert a;
+            acct = a.Id;
+            System.runAs(admin()) {
+                Test.startTest();
+                insert new Opportunity(
+                    Name = '521 won via trigger', AccountId = acct,
+                    StageName = 'Closed Won', Amount = 500,
+                    CloseDate = Date.today().addDays(-5));
+                Test.stopTest();
+            }
+        }
+        Account after = [SELECT Own_Won_Revenue_12M__c,
+                                Group_Won_Revenue_12M__c
+                         FROM Account WHERE Id = :acct];
+        System.assertEquals(500, after.Own_Won_Revenue_12M__c.intValue(),
+            'AC4: opportunity trigger enqueued the recalc');
+        System.assertEquals(500, after.Group_Won_Revenue_12M__c.intValue(),
+            'AC4: group figure too');
+    }
+
+    // ----------------------------------------------------------------------
+    // Config trigger: the single-record convention — a second row is
+    // rejected, and a multi-row first insert is rejected outright.
+    // ----------------------------------------------------------------------
+    @isTest
+    static void configTrigger_secondRow_rejected() {
+        System.runAs(admin()) {
+            insert new Key_Account_Threshold__c(
+                Threshold_Won_Revenue__c = 100);
+            String msg = null;
+            try {
+                insert new Key_Account_Threshold__c(
+                    Threshold_Won_Revenue__c = 200);
+            } catch (DmlException e) {
+                msg = e.getMessage();
+            }
+            System.assert(msg != null,
+                'Config: a second threshold row MUST be rejected');
+            System.assert(msg.contains('Schwellenwert'),
+                'Config: clear German message expected, got: ' + msg);
+        }
+    }
+
+    @isTest
+    static void configTrigger_multiRowInsert_rejected() {
+        System.runAs(admin()) {
+            String msg = null;
+            try {
+                insert new List<Key_Account_Threshold__c>{
+                    new Key_Account_Threshold__c(
+                        Threshold_Won_Revenue__c = 100),
+                    new Key_Account_Threshold__c(
+                        Threshold_Won_Revenue__c = 200)
+                };
+            } catch (DmlException e) {
+                msg = e.getMessage();
+            }
+            System.assert(msg != null,
+                'Config: a multi-row insert MUST be rejected');
+            System.assert(msg.contains('Schwellenwert'),
+                'Config: clear German message expected, got: ' + msg);
+        }
+    }
+}

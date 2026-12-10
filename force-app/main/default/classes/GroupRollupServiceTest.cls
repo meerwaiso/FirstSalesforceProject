@@ -1,0 +1,508 @@
+/**
+ * [SCRUM-521] GroupRollupServiceTest — logic-level proofs for the group
+ * figures (design technical ACs 2, 3, 4, 5, 6, 8).
+ *
+ * House shape (SCRUM516LeadScoreFlsTest / SCRUM-442 FLS gate):
+ *   - a temp User on "Standard User" with SCRUM521_GroupFigures_Read
+ *     assigned INSIDE the test (setup DML FIRST, system context);
+ *   - fixture DML inside a runAs(admin()) savepoint (house 516: the test
+ *     runner has full CRUD without any delete PS);
+ *   - the business call (the service) inside runAs(read-PS user) — the
+ *     sister-class pattern that was green in the Prod drift gate (CI #367);
+ *   - value asserts outside (house 516 reads its new fields the same way);
+ *   - ONE Test.startTest/stopTest pair per method (house memory: a second
+ *     pair throws FinalException "Testing already started" when nested);
+ *     heavy fixture DML outside the window.
+ *
+ * The service is without sharing, so it sees the admin-owned fixtures even
+ * under the read-only user; Apex DML/SOQL does not enforce field FLS
+ * (house findings 430/436/470/505).
+ *
+ * Org fact baked into every fixture: the hierarchy field is ParentId, NOT
+ * ParentAccountId (verified in Test-Org by describe + SOQL, 2026-12-10).
+ *
+ * @author developer-agent
+ * @date 2026-12-10
+ */
+@IsTest
+private class GroupRollupServiceTest {
+
+    private static Profile stdProfile;
+    private static User readUser;
+
+    private static User userWithReadPs() {
+        if (readUser != null) {
+            return readUser;
+        }
+        if (stdProfile == null) {
+            stdProfile = [SELECT Id FROM Profile WHERE Name = 'Standard User'
+                          LIMIT 1];
+        }
+        String stamp = String.valueOf(DateTime.now().getTime());
+        User u = new User(
+            ProfileId = stdProfile.Id,
+            LastName = 'SCRUM-521 Rollup',
+            Alias = 's521roll',
+            Email = 's521roll_' + stamp + '@example.invalid',
+            Username = 's521roll_' + stamp + '@example.invalid',
+            EmailEncodingKey = 'UTF-8',
+            LanguageLocaleKey = 'en_US',
+            LocaleSidKey = 'en_US',
+            TimeZoneSidKey = 'Europe/Berlin'
+        );
+        insert u; // setup DML — first, system context (MIXED_DML house rule)
+        List<PermissionSet> ps = [SELECT Id FROM PermissionSet
+                                  WHERE Name = 'SCRUM521_GroupFigures_Read'
+                                  LIMIT 1];
+        System.assert(!ps.isEmpty(),
+            'precondition: SCRUM521_GroupFigures_Read deployed (phase 3)');
+        insert new PermissionSetAssignment(
+            AssigneeId = u.Id, PermissionSetId = ps[0].Id); // setup DML
+        readUser = u;
+        return u;
+    }
+
+    private static User admin() {
+        return new User(Id = UserInfo.getUserId());
+    }
+
+    private static Opportunity mkOpp(Id accountId, String stage,
+                                     Decimal amount, Date closeDate) {
+        return new Opportunity(
+            Name = 'Opp ' + stage + ' ' + amount,
+            AccountId = accountId,
+            StageName = stage,
+            Amount = amount,
+            CloseDate = closeDate
+        );
+    }
+
+    // ----------------------------------------------------------------------
+    // AC2: Holding -> Subsidiary -> Branch. The holding shows the sum over
+    // ALL levels; every member carries the identical group value; the
+    // descendant count covers all levels (2 for the holding).
+    // ----------------------------------------------------------------------
+    @isTest
+    static void ac2_threeLevelGroup_totalsAndDescendantCount() {
+        User u = userWithReadPs();
+        Account holding, subsidiary, branch;
+        System.runAs(admin()) {
+            holding = new Account(Name = '521 Holding');
+            insert holding;
+            subsidiary = new Account(Name = '521 Subsidiary',
+                                     ParentId = holding.Id);
+            insert subsidiary;
+            branch = new Account(Name = '521 Branch',
+                                 ParentId = subsidiary.Id);
+            insert branch;
+            insert new List<Opportunity>{
+                mkOpp(holding.Id, 'Closed Won', 100,
+                      Date.today().addDays(-30)),
+                mkOpp(holding.Id, 'Prospecting', 50,
+                      Date.today().addDays(30)),
+                mkOpp(subsidiary.Id, 'Closed Won', 200,
+                      Date.today().addDays(-60)),
+                mkOpp(branch.Id, 'Closed Won', 300,
+                      Date.today().addDays(-90)),
+                mkOpp(branch.Id, 'Prospecting', 75,
+                      Date.today().addDays(60))
+            };
+            System.runAs(u) {
+                Test.startTest();
+                GroupRollupService.recalc(
+                    new Set<Id>{ holding.Id, subsidiary.Id, branch.Id });
+                Test.stopTest();
+            }
+        }
+        Account h = [SELECT Own_Won_Revenue_12M__c, Own_Open_Pipeline__c,
+                            Group_Won_Revenue_12M__c, Group_Open_Pipeline__c,
+                            Descendant_Count__c
+                     FROM Account WHERE Id = :holding.Id];
+        Account s = [SELECT Group_Won_Revenue_12M__c, Descendant_Count__c,
+                            Own_Won_Revenue_12M__c
+                     FROM Account WHERE Id = :subsidiary.Id];
+        Account b = [SELECT Own_Won_Revenue_12M__c, Own_Open_Pipeline__c,
+                            Group_Won_Revenue_12M__c, Group_Open_Pipeline__c,
+                            Descendant_Count__c
+                     FROM Account WHERE Id = :branch.Id];
+        System.assertEquals(100, h.Own_Won_Revenue_12M__c.intValue(),
+            'AC2: own won = only the holding\'s own won deal');
+        System.assertEquals(50, h.Own_Open_Pipeline__c.intValue(),
+            'AC2: own pipeline = own open deals only');
+        System.assertEquals(600, h.Group_Won_Revenue_12M__c.intValue(),
+            'AC2: group won = sum over ALL three levels');
+        System.assertEquals(125, h.Group_Open_Pipeline__c.intValue(),
+            'AC2: group pipeline = 50 + 75');
+        System.assertEquals(2, h.Descendant_Count__c.intValue(),
+            'AC2: descendant count = subsidiary + branch');
+        System.assertEquals(200, s.Own_Won_Revenue_12M__c.intValue(),
+            'AC2: subsidiary own won');
+        System.assertEquals(600, s.Group_Won_Revenue_12M__c.intValue(),
+            'AC2: identical group value on every member');
+        System.assertEquals(300, b.Own_Won_Revenue_12M__c.intValue(),
+            'AC2: branch own won');
+        System.assertEquals(75, b.Own_Open_Pipeline__c.intValue(),
+            'AC2: branch own pipeline');
+        System.assertEquals(600, b.Group_Won_Revenue_12M__c.intValue(),
+            'AC2: branch carries the whole-group total');
+        System.assertEquals(2, b.Descendant_Count__c.intValue(),
+            'AC2: group descendant count on every member');
+    }
+
+    // ----------------------------------------------------------------------
+    // AC3: a subsidiary moved from group A to group B — both groups show
+    // updated totals without manual action (service called synchronously
+    // for the move, per design; the trigger-enqueue path is proven in
+    // GroupRollupTriggerTest).
+    // ----------------------------------------------------------------------
+    @isTest
+    static void ac3_moveUpdatesBothGroups() {
+        User u = userWithReadPs();
+        Id rootA, rootB, child;
+        System.runAs(admin()) {
+            Account a = new Account(Name = '521 Group A');
+            insert a;
+            rootA = a.Id;
+            Account b = new Account(Name = '521 Group B');
+            insert b;
+            rootB = b.Id;
+            Account c = new Account(Name = '521 Child', ParentId = rootA);
+            insert c;
+            child = c.Id;
+            insert new List<Opportunity>{
+                mkOpp(rootA.Id, 'Closed Won', 100,
+                      Date.today().addDays(-10)),
+                mkOpp(child.Id, 'Closed Won', 400,
+                      Date.today().addDays(-20)),
+                mkOpp(rootB.Id, 'Closed Won', 50,
+                      Date.today().addDays(-30))
+            };
+            System.runAs(u) {
+                Test.startTest();
+                GroupRollupService.recalc(
+                    new Set<Id>{ rootA, rootB, child });
+                Test.stopTest();
+                // the move: child leaves group A for group B
+                update new Account(Id = child, ParentId = rootB);
+                GroupRollupService.recalc(
+                    new Set<Id>{ child, rootA });
+            }
+        }
+        Account a = [SELECT Group_Won_Revenue_12M__c, Descendant_Count__c
+                     FROM Account WHERE Id = :rootA];
+        Account b = [SELECT Group_Won_Revenue_12M__c, Descendant_Count__c
+                     FROM Account WHERE Id = :rootB];
+        Account c = [SELECT Group_Won_Revenue_12M__c, Own_Won_Revenue_12M__c,
+                            Descendant_Count__c
+                     FROM Account WHERE Id = :child];
+        System.assertEquals(100, a.Group_Won_Revenue_12M__c.intValue(),
+            'AC3: old group lost the child\'s 400');
+        System.assertEquals(0, a.Descendant_Count__c.intValue(),
+            'AC3: old group has no descendants left');
+        System.assertEquals(450, b.Group_Won_Revenue_12M__c.intValue(),
+            'AC3: new group = own 50 + moved 400');
+        System.assertEquals(1, b.Descendant_Count__c.intValue(),
+            'AC3: new group gained one descendant');
+        System.assertEquals(450, c.Group_Won_Revenue_12M__c.intValue(),
+            'AC3: moved account carries the new group total');
+        System.assertEquals(400, c.Own_Won_Revenue_12M__c.intValue(),
+            'AC3: own figures travel with the account');
+    }
+
+    // ----------------------------------------------------------------------
+    // AC4: won / lost / too-old / deleted / undeleted deals keep the
+    // figures correct (aggregate filters: won only IsWon AND CloseDate
+    // within 12 months; pipeline all IsClosed=false).
+    // ----------------------------------------------------------------------
+    @isTest
+    static void ac4_dealLifecycle() {
+        User u = userWithReadPs();
+        Id acct;
+        System.runAs(admin()) {
+            Account a = new Account(Name = '521 Lifecycle');
+            insert a;
+            acct = a.Id;
+            insert new List<Opportunity>{
+                mkOpp(a.Id, 'Closed Won', 1000,
+                      Date.today().addDays(-30)),   // counted
+                mkOpp(a.Id, 'Closed Won', 777,
+                      Date.today().addMonths(-13)), // too old: NOT counted
+                mkOpp(a.Id, 'Closed Lost', 500,
+                      Date.today().addDays(-10)),   // lost: NOT counted
+                mkOpp(a.Id, 'Prospecting', 250,
+                      Date.today().addDays(45))     // open pipeline
+            };
+            System.runAs(u) {
+                Test.startTest();
+                GroupRollupService.recalc(new Set<Id>{ acct });
+                Test.stopTest();
+            }
+            // delete the counted won deal -> figure drops to 0
+            Opportunity won = [SELECT Id, Name, AccountId, StageName, Amount,
+                                      CloseDate
+                               FROM Opportunity WHERE Amount = 1000
+                               LIMIT 1];
+            delete won;
+            GroupRollupService.recalc(new Set<Id>{ acct });
+            // undelete -> figure returns
+            Database.undelete(new List<SObject>{ won });
+            GroupRollupService.recalc(new Set<Id>{ acct });
+        }
+        Account a = [SELECT Own_Won_Revenue_12M__c, Own_Open_Pipeline__c,
+                            Group_Won_Revenue_12M__c
+                     FROM Account WHERE Id = :acct];
+        System.assertEquals(1000, a.Own_Won_Revenue_12M__c.intValue(),
+            'AC4: undeleted won deal counts again');
+        System.assertEquals(250, a.Own_Open_Pipeline__c.intValue(),
+            'AC4: open pipeline unaffected by won/lost');
+        System.assertEquals(1000, a.Group_Won_Revenue_12M__c.intValue(),
+            'AC4: group = own for a single-account group');
+    }
+
+    // ----------------------------------------------------------------------
+    // AC5: deleting an account updates the ancestors' figures.
+    // ----------------------------------------------------------------------
+    @isTest
+    static void ac5_accountDeleteUpdatesAncestors() {
+        User u = userWithReadPs();
+        Id root, child;
+        System.runAs(admin()) {
+            Account r = new Account(Name = '521 Root');
+            insert r;
+            root = r.Id;
+            Account c = new Account(Name = '521 Child', ParentId = root);
+            insert c;
+            child = c.Id;
+            insert new List<Opportunity>{
+                mkOpp(root.Id, 'Closed Won', 100,
+                      Date.today().addDays(-10)),
+                mkOpp(child.Id, 'Closed Won', 200,
+                      Date.today().addDays(-10))
+            };
+            System.runAs(u) {
+                Test.startTest();
+                GroupRollupService.recalc(new Set<Id>{ root, child });
+                Test.stopTest();
+            }
+            delete [SELECT Id FROM Account WHERE Id = :child];
+            GroupRollupService.recalc(new Set<Id>{ root });
+        }
+        Account r = [SELECT Group_Won_Revenue_12M__c, Descendant_Count__c
+                     FROM Account WHERE Id = :root];
+        System.assertEquals(100, r.Group_Won_Revenue_12M__c.intValue(),
+            'AC5: deleted child\'s 200 gone from the ancestor group');
+        System.assertEquals(0, r.Descendant_Count__c.intValue(),
+            'AC5: descendant count dropped');
+    }
+
+    // ----------------------------------------------------------------------
+    // AC6a: a group above the threshold marks EVERY member; the percent
+    // figure is group won / threshold * 100.
+    // ----------------------------------------------------------------------
+    @isTest
+    static void ac6a_thresholdAboveMarksAllMembers() {
+        User u = userWithReadPs();
+        Id root, child;
+        System.runAs(admin()) {
+            Account r = new Account(Name = '521 Threshold Root');
+            insert r;
+            root = r.Id;
+            Account c = new Account(Name = '521 Threshold Child',
+                                    ParentId = root);
+            insert c;
+            child = c.Id;
+            insert new List<Opportunity>{
+                mkOpp(r.Id, 'Closed Won', 1000,
+                      Date.today().addDays(-10)),
+                mkOpp(c.Id, 'Closed Won', 500,
+                      Date.today().addDays(-10))
+            };
+            // Sales Ops creates the threshold (first row, no conflict);
+            // the config trigger enqueues the reeval batch, which runs at
+            // stopTest together with the fixture jobs.
+            insert new Key_Account_Threshold__c(
+                Threshold_Won_Revenue__c = 1200);
+            System.runAs(u) {
+                Test.startTest();
+                GroupRollupService.recalc(new Set<Id>{ root, child });
+                Test.stopTest();
+            }
+        }
+        Account r = [SELECT Is_Key_Account_Group__c, Percent_of_Threshold__c,
+                            Group_Won_Revenue_12M__c
+                     FROM Account WHERE Id = :root];
+        Account c = [SELECT Is_Key_Account_Group__c, Percent_of_Threshold__c
+                     FROM Account WHERE Id = :child];
+        System.assertEquals(1500, r.Group_Won_Revenue_12M__c.intValue(),
+            'AC6a precondition: group won 1000 + 500');
+        System.assertEquals(true, r.Is_Key_Account_Group__c,
+            'AC6a: group above threshold -> root marked');
+        System.assertEquals(true, c.Is_Key_Account_Group__c,
+            'AC6a: EVERY member of the group carries the marking');
+        System.assertEquals(125.0,
+            r.Percent_of_Threshold__c.setScale(1),
+            'AC6a: percent = 1500 / 1200 * 100');
+    }
+
+    // ----------------------------------------------------------------------
+    // AC6b: raising the threshold by Sales Ops removes the markings
+    // WITHOUT IT — the config trigger's reeval batch does the flip.
+    // ONE start/stop pair: the first recalc runs window-less (small data),
+    // the single window exists for the batch the config update enqueues.
+    // ----------------------------------------------------------------------
+    @isTest
+    static void ac6b_thresholdRaiseUnmarksWithoutIT() {
+        User u = userWithReadPs();
+        Id root, child;
+        System.runAs(admin()) {
+            Account r = new Account(Name = '521 Raise Root');
+            insert r;
+            root = r.Id;
+            Account c = new Account(Name = '521 Raise Child',
+                                    ParentId = root);
+            insert c;
+            child = c.Id;
+            insert new List<Opportunity>{
+                mkOpp(r.Id, 'Closed Won', 1000,
+                      Date.today().addDays(-10)),
+                mkOpp(c.Id, 'Closed Won', 500,
+                      Date.today().addDays(-10))
+            };
+            insert new Key_Account_Threshold__c(
+                Threshold_Won_Revenue__c = 1200);
+            GroupRollupService.recalc(new Set<Id>{ root, child });
+        }
+        // sanity: marked at the old threshold
+        Account before = [SELECT Is_Key_Account_Group__c
+                          FROM Account WHERE Id = :root];
+        System.assertEquals(true, before.Is_Key_Account_Group__c,
+            'AC6b precondition: marked at threshold 1200');
+        System.runAs(admin()) {
+            Key_Account_Threshold__c row =
+                [SELECT Id, Threshold_Won_Revenue__c
+                 FROM Key_Account_Threshold__c LIMIT 1];
+            row.Threshold_Won_Revenue__c = 2000; // Sales Ops raises it
+            update row; // trigger: changed -> invalidate + ONE reeval batch
+            Test.startTest();
+            Test.stopTest(); // the batch runs here
+        }
+        Account r = [SELECT Is_Key_Account_Group__c, Percent_of_Threshold__c
+                     FROM Account WHERE Id = :root];
+        Account c = [SELECT Is_Key_Account_Group__c
+                     FROM Account WHERE Id = :child];
+        System.assertEquals(false, r.Is_Key_Account_Group__c,
+            'AC6b: threshold raised -> marking gone without IT');
+        System.assertEquals(false, c.Is_Key_Account_Group__c,
+            'AC6b: every member unmarked');
+        System.assertEquals(75.0, r.Percent_of_Threshold__c.setScale(1),
+            'AC6b: percent recomputed against the new threshold');
+    }
+
+    // ----------------------------------------------------------------------
+    // AC6c: without a threshold row nothing is marked and the percent
+    // field stays empty (null/0 threshold -> no marking writes).
+    // ----------------------------------------------------------------------
+    @isTest
+    static void ac6c_noThresholdRow_noMarking() {
+        User u = userWithReadPs();
+        Id root;
+        System.runAs(admin()) {
+            Account r = new Account(Name = '521 No Threshold');
+            insert r;
+            root = r.Id;
+            insert new List<Opportunity>{
+                mkOpp(r.Id, 'Closed Won', 999999,
+                      Date.today().addDays(-10))
+            };
+            System.runAs(u) {
+                Test.startTest();
+                GroupRollupService.recalc(new Set<Id>{ root });
+                Test.stopTest();
+            }
+        }
+        Account r = [SELECT Is_Key_Account_Group__c, Percent_of_Threshold__c,
+                            Group_Won_Revenue_12M__c
+                     FROM Account WHERE Id = :root];
+        System.assertEquals(999999, r.Group_Won_Revenue_12M__c.intValue(),
+            'AC6c: revenue figures still computed without a threshold');
+        System.assertEquals(false, r.Is_Key_Account_Group__c,
+            'AC6c: no threshold -> no marking');
+        System.assertEquals(null, r.Percent_of_Threshold__c,
+            'AC6c: no threshold -> percent stays empty');
+    }
+
+    // ----------------------------------------------------------------------
+    // AC8: 250 accounts + 2500 opportunities through the TRIGGER path
+    // (fixture jobs run inside the single window) — sums correct, no
+    // governor limit violated (the test passing is the proof).
+    // ----------------------------------------------------------------------
+    @isTest
+    static void ac8_bulk250Accounts2500Opportunities() {
+        User u = userWithReadPs();
+        Id root;
+        Decimal expWon = 0;
+        Decimal expOpen = 0;
+        System.runAs(admin()) {
+            Account r = new Account(Name = '521 Bulk Holding');
+            insert r;
+            root = r.Id;
+            List<Account> mids = new List<Account>();
+            for (Integer i = 0; i < 10; i++) {
+                mids.add(new Account(Name = '521 Mid ' + i,
+                                     ParentId = root));
+            }
+            insert mids; // ONE bulk statement (house bulk memory)
+            List<Account> leaves = new List<Account>();
+            for (Integer i = 0; i < 239; i++) {
+                leaves.add(new Account(
+                    Name = '521 Leaf ' + i,
+                    ParentId = mids[Math.mod(i, mids.size())].Id));
+            }
+            insert leaves; // ONE bulk statement
+            List<Id> pool = new List<Id>{ root };
+            for (Account m : mids) {
+                pool.add(m.Id);
+            }
+            for (Account l : leaves) {
+                pool.add(l.Id);
+            }
+            List<Opportunity> opps = new List<Opportunity>();
+            for (Integer i = 0; i < 2500; i++) {
+                Boolean won = Math.mod(i, 2) == 0;
+                Opportunity o = mkOpp(
+                    pool.get(Math.mod(i, pool.size())),
+                    won ? 'Closed Won' : 'Prospecting',
+                    10,
+                    Date.today().addDays(-(Math.mod(i, 30))));
+                if (won) {
+                    expWon += 10;
+                } else {
+                    expOpen += 10;
+                }
+                opps.add(o);
+            }
+            insert opps; // ONE bulk statement
+            System.runAs(u) {
+                Test.startTest();
+                // no explicit call: the fixture triggers enqueued the jobs,
+                // they run inside this window — the full trigger->queueable
+                // ->service path at bulk scale
+                Test.stopTest();
+            }
+        }
+        Account r = [SELECT Group_Won_Revenue_12M__c,
+                            Group_Open_Pipeline__c, Descendant_Count__c,
+                            Own_Won_Revenue_12M__c
+                     FROM Account WHERE Id = :root];
+        System.assertEquals(expWon.intValue(),
+            r.Group_Won_Revenue_12M__c.intValue(),
+            'AC8: group won = exact sum of all won deals in the window');
+        System.assertEquals(expOpen.intValue(),
+            r.Group_Open_Pipeline__c.intValue(),
+            'AC8: group pipeline = exact sum of all open deals');
+        System.assertEquals(249, r.Descendant_Count__c.intValue(),
+            'AC8: 249 descendants under the holding');
+        System.assertEquals(100, r.Own_Won_Revenue_12M__c.intValue(),
+            'AC8: root own won = the 10 deals hung directly at the root');
+    }
+}

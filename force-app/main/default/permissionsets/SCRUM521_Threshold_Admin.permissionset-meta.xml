@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>SCRUM521_Threshold_Admin</fullName>
+    <description>SCRUM-521: Sales Ops pflegt den einen globalen Schwellenwert (read/create/edit, kein Delete — Hausmuster SCRUM-516: Loeschen wuerde die Markierung einfrieren). Aenderungen triggern den asynchronen Reeval-Batch (Markierung ohne IT).</description>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Key_Account_Threshold__c.Threshold_Won_Revenue__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <objectPermissions>
+        <allowCreate>true</allowCreate>
+        <allowDelete>false</allowDelete>
+        <allowEdit>true</allowEdit>
+        <allowRead>true</allowRead>
+        <modifyAllRecords>false</modifyAllRecords>
+        <object>Key_Account_Threshold__c</object>
+        <viewAllRecords>false</viewAllRecords>
+    </objectPermissions>
+    <tabSettings>
+        <tab>Key_Account_Threshold__c</tab>
+        <visibility>Visible</visibility>
+    </tabSettings>
+    <hasActivationRequired>false</hasActivationRequired>
+    <label>SCRUM521_Threshold_Admin</label>
+</PermissionSet>

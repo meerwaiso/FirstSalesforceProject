@@ -1,0 +1,31 @@
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <!-- SCRUM-521 Phase 3: Apex (Service/Job/Enqueuer/CycleGuard/Threshold-Config/
+         Reeval-Batch + 3 Trigger + 3 Testklassen) und die drei Permission Sets.
+         Deployt mit NoTestRun (Haus-Memory: Tests, die PS-Metadaten anfassen,
+         laufen separat), danach sf apex run test fuer die Testklassen. -->
+    <types>
+        <members>GroupThresholdConfig</members>
+        <members>GroupRollupService</members>
+        <members>GroupRollupJob</members>
+        <members>GroupRollupEnqueuer</members>
+        <members>GroupRollupCycleGuard</members>
+        <members>GroupThresholdReevalBatch</members>
+        <members>GroupRollupServiceTest</members>
+        <members>GroupRollupTriggerTest</members>
+        <members>SCRUM521_GroupFiguresFlsTest</members>
+        <name>ApexClass</name>
+    </types>
+    <types>
+        <members>GroupRollupTrigger</members>
+        <members>OpportunityGroupRollupTrigger</members>
+        <members>KeyAccountThresholdConfigTrigger</members>
+        <name>ApexTrigger</name>
+    </types>
+    <types>
+        <members>SCRUM521_GroupFigures_Read</members>
+        <members>SCRUM521_GroupInsights_Read</members>
+        <members>SCRUM521_Threshold_Admin</members>
+        <name>PermissionSet</name>
+    </types>
+    <version>67.0</version>
+</Package>

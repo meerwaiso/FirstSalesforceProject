@@ -15,6 +15,12 @@
 ## Arbeitsstand
 - Worktree: `../FirstSalesforceProject-SCRUM-521` auf `feature/SCRUM-521-group-revenue-rollup` (Basis 5ca517a).
 - Shared Checkout bleibt unangetastet (fremde Dateien dort!).
+- **Phase 1 DEPLOYED + verifiziert** (Job 0AfWU00000dpDeH0AU, 11/11 Komponenten, Succeeded). Read-back: `sf project retrieve start` holte Own_Won_Revenue_12M__c + Key_Account_Threshold__c aus dem Org; Tooling-FieldDefinition listet Group_Won/Own_Won. **Achtung: `sf sobject describe -s Account` zeigte direkt nach dem Deploy STALE (103 Felder, keine neuen) — Read-back immer ueber Retrieve/FieldDefinition, nicht ueber Describe.**
+- Validate-Fix: Is_Key_Account_Group__c hatte kein <label> (Write ohne Label-Zeile) — Dry-run rot, gefixt, erneut gruen.
+- **Phase 3 geschrieben** (noch nicht deployed): 6 Klassen (GroupThresholdConfig, GroupRollupService, GroupRollupJob, GroupRollupEnqueuer, GroupRollupCycleGuard, GroupThresholdReevalBatch) + 3 Trigger (GroupRollupTrigger Account, OpportunityGroupRollupTrigger, KeyAccountThresholdConfigTrigger) + 3 PS + 3 Testklassen + manifest/scrum521-phase3-apex-ps.xml.
+- Test-Form (haus): Setup-DML first (User+PSA), Business-DML in runAs(admin()) (house 516-Fixture-Savepoint), Service-Call in runAs(Read-PS-User), ONE start/stop pair per Method. fls-gate.py ist CLASS-LEVEL: "System.runAs(" als Substring genuegt.
+- PS3-Abweichung zum Design: allowDelete=false (Design sagt "Object-CRUD"; Hausmuster SCRUM-516.Config-PS schliesst Delete explizit aus — Loeschen wuerde Markierung einfrieren). Im Handoff benennen.
+- Deploy-Plan Phase 3: validate NoTestRun -> deploy NoTestRun -> `sf apex run test --tests <Klasse>` (JE KLASSE ein eigenes --tests, Memory CLI 2.150.6).
 
 ## Später hinzu
-- (Deploy-Ergebnisse, PS-Zuweisungen, Read-backs hier eintragen)
+- (Test-Ergebnisse, PS-Zuweisungen, Read-backs hier eintragen)
