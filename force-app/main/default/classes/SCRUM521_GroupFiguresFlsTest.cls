@@ -287,4 +287,50 @@ private class SCRUM521_GroupFiguresFlsTest {
             'AC 8 probe: group figure written via SYSTEM_MODE under API 67 '
             + 'user mode — the regression proof for Rev 2 §4');
     }
+
+    // ----------------------------------------------------------------------
+    // Prod-validation regression (user correction, 2026-12-10): the drift
+    // gate's Prod validation traces (deploy 0Afg500000HfY2LCAV, Rev-1-era
+    // code) showed 93x NullPointerException in recalc and 78x tmpVar1 in
+    // applyUpdates — all via GroupRollupJob.execute: the Queueable runs as
+    // the ENQUEUING user (API 67 user mode) and the Prod validation runner
+    // holds NO SCRUM521 permission sets. This test enqueues the job as a
+    // user with ZERO SCRUM521 PSs — SYSTEM_MODE must carry the whole
+    // chain (queries, config read, DML) for the figures to land.
+    // ----------------------------------------------------------------------
+    @isTest
+    static void noPs_anyUser_jobEnqueued_figuresLandViaSystemMode() {
+        baseSetup(); // caches the Standard User profile for mkUser
+        User u = mkUser('nopsjob'); // NO permission set assigned at all
+        Id acct;
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            Account a = new Account(Name = '521 NoPS Job',
+                                    BillingCity = 'StW2');
+            insert a;
+            acct = a.Id;
+            insert new Opportunity(
+                Name = 'Opp NoPS Job', AccountId = a.Id,
+                StageName = 'Closed Won', Amount = 7500,
+                CloseDate = Date.today().addDays(-5));
+        }
+        Test.startTest();
+        System.runAs(u) {
+            // Direct enqueuer entry — no Opportunity DML: the house
+            // SCRUM-459 FollowupMonitoringHandler crash for users without
+            // FLS is SCRUM-525, a different bug; this test targets the
+            // JOB path only.
+            GroupRollupEnqueuer.afterInsertOpps(new List<Opportunity>{
+                new Opportunity(AccountId = acct)
+            });
+        }
+        Test.stopTest(); // the job runs HERE, in the no-PS user's context
+        Account chk = [SELECT Own_Won_Revenue_12M__c,
+                              Group_Won_Revenue_12M__c
+                       FROM Account WHERE Id = :acct];
+        System.assertEquals(7500, chk.Own_Won_Revenue_12M__c.intValue(),
+            'Prod-validation regression: own figure landed although the '
+            + 'job ran in a user with NO SCRUM521 permission set');
+        System.assertEquals(7500, chk.Group_Won_Revenue_12M__c.intValue(),
+            'Prod-validation regression: group figure landed via SYSTEM_MODE');
+    }
 }

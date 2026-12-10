@@ -108,6 +108,77 @@ private class GroupRollupServiceTest {
         return u;
     }
 
+    // ----------------------------------------------------------------------
+    // AC applyUpdates "write-only-on-change" (design Rev 2): a second recalc
+    // on unchanged data must be idempotent — identical figures, no rewrite.
+    // Covers the moneyEq/numEq EQUAL branch (toUpdate stays empty on the
+    // second pass) — the branch that keeps the nightly quiet. Also puts this
+    // class into the CI Apex-gate scope (ci.yml selects changed test classes)
+    // so the service coverage gate measures this class too: run 48589359401
+    // was red on GroupRollupService 68.783% < 75% with the FLS class alone.
+    // ----------------------------------------------------------------------
+    @isTest
+    static void ac15_secondRecalc_unchangedData_idempotent() {
+        Id rootId;
+        Id childId;
+        System.runAs(admin()) {
+            // SCRUM-526 fixture fix: the Prod validation (861-test run,
+            // deploy 0Afg500000Hg3u9CAB) rejected the previous fixture —
+            // two accounts sharing BillingCity AND a near-identical name
+            // tripped a Prod-only fuzzy Duplicate-Rule (DUPLICATES_DETECTED
+            // with an empty match list; Test-Org holds no such rule, so its
+            // green proves nothing for Prod validation). Requirement 24568:
+            // name AND city clearly different — the fix must not depend on
+            // guessing the exact rule. Assertions unchanged.
+            Account root = new Account(Name = '521 Idempotency Root',
+                                       BillingCity = 'Hamburg');
+            insert root;
+            rootId = root.Id;
+            Account child = new Account(Name = '521 Nordlicht Leaf',
+                                        ParentId = root.Id,
+                                        BillingCity = 'Koeln');
+            insert child;
+            childId = child.Id;
+            insert new List<Opportunity>{
+                mkOpp(childId, 'Closed Won', 3000,
+                      Date.today().addDays(-5)),
+                mkOpp(childId, 'Prospecting', 1200,
+                      Date.today().addDays(-5))
+            };
+            Test.startTest();
+            GroupRollupService.recalc(new Set<Id>{ rootId, childId });
+            // second pass on unchanged data — must change nothing
+            GroupRollupService.recalc(new Set<Id>{ rootId, childId });
+            Test.stopTest();
+        }
+        Account root = [SELECT Own_Won_Revenue_12M__c, Own_Open_Pipeline__c,
+                               Group_Won_Revenue_12M__c,
+                               Group_Open_Pipeline__c, Descendant_Count__c
+                        FROM Account WHERE Id = :rootId];
+        Account child = [SELECT Own_Won_Revenue_12M__c, Own_Open_Pipeline__c,
+                                Group_Won_Revenue_12M__c, Descendant_Count__c
+                         FROM Account WHERE Id = :childId];
+        System.assertEquals(3000, child.Own_Won_Revenue_12M__c.intValue(),
+            'AC15: child carries its own won subtree figure');
+        System.assertEquals(1200, child.Own_Open_Pipeline__c.intValue(),
+            'AC15: child carries its own open pipeline');
+        System.assertEquals(0, child.Descendant_Count__c.intValue(),
+            'AC15: leaf has no descendants');
+        // null ≡ 0 by design: moneyEq treats both as the same no-change
+        // state, so an own figure that starts null and computes 0 is never
+        // written — assert through the null (measured: first red run NPE'd
+        // on .intValue() of the untouched null).
+        System.assertEquals(0, root.Own_Won_Revenue_12M__c == null
+            ? 0 : root.Own_Won_Revenue_12M__c.intValue(),
+            'AC15: root own figure — deals sit on the child; null≡0 no-change');
+        System.assertEquals(3000, root.Group_Won_Revenue_12M__c.intValue(),
+            'AC15: root group figure = subtree total, stable across recalc #2');
+        System.assertEquals(1200, root.Group_Open_Pipeline__c.intValue(),
+            'AC15: open pipeline rolls up the same way, stable across recalc #2');
+        System.assertEquals(1, root.Descendant_Count__c.intValue(),
+            'AC15: descendant count stable across recalc #2');
+    }
+
     private static Opportunity mkOpp(Id accountId, String stage,
                                      Decimal amount, Date closeDate) {
         return new Opportunity(

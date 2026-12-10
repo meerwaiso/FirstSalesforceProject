@@ -196,6 +196,54 @@
   gültig (Bestätigung der Architect-Annahme).
 - Branch-Stand: 7 Commits vor origin, pushed als `7f70757` (4efea07..7f70757).
 
+## Prod-Validierungs-Fix (User-Korrektur, 10. Dez, Abend)
+
+- **Attribution korrigiert:** Die Drift-Gate-Fehler sind KEINE externe Welle
+  (SCRUM-522-Prämisse hinfällig). Prod-Validierung 0Afg500000HfY2LCAV lief auf
+  Rev-1-Code: Zeilennummern matchen 2ff6fe5 exakt — recalc 79/80 = `w +=`/`o +=`
+  (null-Summe aus unguardedem AggregateResult-Cast → Unboxing-NPE, 93x),
+  applyUpdates 241 = Inline-SOQL (tmpVar1, 78x). Queueable läuft als
+  enqueueender User (API 67 user mode); der Prod-Validierungs-Runner hat
+  KEINE SCRUM521-PS. Der Rev-2-Drift-Run wurde abgebrochen (cancel), bevor er
+  fertig war — Rev-2 wurde am Drift-Gate nie gemessen.
+- **SYSTEM_MODE-Audit Rev-2 (HEAD):** kompletter Job-Pfad abgedeckt —
+  loadAncestors ×2, loadSubtrees, loadOwnFigures ×2, applyUpdates-Query +
+  `Database.update(chunk, false, SYSTEM_MODE)`, Config-Load, beide
+  QueryLocators. User-Forderung #1 war durch Rev-2 bereits erfüllt.
+- **Null-Summen-Guards ergänzt** (loadOwnFigures, beide Aggregat-Loops):
+  `w == null ? 0 : w` — Guard am Ingestionspunkt der NPE-Familie.
+- **Regressionstest `noPs_anyUser_jobEnqueued_figuresLandViaSystemMode`**
+  (FLS-Klasse, Methode 7): User OHNE jede SCRUM521-PS enqueued den Job;
+  Figures landen via SYSTEM_MODE. **GRÜN (7/7).**
+  Ehrliche Notiz: die ERSTE rote Ausführung war ein TEST-Setup-Bug
+  (`mkUser` ohne `baseSetup()` → `stdUser.Id`-NPE in Zeile 47) — sie hat den
+  Prod-Fehler NICHT reproduziert; der Job lief in dieser Variante nie an.
+- **Evidenz:** FLS 7/7, ServiceTest 14/14 (nach Guards), TriggerTest 11/11.
+  CI (Drift Gate) auf neuem Head läuft — definitive Bestätigung der
+  171-Fehler-Welle erst nach CI-Ergebnis.
+- Nichts in `ci/prod-known-test-failures.txt` hinzugefügt (User-Anweisung).
+
+- **CI-Coverage-Gate (Run 48589359401, Smoke rot):** NICHT die Prod-Validierung
+  — der Drift Gate auf dem Fix-Head `397d843`/PR #254 ist **PASS** (29m38s).
+  Rot war nur die Coverage-Stufe: der Gate-Scope (ci.yml: Ticket-Prefix
+  `^521…Test` + `eigene` = geänderte Testklassen) wählte bei diesem Diff nur
+  `SCRUM521_GroupFiguresFlsTest` (7 Tests) → GroupRollupService 68,783% < 75%.
+  Fix: `ac15_secondRecalc_unchangedData_idempotent` in GroupRollupServiceTest
+  (Idempotenz + equality-Branch) — die Klassegerät so in den Diff und der
+  Gate-Lauf misst 15+7 Tests.
+
+- **SCRUM-526 (Prod-Duplicate-Regel, Hold-Verdict 24567):** die ursprüngliche
+  ac15-Fixtur (beide Accounts `BillingCity='StB0'` + nahezu identische Namen)
+  wurde NUR von der Prod-Validierung abgewiesen (861-Test-Lauf,
+  deploy 0Afg500000Hg3u9CAB: `DUPLICATES_DETECTED`, leere Match-Liste) —
+  Test-Org trägt die Regel nicht. Lehre (Anforderung 24568):
+  **Test-Org-Grün ist kein Beweis für Prod-Validierungs-Grün bei
+  datenerzeugenden Tests** — Fixturen müssen in Name UND City deutlich
+  unterschieden sein. Fix: root '521 Idempotency Root'/'Hamburg',
+  child '521 Nordlicht Leaf'/'Koeln'; Assertions unverändert, ac15 bleibt
+  (es trägt die Klasse in den Gate-Scope). Lokale Evidenz: ServiceTest
+  15/15, apex-gate.sh mit exakten CI-Args = GREEN (22/22).
+
 ## Review-Runde 3 (10. Dez, Architect REQUEST_CHANGES — Kommentar 24543)
 
 ### Pflicht-Fix: ac14 isolierte den Nightly nicht — DIAGNOSE BESTÄTIGT
