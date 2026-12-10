@@ -120,6 +120,46 @@ private class GroupRollupServiceTest {
     }
 
     // ----------------------------------------------------------------------
+    // AC1 boundary: the 12-month window is a real filter, not decoration.
+    // Cutoff = Date.today().addMonths(-12), CloseDate >= cutoff (service).
+    // A won deal closed 13 months ago must NOT count; a won deal exactly AT
+    // the cutoff (12 months) is INCLUSIVE (>=); an old OPEN deal still counts
+    // for pipeline (open pipeline has no date filter by design). Review
+    // 2026-12-10 (architect-agent, REQUEST_CHANGES): without this fixture a
+    // forgotten cutoff filter would pass every other test green.
+    // ----------------------------------------------------------------------
+    @isTest
+    static void ac1_twelveMonthWindow_oldWonDealExcluded() {
+        Id acct;
+        System.runAs(admin()) {
+            Account a = new Account(Name = '521 Window Boundary',
+                                    BillingCity = 'StB0');
+            insert a;
+            acct = a.Id;
+            Date today = Date.today();
+            List<Opportunity> deals = new List<Opportunity>{
+                mkOpp(acct, 'Closed Won', 100, today.addMonths(-1)),   // inside
+                mkOpp(acct, 'Closed Won', 200, today.addMonths(-12)),  // AT cutoff -> in (>=)
+                mkOpp(acct, 'Closed Won', 400, today.addMonths(-13)),  // OUTSIDE
+                mkOpp(acct, 'Prospecting', 800, today.addMonths(-30))  // old but open
+            };
+            insert deals;
+            Test.startTest();
+            GroupRollupService.recalc(new Set<Id>{ acct });
+            Test.stopTest();
+        }
+        Account a = [SELECT Own_Won_Revenue_12M__c, Own_Open_Pipeline__c,
+                            Group_Won_Revenue_12M__c
+                     FROM Account WHERE Id = :acct];
+        System.assertEquals(300, a.Own_Won_Revenue_12M__c.intValue(),
+            'AC1 boundary: won at -1 and -12 months count (>= cutoff), -13 does not');
+        System.assertEquals(300, a.Group_Won_Revenue_12M__c.intValue(),
+            'AC1 boundary: group figure uses the same window');
+        System.assertEquals(800, a.Own_Open_Pipeline__c.intValue(),
+            'AC1 boundary: open pipeline has NO date filter — old open deal counts');
+    }
+
+    // ----------------------------------------------------------------------
     // AC2: Holding -> Subsidiary -> Branch. The holding shows the sum over
     // ALL levels; every member carries the identical group value; the
     // descendant count covers all levels (2 for the holding).
