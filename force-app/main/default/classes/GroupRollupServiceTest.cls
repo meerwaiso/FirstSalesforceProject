@@ -763,18 +763,26 @@ private class GroupRollupServiceTest {
     //  - B: a won deal that already LEFT the 12-month window (13 months) +
     //    stale marking -> the window slide made the marking wrong without
     //    any event.
-    // ISOLATION (review fix, architect 2026-12-10): the config trigger also
-    // fires on INSERT, and the reeval batch now delegates to the full
-    // recalc — sharing the nightly's window would let reeval produce the
-    // final state by itself, so a NO-OP nightly would still pass these
-    // asserts. Order per review: threshold FIRST, its reeval batch flushed
-    // by an empty window while the accounts are still figure-less, THEN the
-    // stale values (writing rollup fields fires nothing — no enqueue),
-    // THEN the nightly, which is the ONLY job in the assertion window.
+    // ISOLATION (review fix, architect 2026-12-10 — and the platform fact
+    // that forced the shape): the config trigger fires on INSERT too, and
+    // reeval now delegates to the full recalc, so any test carrying a
+    // config row lets reeval produce the final state by itself — a NO-OP
+    // nightly would still pass. The flush-window idea (threshold first,
+    // reeval flushed by an empty window, THEN stale values) is ILLEGAL:
+    // Apex allows ONE startTest/stopTest pair per method (measured:
+    // FinalException "Testing already started" on the second pair,
+    // 2026-12-10). Hence the split:
+    //  - ac14  carries NO config DML -> its window contains the nightly
+    //    ONLY -> the figure zeroing is uniquely nightly (NO-OP nightly =>
+    //    RED). No threshold row => recalc skips marking (house rule, proven
+    //    by ac6c) — the marking stays, and that is asserted too.
+    //  - ac14b carries the config row and proves the E2E that a stale
+    //    marking DISAPPEARS once deals leave the window; the reeval batch
+    //    shares that window (documented contamination — the unique-proof
+    //    burden sits on ac14).
     // ----------------------------------------------------------------------
     @isTest
-    static void ac14_nightlyWindowSlide_staleMarkingCleared() {
-        User ops = userWithThresholdAdminPs();
+    static void ac14_nightlyFullScan_zeroesStaleState_noThreshold() {
         Id aId, bId;
         System.runAs(admin()) {
             Account a = new Account(Name = '521 Nightly Stale A',
@@ -788,19 +796,10 @@ private class GroupRollupServiceTest {
             // B's won deal is OUTSIDE the window already (13 months):
             insert mkOpp(bId, 'Closed Won', 9000,
                          Date.today().addMonths(-13));
-            // Threshold first — the config trigger (after insert) enqueues
-            // the reeval batch; the empty window below flushes it while the
-            // accounts carry no figures yet.
-            System.runAs(ops) {
-                insert new Key_Account_Threshold__c(
-                    Threshold_Won_Revenue__c = 1000);
-            }
-        }
-        Test.startTest();
-        Test.stopTest(); // flush window: the config-trigger reeval runs HERE
-        System.runAs(admin()) {
             // "Yesterday's" state, written directly — the rollup fields
-            // trigger nothing, so no job is enqueued:
+            // trigger nothing, so no job is enqueued. NO config row exists
+            // anywhere in this method: the window below contains the
+            // nightly batch ALONE (unique attribution).
             update new List<Account>{
                 new Account(Id = aId,
                             Group_Won_Revenue_12M__c = 50000,
@@ -819,6 +818,72 @@ private class GroupRollupServiceTest {
         Test.stopTest();
         Account a = [SELECT Group_Won_Revenue_12M__c,
                             Group_Open_Pipeline__c, Descendant_Count__c,
+                            Is_Key_Account_Group__c
+                     FROM Account WHERE Id = :aId];
+        Account b = [SELECT Group_Won_Revenue_12M__c,
+                            Is_Key_Account_Group__c
+                     FROM Account WHERE Id = :bId];
+        System.assertEquals(0, a.Group_Won_Revenue_12M__c.intValue(),
+            'AC 6b/14: nightly zeroed the stale figure — no record event '
+            + 'could ever have done that, and nothing else ran in the window');
+        System.assertEquals(0, a.Group_Open_Pipeline__c.intValue(),
+            'AC 6b/14: stale pipeline zeroed too');
+        System.assertEquals(0, a.Descendant_Count__c.intValue(),
+            'AC 6b/14: stale descendant count zeroed');
+        System.assertEquals(0, b.Group_Won_Revenue_12M__c.intValue(),
+            'AC 6b/14: the deal that left the window no longer counts');
+        // House rule (proven by ac6c): no threshold row -> recalc skips
+        // marking entirely, stored marking stays instead of being zeroed.
+        // The clearing WITH a threshold is ac14b.
+        System.assertEquals(true, a.Is_Key_Account_Group__c,
+            'AC 6b/14: marking untouched — no threshold row exists');
+        System.assertEquals(true, b.Is_Key_Account_Group__c,
+            'AC 6b/14: marking untouched — no threshold row exists');
+    }
+
+    @isTest
+    static void ac14b_thresholdPresent_nightlyClearsStaleMarking() {
+        User ops = userWithThresholdAdminPs();
+        Id aId, bId;
+        System.runAs(admin()) {
+            Account a = new Account(Name = '521 Nightly Clear A',
+                                    BillingCity = 'StN3');
+            insert a;
+            aId = a.Id;
+            Account b = new Account(Name = '521 Nightly Clear B',
+                                    BillingCity = 'StN4');
+            insert b;
+            bId = b.Id;
+            // B's won deal is OUTSIDE the window already (13 months):
+            insert mkOpp(bId, 'Closed Won', 9000,
+                         Date.today().addMonths(-13));
+            // Review order: threshold FIRST, then the stale values:
+            System.runAs(ops) {
+                insert new Key_Account_Threshold__c(
+                    Threshold_Won_Revenue__c = 1000);
+            }
+            update new List<Account>{
+                new Account(Id = aId,
+                            Group_Won_Revenue_12M__c = 50000,
+                            Is_Key_Account_Group__c = true,
+                            Percent_of_Threshold__c = 5000.0),
+                new Account(Id = bId,
+                            Group_Won_Revenue_12M__c = 9000,
+                            Is_Key_Account_Group__c = true,
+                            Percent_of_Threshold__c = 900.0)
+            };
+        }
+        Test.startTest();
+        new GroupRollupNightlyScheduler().execute(null);
+        Test.stopTest();
+        // Contamination note (review): the config-trigger reeval batch also
+        // runs in this window, and reeval delegates to the full recalc — it
+        // could produce this final state alone. The unique-proof burden for
+        // "the nightly does the work" sits on ac14 (no config there => a
+        // NO-OP nightly turns it RED). This method proves the E2E AC: with
+        // a threshold, a stale marking DISAPPEARS when the deal leaves the
+        // window — no record event involved.
+        Account a = [SELECT Group_Won_Revenue_12M__c,
                             Is_Key_Account_Group__c,
                             Percent_of_Threshold__c
                      FROM Account WHERE Id = :aId];
@@ -827,12 +892,7 @@ private class GroupRollupServiceTest {
                             Percent_of_Threshold__c
                      FROM Account WHERE Id = :bId];
         System.assertEquals(0, a.Group_Won_Revenue_12M__c.intValue(),
-            'AC 6b/14: nightly zeroed the stale figure — no record event '
-            + 'could ever have done that');
-        System.assertEquals(0, a.Group_Open_Pipeline__c.intValue(),
-            'AC 6b/14: stale pipeline zeroed too');
-        System.assertEquals(0, a.Descendant_Count__c.intValue(),
-            'AC 6b/14: stale descendant count zeroed');
+            'AC 6b/14: stale figure zeroed');
         System.assertEquals(false, a.Is_Key_Account_Group__c,
             'AC 6b/14: stale marking cleared by the nightly run');
         System.assertEquals(0.0, a.Percent_of_Threshold__c.setScale(1),
