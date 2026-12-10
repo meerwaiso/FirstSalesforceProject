@@ -715,7 +715,7 @@ private class GroupRollupServiceTest {
             insert d;
             detailId = d.Id;
             Account c = new Account(Name = '521 Merge Child',
-                                    ParentId = d, BillingCity = 'StG3');
+                                    ParentId = d.Id, BillingCity = 'StG3');
             insert c;
             childId = c.Id;
             insert new List<Opportunity>{
