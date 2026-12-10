@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Is_Key_Account_Group__c</fullName>
+    <defaultValue>false</defaultValue>
+    <label>Key-Account-Gruppe</label>
+    <description>SCRUM-521: Markierung, wenn die GRUPPEN-Summe (Root-Teilbaum, Won 12M) den Schwellenwert ueberschreitet — gilt fuer alle Mitglieder. Group_*-Felder zeigen den eigenen Teilbaum. Systemisch berechnet; Koexistenz mit Is_Key_Account__c (SCRUM-471).</description>
+    <type>Checkbox</type>
+</CustomField>

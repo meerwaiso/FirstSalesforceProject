@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Is_Group_Root__c</fullName>
+    <label>Gruppen-Wurzel</label>
+    <description>SCRUM-521: Formel-Checkbox ISBLANK(ParentId) — markiert die oberste Account-Ebene einer Gruppe. Filter fuer den Report Schluesselkunden_Gruppen (eine Zeile pro Gruppe). Feldname ist ParentId, nicht ParentAccountId — so im Test-Org per Describe/SOQL verifiziert.</description>
+    <formula>ISBLANK(ParentId)</formula>
+    <type>Checkbox</type>
+</CustomField>

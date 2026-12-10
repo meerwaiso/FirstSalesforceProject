@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>SCRUM521_GroupFigures_Read</fullName>
+    <description>SCRUM-521: Eigene + Gruppen-Kennzahlen, Nachkommenzahl, Key-Account-Gruppe-Markierung und Gruppen-Wurzel-Formel read-only fuer alle Sales User inkl. Reps. System schreibt async ohne Acting-User — kein Edit noetig. Kein Zugriff auf Percent_of_Threshold__c.</description>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Account.Own_Won_Revenue_12M__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Account.Own_Open_Pipeline__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Account.Group_Won_Revenue_12M__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Account.Group_Open_Pipeline__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Account.Descendant_Count__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Account.Is_Key_Account_Group__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Account.Is_Group_Root__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <hasActivationRequired>false</hasActivationRequired>
+    <label>SCRUM521_GroupFigures_Read</label>
+</PermissionSet>

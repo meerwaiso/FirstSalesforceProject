@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Percent_of_Threshold__c</fullName>
+    <label>Prozent vom Schwellenwert</label>
+    <description>SCRUM-521: GRUPPEN-Summe (Root-Teilbaum, Won 12M) / Schwellenwert * 100 (Number 5,1) — gilt fuer alle Mitglieder. Nur Sales Mgmt/Ops sichtbar (FLS SCRUM521_GroupInsights_Read). Threshold null/0 -> Feld leer. Systemisch berechnet.</description>
+    <precision>5</precision>
+    <scale>1</scale>
+    <type>Number</type>
+</CustomField>

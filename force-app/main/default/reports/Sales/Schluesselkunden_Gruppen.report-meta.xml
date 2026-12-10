@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Report xmlns="http://soap.sforce.com/2006/04/metadata">
+    <columns>
+        <field>Account$Name</field>
+    </columns>
+    <columns>
+        <field>Account$Group_Won_Revenue_12M__c</field>
+    </columns>
+    <columns>
+        <field>Account$Group_Open_Pipeline__c</field>
+    </columns>
+    <columns>
+        <field>Account$Descendant_Count__c</field>
+    </columns>
+    <description>SCRUM-521: eine Zeile pro Key-Account-Gruppe (beide Markierungs-Flags TRUE), Group Won/Pipeline 12M + Descendant Count, Sortierung Group Won absteigend. Scope organization: Sales Management sieht alle Gruppen.</description>
+    <filter>
+        <criteriaItems>
+            <column>Account$Is_Key_Account_Group__c</column>
+            <columnToColumn>false</columnToColumn>
+            <isUnlocked>false</isUnlocked>
+            <operator>equals</operator>
+            <value>1</value>
+        </criteriaItems>
+        <criteriaItems>
+            <column>Account$Is_Group_Root__c</column>
+            <columnToColumn>false</columnToColumn>
+            <isUnlocked>false</isUnlocked>
+            <operator>equals</operator>
+            <value>1</value>
+        </criteriaItems>
+        <language>en_US</language>
+    </filter>
+    <format>Summary</format>
+    <name>Schluesselkunden_Gruppen</name>
+    <params>
+        <name>co</name>
+        <value>1</value>
+    </params>
+    <reportType>SCRUM521_Schluesselkunden_Gruppen__c</reportType>
+    <scope>organization</scope>
+    <showDetails>true</showDetails>
+    <showGrandTotal>true</showGrandTotal>
+    <showSubTotals>true</showSubTotals>
+    <sortColumn>Account$Group_Won_Revenue_12M__c</sortColumn>
+    <sortOrder>Desc</sortOrder>
+</Report>

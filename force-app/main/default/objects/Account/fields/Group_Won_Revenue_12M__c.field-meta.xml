@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Group_Won_Revenue_12M__c</fullName>
+    <label>Gruppen-Won-Umsatz (12 Monate)</label>
+    <description>SCRUM-521: Won-Umsatz der letzten 12 Monate aus dem EIGENEN Teilbaum (Account + Nachkommen, beliebige Tiefe) — nicht die Gesamtgruppe. Nur Markierung + Percent rechnen mit der Root-Summe. Systemisch berechnet (async GroupRollupService).</description>
+    <precision>18</precision>
+    <scale>2</scale>
+    <type>Currency</type>
+</CustomField>
