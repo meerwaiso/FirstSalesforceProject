@@ -160,4 +160,38 @@
   im Kontext des Read-PS-Users, Writes landen nur via SYSTEM_MODE). Total 30 Methoden.
 - Feld-Description-Deploy (5 Felder, Teilbaum-Wordlaut) erfolgreich + per Tooling-Query in
   der Org gelesen ✓.
-- Test-Run Rev-2: `scratch/t12.log` (proc_c5ade3583112), 30 Methoden, 3 Klassen.
+- Test-Run Rev-2 #1 (`scratch/t12.log`, Run 707WU00001ZbxTu): 30 ran, 28 pass,
+  2 fail — beide AUFGEDECKT UND GEFIXT (Commit 6d5c2f6):
+  1. **ac6a rot**: GroupThresholdReevalBatch rechnete Markierungen aus dem
+     GESPEICHERTEN Group_Won_Revenue_12M__c — unter Rev-1 (Gruppensumme auf
+     jedem Member) korrekt, unter Rev-2 (EIGENER Teilbaum) falsch: Kind von
+     1500-markierter Gruppe wurde entfernt (500 < 1200). FIX: execute()
+     delegiert pro Chunk an GroupRollupService.recalc(ids) — einzige
+     Source of Truth, write-only-on-change hält Threshold-Edits leise.
+     ac6d/ac6e-Fixtures haben echte Deals (5000/2000) → bleiben grün.
+     → DEVIATION für Architect-Doku: Rev-1-Prämisse „reeval aus stored
+     figures, keine Re-Aggregation" ist unter Rev-2-Semantik unhaltbar.
+  2. **systemMode-Probe rot**: `update o` im runAs(Read-PS-User) löste die
+     Haus-Trigger-Kette SCRUM-459 aus — FollowupMonitoringHandler.recalculate:115
+     queried `Followup_Required__c` in USER MODE; Profil des Test-Users hat
+     keine FLS darauf → „No such column ... on entity 'Opportunity'" (Feld
+     existiert!). Admin-Updates (ac2/ac4) laufen daher durch. FIX: Probe
+     ruft GroupRollupEnqueuer.afterInsertOpps() direkt auf (kein DML, kein
+     Trigger) — Job-Kontext bleibt der Read-PS-User, Aussagekraft identisch.
+     → ROBUSTHEITS-BEFUND (Haus, nicht dieses Ticket): FollowupMonitoringHandler
+     bricht für User ohne FLS auf Followup_Required__c — im Handoff an Architect.
+- Test-Run Rev-2 #2 (`scratch/t13.log`, Run 707WU00001ZcG2h): **30/30 PASS,
+  100 %** — ac6a (delegierter Reeval), ac9 (echter Merge), ac14 (Nightly),
+  systemMode-Probe (direkter Enqueuer-Aufruf) alle grün.
+- **Nightly-Org-Step erledigt**: `System.schedule('SCRUM-521 Group Rollup
+  Nightly', '0 0 3 * * ?', new GroupRollupNightlyScheduler())` → Job
+  `08eWU00000wV6PX`; CronTrigger-Readback: CRON `0 0 3 * * ?`, NextFireTime
+  2026-12-11T02:00:00Z (03:00 MEZ), State WAITING ✓. Damit ist ADR-4 in
+  Test-Org LIVE (nicht nur deployed).
+- **E2E-Spec (Tester, f0172b9) gegen Rev-2 geprüft: KEINE Änderung nötig.**
+  Alle Asserts root-level: Truth-Query `Is_Key_Account_Group__c = true AND
+  Is_Group_Root__c = true` (Zeilen 191/216-218), ALPHA_HOLD-Root 2500000 +
+  Markierung (118-120), GAMMA false (203), Report-Zeilen = Roots. Kind-Values
+  werden nirgends asserted → Root-Teilbaum = Gruppensumme ⇒ Spec unverändert
+  gültig (Bestätigung der Architect-Annahme).
+- Branch-Stand: 7 Commits vor origin, pushed als `7f70757` (4efea07..7f70757).
