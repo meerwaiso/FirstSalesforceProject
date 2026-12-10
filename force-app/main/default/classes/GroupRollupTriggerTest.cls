@@ -76,12 +76,19 @@ private class GroupRollupTriggerTest {
         );
         insert u; // setup DML — first, system context (MIXED_DML house rule)
         List<PermissionSet> ps = [SELECT Id FROM PermissionSet
-                                  WHERE Name = 'SCRUM521_Threshold_Admin'
-                                  LIMIT 1];
-        System.assert(!ps.isEmpty(),
-            'precondition: SCRUM521_Threshold_Admin deployed (phase 3)');
-        insert new PermissionSetAssignment(
-            AssigneeId = u.Id, PermissionSetId = ps[0].Id); // setup DML
+                                  WHERE Name IN
+                                  ('SCRUM521_Threshold_Admin',
+                                   'SCRUM521_GroupFigures_Read')];
+        System.assertEquals(2, ps.size(),
+            'precondition: both SCRUM-521 PSs deployed (phase 3)');
+        for (PermissionSet p : ps) {
+            insert new PermissionSetAssignment(
+                AssigneeId = u.Id, PermissionSetId = p.Id); // setup DML
+        }
+        // The Read PS matters for the ASYNC reeval batch the config trigger
+        // enqueues: in tests it runs in the acting user's context, and its
+        // QueryLocator selects Account fields (measured red 2026-12-10:
+        // "No such column 'Group_Won_Revenue_12M__c'").
         opsUser = u;
         return u;
     }
@@ -249,9 +256,11 @@ private class GroupRollupTriggerTest {
                 new Opportunity(Name = 'Del root won', AccountId = root,
                                 StageName = 'Closed Won', Amount = 100,
                                 CloseDate = Date.today().addDays(-10)),
-                new Opportunity(Name = 'Del child won', AccountId = child,
-                                StageName = 'Closed Won', Amount = 200,
+                new Opportunity(Name = 'Del child open', AccountId = child,
+                                StageName = 'Prospecting', Amount = 200,
                                 CloseDate = Date.today().addDays(-10))
+                // OPEN deal: the house blocks deleting an account with
+                // closed-won opportunities (measured red 2026-12-10)
             };
             System.runAs(admin()) {
                 Test.startTest();

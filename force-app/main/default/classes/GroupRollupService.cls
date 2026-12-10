@@ -34,7 +34,7 @@ public without sharing class GroupRollupService {
     public static final Integer DEPTH_CAP = 100;
 
     /** DML chunk size (design: chunks of 200, allOrFalse). */
-    public static final Integer DML_CHUNK = 200;
+    public static final Integer DML_CHUNK = 50; // house SCRUM-497: the O(n^2) duplicate guard blows the CPU limit at ~200-account update contexts (measured ac8, run 2)
 
     /** Queueable payload chunk (design: 2000 ids per job, chained). */
     public static final Integer JOB_CHUNK = 2000;

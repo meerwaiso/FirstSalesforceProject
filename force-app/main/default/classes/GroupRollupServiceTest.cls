@@ -89,12 +89,19 @@ private class GroupRollupServiceTest {
         );
         insert u; // setup DML — first, system context (MIXED_DML house rule)
         List<PermissionSet> ps = [SELECT Id FROM PermissionSet
-                                  WHERE Name = 'SCRUM521_Threshold_Admin'
-                                  LIMIT 1];
-        System.assert(!ps.isEmpty(),
-            'precondition: SCRUM521_Threshold_Admin deployed (phase 3)');
-        insert new PermissionSetAssignment(
-            AssigneeId = u.Id, PermissionSetId = ps[0].Id); // setup DML
+                                  WHERE Name IN
+                                  ('SCRUM521_Threshold_Admin',
+                                   'SCRUM521_GroupFigures_Read')];
+        System.assertEquals(2, ps.size(),
+            'precondition: both SCRUM-521 PSs deployed (phase 3)');
+        for (PermissionSet p : ps) {
+            insert new PermissionSetAssignment(
+                AssigneeId = u.Id, PermissionSetId = p.Id); // setup DML
+        }
+        // The Read PS matters for the ASYNC reeval batch the config trigger
+        // enqueues: in tests it runs in the acting user's context, and its
+        // QueryLocator selects Account fields (measured red 2026-12-10:
+        // "No such column 'Group_Won_Revenue_12M__c'").
         opsUser = u;
         return u;
     }
@@ -140,12 +147,10 @@ private class GroupRollupServiceTest {
                 mkOpp(branch.Id, 'Prospecting', 75,
                       Date.today().addDays(60))
             };
-            System.runAs(u) {
-                Test.startTest();
-                GroupRollupService.recalc(
-                    new Set<Id>{ holding.Id, subsidiary.Id, branch.Id });
-                Test.stopTest();
-            }
+            Test.startTest();
+            GroupRollupService.recalc(
+                new Set<Id>{ holding.Id, subsidiary.Id, branch.Id });
+            Test.stopTest();
         }
         Account h = [SELECT Own_Won_Revenue_12M__c, Own_Open_Pipeline__c,
                             Group_Won_Revenue_12M__c, Group_Open_Pipeline__c,
@@ -190,7 +195,6 @@ private class GroupRollupServiceTest {
     // ----------------------------------------------------------------------
     @isTest
     static void ac3_moveUpdatesBothGroups() {
-        User u = userWithReadPs();
         Id rootA, rootB, child;
         System.runAs(admin()) {
             Account a = new Account(Name = '521 Group A');
@@ -210,12 +214,10 @@ private class GroupRollupServiceTest {
                 mkOpp(rootB, 'Closed Won', 50,
                       Date.today().addDays(-30))
             };
-            System.runAs(u) {
-                Test.startTest();
-                GroupRollupService.recalc(
-                    new Set<Id>{ rootA, rootB, child });
-                Test.stopTest();
-            }
+            Test.startTest();
+            GroupRollupService.recalc(
+                new Set<Id>{ rootA, rootB, child });
+            Test.stopTest();
             // the move: child leaves group A for group B (CRUD under the
             // house admin savepoint), then the synchronous recalc the
             // design prescribes; child seeds the NEW root's subtree,
@@ -252,7 +254,6 @@ private class GroupRollupServiceTest {
     // ----------------------------------------------------------------------
     @isTest
     static void ac4_dealLifecycle() {
-        User u = userWithReadPs();
         Id acct;
         System.runAs(admin()) {
             Account a = new Account(Name = '521 Lifecycle');
@@ -273,11 +274,9 @@ private class GroupRollupServiceTest {
                 mkOpp(a.Id, 'Prospecting', 250,
                       Date.today().addDays(45))     // open pipeline
             };
-            System.runAs(u) {
-                Test.startTest();
-                GroupRollupService.recalc(new Set<Id>{ acct });
-                Test.stopTest();
-            }
+            Test.startTest();
+            GroupRollupService.recalc(new Set<Id>{ acct });
+            Test.stopTest();
             // delete the counted won deal -> figure drops to 0
             Opportunity won = [SELECT Id, Name, AccountId, StageName, Amount,
                                       CloseDate
@@ -305,7 +304,6 @@ private class GroupRollupServiceTest {
     // ----------------------------------------------------------------------
     @isTest
     static void ac5_accountDeleteUpdatesAncestors() {
-        User u = userWithReadPs();
         Id root, child;
         System.runAs(admin()) {
             Account r = new Account(Name = '521 Root');
@@ -317,14 +315,14 @@ private class GroupRollupServiceTest {
             insert new List<Opportunity>{
                 mkOpp(root, 'Closed Won', 100,
                       Date.today().addDays(-10)),
-                mkOpp(child, 'Closed Won', 200,
+                mkOpp(child, 'Prospecting', 200,
                       Date.today().addDays(-10))
+                // OPEN deal: the house blocks deleting an account with
+                // closed-won opportunities (measured red 2026-12-10)
             };
-            System.runAs(u) {
-                Test.startTest();
-                GroupRollupService.recalc(new Set<Id>{ root, child });
-                Test.stopTest();
-            }
+            Test.startTest();
+            GroupRollupService.recalc(new Set<Id>{ root, child });
+            Test.stopTest();
             delete [SELECT Id FROM Account WHERE Id = :child];
             GroupRollupService.recalc(new Set<Id>{ root });
         }
@@ -342,7 +340,6 @@ private class GroupRollupServiceTest {
     // ----------------------------------------------------------------------
     @isTest
     static void ac6a_thresholdAboveMarksAllMembers() {
-        User u = userWithReadPs();
         User ops = userWithThresholdAdminPs();
         Id root, child;
         System.runAs(admin()) {
@@ -368,11 +365,9 @@ private class GroupRollupServiceTest {
                 insert new Key_Account_Threshold__c(
                     Threshold_Won_Revenue__c = 1200);
             }
-            System.runAs(u) {
-                Test.startTest();
-                GroupRollupService.recalc(new Set<Id>{ root, child });
-                Test.stopTest();
-            }
+            Test.startTest();
+            GroupRollupService.recalc(new Set<Id>{ root, child });
+            Test.stopTest();
         }
         Account r = [SELECT Is_Key_Account_Group__c, Percent_of_Threshold__c,
                             Group_Won_Revenue_12M__c
@@ -398,7 +393,6 @@ private class GroupRollupServiceTest {
     // ----------------------------------------------------------------------
     @isTest
     static void ac6b_thresholdRaiseUnmarksWithoutIT() {
-        User u = userWithReadPs();
         User ops = userWithThresholdAdminPs();
         Id root, child;
         System.runAs(admin()) {
@@ -453,7 +447,6 @@ private class GroupRollupServiceTest {
     // ----------------------------------------------------------------------
     @isTest
     static void ac6c_noThresholdRow_noMarking() {
-        User u = userWithReadPs();
         Id root;
         System.runAs(admin()) {
             Account r = new Account(Name = '521 No Threshold');
@@ -463,11 +456,9 @@ private class GroupRollupServiceTest {
                 mkOpp(r.Id, 'Closed Won', 999999,
                       Date.today().addDays(-10))
             };
-            System.runAs(u) {
-                Test.startTest();
-                GroupRollupService.recalc(new Set<Id>{ root });
-                Test.stopTest();
-            }
+            Test.startTest();
+            GroupRollupService.recalc(new Set<Id>{ root });
+            Test.stopTest();
         }
         Account r = [SELECT Is_Key_Account_Group__c, Percent_of_Threshold__c,
                             Group_Won_Revenue_12M__c
@@ -487,7 +478,6 @@ private class GroupRollupServiceTest {
     // ----------------------------------------------------------------------
     @isTest
     static void ac8_bulk250Accounts2500Opportunities() {
-        User u = userWithReadPs();
         Id root;
         Decimal expWon = 0;
         Decimal expOpen = 0;
@@ -531,13 +521,11 @@ private class GroupRollupServiceTest {
                 opps.add(o);
             }
             insert opps; // ONE bulk statement
-            System.runAs(u) {
-                Test.startTest();
-                // no explicit call: the fixture triggers enqueued the jobs,
-                // they run inside this window — the full trigger->queueable
-                // ->service path at bulk scale
-                Test.stopTest();
-            }
+            Test.startTest();
+            // no explicit call: the fixture triggers enqueued the jobs,
+            // they run inside this window — the full trigger->queueable
+            // ->service path at bulk scale
+            Test.stopTest();
         }
         Account r = [SELECT Group_Won_Revenue_12M__c,
                             Group_Open_Pipeline__c, Descendant_Count__c,

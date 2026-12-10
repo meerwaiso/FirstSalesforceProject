@@ -209,6 +209,10 @@ private class SCRUM521_GroupFiguresFlsTest {
                 + 'must NOT be readable.');
         // POSITIVE control: with the Admin PS the write succeeds.
         assign(lookupPs('SCRUM521_Threshold_Admin'), u.Id); // setup first
+        // The config trigger's reeval batch runs in this user's test context
+        // and selects Account fields — the Read PS too (measured red
+        // 2026-12-10: "No such column 'Group_Won_Revenue_12M__c'").
+        assign(lookupPs('SCRUM521_GroupFigures_Read'), u.Id);
         System.assertEquals(true,
             fieldUpdateable(
                 Key_Account_Threshold__c.Threshold_Won_Revenue__c, u),
