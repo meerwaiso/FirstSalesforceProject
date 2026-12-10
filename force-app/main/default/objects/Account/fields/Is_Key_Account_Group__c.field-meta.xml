@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Is_Key_Account_Group__c</fullName>
+    <defaultValue>false</defaultValue>
+    <description>SCRUM-521: Automatische Markierung, wenn der Gruppen-Won-Umsatz (12 Monate) den Schwellenwert (Key_Account_Threshold__c.Threshold_Won_Revenue__c) übersteigt. Systemisch berechnet; unterscheidet sich vom manuellen Is_Key_Account__c (SCRUM-471) — Koexistenz beabsichtigt.</description>
+    <type>Checkbox</type>
+</CustomField>

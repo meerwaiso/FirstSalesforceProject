@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Group_Open_Pipeline__c</fullName>
+    <label>Gruppen-Pipeline offen</label>
+    <description>SCRUM-521: Offene Pipeline (IsClosed = false) fuer den Account PLUS alle Nachkommen-Accounts der Hierarchie (beliebige Tiefe). Auf allen Mitgliedern einer Gruppe identisch. Systemisch berechnet (async GroupRollupService).</description>
+    <precision>18</precision>
+    <scale>2</scale>
+    <type>Currency</type>
+</CustomField>

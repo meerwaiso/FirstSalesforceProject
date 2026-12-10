@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>SCRUM-521: Globaler Schwellenwert fuer die automatische Key-Account-Gruppe-Markierung. Ein einziger Wert (Single-Record-Konvention, erzwungen per Trigger), von Sales Ops ohne IT pflegbar. Sharing ReadWrite wie Haus-Konfig-Objekt SCRUM-516: editiert wird nur per Permission Set SCRUM521_Threshold_Admin.</description>
+    <enableHistory>false</enableHistory>
+    <label>Key-Account-Schwellenwert</label>
+    <pluralLabel>Key-Account-Schwellenwerte</pluralLabel>
+    <nameField>
+        <displayFormat>THRESH-{0000}</displayFormat>
+        <label>Schwellenwert Nr.</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <sharingModel>ReadWrite</sharingModel>
+</CustomObject>

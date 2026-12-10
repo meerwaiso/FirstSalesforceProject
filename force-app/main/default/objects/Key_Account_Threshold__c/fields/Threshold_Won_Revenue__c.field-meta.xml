@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Threshold_Won_Revenue__c</fullName>
+    <label>Schwellenwert Won-Umsatz (12 Monate)</label>
+    <description>SCRUM-521: Liegt die Gruppen-Summe der Won-Umsaetze der letzten 12 Monate (Group_Won_Revenue_12M__c) darueber, wird jede Gruppe als Key-Account-Gruppe markiert. Precision/Scale wie Opportunity.Amount (18,2, per Describe bestaetigt; Test-Org ist Single-Currency).</description>
+    <precision>18</precision>
+    <scale>2</scale>
+    <type>Currency</type>
+</CustomField>
