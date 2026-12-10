@@ -196,6 +196,33 @@
   gültig (Bestätigung der Architect-Annahme).
 - Branch-Stand: 7 Commits vor origin, pushed als `7f70757` (4efea07..7f70757).
 
+## Prod-Validierungs-Fix (User-Korrektur, 10. Dez, Abend)
+
+- **Attribution korrigiert:** Die Drift-Gate-Fehler sind KEINE externe Welle
+  (SCRUM-522-Prämisse hinfällig). Prod-Validierung 0Afg500000HfY2LCAV lief auf
+  Rev-1-Code: Zeilennummern matchen 2ff6fe5 exakt — recalc 79/80 = `w +=`/`o +=`
+  (null-Summe aus unguardedem AggregateResult-Cast → Unboxing-NPE, 93x),
+  applyUpdates 241 = Inline-SOQL (tmpVar1, 78x). Queueable läuft als
+  enqueueender User (API 67 user mode); der Prod-Validierungs-Runner hat
+  KEINE SCRUM521-PS. Der Rev-2-Drift-Run wurde abgebrochen (cancel), bevor er
+  fertig war — Rev-2 wurde am Drift-Gate nie gemessen.
+- **SYSTEM_MODE-Audit Rev-2 (HEAD):** kompletter Job-Pfad abgedeckt —
+  loadAncestors ×2, loadSubtrees, loadOwnFigures ×2, applyUpdates-Query +
+  `Database.update(chunk, false, SYSTEM_MODE)`, Config-Load, beide
+  QueryLocators. User-Forderung #1 war durch Rev-2 bereits erfüllt.
+- **Null-Summen-Guards ergänzt** (loadOwnFigures, beide Aggregat-Loops):
+  `w == null ? 0 : w` — Guard am Ingestionspunkt der NPE-Familie.
+- **Regressionstest `noPs_anyUser_jobEnqueued_figuresLandViaSystemMode`**
+  (FLS-Klasse, Methode 7): User OHNE jede SCRUM521-PS enqueued den Job;
+  Figures landen via SYSTEM_MODE. **GRÜN (7/7).**
+  Ehrliche Notiz: die ERSTE rote Ausführung war ein TEST-Setup-Bug
+  (`mkUser` ohne `baseSetup()` → `stdUser.Id`-NPE in Zeile 47) — sie hat den
+  Prod-Fehler NICHT reproduziert; der Job lief in dieser Variante nie an.
+- **Evidenz:** FLS 7/7, ServiceTest 14/14 (nach Guards), TriggerTest 11/11.
+  CI (Drift Gate) auf neuem Head läuft — definitive Bestätigung der
+  171-Fehler-Welle erst nach CI-Ergebnis.
+- Nichts in `ci/prod-known-test-failures.txt` hinzugefügt (User-Anweisung).
+
 ## Review-Runde 3 (10. Dez, Architect REQUEST_CHANGES — Kommentar 24543)
 
 ### Pflicht-Fix: ac14 isolierte den Nightly nicht — DIAGNOSE BESTÄTIGT
