@@ -514,6 +514,81 @@ private class GroupRollupServiceTest {
     }
 
     // ----------------------------------------------------------------------
+    // Review-Fix 2026-12-10 (architect-agent, REQUEST_CHANGES): Coverage der
+    // GroupThresholdReevalBatch (CI-Messung 67 %) geschlossen: startReeval()
+    // + der !markingEnabled-Pfad (keine Config-Zeile) + die Idempotenz bei
+    // erneutem Lauf (percent/flag bereits gesetzt -> Equality-Branches).
+    // ----------------------------------------------------------------------
+
+    @isTest
+    static void ac6d_reevalBatchWithoutThreshold_keepsValuesUntouched() {
+        Id root;
+        System.runAs(admin()) {
+            Account r = new Account(Name = '521 NoThreshold Root',
+                                    BillingCity = 'StB1');
+            insert r;
+            root = r.Id;
+            insert new List<Opportunity>{
+                mkOpp(root, 'Closed Won', 5000, Date.today().addDays(-5))
+            };
+            Test.startTest();
+            GroupRollupService.recalc(new Set<Id>{ root });
+            // No threshold row exists: the batch must skip marking and
+            // leave the stored figures untouched (class doc: values stay
+            // "instead of being zeroed"). Covers startReeval() and the
+            // !markingEnabled early return.
+            GroupThresholdReevalBatch.startReeval();
+            Test.stopTest();
+        }
+        Account r = [SELECT Group_Won_Revenue_12M__c,
+                            Is_Key_Account_Group__c,
+                            Percent_of_Threshold__c
+                     FROM Account WHERE Id = :root];
+        System.assertEquals(5000, r.Group_Won_Revenue_12M__c.intValue(),
+            'AC6d: stored group figure untouched by a marking-less batch');
+        System.assertEquals(false, r.Is_Key_Account_Group__c,
+            'AC6d: no threshold -> no marking');
+        System.assertEquals(null, r.Percent_of_Threshold__c,
+            'AC6d: no threshold -> percent stays empty');
+    }
+
+    @isTest
+    static void ac6e_reevalBatchRerun_isIdempotent() {
+        User ops = userWithThresholdAdminPs();
+        Id root;
+        System.runAs(admin()) {
+            Account r = new Account(Name = '521 Idem Root',
+                                    BillingCity = 'StB2');
+            insert r;
+            root = r.Id;
+            insert new List<Opportunity>{
+                mkOpp(root, 'Closed Won', 2000, Date.today().addDays(-5))
+            };
+            System.runAs(ops) {
+                insert new Key_Account_Threshold__c(
+                    Threshold_Won_Revenue__c = 1000);
+            }
+            Test.startTest();
+            GroupRollupService.recalc(new Set<Id>{ root });
+            // The service already wrote flag+percent; TWO further batch
+            // runs (plus the config-trigger batch from the insert above)
+            // must find everything equal — covers the curPct==pct and
+            // flag==flag equality branches (write-only-on-change, house 507).
+            GroupThresholdReevalBatch.startReeval();
+            GroupThresholdReevalBatch.startReeval();
+            Test.stopTest();
+        }
+        Account r = [SELECT Is_Key_Account_Group__c,
+                            Percent_of_Threshold__c,
+                            Group_Won_Revenue_12M__c
+                     FROM Account WHERE Id = :root];
+        System.assertEquals(true, r.Is_Key_Account_Group__c,
+            'AC6e: marking survives repeated reeval runs');
+        System.assertEquals(200.0, r.Percent_of_Threshold__c.setScale(1),
+            'AC6e: percent = 2000 / 1000 * 100, stable across runs');
+    }
+
+    // ----------------------------------------------------------------------
     // AC8: bulk group through the TRIGGER path (fixture jobs run inside the
     // single window) — sums correct, no governor limit violated (the test
     // passing is the proof). Scale ceiling: SCRUM-497's duplicate guard

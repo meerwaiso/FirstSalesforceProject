@@ -55,3 +55,35 @@
   `showGrandTotal`, `showSubTotals` hinzu — die im Repo committete Fassung ist das RETRIEVE.
 - Deploy+Retrieve verifiziert: Deploy ID 0AfWU00000dpISf0AM; Retrieve holte den Report zurueck.
   Report-Level-Sharing = Org-Step bei @devops-agent (Design, nicht in der Quelle).
+
+## Review-Runde 2 (10. Dez): PS-Blocker + 12-Monats-Fixture + CI-Coverage-Gate
+
+- **Blocker 1 (fls-gate/PS)**: alle 3 PS jetzt an BEIDE User — Readback 6 PermissionSetAssignment-
+  Zeilen (3 PS × devops-agent@cline.test + Meerwais Osmani 005WU000017tBhRYAU). RUNNER-FLS-OK.
+- **Blocker 2 (12-Monats-Grenze)**: Fixture `ac1_twelveMonthWindow_oldWonDealExcluded` in
+  Commit 5e08601 (−1M won drin, −12M won inklusiv, −13M won raus, −30M open zaehlt als Pipeline;
+  Asserts 300/300/800).
+- **CI-Coverage-Gate** (Run 48537451809, Head 5e08601): Smoke rot — Annotationen:
+  GroupThresholdReevalBatch 67,391 %, GroupRollupEnqueuer 66,154 % (Gate ≥ 75 %).
+  Ursache: Batch nie direkt ausgefuehrt (startReeval, !markingEnabled, Equality-Branches offen);
+  Enqueuer: afterUndeleteAccounts, hasFired-Guard, AccountId-Wechsel-Branch offen.
+- **Fix (dieser Commit)**: 5 neue Test-Methoden —
+  TriggerTest +3: `enqueuer_accountUndelete_enqueuesOldParent`,
+  `enqueuer_twoParentChangesOneTransaction_guardFires`,
+  `enqueuer_dealMoveBetweenAccounts_bothGroupsRecompute`;
+  ServiceTest +2: `ac6d_reevalBatchWithoutThreshold_keepsValuesUntouched`
+  (startReeval + !markingEnabled), `ac6e_reevalBatchRerun_isIdempotent`
+  (2 × startReeval + Config-Trigger-Batch in EINEM Fenster → Equality-Branches).
+  Gesamt 27 Methods (Service 11, Trigger 11, FLS 5).
+- **Evidenz**: Kombinierter Run 707WU00001Zb6wcYAB (RunResult 05mWU000002gMhJYAU):
+  27 queued / 26 Pass / 1 Fail = "Internal Salesforce Error … (-1516900688)",
+  TestName None, RunTime 21,9 s — Plattform-intern, KEINE Assert-Failure.
+  ServiceTest einzeln nachgezogen (Job 707WU00001ZbD75): 11/11, 100 %.
+  TriggerTest 11/11 + FLS 5/5 aus dem Kombi-Run → alle 27 Methods gruen.
+- **Tool-Befunde**: `sf apex run test` enqueued und gibt das Warten nach Sekunden auf
+  (Hinweis "Run with --synchronous or increase --wait"); der Lauf LAEUFT org-seitig weiter —
+  AsyncApexJob (JobType TestRequest) pollen, dann `sf apex get test -i <jobId>`.
+  Zweiter Enqueue waehrend eines laufenden Runs → ALREADY_IN_PROCESS (ein Test-Run pro Org).
+  ApexTestRunResult-Felder: StartTime/EndTime/Status/MethodsFailed (NICHT CompletionDate);
+  ApexTestResult hat ApexTestRunResultId. Lokale Coverage nicht messbar: ApexCodeCoverage
+  ohne ApexClass-Relationship (Query-Fehler) und 0 Zeilen nach NoTestRun-Deploys.

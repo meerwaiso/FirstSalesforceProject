@@ -354,4 +354,122 @@ private class GroupRollupTriggerTest {
                 'Config: clear German message expected, got: ' + msg);
         }
     }
+
+    // ----------------------------------------------------------------------
+    // Review-Fix 2026-12-10 (architect-agent, REQUEST_CHANGES): die drei
+    // Pfade unten schliessen die Coverage-Luecke im Enqueuer (CI-Messung
+    // 66 %): Account-Undelete, hasFired-Guard bei doppeltem Parent-Wechsel
+    // in EINER Transaktion, Deal-Wechsel zwischen zwei Accounts.
+    // ----------------------------------------------------------------------
+
+    @isTest
+    static void enqueuer_accountUndelete_enqueuesOldParent() {
+        Id parent;
+        System.runAs(admin()) {
+            Account p = new Account(Name = '521 UnDel Parent');
+            insert p;
+            parent = p.Id;
+            Account c = new Account(Name = '521 UnDel Child',
+                                    ParentId = parent);
+            insert c;
+            // OPEN deal on the child — the house blocks deleting an account
+            // that carries closed-won deals (measured, SCRUM-521 run 1).
+            insert new Opportunity(Name = 'Opp open child',
+                                   AccountId = c.Id,
+                                   StageName = 'Prospecting',
+                                   Amount = 500,
+                                   CloseDate = Date.today().addDays(-5));
+            Database.delete(new List<Account>{ c });
+            Test.startTest();
+            // after-delete already enqueued the parent; the undelete
+            // enqueues it AGAIN — afterUndeleteAccounts must run.
+            Database.undelete(new List<SObject>{ c });
+            Test.stopTest();
+        }
+        Account p = [SELECT Group_Won_Revenue_12M__c, Group_Open_Pipeline__c
+                     FROM Account WHERE Id = :parent];
+        System.assertEquals(0, (p.Group_Won_Revenue_12M__c == null
+                                ? 0 : p.Group_Won_Revenue_12M__c).intValue(),
+            'UnDelete: no closed-won deals in this group');
+        System.assertEquals(500, p.Group_Open_Pipeline__c.intValue(),
+            'UnDelete: restored child open deal counts in the parent group');
+    }
+
+    @isTest
+    static void enqueuer_twoParentChangesOneTransaction_guardFires() {
+        Id rootA, rootB, rootC, child;
+        System.runAs(admin()) {
+            Account ra = new Account(Name = '521 Twice A');
+            insert ra;
+            rootA = ra.Id;
+            Account rb = new Account(Name = '521 Twice B');
+            insert rb;
+            rootB = rb.Id;
+            Account rc = new Account(Name = '521 Twice C');
+            insert rc;
+            rootC = rc.Id;
+            Account c = new Account(Name = '521 Twice Child',
+                                    ParentId = rootA);
+            insert c;
+            child = c.Id;
+            insert new Opportunity(Name = 'Opp won twice',
+                                   AccountId = c.Id,
+                                   StageName = 'Closed Won',
+                                   Amount = 400,
+                                   CloseDate = Date.today().addDays(-5));
+            // TWO moves in ONE transaction: the first after-update enqueues
+            // and sets the static hasFired guard; the second invocation must
+            // return early. The figures still end up correct because the
+            // enqueued job recomputes from the DB state at stopTest, which
+            // already carries the SECOND parent.
+            update new Account(Id = child, ParentId = rootB);
+            update new Account(Id = child, ParentId = rootC);
+            Test.startTest();
+            Test.stopTest();
+        }
+        Account a = [SELECT Group_Won_Revenue_12M__c
+                     FROM Account WHERE Id = :rootA];
+        Account cAcct = [SELECT Group_Won_Revenue_12M__c
+                         FROM Account WHERE Id = :rootC];
+        System.assertEquals(400, cAcct.Group_Won_Revenue_12M__c.intValue(),
+            'Guard: final parent carries the deal (job saw the DB state)');
+        System.assertEquals(0, (a.Group_Won_Revenue_12M__c == null
+                                ? 0 : a.Group_Won_Revenue_12M__c).intValue(),
+            'Guard: original parent lost the deal');
+    }
+
+    @isTest
+    static void enqueuer_dealMoveBetweenAccounts_bothGroupsRecompute() {
+        Id acctA, acctB;
+        Opportunity deal;
+        System.runAs(admin()) {
+            Account a = new Account(Name = '521 Move A');
+            insert a;
+            acctA = a.Id;
+            Account b = new Account(Name = '521 Move B');
+            insert b;
+            acctB = b.Id;
+            deal = new Opportunity(Name = 'Opp moving',
+                                   AccountId = acctA,
+                                   StageName = 'Closed Won',
+                                   Amount = 700,
+                                   CloseDate = Date.today().addDays(-5));
+            insert deal;
+            Test.startTest();
+            // after-update on the deal enqueues OLD and NEW account — the
+            // AccountId-change branch of afterUpdateOpps.
+            deal.AccountId = acctB;
+            update deal;
+            Test.stopTest();
+        }
+        Account a = [SELECT Group_Won_Revenue_12M__c
+                     FROM Account WHERE Id = :acctA];
+        Account b = [SELECT Group_Won_Revenue_12M__c
+                     FROM Account WHERE Id = :acctB];
+        System.assertEquals(0, (a.Group_Won_Revenue_12M__c == null
+                                ? 0 : a.Group_Won_Revenue_12M__c).intValue(),
+            'Deal move: old account lost the deal');
+        System.assertEquals(700, b.Group_Won_Revenue_12M__c.intValue(),
+            'Deal move: new account carries the deal');
+    }
 }
