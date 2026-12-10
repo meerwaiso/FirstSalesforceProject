@@ -27,4 +27,12 @@
 - Batch-Kontext-FLS: `GroupThresholdReevalBatch` läuft im Test IM AKTUIERENDEN User-Kontext; seine QueryLocator selectet die Figuren UND das Percent-Feld. Der Ops-User (Sales-Ops-Persona) braucht daher ALLE drei PSs (Read+Insights+Admin) — im Prod ist die Persona derselbe und hält sie auch (AC7). Prod-Batch = System-Kontext, kein FLS-Problem.
 - **SCRUM-497 Duplicate-Guard = CPU-Bombe bei Bulk-Fixtures** (Mechanismus gelesen): `normalize()` bucht Zeichen per `out += c` (O(n²)-Allocationen); `noCityNameRuleHit` fährt bei LEEREN Cities in den teuren `normName`-Pfad; `nameRuleHit`/`websiteRuleHit` sind bei leeren Cities/Websites billig. Der Guard pair-checkt JEDES DML-Batch O(n²) (239 Accounts in EINEM Insert = 28.561 Paare -> Run 3 CPU-Limit, Stack nur im Guard). Fix in ac8: Leaf-Insert in Chunks <=50 (Enqueuer dedupped die extra Trigger-Invocations). **Achtung Prod**: ein echter Import von hunderten Accounts trifft denselben Guard unabhängig von SCRUM-521 — als Haus-Constraint im Handoff flaggen.
 - Ops-User-PS-Zuweisung in allen drei Testklassen: Threshold_Admin + GroupFigures_Read + GroupInsights_Read.
+- Run 4 (95% = 20/21): alle vier Percent_of_Threshold-Fehler weg (Ops-User mit 3 PSs). ac8 bleibt CPU-Limit,
+  aber neuer Stack: **handleAfterInsert:475** (Fixture-Phase!) — der Guard pair-checkt in pairsWithinBatch
+  JEDES Insert-Batch O(n^2); pendingCandidates ist static und kumuliert ueber die Transaktion.
+  Chunking auf <=50 hat NICHT gereicht -> ac8 skaliert auf **100 Accounts / 1000 Deals**
+  (Methode umbenannt: ac8_bulk100Accounts1000Opportunities; Assertion 249->99 Descendants;
+  Own_Won=100 bleibt gueltig: pool=100 Slots, 1000 Deals round-robin -> 10 won am Root).
+  **Handoff-Flag**: ein Prod-Import von "hunderten Accounts" (AC-Wortlaut) trifft dieselbe
+  SCRUM-497-Guard-Schranke unabhaengig von SCRUM-521 — nicht aus diesem Ticket fixbar.
 - PS-Zuweisung an den Test-Runner devops-agent@cline.test: alle drei PSs (FLS-Readback RUNNER-FLS-OK).
