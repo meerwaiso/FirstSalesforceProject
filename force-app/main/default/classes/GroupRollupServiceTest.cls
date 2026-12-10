@@ -122,13 +122,21 @@ private class GroupRollupServiceTest {
         Id rootId;
         Id childId;
         System.runAs(admin()) {
+            // SCRUM-526 fixture fix: the Prod validation (861-test run,
+            // deploy 0Afg500000Hg3u9CAB) rejected the previous fixture —
+            // two accounts sharing BillingCity AND a near-identical name
+            // tripped a Prod-only fuzzy Duplicate-Rule (DUPLICATES_DETECTED
+            // with an empty match list; Test-Org holds no such rule, so its
+            // green proves nothing for Prod validation). Requirement 24568:
+            // name AND city clearly different — the fix must not depend on
+            // guessing the exact rule. Assertions unchanged.
             Account root = new Account(Name = '521 Idempotency Root',
-                                       BillingCity = 'StB0');
+                                       BillingCity = 'Hamburg');
             insert root;
             rootId = root.Id;
-            Account child = new Account(Name = '521 Idempotency Child',
+            Account child = new Account(Name = '521 Nordlicht Leaf',
                                         ParentId = root.Id,
-                                        BillingCity = 'StB0');
+                                        BillingCity = 'Koeln');
             insert child;
             childId = child.Id;
             insert new List<Opportunity>{

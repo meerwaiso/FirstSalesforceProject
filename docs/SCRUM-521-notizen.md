@@ -232,6 +232,18 @@
   (Idempotenz + equality-Branch) — die Klassegerät so in den Diff und der
   Gate-Lauf misst 15+7 Tests.
 
+- **SCRUM-526 (Prod-Duplicate-Regel, Hold-Verdict 24567):** die ursprüngliche
+  ac15-Fixtur (beide Accounts `BillingCity='StB0'` + nahezu identische Namen)
+  wurde NUR von der Prod-Validierung abgewiesen (861-Test-Lauf,
+  deploy 0Afg500000Hg3u9CAB: `DUPLICATES_DETECTED`, leere Match-Liste) —
+  Test-Org trägt die Regel nicht. Lehre (Anforderung 24568):
+  **Test-Org-Grün ist kein Beweis für Prod-Validierungs-Grün bei
+  datenerzeugenden Tests** — Fixturen müssen in Name UND City deutlich
+  unterschieden sein. Fix: root '521 Idempotency Root'/'Hamburg',
+  child '521 Nordlicht Leaf'/'Koeln'; Assertions unverändert, ac15 bleibt
+  (es trägt die Klasse in den Gate-Scope). Lokale Evidenz: ServiceTest
+  15/15, apex-gate.sh mit exakten CI-Args = GREEN (22/22).
+
 ## Review-Runde 3 (10. Dez, Architect REQUEST_CHANGES — Kommentar 24543)
 
 ### Pflicht-Fix: ac14 isolierte den Nightly nicht — DIAGNOSE BESTÄTIGT
