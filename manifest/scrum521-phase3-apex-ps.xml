@@ -10,6 +10,8 @@
         <members>GroupRollupEnqueuer</members>
         <members>GroupRollupCycleGuard</members>
         <members>GroupThresholdReevalBatch</members>
+        <members>GroupRollupNightlyBatch</members>
+        <members>GroupRollupNightlyScheduler</members>
         <members>GroupRollupServiceTest</members>
         <members>GroupRollupTriggerTest</members>
         <members>SCRUM521_GroupFiguresFlsTest</members>
