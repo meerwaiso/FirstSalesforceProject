@@ -36,6 +36,36 @@ Was in der Prod-Org angekommen ist — neueste Auslieferung oben.
 
 <!-- Neue Eintraege hier oben einfuegen, direkt unter dieser Zeile. -->
 
+## 10.12.2026 — Group revenue roll-up across account hierarchies: own figures, subtree totals, key-account marking (SCRUM-521)
+
+**What changes for you**
+- Every account now carries two sets of figures: its own — won revenue of the last twelve months and open pipeline — and the figures of its own subtree, the account plus everything below it in the hierarchy however many levels deep, plus the number of accounts below it. The topmost account of a group shows the total for the entire group.
+- A group whose total won revenue of the last twelve months exceeds the threshold is marked as a key account group, and every account of the group carries the marking, so the sales team sees it on any branch. The threshold is one value on the Key Account Threshold record; Sales Ops maintains it without IT.
+- The figures stay correct through change on their own: a subsidiary moving under another parent updates both groups, merges and won/lost/deleted deals recalculate asynchronously, and a nightly run lets deals leave the twelve-month window — markings can disappear.
+- An account can never become its own parent, directly or through several levels; users who try get a clear message.
+- Sales reps see the group figures on the account; only Sales Management and Sales Operations see how close a group is to the threshold (percent-of-threshold figure).
+
+**Where you see it**
+- The new fields on the account layout, and the report "Schluesselkunden_Gruppen" in the folder "Sales": all key account groups with their totals, largest first, one row per group.
+
+**Measured in the production org on 10.12.2026 (own read-backs after the deploy)**
+- Deploys from master 0d914b2 (PR #252, head b4f5aad): Phase 1 fields/object/layout (deploy IPCAZ, validate FBCAZ); Phase 2 report type + report (K1CAJ / LdCAJ); Phase 3 Apex, triggers, permission sets (deploy HfrHtCAJ, validate r1lCAB with 31/31 PASS).
+- Tooling and describe read-backs: 11 Apex classes live (10 Group* plus SCRUM521_GroupFiguresFlsTest); all 8 account fields present and visible through the CLI session (own describe); the Key Account Threshold object with its threshold field present.
+- Exactly one nightly registration: "SCRUM-521 Group Rollup Nightly", cron 0 0 3 * * ? (03:00 in the Prod org timezone), state WAITING, first fire 11.12. 11:00 UTC.
+- Permission sets: all three assigned in Prod — 6 assignment rows read back by DevOps, field read-back through an entitled session OK. Test-Org assignments do not propagate (SCRUM-428).
+- Prod holds no account parent-child relationships yet (0 accounts with a parent, counted 10.12.), so no group totals can show yet; expected markings and observed markings are both 0 today, consistently. Existing deals populate at the first nightly run; new deal events recalculate immediately.
+- Release tag release/2026-12-10-SCRUM-521.
+
+**What is consciously not in it**
+- One-shot import of a whole group (hundreds of accounts) is not yet possible: the SCRUM-497 duplicate guard hits the CPU limit at around 250 accounts (measured; SCRUM-523 tracks the fix). Until then, group imports are chunked at 50 accounts or fewer per batch.
+- Report-level sharing (opening the report for sales management) could not be set via CLI — both analytics endpoints return 403, verified twice — a one-minute manual opening in the Prod UI is pending as a user check.
+- Multi-currency conversion is not in it: multi-currency is disabled in the orgs (verified two independent routes), figures sum the opportunity amount without conversion.
+
+**Deploy-ID**
+Prod deploys (master 0d914b2, tag release/2026-12-10-SCRUM-521): Phase 1 IPCAZ (validate FBCAZ), Phase 2 K1CAJ + LdCAJ, Phase 3 HfrHtCAJ (validate r1lCAB, 31/31 PASS). Full deploy IDs and the mid-release finding (four external house tests failing RunRelevantTests while the drift gate was green nine minutes earlier) in DevOps comment 24551.
+
+---
+
 ## 08.12.2026 — Discounts now need approval before a deal is closed Won (SCRUM-509)
 
 **What changes for you**
