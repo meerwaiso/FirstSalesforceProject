@@ -237,13 +237,14 @@ public without sharing class GroupRollupService {
         Decimal threshold = markingEnabled ? GroupThresholdConfig.threshold : null;
 
         List<Account> toUpdate = new List<Account>();
+        Set<Id> rootIds = rootOf.keySet(); // keySet() is NOT bindable
         for (Account a : [
             SELECT Id, Own_Won_Revenue_12M__c, Own_Open_Pipeline__c,
                    Group_Won_Revenue_12M__c, Group_Open_Pipeline__c,
                    Descendant_Count__c, Is_Key_Account_Group__c,
                    Percent_of_Threshold__c
             FROM Account
-            WHERE Id IN :rootOf.keySet()
+            WHERE Id IN :rootIds
         ]) {
             Id root = rootOf.get(a.Id);
             Account upd = new Account(Id = a.Id);

@@ -213,14 +213,18 @@ private class SCRUM521_GroupFiguresFlsTest {
             fieldUpdateable(
                 Key_Account_Threshold__c.Threshold_Won_Revenue__c, u),
             'Config positive: Sales Ops CAN edit the threshold.');
+        Decimal written = null;
         System.runAs(u) {
             insert new Key_Account_Threshold__c(
                 Threshold_Won_Revenue__c = 250000); // must not throw
+            // read back INSIDE runAs: the runner profile has no access to
+            // the config object (measured red 2026-12-10: "No such column")
+            Key_Account_Threshold__c row =
+                [SELECT Threshold_Won_Revenue__c
+                 FROM Key_Account_Threshold__c LIMIT 1];
+            written = row.Threshold_Won_Revenue__c;
         }
-        Key_Account_Threshold__c row =
-            [SELECT Threshold_Won_Revenue__c FROM Key_Account_Threshold__c
-             LIMIT 1];
-        System.assertEquals(250000, row.Threshold_Won_Revenue__c.intValue(),
+        System.assertEquals(250000, written.intValue(),
             'Config positive: Sales Ops changed the threshold without IT.');
         // The config trigger enqueued the reeval batch; no stopTest here,
         // so it does not run (this proves the WRITE permission only).

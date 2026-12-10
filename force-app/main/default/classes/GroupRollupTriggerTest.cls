@@ -20,6 +20,7 @@ private class GroupRollupTriggerTest {
 
     private static Profile stdProfile;
     private static User readUser;
+    private static User opsUser;
 
     private static User userWithReadPs() {
         if (readUser != null) {
@@ -50,6 +51,38 @@ private class GroupRollupTriggerTest {
         insert new PermissionSetAssignment(
             AssigneeId = u.Id, PermissionSetId = ps[0].Id); // setup DML
         readUser = u;
+        return u;
+    }
+
+    private static User userWithThresholdAdminPs() {
+        if (opsUser != null) {
+            return opsUser;
+        }
+        if (stdProfile == null) {
+            stdProfile = [SELECT Id FROM Profile WHERE Name = 'Standard User'
+                          LIMIT 1];
+        }
+        String stamp = String.valueOf(DateTime.now().getTime());
+        User u = new User(
+            ProfileId = stdProfile.Id,
+            LastName = 'SCRUM-521 Ops',
+            Alias = 's521ops',
+            Email = 's521ops_' + stamp + '@example.invalid',
+            Username = 's521ops_' + stamp + '@example.invalid',
+            EmailEncodingKey = 'UTF-8',
+            LanguageLocaleKey = 'en_US',
+            LocaleSidKey = 'en_US',
+            TimeZoneSidKey = 'Europe/Berlin'
+        );
+        insert u; // setup DML — first, system context (MIXED_DML house rule)
+        List<PermissionSet> ps = [SELECT Id FROM PermissionSet
+                                  WHERE Name = 'SCRUM521_Threshold_Admin'
+                                  LIMIT 1];
+        System.assert(!ps.isEmpty(),
+            'precondition: SCRUM521_Threshold_Admin deployed (phase 3)');
+        insert new PermissionSetAssignment(
+            AssigneeId = u.Id, PermissionSetId = ps[0].Id); // setup DML
+        opsUser = u;
         return u;
     }
 
@@ -271,7 +304,8 @@ private class GroupRollupTriggerTest {
     // ----------------------------------------------------------------------
     @isTest
     static void configTrigger_secondRow_rejected() {
-        System.runAs(admin()) {
+        User ops = userWithThresholdAdminPs();
+        System.runAs(ops) {
             insert new Key_Account_Threshold__c(
                 Threshold_Won_Revenue__c = 100);
             String msg = null;
@@ -290,7 +324,8 @@ private class GroupRollupTriggerTest {
 
     @isTest
     static void configTrigger_multiRowInsert_rejected() {
-        System.runAs(admin()) {
+        User ops = userWithThresholdAdminPs();
+        System.runAs(ops) {
             String msg = null;
             try {
                 insert new List<Key_Account_Threshold__c>{

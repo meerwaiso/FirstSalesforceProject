@@ -29,6 +29,7 @@ private class GroupRollupServiceTest {
 
     private static Profile stdProfile;
     private static User readUser;
+    private static User opsUser;
 
     private static User userWithReadPs() {
         if (readUser != null) {
@@ -64,6 +65,38 @@ private class GroupRollupServiceTest {
 
     private static User admin() {
         return new User(Id = UserInfo.getUserId());
+    }
+
+    private static User userWithThresholdAdminPs() {
+        if (opsUser != null) {
+            return opsUser;
+        }
+        if (stdProfile == null) {
+            stdProfile = [SELECT Id FROM Profile WHERE Name = 'Standard User'
+                          LIMIT 1];
+        }
+        String stamp = String.valueOf(DateTime.now().getTime());
+        User u = new User(
+            ProfileId = stdProfile.Id,
+            LastName = 'SCRUM-521 Ops',
+            Alias = 's521ops',
+            Email = 's521ops_' + stamp + '@example.invalid',
+            Username = 's521ops_' + stamp + '@example.invalid',
+            EmailEncodingKey = 'UTF-8',
+            LanguageLocaleKey = 'en_US',
+            LocaleSidKey = 'en_US',
+            TimeZoneSidKey = 'Europe/Berlin'
+        );
+        insert u; // setup DML — first, system context (MIXED_DML house rule)
+        List<PermissionSet> ps = [SELECT Id FROM PermissionSet
+                                  WHERE Name = 'SCRUM521_Threshold_Admin'
+                                  LIMIT 1];
+        System.assert(!ps.isEmpty(),
+            'precondition: SCRUM521_Threshold_Admin deployed (phase 3)');
+        insert new PermissionSetAssignment(
+            AssigneeId = u.Id, PermissionSetId = ps[0].Id); // setup DML
+        opsUser = u;
+        return u;
     }
 
     private static Opportunity mkOpp(Id accountId, String stage,
@@ -230,8 +263,13 @@ private class GroupRollupServiceTest {
                       Date.today().addDays(-30)),   // counted
                 mkOpp(a.Id, 'Closed Won', 777,
                       Date.today().addMonths(-13)), // too old: NOT counted
-                mkOpp(a.Id, 'Closed Lost', 500,
-                      Date.today().addDays(-10)),   // lost: NOT counted
+                new Opportunity(
+                    Name = 'Opp Closed Lost 500', AccountId = a.Id,
+                    StageName = 'Closed Lost', Amount = 500,
+                    Loss_Reason__c = 'Sonstiges',
+                    CloseDate = Date.today().addDays(-10)),
+                    // lost: NOT counted; Loss_Reason__c is mandatory via
+                    // the org validation rule (measured red 2026-12-10)
                 mkOpp(a.Id, 'Prospecting', 250,
                       Date.today().addDays(45))     // open pipeline
             };
@@ -305,6 +343,7 @@ private class GroupRollupServiceTest {
     @isTest
     static void ac6a_thresholdAboveMarksAllMembers() {
         User u = userWithReadPs();
+        User ops = userWithThresholdAdminPs();
         Id root, child;
         System.runAs(admin()) {
             Account r = new Account(Name = '521 Threshold Root');
@@ -322,9 +361,13 @@ private class GroupRollupServiceTest {
             };
             // Sales Ops creates the threshold (first row, no conflict);
             // the config trigger enqueues the reeval batch, which runs at
-            // stopTest together with the fixture jobs.
-            insert new Key_Account_Threshold__c(
-                Threshold_Won_Revenue__c = 1200);
+            // stopTest together with the fixture jobs. DML under the ops
+            // user — the test runner's profile has no access to the config
+            // object (measured red 2026-12-10: "fields being inaccessible").
+            System.runAs(ops) {
+                insert new Key_Account_Threshold__c(
+                    Threshold_Won_Revenue__c = 1200);
+            }
             System.runAs(u) {
                 Test.startTest();
                 GroupRollupService.recalc(new Set<Id>{ root, child });
@@ -356,6 +399,7 @@ private class GroupRollupServiceTest {
     @isTest
     static void ac6b_thresholdRaiseUnmarksWithoutIT() {
         User u = userWithReadPs();
+        User ops = userWithThresholdAdminPs();
         Id root, child;
         System.runAs(admin()) {
             Account r = new Account(Name = '521 Raise Root');
@@ -371,8 +415,10 @@ private class GroupRollupServiceTest {
                 mkOpp(c.Id, 'Closed Won', 500,
                       Date.today().addDays(-10))
             };
-            insert new Key_Account_Threshold__c(
-                Threshold_Won_Revenue__c = 1200);
+            System.runAs(ops) {
+                insert new Key_Account_Threshold__c(
+                    Threshold_Won_Revenue__c = 1200);
+            }
             GroupRollupService.recalc(new Set<Id>{ root, child });
         }
         // sanity: marked at the old threshold
@@ -380,7 +426,7 @@ private class GroupRollupServiceTest {
                           FROM Account WHERE Id = :root];
         System.assertEquals(true, before.Is_Key_Account_Group__c,
             'AC6b precondition: marked at threshold 1200');
-        System.runAs(admin()) {
+        System.runAs(ops) {
             Key_Account_Threshold__c row =
                 [SELECT Id, Threshold_Won_Revenue__c
                  FROM Key_Account_Threshold__c LIMIT 1];
