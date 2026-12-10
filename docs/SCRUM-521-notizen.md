@@ -195,3 +195,57 @@
   werden nirgends asserted → Root-Teilbaum = Gruppensumme ⇒ Spec unverändert
   gültig (Bestätigung der Architect-Annahme).
 - Branch-Stand: 7 Commits vor origin, pushed als `7f70757` (4efea07..7f70757).
+
+## Review-Runde 3 (10. Dez, Architect REQUEST_CHANGES — Kommentar 24543)
+
+### Pflicht-Fix: ac14 isolierte den Nightly nicht — DIAGNOSE BESTÄTIGT
+Config-Trigger feuert auf INSERT UND UPDATE (Trigger-Quelle Zeile 21/55-57:
+beide pfaden in denselben executeBatch) → Threshold-Insert enqueue't Reeval.
+Seit Review-Fix #1 delegiert Reeval an recalc → Reeval KANN den Endzustand
+allein produzieren → No-op-Nightly wäre durchgegangen.
+
+**Flush-Window-Idee ist RECHTLICH UNMÖGLICH**: ein `startTest/stopTest`-Paar
+pro Methode — zweites Paar → `FinalException: Testing already started`
+(gemessen, Zeile 817; dritte Bestätigung der Memory-Regel). Batches laufen
+ausschließlich bei stopTest, im Enqueue-Reihenfolge — kein Interleaving mit
+synthetischem DML möglich.
+
+**Erzwungene Form (committet)**:
+- `ac14_nightlyFullScan_zeroesStaleState_noThreshold`: KOMPLETT OHNE Config-
+  DML → Fenster enthält NUR den Nightly → Figuren-Zeroing ist uniquely
+  nightly. Ohne Threshold-Zeile überspringt recalc die Markierung (Haus-Regel,
+  durch ac6c bewiesen) → Markierung BLEIBT, das wird asserted.
+- `ac14b_thresholdPresent_nightlyClearsStaleMarking`: Review-Reihenfolge
+  (Threshold zuerst, dann Alt-Werte), beweist das E2E „Markierung verschwindet".
+  Reeval-Kontamination im Methoden-Kommentar dokumentiert — die Unique-Proof-
+  Last trägt ac14.
+
+### NO-OP-Beweis (Akzeptanzkriterium der Review, gemessen)
+Nightly-`execute()` als No-op gestubbt (NICHT committet) → deploy → Run:
+**ac14 RED** („Expected: 0, Actual: 50000"), **ac14b GREEN** (Reeval rettet —
+Kontamination real). Restore → deploy → **14/14 GREEN** (sync). Damit
+weist ac14 bei No-op-Nightly rot nach — genau die Eigenschaft, die die Review
+verlangt hat.
+
+### Mikro-Fix
+`GroupRollupNightlyBatch implements Database.Stateful` ✓ (processed überlebt
+Chunks; Reeval-Batch hatte Stateful schon).
+
+### CronTrigger-Dispute (Widerspruch mit Messung)
+Architect: „CronTrigger nicht CLI-querybar (sObject type not supported)".
+GEMESSEN Anders: `sf data query -o Test-Org -q "SELECT CronExpression,
+NextFireTime, State FROM CronTrigger WHERE CronJobDetail.Name LIKE 'SCRUM-
+521%'"` lieferte die Zeile (08eWU00000wV6PX, WAITING) am 14:59. STANDARD-
+Query funktioniert — der Fehler des Architect kam vermutlich vom Tooling-Pfad
+(`-t`). Für die Tester-Runde relevant: CLI-Verifikation möglich.
+
+### SCRUM-525 (Haus-Bug, an mich zugewiesen)
+FollowupMonitoringHandler.recalculate:115 — USER-Mode-Query ohne SYSTEM_MODE
+→ „No such column" für User ohne FLS auf Followup_Required__c. Fix-Pattern
+steht im Ticket (Haus DecisionMaker*). EIGENER Branch/PR — nicht Teil von
+#252 (Architect-Anweisung). Quittiert im Ticket.
+
+### Test-Stand
+ServiceTest jetzt **14** Methoden (13 + ac14b; ac14 umbenannt/umgebaut),
+Total **31**. Evidenz: 30/30 (t13, Vor-Fix-Stand) + 14/14 sync (nach Fix) +
+No-op-Beweis. CI Smoke läuft auf dem neuen Head über alle 3 Klassen.
