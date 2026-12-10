@@ -251,7 +251,12 @@ public without sharing class GroupRollupService {
             WITH SYSTEM_MODE
             GROUP BY AccountId
         ]) {
-            ownWon.put((Id) ar.get('aid'), (Decimal) ar.get('total'));
+            // Null-sum guard (user correction 2026-12-10): a null Decimal
+            // in the map unboxes to a NullPointerException at the bottom-up
+            // accumulation (Rev-1 stack: recalc lines 79/80, 93x in the
+            // Prod validation). Guard at the ingestion point.
+            Decimal w = (Decimal) ar.get('total');
+            ownWon.put((Id) ar.get('aid'), w == null ? 0 : w);
         }
         for (AggregateResult ar : [
             SELECT AccountId aid, SUM(Amount) total
@@ -261,7 +266,8 @@ public without sharing class GroupRollupService {
             WITH SYSTEM_MODE
             GROUP BY AccountId
         ]) {
-            ownOpen.put((Id) ar.get('aid'), (Decimal) ar.get('total'));
+            Decimal o = (Decimal) ar.get('total');
+            ownOpen.put((Id) ar.get('aid'), o == null ? 0 : o);
         }
     }
 
