@@ -37,9 +37,9 @@ public without sharing class GroupRollupJob implements Queueable {
         List<Id> ids = new List<Id>(accountIds);
         Integer chunk = GroupRollupService.JOB_CHUNK;
         for (Integer i = 0; i < ids.size(); i += chunk) {
-            Integer end = Math.min(i + chunk, ids.size());
+            Integer endIdx = Math.min(i + chunk, ids.size());
             List<Id> part = new List<Id>();
-            for (Integer j = i; j < end; j++) {
+            for (Integer j = i; j < endIdx; j++) {
                 part.add(ids.get(j));
             }
             System.enqueueJob(new GroupRollupJob(part));
