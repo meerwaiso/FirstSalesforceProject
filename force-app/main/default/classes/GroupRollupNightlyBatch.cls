@@ -27,7 +27,7 @@
 // Database.QueryLocator is Iterable<SObject> and does NOT satisfy
 // Iterable<Account> (measured: deploy error 2026-12-10).
 public without sharing class GroupRollupNightlyBatch
-        implements Database.Batchable<SObject> {
+        implements Database.Batchable<SObject>, Database.Stateful {
 
     public static final Integer DEFAULT_BATCH_SIZE = 2000;
 

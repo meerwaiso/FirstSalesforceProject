@@ -760,13 +760,17 @@ private class GroupRollupServiceTest {
     // states that NO record event can repair, written directly (admin CRUD;
     // in production nobody edits these fields by hand — PO CRUD matrix):
     //  - A: a fat stored figure + marking from "yesterday", NO deals at all
-    //    -> only the full-scan nightly run can zero it. The config-trigger
-    //    reeval batch runs in the same window but reads the STORED figures
-    //    (50000 > threshold keeps the marking) — it can never produce the
-    //    final state, so the asserts below are unique nightly proof.
     //  - B: a won deal that already LEFT the 12-month window (13 months) +
     //    stale marking -> the window slide made the marking wrong without
     //    any event.
+    // ISOLATION (review fix, architect 2026-12-10): the config trigger also
+    // fires on INSERT, and the reeval batch now delegates to the full
+    // recalc — sharing the nightly's window would let reeval produce the
+    // final state by itself, so a NO-OP nightly would still pass these
+    // asserts. Order per review: threshold FIRST, its reeval batch flushed
+    // by an empty window while the accounts are still figure-less, THEN the
+    // stale values (writing rollup fields fires nothing — no enqueue),
+    // THEN the nightly, which is the ONLY job in the assertion window.
     // ----------------------------------------------------------------------
     @isTest
     static void ac14_nightlyWindowSlide_staleMarkingCleared() {
@@ -784,7 +788,19 @@ private class GroupRollupServiceTest {
             // B's won deal is OUTSIDE the window already (13 months):
             insert mkOpp(bId, 'Closed Won', 9000,
                          Date.today().addMonths(-13));
-            // "Yesterday's" state, written directly:
+            // Threshold first — the config trigger (after insert) enqueues
+            // the reeval batch; the empty window below flushes it while the
+            // accounts carry no figures yet.
+            System.runAs(ops) {
+                insert new Key_Account_Threshold__c(
+                    Threshold_Won_Revenue__c = 1000);
+            }
+        }
+        Test.startTest();
+        Test.stopTest(); // flush window: the config-trigger reeval runs HERE
+        System.runAs(admin()) {
+            // "Yesterday's" state, written directly — the rollup fields
+            // trigger nothing, so no job is enqueued:
             update new List<Account>{
                 new Account(Id = aId,
                             Group_Won_Revenue_12M__c = 50000,
@@ -797,10 +813,6 @@ private class GroupRollupServiceTest {
                             Is_Key_Account_Group__c = true,
                             Percent_of_Threshold__c = 900.0)
             };
-            System.runAs(ops) {
-                insert new Key_Account_Threshold__c(
-                    Threshold_Won_Revenue__c = 1000);
-            }
         }
         Test.startTest();
         new GroupRollupNightlyScheduler().execute(null);
