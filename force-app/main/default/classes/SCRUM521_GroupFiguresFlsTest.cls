@@ -300,6 +300,7 @@ private class SCRUM521_GroupFiguresFlsTest {
     // ----------------------------------------------------------------------
     @isTest
     static void noPs_anyUser_jobEnqueued_figuresLandViaSystemMode() {
+        baseSetup(); // caches the Standard User profile for mkUser
         User u = mkUser('nopsjob'); // NO permission set assigned at all
         Id acct;
         System.runAs(new User(Id = UserInfo.getUserId())) {
