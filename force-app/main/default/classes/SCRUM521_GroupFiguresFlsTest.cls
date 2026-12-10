@@ -251,26 +251,30 @@ private class SCRUM521_GroupFiguresFlsTest {
         baseSetup();
         User u = mkUser('sysmode');
         assign(lookupPs('SCRUM521_GroupFigures_Read'), u.Id); // setup first
-        Id acct, oppId;
+        Id acct;
         System.runAs(new User(Id = UserInfo.getUserId())) {
             Account a = new Account(Name = '521 SysMode Write',
                                     BillingCity = 'StW1');
             insert a;
             acct = a.Id;
-            Opportunity o = new Opportunity(
+            insert new Opportunity(
                 Name = 'Opp SysMode Write', AccountId = a.Id,
-                StageName = 'Closed Won', Amount = 100,
+                StageName = 'Closed Won', Amount = 2500000,
                 CloseDate = Date.today().addDays(-10));
-            insert o;
-            oppId = o.Id;
         }
         Test.startTest();
         System.runAs(u) {
-            // The rep edits the deal — standard Opportunity CRUD, allowed.
-            Opportunity o = [SELECT Id, Amount FROM Opportunity
-                             WHERE Id = :oppId];
-            o.Amount = 2500000;
-            update o; // trigger -> enqueues the recalc job
+            // Direct enqueuer entry — deliberately NO DML: the house
+            // opportunity trigger chain (SCRUM-459 FollowupMonitoringHandler)
+            // runs in USER mode and u's profile lacks FLS on
+            // Followup_Required__c (measured 2026-12-10: QueryException
+            // "No such column ... on entity 'Opportunity'" at
+            // recalculate:115). The probe targets the JOB's running
+            // context, not the trigger path — afterInsertOpps only
+            // extracts AccountIds, no SOQL, no DML.
+            GroupRollupEnqueuer.afterInsertOpps(new List<Opportunity>{
+                new Opportunity(AccountId = acct)
+            });
         }
         Test.stopTest(); // the job runs HERE, in u's context
         Account chk = [SELECT Own_Won_Revenue_12M__c,

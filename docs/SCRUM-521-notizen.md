@@ -115,3 +115,49 @@
   (Präzedenz: SCRUM-424 ac7 blockierte #213/#211 bis SCRUM-490; SCRUM-410-Eintrag → SCRUM-518).
   Unsere Klassen bekommen KEINE Known-File-Einträge in diesem PR: sie bestehen in Test-Org
   (27/27, CI Smoke GRÜN); der Prod-Validation-Fehler ist die Welle, nicht unser Code.
+
+## Rev-2-Delta (10. Dez, nach Design 4efea07 — verbindlich)
+
+### Merge-Mechanik (Probes in Test-Org, anonymous Apex `sf apex run -f`)
+- `Database.merge(master, detail)` EXISTIERT in Apex (Compile-Probe; der Fehler war nur
+  `MergeResult.getSuccess()` — Methode existiert nicht, merge selbst kompiliert).
+- Merge-Semantik GEMESSEN: Child-Account → ParentId = Master ✓; Opportunity → AccountId =
+  Master ✓; ABER: **Child.MasterRecordId = NULL** nach Merge, und **Opportunity hat gar kein
+  MasterRecordId-Feld** (describe: 0 Hits; Account/Contact: je 1). Die Design-Annahme
+  „Query Account/Opportunity WHERE MasterRecordId IN :deletedIds" hat damit DOPPELT falsche
+  Premise — Deviation an Architect melden.
+- DER TRÄGER: Die gelöschte DETAIL-Account-Zeile trägt **MasterRecordId = Master** zum
+  Delete-Zeitpunkt — im Trigger-Old-Map gemessen (Enqueuer-Debug-Probe, 14:41).
+  Kompensation: after-delete → `if (a.MasterRecordId != null) ids.add(...)` — keine Query
+  nötig, deckt jede Form (child-only, opp-only, beides) ab.
+
+### SYSTEM_MODE-Syntax (im Test-Org kompiliert & deployed)
+- Inline-SOQL: `... WHERE ... WITH SYSTEM_MODE` — bei Aggregaten ZWISCHEN WHERE und
+  GROUP BY (kompiliert ✓); ohne WHERE: `FROM obj WITH SYSTEM_MODE LIMIT 1` ✓ (Haus-DM).
+- `Database.getQueryLocator('SELECT ...', AccessLevel.SYSTEM_MODE)` ✓ kompiliert.
+- `Database.update(recs, false, AccessLevel.SYSTEM_MODE)` ✓ (3-Arg-Overload existiert).
+- **Anonymous Apex verbietet SYSTEM_MODE** („Cannot use SYSTEM_MODE access level in
+  anonymous execution") — Compile-Probes dafür nur über deployed Klassen/Trigger-Debug.
+- Batchable-Form: `Database.Batchable<Account>` + QueryLocator-start = COMPILE-ERROR
+  (QueryLocator ist Iterable<SObject>, nicht Iterable<Account>). Haus-Form:
+  `Database.Batchable<SObject>` ✓ (AccountReactivationBatch-Präzedenz).
+
+### Sonstige Befunde dieser Runde
+- `Set` ist in Apex NICHT indexierbar (`…get(0)[0]` auf Set → "Expression must be a list
+  type") — und die Wurzel ist bereits der levelsByRoot-Key, kein Index-Zugriff nötig.
+- Konstruktor-Feld-Zuweisung: `ParentId = d` (Account-Objekt) → "Illegal assignment from
+  Account to Id"; muss `d.Id` sein (Deploy 0AfWU00000dpTzB0AU rot, 1 Error).
+- Tooling `FieldDefinition`: `QualifiedApiName` hat KEIN Objekt-Präfix
+  (`Group_Won_Revenue_12M__c`, nicht `Account.…`) → `LIKE 'Account.%'` liefert 0 Zeilen.
+- Retrieve von CustomField-Members liefert nur `unpackaged.zip` mit package.xml, KEINE
+  extrahierten Files (gleiches Phänomen wie Report:Sales) → Readback über Tooling-Query.
+- Test-Stand nach Rev-2: ServiceTest 13 Methoden (ac2/ac3 auf Teilbaum-Values:
+  s=500/Desc 1, b=300/Desc 0, c=400/Desc 0; NEU ac9_merge — echter Merge via
+  Database.merge, die Kompensation ist das EINZIGE Signal für den Master — und ac14_nightly:
+  Stale-Zustand A ohne Deals = UNIQUE Nightly-Beweis, weil der Reeval-Batch die STORED
+  figures liest; Fenster-Slide B). TriggerTest UNVERÄNDERT (alle Asserts root-level —
+  gemessen). FLS +1: systemMode_rollupWritesLand_underReadOnlyUser (AC-8-Probe: Job läuft
+  im Kontext des Read-PS-Users, Writes landen nur via SYSTEM_MODE). Total 30 Methoden.
+- Feld-Description-Deploy (5 Felder, Teilbaum-Wordlaut) erfolgreich + per Tooling-Query in
+  der Org gelesen ✓.
+- Test-Run Rev-2: `scratch/t12.log` (proc_c5ade3583112), 30 Methoden, 3 Klassen.
