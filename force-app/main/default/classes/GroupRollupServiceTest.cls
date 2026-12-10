@@ -477,11 +477,14 @@ private class GroupRollupServiceTest {
     // AC8: bulk group through the TRIGGER path (fixture jobs run inside the
     // single window) — sums correct, no governor limit violated (the test
     // passing is the proof). Scale ceiling: SCRUM-497's duplicate guard
-    // pair-checks every account of a DML batch O(n^2) with an
-    // allocation-heavy normalize() — a 250-account fixture blew the test CPU
-    // limit INSIDE the guard (measured runs 3+4, 2026-12-10; failing frame
-    // handleAfterInsert during the fixture phase), independent of any
-    // SCRUM-521 code. 100 accounts / 1000 deals still exercise the full
+    // pair-checks accounts O(n x candidates) with an allocation-heavy
+    // normalize() — a city-less 250-account fixture blew the test CPU limit
+    // inside the guard (measured runs 3-5, 2026-12-10): city-less records
+    // trigger the guard's Rule-C scan (ALL city-less accounts org-wide, cap
+    // 2000, become candidates) and every pair then runs the expensive
+    // noCityNameRuleHit path. Fixture accounts therefore carry unique short
+    // BillingCities: Rule-C skipped, all three rules fail fast on the city
+    // check. 100 accounts / 1000 deals exercise the full
     // trigger->enqueue->job->recalc->chunked-DML path at bulk shape. A
     // production import of "hundreds of accounts" hits the same SCRUM-497
     // ceiling — flagged in the handoff, not fixable from this ticket.
@@ -492,12 +495,14 @@ private class GroupRollupServiceTest {
         Decimal expWon = 0;
         Decimal expOpen = 0;
         System.runAs(admin()) {
-            Account r = new Account(Name = '521 Bulk Holding');
+            Account r = new Account(Name = '521 Bulk Holding',
+                                    BillingCity = 'St0');
             insert r;
             root = r.Id;
             List<Account> mids = new List<Account>();
             for (Integer i = 0; i < 9; i++) {
                 mids.add(new Account(Name = '521 Mid ' + i,
+                                     BillingCity = 'St' + (i + 1),
                                      ParentId = root));
             }
             insert mids; // ONE bulk statement (house bulk memory)
@@ -505,24 +510,10 @@ private class GroupRollupServiceTest {
             for (Integer i = 0; i < 90; i++) {
                 leaves.add(new Account(
                     Name = '521 Leaf ' + i,
+                    BillingCity = 'St' + (i + 10),
                     ParentId = mids[Math.mod(i, mids.size())].Id));
             }
-            // NOT one bulk statement: the house duplicate guard
-            // (CustomerDuplicateService, SCRUM-497) pair-checks every account
-            // of a DML batch — 239 in ONE insert = 28,561 pair checks and a
-            // measured Apex CPU limit blow-up (run 3, 2026-12-10; the stack
-            // sat entirely inside the guard, not in SCRUM-521 code). Chunks of
-            // 50 keep the trigger->enqueuer->job path under test inside the
-            // guard's cost; the enqueuer dedups the extra trigger
-            // invocations, so the recalc path under test is unchanged.
-            for (Integer i = 0; i < leaves.size(); i += 50) {
-                Integer endIdx = (i + 50 < leaves.size()) ? i + 50 : leaves.size();
-                List<Account> chunk = new List<Account>();
-                for (Integer j = i; j < endIdx; j++) {
-                    chunk.add(leaves.get(j));
-                }
-                insert chunk;
-            }
+            insert leaves; // ONE bulk statement
             List<Id> pool = new List<Id>{ root };
             for (Account m : mids) {
                 pool.add(m.Id);
