@@ -57,9 +57,13 @@ public without sharing class GroupThresholdReevalBatch
     public Database.QueryLocator start(Database.BatchableContext ctx) {
         // The SELECT must carry every field execute() reads (house 516:
         // a QueryLocator row only has the queried fields).
+        // SYSTEM_MODE (design Rev 2 §4, API 67 user mode): the batch may be
+        // started/enqueued by a user whose FLS does not reach the figure
+        // fields — house precedent DecisionMakerBackfillBatch.
         return Database.getQueryLocator(
             'SELECT Id, Group_Won_Revenue_12M__c, Is_Key_Account_Group__c, '
-            + 'Percent_of_Threshold__c FROM Account');
+            + 'Percent_of_Threshold__c FROM Account',
+            AccessLevel.SYSTEM_MODE);
     }
 
     public void execute(Database.BatchableContext ctx, List<Account> scope) {
@@ -103,7 +107,10 @@ public without sharing class GroupThresholdReevalBatch
         processed += scope.size();
 
         if (!toUpdate.isEmpty()) {
-            for (Database.SaveResult r : Database.update(toUpdate, false)) {
+            // SYSTEM_MODE (Rev 2 §4): the update lands regardless of the
+            // acting user's Read-only FLS on the marking fields.
+            for (Database.SaveResult r :
+                    Database.update(toUpdate, false, AccessLevel.SYSTEM_MODE)) {
                 if (!r.isSuccess()) {
                     System.debug(LoggingLevel.WARN,
                         'SCRUM-521 reeval update failed: ' + r.getErrors());

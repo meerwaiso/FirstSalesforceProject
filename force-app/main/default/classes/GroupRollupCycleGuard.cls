@@ -7,7 +7,9 @@
  * save is rejected.
  *
  * Bulk: all proposed ParentId values are collected once, ancestor chains
- * are walked level-wise with IN binds (no SOQL in loops, depth cap 100),
+ * are walked level-wise with IN binds (no SOQL in loops, depth cap 20 —
+ * Rev 2 §5: well below the 100-query transaction budget, which is shared
+ * with every other trigger in the transaction),
  * then every changed account walks up from its NEW parent — if the walk
  * reaches the account's own Id, it is a cycle.
  *
@@ -23,8 +25,12 @@
  */
 public with sharing class GroupRollupCycleGuard {
 
-    /** Max ancestor queries per trigger invocation (design depth cap). */
-    private static final Integer DEPTH_CAP = 100;
+    /**
+     * Max ancestor queries per trigger invocation. Rev 2 §5: 20, not 100 —
+     * the 100-query transaction budget is shared with every other trigger
+     * that fires in the same transaction.
+     */
+    private static final Integer DEPTH_CAP = 20;
 
     public static void handleBeforeUpdate(List<Account> newAccounts,
                                           Map<Id, Account> oldMap) {

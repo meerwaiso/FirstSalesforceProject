@@ -10,10 +10,19 @@
  *                   (the moved account lands in the new root's subtree;
  *                   the old root's subtree loses it — both recompute)
  *  - after delete / undelete: old ParentId != null -> enqueue old parent
+ *  - Merge compensation (design Rev 2 §3): a merge deletes the detail
+ *                   account and reparents its child accounts + opportunities
+ *                   to the master WITHOUT firing triggers on the reparented
+ *                   records. Measured in Test-Org (probe 2026-12-10):
+ *                   reparented children carry MasterRecordId = NULL and
+ *                   Opportunity has NO MasterRecordId field at all (describe:
+ *                   0 hits) — the reparented records cannot reveal the
+ *                   master. The deleted DETAIL record carries
+ *                   MasterRecordId = master at delete time, so after delete
+ *                   enqueues it directly.
  *  - Cascade/orphan deletes need no special case: a cascaded child delete
  *                   fires after delete itself; an orphaning update fires
- *                   after update with a ParentId change. Merge = delete +
- *                   re-parent update + opportunity re-hang — all covered.
+ *                   after update with a ParentId change.
  * Opportunity events:
  *  - insert/delete/undelete: AccountId != null -> enqueue AccountId
  *  - update: AccountId, Amount, CloseDate or StageName changed -> enqueue
@@ -75,6 +84,9 @@ public with sharing class GroupRollupEnqueuer {
         for (Account a : oldAccounts) {
             if (a.ParentId != null) {
                 ids.add(a.ParentId);
+            }
+            if (a.MasterRecordId != null) {
+                ids.add(a.MasterRecordId); // merge: the master's subtree grew
             }
         }
         GroupRollupJob.enqueue(ids);

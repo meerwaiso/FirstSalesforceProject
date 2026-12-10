@@ -11,8 +11,11 @@
  * the threshold (KeyAccountThresholdConfigTrigger re-enqueues the batch).
  *
  * Sharing: Key_Account_Threshold__c is ReadWrite (house config objects);
- * record visibility is not the issue, field FLS is — but both callers run
- * async (Queueable/Batchable = no acting user), so FLS does not bite here.
+ * record visibility is not the issue, field FLS is — and it DOES bite:
+ * under API 67 (Rev 2 §4) a Queueable runs in the ENQUEUING user's
+ * context, so the config query carries WITH SYSTEM_MODE — a Read-FLS-only
+ * user must still get the threshold (otherwise the marking step would be
+ * skipped for exactly the users AC 8 exercises).
  *
  * @author developer-agent
  * @date 2026-12-10
@@ -42,6 +45,7 @@ public without sharing class GroupThresholdConfig {
             for (Key_Account_Threshold__c row :
                     [SELECT Threshold_Won_Revenue__c
                      FROM Key_Account_Threshold__c
+                     WITH SYSTEM_MODE
                      LIMIT 1]) {
                 threshold = row.Threshold_Won_Revenue__c;
             }
