@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-521 Report-Schicht: "alle Key-Account-Gruppen mit ihren Summen,
+     groesste zuerst" (AC). Form aus dem Haus: Offene_Werte_nach_Kunde
+     (Summary/Sortierung) + SCRUM483_Meine_Uebergabes (Filter-Kriterien,
+     Custom-Type-Referenz mit __c). Spaltennamen im Schema Table$Field des
+     eigenen Report-Typs SCRUM521_Schluesselkunden_Gruppen__c.
+     Hinweis: Nach dem Deploy holt das Org Parameter/TimeFrameFilter ggf.
+     selbst nach (Hausbefund SCRUM-484) — die CANONISCHE Fassung steht im
+     Retrieve nach dem Deploy, nicht in dieser Vorab-Fassung. -->
+<Report xmlns="http://soap.sforce.com/2006/04/metadata">
+    <columns>
+        <field>Account$Name</field>
+    </columns>
+    <columns>
+        <field>Account$Group_Won_Revenue_12M__c</field>
+    </columns>
+    <columns>
+        <field>Account$Group_Open_Pipeline__c</field>
+    </columns>
+    <columns>
+        <field>Account$Descendant_Count__c</field>
+    </columns>
+    <description>SCRUM-521: eine Zeile pro Key-Account-Gruppe (beide Markierungs-Flags TRUE), Group Won/Pipeline 12M + Descendant Count, Sortierung Group Won absteigend. Scope organization: Sales Management sieht alle Gruppen.</description>
+    <filter>
+        <criteriaItems>
+            <column>Account$Is_Key_Account_Group__c</column>
+            <columnToColumn>false</columnToColumn>
+            <isUnlocked>false</isUnlocked>
+            <operator>equals</operator>
+            <value>1</value>
+        </criteriaItems>
+        <criteriaItems>
+            <column>Account$Is_Group_Root__c</column>
+            <columnToColumn>false</columnToColumn>
+            <isUnlocked>false</isUnlocked>
+            <operator>equals</operator>
+            <value>1</value>
+        </criteriaItems>
+        <language>en_US</language>
+    </filter>
+    <format>Summary</format>
+    <name>Schluesselkunden_Gruppen</name>
+    <reportType>SCRUM521_Schluesselkunden_Gruppen__c</reportType>
+    <scope>organization</scope>
+    <showDetails>true</showDetails>
+    <sortColumn>Account$Group_Won_Revenue_12M__c</sortColumn>
+    <sortOrder>Desc</sortOrder>
+</Report>

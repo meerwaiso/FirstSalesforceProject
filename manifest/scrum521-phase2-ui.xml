@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-521 Phase 2 (UI/Report-Layer): eigener Report-Type + Report.
+     Design-Abschnitt "Report": Schluesselkunden_Gruppen im Ordner Sales,
+     Member folder-qualifiziert (Haus-Memory Report-Metadata). -->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>SCRUM521_Schluesselkunden_Gruppen</members>
+        <name>ReportType</name>
+    </types>
+    <types>
+        <members>Sales/Schluesselkunden_Gruppen</members>
+        <name>Report</name>
+    </types>
+    <version>67.0</version>
+</Package>
