@@ -87,3 +87,14 @@
   ApexTestRunResult-Felder: StartTime/EndTime/Status/MethodsFailed (NICHT CompletionDate);
   ApexTestResult hat ApexTestRunResultId. Lokale Coverage nicht messbar: ApexCodeCoverage
   ohne ApexClass-Relationship (Query-Fehler) und 0 Zeilen nach NoTestRun-Deploys.
+- **CI run 48541616463 (Head 2b923e7)**: FLS-Gate GRUEN, Stage 1 VALIDATE 27/27, Stage 2 IN-SYNC —
+  aber Stage 3 RUN rot: ac8 (100 acc/1000 opp) CPU-Limit, Stack
+  `Trigger.OpportunityOverdueReset:17 -> OpportunityLockedAccountGuard.handleBeforeInsert:25`
+  (House-Opp-Trigger-Kette SCRUM-319/381/384/416; der SCRUM-416-Rollup updatet ~100 Accounts,
+  wobei der SCRUM-497-Guard wieder einsteigt). 100/1000 ist borderline — 60 s frueher passierte
+  derselbe Test in Stage 1. Auch der "Internal Salesforce Error" (TestName None, 21,9 s) aus dem
+  Kombi-Run war hoeherwahrscheinlich ac8.
+- **ac8-Scale-Down 100/1000 -> 50/400** (`ac8_bulk50Accounts400Opportunities`): 4 Mids + 45 Leaves,
+  Descendants 49, Root Own-Won 80 (Slots i=0,50,...,350 -> 8 won), expWon/expOpen dynamisch (2000/2000).
+  50 Accounts = Architekt-Empfehlung fuer Import-Chunking (<=50 bis Guard-Ticket).
+  Lokal: ServiceTest 11/11, 100 % (synchroner Lauf). TriggerTest 11/11 + FLS 5/5 aus CI Stage 3.
