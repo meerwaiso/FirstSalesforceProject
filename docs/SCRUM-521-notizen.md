@@ -17,10 +17,14 @@
 - Shared Checkout bleibt unangetastet (fremde Dateien dort!).
 - **Phase 1 DEPLOYED + verifiziert** (Job 0AfWU00000dpDeH0AU, 11/11 Komponenten, Succeeded). Read-back: `sf project retrieve start` holte Own_Won_Revenue_12M__c + Key_Account_Threshold__c aus dem Org; Tooling-FieldDefinition listet Group_Won/Own_Won. **Achtung: `sf sobject describe -s Account` zeigte direkt nach dem Deploy STALE (103 Felder, keine neuen) — Read-back immer ueber Retrieve/FieldDefinition, nicht ueber Describe.**
 - Validate-Fix: Is_Key_Account_Group__c hatte kein <label> (Write ohne Label-Zeile) — Dry-run rot, gefixt, erneut gruen.
-- **Phase 3 geschrieben** (noch nicht deployed): 6 Klassen (GroupThresholdConfig, GroupRollupService, GroupRollupJob, GroupRollupEnqueuer, GroupRollupCycleGuard, GroupThresholdReevalBatch) + 3 Trigger (GroupRollupTrigger Account, OpportunityGroupRollupTrigger, KeyAccountThresholdConfigTrigger) + 3 PS + 3 Testklassen + manifest/scrum521-phase3-apex-ps.xml.
+- **Phase 3 DEPLOYED** (NoTestRun, Succeeded; Apex-Tests laufen als eigener Schritt): 6 Klassen (GroupThresholdConfig, GroupRollupService, GroupRollupJob, GroupRollupEnqueuer, GroupRollupCycleGuard, GroupThresholdReevalBatch) + 3 Trigger (GroupRollupTrigger Account, OpportunityGroupRollupTrigger, KeyAccountThresholdConfigTrigger) + 3 PS + 3 Testklassen + manifest/scrum521-phase3-apex-ps.xml.
 - Test-Form (haus): Setup-DML first (User+PSA), Business-DML in runAs(admin()) (house 516-Fixture-Savepoint), Service-Call in runAs(Read-PS-User), ONE start/stop pair per Method. fls-gate.py ist CLASS-LEVEL: "System.runAs(" als Substring genuegt.
 - PS3-Abweichung zum Design: allowDelete=false (Design sagt "Object-CRUD"; Hausmuster SCRUM-516.Config-PS schliesst Delete explizit aus — Loeschen wuerde Markierung einfrieren). Im Handoff benennen.
 - Deploy-Plan Phase 3: validate NoTestRun -> deploy NoTestRun -> `sf apex run test --tests <Klasse>` (JE KLASSE ein eigenes --tests, Memory CLI 2.150.6).
 
-## Später hinzu
-- (Test-Ergebnisse, PS-Zuweisungen, Read-backs hier eintragen)
+## Test-Run-Befunde (Dez 10)
+- Run 1 (24%), Run 2 (48%), Run 3 (76% = 16/21). `tmpVar1` = Haus-Phänomen SCRUM-487/488 (DQL im verschachtelten runAs/System-Kontext parst nicht) — Fix: flache `runAs(admin())`-Form pro Methode. Org==Lokal per Retrieve+Diff verifiziert (kein stale Deploy).
+- Batch-Kontext-FLS: `GroupThresholdReevalBatch` läuft im Test IM AKTUIERENDEN User-Kontext; seine QueryLocator selectet die Figuren UND das Percent-Feld. Der Ops-User (Sales-Ops-Persona) braucht daher ALLE drei PSs (Read+Insights+Admin) — im Prod ist die Persona derselbe und hält sie auch (AC7). Prod-Batch = System-Kontext, kein FLS-Problem.
+- **SCRUM-497 Duplicate-Guard = CPU-Bombe bei Bulk-Fixtures** (Mechanismus gelesen): `normalize()` bucht Zeichen per `out += c` (O(n²)-Allocationen); `noCityNameRuleHit` fährt bei LEEREN Cities in den teuren `normName`-Pfad; `nameRuleHit`/`websiteRuleHit` sind bei leeren Cities/Websites billig. Der Guard pair-checkt JEDES DML-Batch O(n²) (239 Accounts in EINEM Insert = 28.561 Paare -> Run 3 CPU-Limit, Stack nur im Guard). Fix in ac8: Leaf-Insert in Chunks <=50 (Enqueuer dedupped die extra Trigger-Invocations). **Achtung Prod**: ein echter Import von hunderten Accounts trifft denselben Guard unabhängig von SCRUM-521 — als Haus-Constraint im Handoff flaggen.
+- Ops-User-PS-Zuweisung in allen drei Testklassen: Threshold_Admin + GroupFigures_Read + GroupInsights_Read.
+- PS-Zuweisung an den Test-Runner devops-agent@cline.test: alle drei PSs (FLS-Readback RUNNER-FLS-OK).

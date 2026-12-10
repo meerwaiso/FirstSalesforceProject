@@ -91,17 +91,19 @@ private class GroupRollupServiceTest {
         List<PermissionSet> ps = [SELECT Id FROM PermissionSet
                                   WHERE Name IN
                                   ('SCRUM521_Threshold_Admin',
-                                   'SCRUM521_GroupFigures_Read')];
-        System.assertEquals(2, ps.size(),
-            'precondition: both SCRUM-521 PSs deployed (phase 3)');
+                                   'SCRUM521_GroupFigures_Read',
+                                   'SCRUM521_GroupInsights_Read')];
+        System.assertEquals(3, ps.size(),
+            'precondition: all three SCRUM-521 PSs deployed (phase 3)');
         for (PermissionSet p : ps) {
             insert new PermissionSetAssignment(
                 AssigneeId = u.Id, PermissionSetId = p.Id); // setup DML
         }
-        // The Read PS matters for the ASYNC reeval batch the config trigger
-        // enqueues: in tests it runs in the acting user's context, and its
-        // QueryLocator selects Account fields (measured red 2026-12-10:
-        // "No such column 'Group_Won_Revenue_12M__c'").
+        // ALL THREE PSs: the ASYNC reeval batch the config trigger enqueues
+        // runs in the acting user's context in tests, and its QueryLocator
+        // selects the figure fields AND the percent field (measured red
+        // 2026-12-10: "No such column 'Percent_of_Threshold__c'" without
+        // Insights). Sales Ops holds all three in production too (AC7).
         opsUser = u;
         return u;
     }
@@ -497,7 +499,22 @@ private class GroupRollupServiceTest {
                     Name = '521 Leaf ' + i,
                     ParentId = mids[Math.mod(i, mids.size())].Id));
             }
-            insert leaves; // ONE bulk statement
+            // NOT one bulk statement: the house duplicate guard
+            // (CustomerDuplicateService, SCRUM-497) pair-checks every account
+            // of a DML batch — 239 in ONE insert = 28,561 pair checks and a
+            // measured Apex CPU limit blow-up (run 3, 2026-12-10; the stack
+            // sat entirely inside the guard, not in SCRUM-521 code). Chunks of
+            // 50 keep the trigger->enqueuer->job path under test inside the
+            // guard's cost; the enqueuer dedups the extra trigger
+            // invocations, so the recalc path under test is unchanged.
+            for (Integer i = 0; i < leaves.size(); i += 50) {
+                Integer end = (i + 50 < leaves.size()) ? i + 50 : leaves.size();
+                List<Account> chunk = new List<Account>();
+                for (Integer j = i; j < end; j++) {
+                    chunk.add(leaves.get(j));
+                }
+                insert chunk;
+            }
             List<Id> pool = new List<Id>{ root };
             for (Account m : mids) {
                 pool.add(m.Id);

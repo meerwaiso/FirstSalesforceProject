@@ -78,17 +78,19 @@ private class GroupRollupTriggerTest {
         List<PermissionSet> ps = [SELECT Id FROM PermissionSet
                                   WHERE Name IN
                                   ('SCRUM521_Threshold_Admin',
-                                   'SCRUM521_GroupFigures_Read')];
-        System.assertEquals(2, ps.size(),
-            'precondition: both SCRUM-521 PSs deployed (phase 3)');
+                                   'SCRUM521_GroupFigures_Read',
+                                   'SCRUM521_GroupInsights_Read')];
+        System.assertEquals(3, ps.size(),
+            'precondition: all three SCRUM-521 PSs deployed (phase 3)');
         for (PermissionSet p : ps) {
             insert new PermissionSetAssignment(
                 AssigneeId = u.Id, PermissionSetId = p.Id); // setup DML
         }
-        // The Read PS matters for the ASYNC reeval batch the config trigger
-        // enqueues: in tests it runs in the acting user's context, and its
-        // QueryLocator selects Account fields (measured red 2026-12-10:
-        // "No such column 'Group_Won_Revenue_12M__c'").
+        // ALL THREE PSs: the ASYNC reeval batch the config trigger enqueues
+        // runs in the acting user's context in tests, and its QueryLocator
+        // selects the figure fields AND the percent field (measured red
+        // 2026-12-10: "No such column 'Percent_of_Threshold__c'" without
+        // Insights). Sales Ops holds all three in production too (AC7).
         opsUser = u;
         return u;
     }

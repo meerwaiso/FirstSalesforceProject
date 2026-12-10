@@ -213,6 +213,10 @@ private class SCRUM521_GroupFiguresFlsTest {
         // and selects Account fields — the Read PS too (measured red
         // 2026-12-10: "No such column 'Group_Won_Revenue_12M__c'").
         assign(lookupPs('SCRUM521_GroupFigures_Read'), u.Id);
+        // ...and the percent field as well: Sales Ops holds the Insights PS
+        // in production too (AC7); without it the batch dies on
+        // "No such column 'Percent_of_Threshold__c'" (measured).
+        assign(lookupPs('SCRUM521_GroupInsights_Read'), u.Id);
         System.assertEquals(true,
             fieldUpdateable(
                 Key_Account_Threshold__c.Threshold_Won_Revenue__c, u),
