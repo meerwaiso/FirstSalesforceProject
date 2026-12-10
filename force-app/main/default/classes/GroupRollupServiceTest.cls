@@ -508,9 +508,9 @@ private class GroupRollupServiceTest {
             // guard's cost; the enqueuer dedups the extra trigger
             // invocations, so the recalc path under test is unchanged.
             for (Integer i = 0; i < leaves.size(); i += 50) {
-                Integer end = (i + 50 < leaves.size()) ? i + 50 : leaves.size();
+                Integer endIdx = (i + 50 < leaves.size()) ? i + 50 : leaves.size();
                 List<Account> chunk = new List<Account>();
-                for (Integer j = i; j < end; j++) {
+                for (Integer j = i; j < endIdx; j++) {
                     chunk.add(leaves.get(j));
                 }
                 insert chunk;
