@@ -98,3 +98,20 @@
   Descendants 49, Root Own-Won 80 (Slots i=0,50,...,350 -> 8 won), expWon/expOpen dynamisch (2000/2000).
   50 Accounts = Architekt-Empfehlung fuer Import-Chunking (<=50 bis Guard-Ticket).
   Lokal: ServiceTest 11/11, 100 % (synchroner Lauf). TriggerTest 11/11 + FLS 5/5 aus CI Stage 3.
+- **Drift Gate CI run 48543573274 (Head 2ff6fe5): ROT — externe Welle, KEIN Drift in diesem Ticket.**
+  Annotationen: "171 test(s) fail in Prod-Org for a reason the release will not fix";
+  warning "1 test(s) cannot see new fields yet — expected before release, not gated"
+  (= ein FLS-Test: Felder existieren in Prod noch nicht — korrekt eingestuft);
+  3 Known-Failures aus ci/prod-known-test-failures.txt nur gemeldet.
+  **Keine Component-Fehler → unsere Metadata validiert clean gegen Prod (kein Drift).**
+  Gate fährt `--test-level RunLocalTests` gegen Prod (Log Zeile 207). Fail-Welle:
+  78× "System.QueryException: Variable does not exist: tmpVar1" über 17+ Klassen —
+  darunter FREMDE Klassen, die wochenlang grün waren (SCRUM459FollowupMonitorTest 11×,
+  SCRUM416OpenOpportunityRollupTest 8×, SCRUM520RenewalTest 7×, SalesDepartureHandoverTest 5×,
+  SCRUM461TesterSaveTest 5× u.a.). Letzter grüner Drift-Run: 48402955999 (9. Dez 20:54,
+  head 5f94882) → Welle ist über Nacht aufgetreten = Prod-seitiges Phänomen (dasselbe
+  tmpVar1-Bind-Phänomen wie SCRUM-487/488 in Test-Org Runs 1-2, hier aber über alle Klassen).
+  Hausweg lt. Known-File-Header: Eintrag in EIGENEM PR + Bug-Ticket mit Fix-Verantwortung
+  (Präzedenz: SCRUM-424 ac7 blockierte #213/#211 bis SCRUM-490; SCRUM-410-Eintrag → SCRUM-518).
+  Unsere Klassen bekommen KEINE Known-File-Einträge in diesem PR: sie bestehen in Test-Org
+  (27/27, CI Smoke GRÜN); der Prod-Validation-Fehler ist die Welle, nicht unser Code.
