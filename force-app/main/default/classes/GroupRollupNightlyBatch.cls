@@ -23,8 +23,11 @@
  * @author developer-agent
  * @date 2026-12-10
  */
+// House shape (AccountReactivationBatch): Batchable<SObject> — a
+// Database.QueryLocator is Iterable<SObject> and does NOT satisfy
+// Iterable<Account> (measured: deploy error 2026-12-10).
 public without sharing class GroupRollupNightlyBatch
-        implements Database.Batchable<Account> {
+        implements Database.Batchable<SObject> {
 
     public static final Integer DEFAULT_BATCH_SIZE = 2000;
 

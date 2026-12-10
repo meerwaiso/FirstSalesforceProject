@@ -108,11 +108,11 @@ public without sharing class GroupRollupService {
                 }
             }
         }
-        // Group totals = the roots' own subtree values (marking input only).
+        // Group totals = the roots' own subtree values (marking input
+        // only). The root IS the levelsByRoot key — no set indexing.
         Map<Id, Decimal> groupWon = new Map<Id, Decimal>();
         for (Id root : levelsByRoot.keySet()) {
-            Id rootId = levelsByRoot.get(root).get(0)[0];
-            groupWon.put(rootId, subWon.get(rootId));
+            groupWon.put(root, subWon.get(root));
         }
 
         applyUpdates(rootOf, ownWon, ownOpen, subWon, subOpen,
