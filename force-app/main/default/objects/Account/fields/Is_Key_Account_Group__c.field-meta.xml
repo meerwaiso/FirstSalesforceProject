@@ -3,6 +3,6 @@
     <fullName>Is_Key_Account_Group__c</fullName>
     <defaultValue>false</defaultValue>
     <label>Key-Account-Gruppe</label>
-    <description>SCRUM-521: Automatische Markierung, wenn der Gruppen-Won-Umsatz (12 Monate) den Schwellenwert (Key_Account_Threshold__c.Threshold_Won_Revenue__c) übersteigt. Systemisch berechnet; unterscheidet sich vom manuellen Is_Key_Account__c (SCRUM-471) — Koexistenz beabsichtigt.</description>
+    <description>SCRUM-521: Markierung, wenn die GRUPPEN-Summe (Root-Teilbaum, Won 12M) den Schwellenwert ueberschreitet — gilt fuer alle Mitglieder. Group_*-Felder zeigen den eigenen Teilbaum. Systemisch berechnet; Koexistenz mit Is_Key_Account__c (SCRUM-471).</description>
     <type>Checkbox</type>
 </CustomField>

@@ -2,7 +2,7 @@
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Descendant_Count__c</fullName>
     <label>Anzahl Nachkommen-Accounts</label>
-    <description>SCRUM-521: Anzahl aller Nachkommen-Accounts der Gruppen-Wurzel (alle Ebenen, ohne die Wurzel selbst). Auf allen Mitgliedern einer Gruppe identisch. Systemisch berechnet (async GroupRollupService).</description>
+    <description>SCRUM-521: Anzahl der Nachkommen DIESES Accounts (alle Ebenen, ohne den Account selbst) — eigener Teilbaum, nicht der Zaehler der Gruppen-Wurzel. Systemisch berechnet (async GroupRollupService).</description>
     <precision>10</precision>
     <scale>0</scale>
     <type>Number</type>
