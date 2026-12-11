@@ -15,7 +15,7 @@
  * @date 2026-12-11
  */
 public without sharing class ForecastRecalcBatch
-        implements Database.Batchable<User> {
+        implements Database.Batchable<SObject> {
 
     private final Map<Id, Set<String>> pairsByUser;
 
@@ -48,10 +48,10 @@ public without sharing class ForecastRecalcBatch
                 'SELECT Id FROM User WHERE Id IN :ids');
     }
 
-    public void execute(Database.BatchableContext ctx, List<User> scope) {
+    public void execute(Database.BatchableContext ctx, List<SObject> scope) {
         Set<Id> affected = new Set<Id>();
-        for (User u : scope) {
-            affected.add(u.Id);
+        for (SObject so : scope) {
+            affected.add(((User) so).Id);
         }
         ForecastRecalcService.recompute(affected);
     }

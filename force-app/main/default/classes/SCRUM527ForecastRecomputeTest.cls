@@ -268,14 +268,16 @@ private class SCRUM527ForecastRecomputeTest {
         insert mkOpp(repA.Id, 'Closed Won', today, 10000, false);
         // Erstbefüllung lief inline ueber den Trigger. Snapshot davor:
         Integer countBefore = [SELECT COUNT() FROM Forecast_Line__c];
-        Decimal wonBefore = [SELECT SUM(Won_Amount__c) s FROM Forecast_Line__c].s;
+        AggregateResult sumBefore = [SELECT SUM(Won_Amount__c) total FROM Forecast_Line__c];
+        Decimal wonBefore = sumBefore.get('total') == null ? 0.0 : (Decimal) sumBefore.get('total');
         // Rebuild (Custom-Button-Pfad) — darf nichts veraendern.
         String jobId = ForecastRebuilder.startRebuild();
         Test.stopTest();
         System.assertNotEquals(null, jobId, 'startRebuild gibt die Batch-Job-Id zurueck');
 
         Integer countAfter = [SELECT COUNT() FROM Forecast_Line__c];
-        Decimal wonAfter = [SELECT SUM(Won_Amount__c) s FROM Forecast_Line__c].s;
+        AggregateResult sumAfter = [SELECT SUM(Won_Amount__c) total FROM Forecast_Line__c];
+        Decimal wonAfter = sumAfter.get('total') == null ? 0.0 : (Decimal) sumAfter.get('total');
         System.assertEquals(countBefore, countAfter,
             'Tech-AC5: Rebuild erzeugt keine Dubletten (Upsert ueber Unique_Key__c)');
         System.assertEquals(wonBefore, wonAfter,

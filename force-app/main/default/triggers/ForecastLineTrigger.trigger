@@ -4,8 +4,8 @@
  *   before insert:  OwnerId = Subject__c (Konsistenz: Sharing laeuft ueber
  *                   Owner; Systemwrites setzen beides, User-Inserts gibt es
  *                   wegen fehlendem Create-FLS ohnehin nicht).
- *   before update:  (1) Gerechnete Felder (Won/Committed/BestCase/Quarter_*/
- *                       Subject*) duerfen NIE von Hand geaendert werden —
+ *   before update:  (1) Gerechnete Felder (Won/Committed/BestCase/Quarter_*
+ *                       und Subject*) duerfen NIE von Hand geaendert werden —
  *                       nur der Service mit ForecastGuard.bypass.
  *                   (2) Override-Aenderung nur wenn: Running User haelt
  *                       SCRUM527_Forecast_Manager, die Zeile ist eine

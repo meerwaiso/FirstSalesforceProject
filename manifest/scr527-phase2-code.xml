@@ -25,5 +25,9 @@
         <members>Forecast_Line__c.Rebuild_Forecast</members>
         <name>WebLink</name>
     </types>
+    <types>
+        <members>forecastQuarterly</members>
+        <name>LightComponentBundle</name>
+    </types>
     <version>67.0</version>
 </Package>

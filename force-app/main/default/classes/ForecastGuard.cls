@@ -207,7 +207,7 @@ public without sharing class ForecastGuard {
      *  (CALENDAR_YEAR/CALENDAR_QUARTER liefern je nach Kontext Integer oder
      *  Decimal — der Cast darf nicht am Laufzeit-Typ scheitern). */
     @TestVisible
-    private static Integer toInteger(Object o) {
+    public static Integer toInteger(Object o) {
         if (o == null) {
             return null;
         }
@@ -225,7 +225,7 @@ public without sharing class ForecastGuard {
 
     /** Defensive Konvertierung fuer SUM(Amount) (null wenn alle Werte null). */
     @TestVisible
-    private static Decimal toDecimal(Object o) {
+    public static Decimal toDecimal(Object o) {
         if (o == null) {
             return 0;
         }
