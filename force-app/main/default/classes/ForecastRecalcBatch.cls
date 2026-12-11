@@ -43,16 +43,25 @@ public without sharing class ForecastRecalcBatch
     }
 
     public Database.QueryLocator start(Database.BatchableContext ctx) {
-        // House SCRUM-488: IN :Set wirft in Testklassen tmpVar1 — List binden.
-        List<Id> ids = new List<Id>(pairsByUser.keySet());
+        // House-Muster (GroupRollupNightlyBatch / DecisionMakerBackfillBatch):
+        // bind-freier QueryLocator + SYSTEM_MODE. Collection-Binds in
+        // dynamischen Strings werfen in Testklassen mit User-Kontextwechsel
+        // tmpVar1 (SCRUM-487/488 — List-Konvertierung hilft dort nicht);
+        // das Filtering passiert in execute().
         return Database.getQueryLocator(
-                'SELECT Id FROM User WHERE Id IN :ids');
+                'SELECT Id FROM User', AccessLevel.SYSTEM_MODE);
     }
 
     public void execute(Database.BatchableContext ctx, List<SObject> scope) {
         Set<Id> affected = new Set<Id>();
         for (SObject so : scope) {
-            affected.add(((User) so).Id);
+            User u = (User) so;
+            if (pairsByUser.containsKey(u.Id)) {
+                affected.add(u.Id);
+            }
+        }
+        if (affected.isEmpty()) {
+            return;
         }
         ForecastRecalcService.recompute(affected);
     }

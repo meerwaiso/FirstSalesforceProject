@@ -113,3 +113,20 @@ Arbeitsnotizen, damit Kompression keine Befunddetails frisst. Spec: `docs/SCRUM-
   `AggregateResult ar = [SELECT SUM(x) total FROM Obj]; ar.get('total')`.
 - SUM/Aggregate ohne GROUP BY liefert immer genau eine Zeile (bei 0 Datensätzen: Werte = null)
   → Single-Record-Zuweisung + null-Check.
+
+## tmpVar1-Vorfall in der Phase-2-Validate (2026-12-11, Run proc_9ea4170192a0)
+- RunRelevantTests zog ALLE bestehenden Opp-berührenden Tests heran (mein Trigger ändert Opp-Verhalten)
+  — ~20 Klassen failten mit `System.QueryException: Variable does not exist: tmpVar1`.
+- **Diagnose (entscheidend):** SCRUM476CompanySizeTest ALLEIN gegen die Org (ohne mein deployter Code)
+  = 13/13 Pass → Org-Baseline grün → die Fehler kamen aus MEINEM gestageten Code:
+  deren Opp-DML → mein Trigger → inline Batch → `IN :Set`-Bind → tmpVar1 (SCRUM-488-Muster).
+- Fix (Commit 636ccc6): alle 5 `IN :Set`-Stellen auf List绑定 umgestellt (RecalcBatch.start,
+  RecalcService baseUsers/relevantKeys/lineIds, FreezeBatch snapIds). House-Doku:
+  SCRUM488AbsenceFixtureTest + DiscountApprovalHandler ("IN :Set wirft tmpVar1 in Testklassen").
+- Lehrregel: **Kein `IN :Set` in SOQL, die Trigger-/Batch-Pfade nehmen kann** — house-Konvention
+  (List binden). Betrifft auch string-SOQL (`getQueryLocator('... IN :ids')`).
+- CI-Status PR #256 (Run 48839360876, 17:43 UTC, auf Commit 8422656): Smoke + Drift Gate RED —
+  das war die damalige Compile-Fehler-Lage (8422656), nicht die Org-Baseline. Nach Push von
+  636ccc6 läuft CI neu.
+- Org-Test-Queue: fremde TestRequest (707WU00001ZqsX6YAJ) blockierte kurzzeitig — abgewartet,
+  nicht übersprungen (ALREADY_IN_PROCESS ist ein Queue-Signal, kein Fehler).

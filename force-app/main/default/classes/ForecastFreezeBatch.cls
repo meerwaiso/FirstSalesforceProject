@@ -41,13 +41,16 @@ public without sharing class ForecastFreezeBatch
                     'SCRUM-527: ' + quarterKey + ' bereits eingefroren (' + existing
                     + ' Snapshots) — Batch ueberspringt das Quartal.');
             return Database.getQueryLocator(
-                    'SELECT Id FROM Forecast_Line__c LIMIT 0');
+                    'SELECT Id FROM Forecast_Line__c LIMIT 0',
+                    AccessLevel.SYSTEM_MODE);
         }
+        // House-Muster: bind-freier QueryLocator + SYSTEM_MODE (tmpVar1,
+        // SCRUM-487/488); das Quartals-Filtering passiert in execute().
         return Database.getQueryLocator(
                 'SELECT Id, Subject__c, Subject_Type__c, Quarter_Key__c, '
                 + 'Won_Amount__c, Committed_Amount__c, Override_Committed_Amount__c, '
                 + 'Best_Case_Amount__c, OwnerId '
-                + 'FROM Forecast_Line__c WHERE Quarter_Key__c = :quarterKey');
+                + 'FROM Forecast_Line__c', AccessLevel.SYSTEM_MODE);
     }
 
     public void execute(Database.BatchableContext ctx,
@@ -62,6 +65,9 @@ public without sharing class ForecastFreezeBatch
         List<Forecast_Snapshot__c> snaps = new List<Forecast_Snapshot__c>();
         for (SObject so : scope) {
             Forecast_Line__c l = (Forecast_Line__c) so;
+            if (l.Quarter_Key__c != quarterKey) {
+                continue; // bind-freier QueryLocator — Filter hier
+            }
             snaps.add(new Forecast_Snapshot__c(
                 Unique_Key__c = l.Subject__c + '|' + l.Subject_Type__c
                               + '|' + l.Quarter_Key__c + '|SNAP',
