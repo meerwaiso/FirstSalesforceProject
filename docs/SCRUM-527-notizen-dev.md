@@ -92,3 +92,24 @@ Arbeitsnotizen, damit Kompression keine Befunddetails frisst. Spec: `docs/SCRUM-
 5. Gates: fls-gate.py + test-hygiene-gate.py gegen den Diff.
 6. Drift-Gate: CI prod-drift = RunLocalTests auf Prod; Validierung staged PR-Metadaten → PS-Lookups
    in meinen Tests sollten dort laufen; Fallback = ci/prod-known-test-failures.txt (dokumentierter Weg).
+
+## Compile-Befunde Phase-2-Validate (2026-12-11, Run daf5e49)
+- **`PermissionSet.DeveloperName` ist in SOQL NICHT abfragbar** ("No such column 'DeveloperName' on
+  entity 'PermissionSet'") → `PermissionSet.Name = '<devName>'` (für nicht-genamste PS identisch).
+  Betraf 3 Stellen: Guard.hasPermissionSet, CorrectionService, FreezeBatch. Ein Root-Error →
+  Kaskaden: "Variable does not exist: ForecastGuard" (Trigger), "Dependent class is invalid"
+  (Tests), "Unable to find Apex action class" (LWC).
+- **`*/` in Zeile 7 eines Blockkommentars** (`Quarter_*/`) schloss den Kommentar vorzeitig →
+  "Invalid identifier '—'" auf Folgezeile. Scan: `awk '/\*\// ...'` über alle Apex-Dateien.
+- **Jede Apex-Klasse braucht .cls-meta.xml** — fehlendes Meta (Controller) ließ die Klasse aus dem
+  Compile-Set fallen → "Variable does not exist" in allen Consumern.
+- `sf project deploy validate` akzeptiert KEIN `--test-level NoTestRun` (nur RunAllTestsInOrg |
+  RunLocalTests | RunSpecifiedTests | RunRelevantTests). `deploy start` nimmt NoTestRun an.
+- Registry-Typ heißt **LightningComponentBundle** (nicht LightComponentBundle — RegistryError nannte
+  den Vorschlag).
+- `Database.Batchable<User>` + `start(): QueryLocator` inkompatibel (QueryLocator ist
+  Iterable<SObject>, kein Iterable<User>) → House-Muster: `Batchable<SObject>` + Cast in execute().
+- `[SELECT SUM(x) s FROM Obj].s` kompiliert nicht (Rückgabe ist List<AggregateResult>) →
+  `AggregateResult ar = [SELECT SUM(x) total FROM Obj]; ar.get('total')`.
+- SUM/Aggregate ohne GROUP BY liefert immer genau eine Zeile (bei 0 Datensätzen: Werte = null)
+  → Single-Record-Zuweisung + null-Check.

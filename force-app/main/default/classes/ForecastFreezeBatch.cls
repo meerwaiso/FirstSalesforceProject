@@ -17,7 +17,7 @@
  * @date 2026-12-11
  */
 public without sharing class ForecastFreezeBatch
-        implements Database.Batchable<Forecast_Line__c> {
+        implements Database.Batchable<SObject> {
 
     private final String quarterKey;
 
@@ -51,7 +51,7 @@ public without sharing class ForecastFreezeBatch
     }
 
     public void execute(Database.BatchableContext ctx,
-                        List<Forecast_Line__c> scope) {
+                        List<SObject> scope) {
         if (scope.isEmpty()) {
             return;
         }
@@ -60,7 +60,8 @@ public without sharing class ForecastFreezeBatch
         Date frozenOn = ForecastGuard.quarterEnd(year, qn);
 
         List<Forecast_Snapshot__c> snaps = new List<Forecast_Snapshot__c>();
-        for (Forecast_Line__c l : scope) {
+        for (SObject so : scope) {
+            Forecast_Line__c l = (Forecast_Line__c) so;
             snaps.add(new Forecast_Snapshot__c(
                 Unique_Key__c = l.Subject__c + '|' + l.Subject_Type__c
                               + '|' + l.Quarter_Key__c + '|SNAP',

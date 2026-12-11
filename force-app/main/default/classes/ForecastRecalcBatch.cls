@@ -33,9 +33,9 @@ public without sharing class ForecastRecalcBatch
         List<Id> userIds = new List<Id>(pairsByUser.keySet());
         Integer chunk = ForecastRecalcService.CHUNK;
         for (Integer i = 0; i < userIds.size(); i += chunk) {
-            Integer end = Math.min(i + chunk, userIds.size());
+            Integer endIdx = Math.min(i + chunk, userIds.size());
             Map<Id, Set<String>> part = new Map<Id, Set<String>>();
-            for (Integer j = i; j < end; j++) {
+            for (Integer j = i; j < endIdx; j++) {
                 part.put(userIds.get(j), pairsByUser.get(userIds.get(j)));
             }
             Database.executeBatch(new ForecastRecalcBatch(part), chunk);
