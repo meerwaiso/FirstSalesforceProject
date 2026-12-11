@@ -176,3 +176,28 @@ Arbeitsnotizen, damit Kompression keine Befunddetails frisst. Spec: `docs/SCRUM-
   636ccc6 läuft CI neu.
 - Org-Test-Queue: fremde TestRequest (707WU00001ZqsX6YAJ) blockierte kurzzeitig — abgewartet,
   nicht übersprungen (ALREADY_IN_PROCESS ist ein Queue-Signal, kein Fehler).
+
+## 2026-12-11 (Phase-3-Deploy): Required-Felder haben KEINE PS-FLS-Eintraege
+
+- Plattform-Regel (belegt: Deploy-Fehler + Salesforce-Help-Artikel +
+  fls-gate.py:217): Felder mit <required>true</required> (nillable=false)
+  duerfen KEINE fieldPermissions-Eintraege in Permission Sets/Profilen
+  haben — der Deploy scheitert mit "You cannot deploy to a required field:
+  <Obj>.<Field>". Offizieller Workaround: Eintraege entfernen; required-
+  Felder sind ohne FLS-Eintrag automatisch zugreifbar. fls-gate.py
+  ueberspringt required=true-Felder ("FLS nicht steuerbar") — das
+  Acceptance-Kriterium "jedes neue Feld nennt ein PS" bleibt erfuellbar.
+- Betroffen: 8 Felder, 18 Eintraege entfernt (Read 5, Manager 5,
+  SalesOps 8): Line.Subject_Type__c, Line.Quarter_Key__c,
+  Snapshot.Subject_Type__c, Snapshot.Quarter_Key__c, Snapshot.Frozen_On__c,
+  Correction.Field_Name__c, Correction.Reason__c, Correction.Snapshot__c.
+- Edit-Unterscheidungen bleiben intakt: Override_Committed_Amount__c und
+  die drei Snapshot-Betraege sind nillable=true -> ihre FLS-Eintraege
+  deployen. Nebeneffekt (dokumentiert): Object-Edit (Manager auf Line,
+  SalesOps auf Snapshot) erlaubt Edit an required-Feldern — per FLS nicht
+  einschraenkbar; beide Rollen sind per Design vertrauenswuerdig.
+- Vorher im selben Zug: userPermissions-Block "ViewSetupAndConfiguration"
+  aus Manager-/SalesOps-PS entfernt — die Org wies den Namen zurueck
+  ("Unknown user permission"); erraten, kein Haus-Precedent. PS-Checks
+  laufen jetzt ueber FLS-Describe (ForecastGuard.canOverride /
+  canCorrectFrozen), keine PSA-Query mehr.
