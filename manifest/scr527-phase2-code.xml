@@ -27,7 +27,7 @@
     </types>
     <types>
         <members>forecastQuarterly</members>
-        <name>LightComponentBundle</name>
+        <name>LightningComponentBundle</name>
     </types>
     <version>67.0</version>
 </Package>
