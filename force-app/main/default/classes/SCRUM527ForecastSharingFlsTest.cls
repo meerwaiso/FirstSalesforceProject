@@ -64,6 +64,40 @@ private class SCRUM527ForecastSharingFlsTest {
         return out;
     }
 
+    // ---- ac7-Fixture via @TestSetup (eigene Transaktion) ------------------
+    // dirY -> {mgrX -> repA, repB} und dirY -> {mgrZ -> repZ} (Peer-Zweig).
+    // User + 6 PSAs liegen in EIGENER Transaktion, damit ac7s Recompute-DML
+    // (non-setup) sich nicht mit Setup-DML mischt (MIXED_DML: upsert
+    // allOrNone=false wuerde sonst still 0 Zeilen legen — house SCRUM-449/442;
+    // FreezeTest/OverrideTest/RecomputeTest-Muster). techAC3/ac9 brauchen
+    // KEINE @TestSetup-User (describe-only, eigene User f527fl/f527mg).
+    @TestSetup
+    static void setup() {
+        User dirY = mkUser('f527dy', null);
+        insert dirY;
+        User mgrX = mkUser('f527mx', dirY.Id);
+        User mgrZ = mkUser('f527mz', dirY.Id);
+        insert new User[] { mgrX, mgrZ };
+        User repA = mkUser('f527ra', mgrX.Id);
+        User repB = mkUser('f527rb', mgrX.Id);
+        User repZ = mkUser('f527rz', mgrZ.Id);
+        insert new User[] { repA, repB, repZ };
+        insert new PermissionSetAssignment[] {
+            new PermissionSetAssignment(AssigneeId = repA.Id, PermissionSetId = psId('SCRUM527_Forecast_Read')),
+            new PermissionSetAssignment(AssigneeId = repB.Id, PermissionSetId = psId('SCRUM527_Forecast_Read')),
+            new PermissionSetAssignment(AssigneeId = repZ.Id, PermissionSetId = psId('SCRUM527_Forecast_Read')),
+            new PermissionSetAssignment(AssigneeId = mgrX.Id, PermissionSetId = psId('SCRUM527_Forecast_Manager')),
+            new PermissionSetAssignment(AssigneeId = mgrZ.Id, PermissionSetId = psId('SCRUM527_Forecast_Manager')),
+            new PermissionSetAssignment(AssigneeId = dirY.Id, PermissionSetId = psId('SCRUM527_Forecast_Manager'))
+        };
+    }
+
+    // Laedt einen @TestSetup-User per Alias (test-hygiene-Gate erlaubt Alias;
+    // nur Username/Email-Praedicate sind verboten).
+    private static User u(String alias) {
+        return [SELECT Id, ManagerId FROM User WHERE Alias = :alias LIMIT 1];
+    }
+
     @isTest
     static void techAC3_flsNegativeWithoutPS_positiveWithReadPS() {
         User u = mkUser('f527fl', null);
@@ -160,33 +194,20 @@ private class SCRUM527ForecastSharingFlsTest {
     @isTest
     static void ac7_hierarchyVisibility_positiveAndNegative() {
         // dirY -> {mgrX -> repA, repB} und dirY -> {mgrZ -> repZ} (Peer-Zweig)
-        User dirY = mkUser('f527dy', null);
-        insert dirY;
-        User mgrX = mkUser('f527mx', dirY.Id);
-        User mgrZ = mkUser('f527mz', dirY.Id);
-        insert new User[] { mgrX, mgrZ };
-        User repA = mkUser('f527ra', mgrX.Id);
-        User repB = mkUser('f527rb', mgrX.Id);
-        User repZ = mkUser('f527rz', mgrZ.Id);
-        insert new User[] { repA, repB, repZ };
-        insert new PermissionSetAssignment[] {
-            new PermissionSetAssignment(AssigneeId = repA.Id, PermissionSetId = psId('SCRUM527_Forecast_Read')),
-            new PermissionSetAssignment(AssigneeId = repB.Id, PermissionSetId = psId('SCRUM527_Forecast_Read')),
-            new PermissionSetAssignment(AssigneeId = repZ.Id, PermissionSetId = psId('SCRUM527_Forecast_Read')),
-            new PermissionSetAssignment(AssigneeId = mgrX.Id, PermissionSetId = psId('SCRUM527_Forecast_Manager')),
-            new PermissionSetAssignment(AssigneeId = mgrZ.Id, PermissionSetId = psId('SCRUM527_Forecast_Manager')),
-            new PermissionSetAssignment(AssigneeId = dirY.Id, PermissionSetId = psId('SCRUM527_Forecast_Manager'))
-        };
+        // aus @TestSetup (User + PSA in EIGENER Transaktion — MIXED_DML-Fix).
+        User dirY = u('f527dy');
+        User mgrX = u('f527mx');
+        User mgrZ = u('f527mz');
+        User repA = u('f527ra');
+        User repZ = u('f527rz');
 
         Date today = Date.today();
         Test.startTest();
         // Je ein Deal pro Zweig, damit beide Subtree-Zeilen existieren.
-        // MIXED_DML house (SCRUM-449): die 6 PSAs oben sind Setup-DML —
-        // non-setup DML im Main-Context danach = Verstoß. Opportunity-Inserts
-        // daher unter runAs; Zeilen danach ueber recompute() DIREKT im
-        // Main-Context (CLI-User = SysAdmin), weil der Trigger-Inline-Batch
-        // sonst als repA/repZ an der Edit-FLS auf den gerechneten Feldern
-        // scheitern und keine Zeilen legen wuerde.
+        // Geschaefts-DML unter runAs; Zeilen ueber recompute() DIREKT im
+        // Main-Context (CLI-User = SysAdmin), weil der Trigger-Batch sonst
+        // als repA/repZ an der Edit-FLS scheitert. Die PSA liegt in
+        // @TestSetup (eigene Transaktion) — kein MIXED_DML mehr.
         System.runAs(repA) {
             insert mkOpp(repA.Id, 'Proposal/Price Quote', today, 5000, true);
         }
