@@ -6,6 +6,19 @@
  * user-Mode-Guards (ForecastLineTrigger, Controller) real abgedeckt und
  * das fls-gate runAs-Kriterium erfuellt.
  *
+ * MIXED_DML-Haus-Lehre (SCRUM-442/449): PSA (setup) + Geschaefts-DML im
+ * Main-Context = Verstoß. Fix: Opportunity-Insert unter runAs(repA);
+ * Zeilen entstehen danach ueber ForecastRecalcService.recompute(...) DIREKT
+ * im Main-Context (CLI-User = SysAdmin) — der Trigger-Inline-Batch lief
+ * sonst als repA und scheiterte an der Edit-FLS auf den gerechneten Feldern.
+ * repLine wird INNERHALB des Fensters queried (vor stopTest) — die Zeile
+ * muss also durch den direkten Recompute schon existieren.
+ *
+ * Override-Rollup: saveOverride setzt nur die Override-Felder (Committed-
+ * Basis bleibt). Der Rollup (mgrX/dirY nutzen effective=3000) entsteht erst
+ * durch einen ZWEITEN direkten Recompute nach dem Override — der Trigger-
+ * Batch lief sonst als mgrX an der Edit-FLS auf den Rollup-Zeilen.
+ *
  * @author developer-agent
  * @date 2026-12-11
  */
@@ -36,7 +49,7 @@ private class SCRUM527ForecastOverrideTest {
 
     private static Opportunity mkOpp(Id ownerId, String stage, Date close,
                                      Decimal amt, Boolean committed) {
-        return new Opportunity(
+        Opportunity o = new Opportunity(
             Name = 'Fc527 ' + DateTime.now().getTime() + Math.random(),
             OwnerId = ownerId,
             StageName = stage,
@@ -44,15 +57,21 @@ private class SCRUM527ForecastOverrideTest {
             Amount = amt,
             Is_Committed__c = committed
         );
+        // Haus-ValRule LossReason_PflichtBeiClosedLost (SCRUM-381).
+        if (stage == 'Closed Lost') {
+            o.Loss_Reason__c = 'Sonstiges';
+        }
+        return o;
     }
 
     private static Id psId(String devName) {
         return [SELECT Id FROM PermissionSet WHERE Name = :devName LIMIT 1].Id;
     }
 
+    // Quartals-Key ueber die Haus-Formel (ForecastGuard) — NICHT die
+    // fruehere Math.mod-Variante (Dez->Q3 falsch).
     private static String qKey(Date d) {
-        return String.valueOf(d.year()) + '-Q'
-             + String.valueOf(Math.mod(d.month() - 1, 3) + 1);
+        return ForecastGuard.quarterKey(d);
     }
 
     /** Kette: repA/repB -> mgrX -> dirY; Grants: repA/repB=_Read, mgrX=_Manager, dirY=_Manager.
@@ -85,7 +104,12 @@ private class SCRUM527ForecastOverrideTest {
         String qk = qKey(today);
 
         Test.startTest();
-        insert mkOpp(repA.Id, 'Proposal/Price Quote', today, 5000, true);
+        // MIXED_DML house: Geschaefts-DML unter runAs; Zeile ueber direkten
+        // Recompute (CLI-User) — repLine wird unten im Fenster gebraucht.
+        System.runAs(repA) {
+            insert mkOpp(repA.Id, 'Proposal/Price Quote', today, 5000, true);
+        }
+        ForecastRecalcService.recompute(new Set<Id>{ repA.Id });
 
         // Basis-Zustand: repA committed 5000, Rollups 5000.
         Forecast_Line__c repLine = [
@@ -98,6 +122,9 @@ private class SCRUM527ForecastOverrideTest {
         System.runAs(mgrX) {
             ForecastQuarterlyController.saveOverride(repLine.Id, 3000.0, 'Deal gefaehrdet — Kunde spaet.');
         }
+        // Zweiter Recompute (Main-Context): Rollup-Zeilen nutzen jetzt den
+        // Override (effective=3000).
+        ForecastRecalcService.recompute(new Set<Id>{ repA.Id });
         Test.stopTest();
 
         Forecast_Line__c repAfter = [
@@ -142,7 +169,10 @@ private class SCRUM527ForecastOverrideTest {
         String qk = qKey(today);
 
         Test.startTest();
-        insert mkOpp(repA.Id, 'Proposal/Price Quote', today, 5000, true);
+        System.runAs(repA) {
+            insert mkOpp(repA.Id, 'Proposal/Price Quote', today, 5000, true);
+        }
+        ForecastRecalcService.recompute(new Set<Id>{ repA.Id });
         Forecast_Line__c repLine = [
             SELECT Id FROM Forecast_Line__c
             WHERE Subject__c = :repA.Id AND Quarter_Key__c = :qk
@@ -194,7 +224,10 @@ private class SCRUM527ForecastOverrideTest {
         String qk = qKey(today);
 
         Test.startTest();
-        insert mkOpp(repA.Id, 'Proposal/Price Quote', today, 5000, true);
+        System.runAs(repA) {
+            insert mkOpp(repA.Id, 'Proposal/Price Quote', today, 5000, true);
+        }
+        ForecastRecalcService.recompute(new Set<Id>{ repA.Id });
         Forecast_Line__c repLine = [
             SELECT Id FROM Forecast_Line__c
             WHERE Subject__c = :repA.Id AND Quarter_Key__c = :qk

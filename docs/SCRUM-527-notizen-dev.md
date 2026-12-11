@@ -201,3 +201,58 @@ Arbeitsnotizen, damit Kompression keine Befunddetails frisst. Spec: `docs/SCRUM-
   ("Unknown user permission"); erraten, kein Haus-Precedent. PS-Checks
   laufen jetzt ueber FLS-Describe (ForecastGuard.canOverride /
   canCorrectFrozen), keine PSA-Query mehr.
+
+
+## 2026-12-11 (Testlauf 1 — 14 ran, 2 pass): Diagnose + Fix-Plan
+
+TESTLAUF 707WU00001ZrSgC: 14 tests, 2 PASS (techAC3, ac9_managerPS — beide
+rein describe-basiert, PS+FLS-Mechanik bewiesen), 12 FAIL in 4 Gruppen.
+tmpVar1 WEG, FLS-Wand WEG (PS deployed + zugewiesen + Describe-Proxy greift).
+
+**Root Causes (alle TEST-CODE; Produktions-Recompute-Logik ist KORREKT):**
+
+1. **qKey-Formel-Bug** (Recompute/Override/Freeze): Test-Helfer nutzen
+   `Math.mod(month-1,3)+1` (Dez->Q3, Apr->Q1 — FALSCH) statt Haus-Formel
+   `(month-1)/3+1` (Dez->Q4, Apr->Q2). Service schreibt KORREKTE Keys
+   (SOQL CALENDAR_QUARTER + ForecastGuard.quarterNumber) -> Tests fragen
+   FALSCHE Quartale ab -> 0.00. BELEGT: ac5 "Expected 5000 Actual 0.00",
+   ac6 "Expected 10000 Actual 0.00". FIX: qKey -> ForecastGuard.quarterKey(d).
+   Freeze quarterEnd (L60-69) hat denselben Bug -> ForecastGuard.quarterEnd.
+
+2. **Loss-Reason** (ac1Ac2, ac3Ac4): Haus-ValRule LossReason_PflichtBeiClosedLost
+   verlangt Loss_Reason__c bei StageName='Closed Lost' (seit SCRUM-381,
+   belegt durch Haus-Test SCRUM319:64). mkOpp setzt es nicht.
+   Picklist-Werte: ZuTeuer/Wettbewerber/KeinBudget/ZeitpunktNichtPasst/
+   KeinBedarfMehr/KontaktAbgebrochen/Sonstiges. FIX: mkOpp setzt
+   Loss_Reason__c='Sonstiges' wenn stage=='Closed Lost'.
+
+3. **MIXED_DML** (7 Methoden: ac8, ac7_hierarchy, ac9Ac10, ac7_peer, ac10,
+   ac12, ac13): PermissionSetAssignment (setup) + Geschaefts-DML (Opportunity/
+   Snapshot) in MAIN-Context gleicher Transaktion = Verstoß.
+   Haus-Muster (SCRUM449 L16-19, L130-137, GRÜN in CI): PSA bleibt outside
+   runAs; Geschaefts-DML UNTER System.runAs(user). Gemessene Regel:
+   non-setup DML im MAIN-Context nach PSA = Verstoß; unter runAs = ok.
+   ABER: Opportunity-Insert unter runAs(repA) -> Trigger feuert im repA-Context
+   -> Inline-Batch laeuft als repA -> Recompute-Upsert scheitert (repA hat nur
+   _Read, kein Edit-FLS auf gerechnete Felder) -> keine Zeilen.
+   FIX: Geschaefts-DML unter runAs + **ForecastRecalcService.recompute(Set)
+   DIREKT im Main-Context (CLI-User=SysAdmin, omnipotent)** aufrufen — das ist
+   das Haus-Muster aus SCRUM367 (Logik direkt/synchron antreiben, nicht
+   Database.executeBatch verlassen). recompute ist public static.
+
+4. **executeBatch-Timing/Limit** (techAC5): Haus SCRUM367 L25-44 (empirisch,
+   Run 707WU00001GGEk7): Test-Context dieser Org laesst executeBatch NUR als
+   Einzel-Chunk durch; Multi-Chunk-QueryLocator -> "No more than one
+   executeBatch". Timing: im startTest-Fenster enqueued -> Batch laeuft ERST
+   bei stopTest (belegt: techAC5 countBefore=0 innen, countAfter=88 nach).
+   Meine Batches sind Single-Chunk (11 User < 200) -> executeBatch selbst ok,
+   ABER Timing vaellig. FIX techAC5: ForecastRebuilder-Instanz manuell
+   driveBatchen (execute(null, actives)+finish(null)) ZWEIMAL, count/won
+   davor/danach vergleichen (echte Idempotenz), kein startRebuild/executeBatch.
+   countAfter==8-Assert war FALSCH (Rebuilder = ALLE aktiven User x 8 = 88).
+
+**NICHT AENDERN:** techAC3 + ac9_managerPS (PASS, describe-only).
+**recompute-Publicitaet/beide Helper: verifiziert** (ForecastGuard.quarterKey/
+quarterNumber/quarterEnd public; recompute public static; freeze public static).
+**test-hygiene-gate:** verbietet nur `WHERE Username/Email='...@...'` in SOQL —
+meine User werden dynamisch angelegt, nie per UsernameQP gequeryt -> Fix ok.

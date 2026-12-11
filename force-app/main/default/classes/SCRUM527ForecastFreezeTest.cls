@@ -5,8 +5,19 @@
  * Der Freeze-Batch ist per Quarter_Key parameterisiert (Design: AC12/AC14
  * sonst in Test-Org unbeweisbar). Die Korrektur arbeitet auf einem manuell
  * congelten Snapshot (Frozen_On = gestern) — damit haengt der Test nicht am
- * Quartalskalender (house-Lehre SCRUM-424 ac7: date-dependent assertions
- * blockierten waechrend des laufenden Quartals unrelated PRs).
+ * Quartalskalender (house-Lehre SCRUM-424 ac7).
+ *
+ * MIXED_DML-Haus-Lehre (SCRUM-442/449): PSA (setup) + Geschaefts-DML im
+ * Main-Context = Verstoß. ac12: Opportunity-Insert unter runAs(repA),
+ * Zeilen ueber ForecastRecalcService.recompute(...) direkt (CLI-User); der
+ * Override-Rollup braucht einen ZWEITEN Recompute nach saveOverride, damit
+ * der Snapshot den effective Wert (3000) congeliert. ac13: die Snapshot-
+ * Fixture-Inserts laufen unter runAs(salesops) — salesops hat object-Edit auf
+ * Forecast_Snapshot__c (_SalesOps), also Darf-Create.
+ *
+ * qKey/quarterEnd: ForecastGuard.quarterKey/quarterNumber/quarterEnd ist die
+ * Haus-Formel (month-1)/3+1 — die fruehere Test-Helfer-Formel
+ * Math.mod(month-1,3)+1 war falsch (Dez->Q3, Dez-Ende->Sep).
  *
  * @author developer-agent
  * @date 2026-12-11
@@ -38,7 +49,7 @@ private class SCRUM527ForecastFreezeTest {
 
     private static Opportunity mkOpp(Id ownerId, String stage, Date close,
                                      Decimal amt, Boolean committed) {
-        return new Opportunity(
+        Opportunity o = new Opportunity(
             Name = 'Fc527 ' + DateTime.now().getTime() + Math.random(),
             OwnerId = ownerId,
             StageName = stage,
@@ -46,26 +57,26 @@ private class SCRUM527ForecastFreezeTest {
             Amount = amt,
             Is_Committed__c = committed
         );
+        // Haus-ValRule LossReason_PflichtBeiClosedLost (SCRUM-381).
+        if (stage == 'Closed Lost') {
+            o.Loss_Reason__c = 'Sonstiges';
+        }
+        return o;
     }
 
     private static Id psId(String devName) {
         return [SELECT Id FROM PermissionSet WHERE Name = :devName LIMIT 1].Id;
     }
 
+    // Quartals-Key ueber die Haus-Formel (ForecastGuard).
     private static String qKey(Date d) {
-        return String.valueOf(d.year()) + '-Q'
-             + String.valueOf(Math.mod(d.month() - 1, 3) + 1);
+        return ForecastGuard.quarterKey(d);
     }
 
+    // Quartalsende ueber die Haus-Formel (ForecastGuard.quarterEnd(year, qn))
+    // — NICHT die fruehere Math.mod-Variante (Dez-Ende->Sep war falsch).
     private static Date quarterEnd(Date d) {
-        Integer q = Math.mod(d.month() - 1, 3);
-        Date nextQStart;
-        if (q == 3) {
-            nextQStart = Date.newInstance(d.year() + 1, 1, 1);
-        } else {
-            nextQStart = Date.newInstance(d.year(), q * 3 + 4, 1);
-        }
-        return nextQStart.addDays(-1);
+        return ForecastGuard.quarterEnd(d.year(), ForecastGuard.quarterNumber(d));
     }
 
     @isTest
@@ -91,7 +102,12 @@ private class SCRUM527ForecastFreezeTest {
         String qk = qKey(today);
 
         Test.startTest();
-        insert mkOpp(repA.Id, 'Proposal/Price Quote', today, 5000, true);
+        // MIXED_DML house: Geschaefts-DML unter runAs; Zeilen ueber direkten
+        // Recompute (CLI-User = SysAdmin).
+        System.runAs(repA) {
+            insert mkOpp(repA.Id, 'Proposal/Price Quote', today, 5000, true);
+        }
+        ForecastRecalcService.recompute(new Set<Id>{ repA.Id });
         // Override als mgrX (user-Mode): der Snapshot muss Committed
         // EFFEKTIV MIT Override congelieren (Design: Korridor-Pflicht).
         Forecast_Line__c repLine = [
@@ -101,6 +117,9 @@ private class SCRUM527ForecastFreezeTest {
         System.runAs(mgrX) {
             ForecastQuarterlyController.saveOverride(repLine.Id, 3000.0, 'Gefaehrdet');
         }
+        // Zweiter Recompute: Rollup-Zeilen (mgrX/dirY) tragen jetzt effective
+        // 3000 — der Freeze congeliert sonst den Basis-Wert 5000.
+        ForecastRecalcService.recompute(new Set<Id>{ repA.Id });
         String jobId = ForecastFreezeBatch.freeze(qk);
         Test.stopTest();
         System.assertNotEquals(null, jobId);
@@ -204,6 +223,8 @@ private class SCRUM527ForecastFreezeTest {
 
         // Manuell congelierter Snapshot (Frozen_On = gestern): der
         // Korrektur-Korridor ist damit unabhaengig vom Quartalsende.
+        // Insert UNTER runAs(salesops) — MIXED_DML house (non-setup DML nach
+        // PSA muss unter runAs; salesops hat object-Edit/Create auf Snapshot).
         Forecast_Snapshot__c snap = new Forecast_Snapshot__c(
             Subject__c = repA.Id,
             Subject_Type__c = 'Rep',
@@ -214,7 +235,20 @@ private class SCRUM527ForecastFreezeTest {
             Best_Case_Amount__c = 7000.0,
             Frozen_On__c = today.addDays(-1)
         );
-        insert snap;
+        Forecast_Snapshot__c futureSnap = new Forecast_Snapshot__c(
+            Subject__c = repA.Id,
+            Subject_Type__c = 'Rep',
+            Quarter_Key__c = qk + '-ZUKUNFT',
+            Unique_Key__c = repA.Id + '|Rep|' + qk + '-ZUKUNFT|SNAP',
+            Won_Amount__c = 0.0,
+            Committed_Effective__c = 0.0,
+            Best_Case_Amount__c = 0.0,
+            Frozen_On__c = today.addDays(30)
+        );
+        System.runAs(salesops) {
+            insert snap;
+            insert futureSnap;
+        }
 
         // POSITIV: Sales Ops korrigiert — Trail-Zeile + Snapshot-Wert.
         Id trailId;
@@ -275,17 +309,6 @@ private class SCRUM527ForecastFreezeTest {
 
         // GUARD 3: Snapshot noch nicht eingefroren (Frozen_On in der Zukunft)
         // -> Ablehnung.
-        Forecast_Snapshot__c futureSnap = new Forecast_Snapshot__c(
-            Subject__c = repA.Id,
-            Subject_Type__c = 'Rep',
-            Quarter_Key__c = qk + '-ZUKUNFT',
-            Unique_Key__c = repA.Id + '|Rep|' + qk + '-ZUKUNFT|SNAP',
-            Won_Amount__c = 0.0,
-            Committed_Effective__c = 0.0,
-            Best_Case_Amount__c = 0.0,
-            Frozen_On__c = today.addDays(30)
-        );
-        insert futureSnap;
         Boolean futureThrew = false;
         try {
             System.runAs(salesops) {

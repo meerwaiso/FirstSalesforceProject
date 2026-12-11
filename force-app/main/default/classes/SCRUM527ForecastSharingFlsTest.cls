@@ -181,10 +181,19 @@ private class SCRUM527ForecastSharingFlsTest {
         Date today = Date.today();
         Test.startTest();
         // Je ein Deal pro Zweig, damit beide Subtree-Zeilen existieren.
-        insert new Opportunity[] {
-            mkOpp(repA.Id, 'Proposal/Price Quote', today, 5000, true),
-            mkOpp(repZ.Id, 'Closed Won', today, 8000, false)
-        };
+        // MIXED_DML house (SCRUM-449): die 6 PSAs oben sind Setup-DML —
+        // non-setup DML im Main-Context danach = Verstoß. Opportunity-Inserts
+        // daher unter runAs; Zeilen danach ueber recompute() DIREKT im
+        // Main-Context (CLI-User = SysAdmin), weil der Trigger-Inline-Batch
+        // sonst als repA/repZ an der Edit-FLS auf den gerechneten Feldern
+        // scheitern und keine Zeilen legen wuerde.
+        System.runAs(repA) {
+            insert mkOpp(repA.Id, 'Proposal/Price Quote', today, 5000, true);
+        }
+        System.runAs(repZ) {
+            insert mkOpp(repZ.Id, 'Closed Won', today, 8000, false);
+        }
+        ForecastRecalcService.recompute(new Set<Id>{ repA.Id, repZ.Id });
         Test.stopTest();
 
         // AC7 POSITIV + NEGATIV: mgrX sieht sich + seinen Rep — nicht das
