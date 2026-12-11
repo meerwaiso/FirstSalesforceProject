@@ -83,6 +83,8 @@ public without sharing class ForecastRecalcService {
         Map<String, Decimal> baseWon = new Map<String, Decimal>();
         Map<String, Decimal> baseCommitted = new Map<String, Decimal>();
         Map<String, Decimal> baseBest = new Map<String, Decimal>();
+        // House SCRUM-488: IN :Set wirft in Testklassen tmpVar1 — List binden.
+        List<Id> baseUsersL = new List<Id>(baseUsers);
         for (AggregateResult ar : [
                 SELECT OwnerId,
                        CALENDAR_YEAR(CloseDate) yr,
@@ -91,7 +93,7 @@ public without sharing class ForecastRecalcService {
                        Is_Committed__c committedFlag,
                        SUM(Amount) total
                 FROM Opportunity
-                WHERE OwnerId IN :baseUsers
+                WHERE OwnerId IN :baseUsersL
                   AND CloseDate >= :ForecastGuard.scopeStart()
                   AND CloseDate <= :ForecastGuard.scopeEnd()
                 GROUP BY OwnerId, CALENDAR_YEAR(CloseDate), CALENDAR_QUARTER(CloseDate),
@@ -128,12 +130,14 @@ public without sharing class ForecastRecalcService {
                 relevantKeys.add(x + '|' + type + '|' + q);
             }
         }
+        // House SCRUM-488: IN :Set wirft in Testklassen tmpVar1 — List binden.
+        List<String> relevantKeysL = new List<String>(relevantKeys);
         Map<String, Forecast_Line__c> existingByKey = new Map<String, Forecast_Line__c>();
         for (Forecast_Line__c l : [
                 SELECT Id, Unique_Key__c, Override_Committed_Amount__c, Override_Reason__c,
                        Override_By__c, Override_Date__c
                 FROM Forecast_Line__c
-                WHERE Unique_Key__c IN :relevantKeys
+                WHERE Unique_Key__c IN :relevantKeysL
         ]) {
             existingByKey.put(l.Unique_Key__c, l);
         }
@@ -240,11 +244,13 @@ public without sharing class ForecastRecalcService {
         }
 
         // Bestehende manuelle Shares der betroffenen Zeilen (1 SOQL).
+        // House SCRUM-488: IN :Set wirft in Testklassen tmpVar1 — List binden.
+        List<Id> lineIdsL = new List<Id>(lineIds);
         Set<String> existing = new Set<String>();
         for (Forecast_Line__Share s : [
                 SELECT ParentId, UserOrGroupId
                 FROM Forecast_Line__Share
-                WHERE ParentId IN :lineIds AND RowCause = 'Manual'
+                WHERE ParentId IN :lineIdsL AND RowCause = 'Manual'
         ]) {
             existing.add(s.ParentId + '|' + s.UserOrGroupId);
         }

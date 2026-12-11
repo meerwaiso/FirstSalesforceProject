@@ -43,7 +43,8 @@ public without sharing class ForecastRecalcBatch
     }
 
     public Database.QueryLocator start(Database.BatchableContext ctx) {
-        Set<Id> ids = pairsByUser.keySet();
+        // House SCRUM-488: IN :Set wirft in Testklassen tmpVar1 — List binden.
+        List<Id> ids = new List<Id>(pairsByUser.keySet());
         return Database.getQueryLocator(
                 'SELECT Id FROM User WHERE Id IN :ids');
     }

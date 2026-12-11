@@ -119,10 +119,12 @@ public without sharing class ForecastFreezeBatch
                 WHERE PermissionSet.Name = 'SCRUM527_SalesOps']) {
             salesOps.add(psa.AssigneeId);
         }
+        // House SCRUM-488: IN :Set wirft in Testklassen tmpVar1 — List binden.
+        List<Id> snapIdsL = new List<Id>(snapIds);
         Set<String> existing = new Set<String>();
         for (Forecast_Snapshot__Share s : [
                 SELECT ParentId, UserOrGroupId FROM Forecast_Snapshot__Share
-                WHERE ParentId IN :snapIds AND RowCause = 'Manual']) {
+                WHERE ParentId IN :snapIdsL AND RowCause = 'Manual']) {
             existing.add(s.ParentId + '|' + s.UserOrGroupId);
         }
         List<Forecast_Snapshot__Share> toInsert = new List<Forecast_Snapshot__Share>();
