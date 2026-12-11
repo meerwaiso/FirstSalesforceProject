@@ -30,7 +30,19 @@ global class ForecastFreezeScheduler implements Schedulable {
     public static final Integer FREEZE_GRACE_DAYS = 3;
 
     global void execute(SchedulableContext ctx) {
-        Date today = Date.today();
+        freezeIfDue(Date.today());
+    }
+
+    /**
+     * Kernlogik, extrahiert fuer Testbarkeit: das Datum wird injiziert, damit
+     * Tests alle Aeste (Quartalsende-Tag, Q1-Ueberlauf, Gnadenfenster,
+     * Freeze-Pfad) deterministisch treiben koennen. execute() ruft die Methode
+     * mit Date.today() auf — Laufzeit-Verhalten bleibt identisch.
+     *
+     * @param today Referenzdatum fuer die Freeze-Entscheidung.
+     */
+    @TestVisible
+    private static void freezeIfDue(Date today) {
         Integer qn = ForecastGuard.quarterNumber(today);
         Date thisQuarterEnd = ForecastGuard.quarterEnd(today.year(), qn);
 
