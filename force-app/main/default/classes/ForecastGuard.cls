@@ -41,7 +41,7 @@ public without sharing class ForecastGuard {
                 SELECT COUNT()
                 FROM PermissionSetAssignment
                 WHERE AssigneeId = :userId
-                  AND PermissionSet.DeveloperName = :devName
+                  AND PermissionSet.Name = :devName
             ];
         } catch (QueryException qe) {
             // Seit Summer '20 ist PermissionSetAssignment nur mit "View Setup

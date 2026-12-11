@@ -115,7 +115,7 @@ public without sharing class ForecastFreezeBatch
         Set<Id> salesOps = new Set<Id>();
         for (PermissionSetAssignment psa : [
                 SELECT AssigneeId FROM PermissionSetAssignment
-                WHERE PermissionSet.DeveloperName = 'SCRUM527_SalesOps']) {
+                WHERE PermissionSet.Name = 'SCRUM527_SalesOps']) {
             salesOps.add(psa.AssigneeId);
         }
         Set<String> existing = new Set<String>();

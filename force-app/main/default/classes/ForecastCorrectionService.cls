@@ -122,7 +122,7 @@ public with sharing class ForecastCorrectionService {
                 new List<Forecast_Correction__Share>();
         for (PermissionSetAssignment psa : [
                 SELECT AssigneeId FROM PermissionSetAssignment
-                WHERE PermissionSet.DeveloperName = 'SCRUM527_SalesOps']) {
+                WHERE PermissionSet.Name = 'SCRUM527_SalesOps']) {
             if (psa.AssigneeId == UserInfo.getUserId()) {
                 continue; // Owner sieht seinen eigenen Trail
             }
