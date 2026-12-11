@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Forecast_Override_Reason_Pflicht__c</fullName>
+    <active>true</active>
+    <description>SCRUM-527 AC10: Ein Manager-Override des Committed-Werts braucht einen Grund. ISNULL statt ISBLANK, weil Override_Committed_Amount__c Currency ist (ISBLANK ist Text-Feldern vorbehalten).</description>
+    <errorConditionFormula>AND( NOT( ISNULL( Override_Committed_Amount__c ) ), ISBLANK( TRIM( Override_Reason__c ) ) )</errorConditionFormula>
+    <errorMessage>Ein Override des Committed-Werts braucht einen Grund (Override_Reason).</errorMessage>
+</ValidationRule>

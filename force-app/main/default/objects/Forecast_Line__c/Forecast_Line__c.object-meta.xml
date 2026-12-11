@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>SCRUM-527: Berechnete Quartalsprognose-Zeile je Subjekt (Rep oder Manager-Rollup) und Quartal. Wird ausschliesslich vom Async-Recompute (ForecastRecalcBatch/Service, System-Kontext) gepflegt; Overrides setzt der Manager ueber die LWC (Trigger-Guard prueft PS + Subtree). Unique_Key__c = &apos;SubjectId|SubjectType|QuarterKey&apos; als External ID fuer Upsert. Sharing: OWD Private, manuelle Shares nur aufwaends entlang der ManagerId-Kette.</description>
+    <label>Quartalsprognose</label>
+    <nameField>
+        <displayFormat>FLN-{000000}</displayFormat>
+        <label>Prognose-Nr.</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Quartalsprognosen</pluralLabel>
+    <sharingModel>Private</sharingModel>
+</CustomObject>

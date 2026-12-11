@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Committed_Amount__c</fullName>
+    <label>Committed (gerechnet)</label>
+    <description>SCRUM-527: Summe der Deals mit Is_Committed__c=true, ausser Closed Lost (AC4: verlorene Deals zaehlen nicht). Originalwert bleibt neben dem Override sichtbar.</description>
+    <precision>16</precision>
+    <scale>2</scale>
+    <type>Currency</type>
+</CustomField>

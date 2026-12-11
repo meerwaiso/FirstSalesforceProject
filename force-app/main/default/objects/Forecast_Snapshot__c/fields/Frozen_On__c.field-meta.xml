@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Frozen_On__c</fullName>
+    <label>Eingefroren am</label>
+    <description>SCRUM-527: Letzter Tag des eingefrorenen Quartals (Vergleichs BASIS: Frozen_On &lt;= today = eingefroren). Pflicht.</description>
+    <required>true</required>
+    <type>Date</type>
+</CustomField>

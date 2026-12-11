@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Field_Name__c</fullName>
+    <label>Feld</label>
+    <description>SCRUM-527: Welches Snapshot-Feld wurde korrigiert: Won_Amount / Committed_Effective / Best_Case_Amount.</description>
+    <length>50</length>
+    <required>true</required>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>
