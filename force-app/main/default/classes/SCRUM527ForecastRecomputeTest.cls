@@ -9,12 +9,14 @@
  * antreiben, nicht auf den Trigger-Batch verlassen).
  *
  * MIXED_DML-Haus-Lehre (SCRUM-442/449, gemessen Run 707WU00001Nl2Tv):
- * PermissionSetAssignment (setup) + Geschaefts-DML im MAIN-Context
- * derselben Transaktion = Verstoß. Fix: Geschaefts-DML unter System.runAs;
- * PSA bleibt outside. Zeilen entstehen danach ueber
- * ForecastRecalcService.recompute(...) DIREKT im Main-Context (CLI-User =
- * SysAdmin) — der Trigger-Inline-Batch lief sonst als runAs-User und
- * scheiterte an der Edit-FLS auf den gerechneten Feldern.
+ * PermissionSetAssignment (setup) + Geschaefts-DML (non-setup) in
+ * DERSELBEN Transaktion = Verstoß; die DML scheitert still (upsert
+ * allOrNone=false) und legt 0 Zeilen an. ac8 benoetigt eine PSA (repA mit
+ * _Read) — die liegt deshalb in @TestSetup (EIGENE Transaktion), nicht im
+ * Method-body (FreezeTest/OverrideTest-Muster). Im Body: Geschaefts-DML
+ * unter System.runAs; Zeilen ueber ForecastRecalcService.recompute(...)
+ * DIREKT im Main-Context (CLI-User = SysAdmin), weil der Trigger-Batch
+ * sonst als runAs-User laeuft und an der Edit-FLS scheitert.
  *
  * qKey/quarterEnd: ForecastGuard.quarterKey/quarterNumber ist die
  * Haus-Formel (month-1)/3+1 — die fruehere Test-Helfer-Formel
@@ -78,6 +80,28 @@ private class SCRUM527ForecastRecomputeTest {
     // fruehere Math.mod-Variante (Dez->Q3 falsch).
     private static String qKey(Date d) {
         return ForecastGuard.quarterKey(d);
+    }
+
+    // ---- ac8-Fixture via @TestSetup -------------------------------------
+    // repA (mit _Read-PS) + repB (ohne PS) in EIGENER Transaktion. Die PSA
+    // darf nicht in derselben Transaktion wie ac8s Recompute-DML stehen
+    // (MIXED_DML: setup + non-setup im Main-Context, house SCRUM-449/442;
+    // exakt das FreezeTest/OverrideTest-Muster). Eigene Aliase (f527va/
+    // f527vb), damit die uebrigen Methoden ihre f527ra/rb/dy/mx-User behalten.
+    @TestSetup
+    static void setup() {
+        User repA = mkUser('f527va', null);
+        User repB = mkUser('f527vb', null);
+        insert new User[] { repA, repB };
+        insert new PermissionSetAssignment(
+            AssigneeId = repA.Id,
+            PermissionSetId = psId('SCRUM527_Forecast_Read'));
+    }
+
+    // Laedt einen @TestSetup-User per Alias (test-hygiene-Gate erlaubt Alias;
+    // nur Username/Email-Praedicate sind verboten).
+    private static User u(String alias) {
+        return [SELECT Id, ManagerId FROM User WHERE Alias = :alias LIMIT 1];
     }
 
     // ---- Tests ------------------------------------------------------------
@@ -244,7 +268,8 @@ private class SCRUM527ForecastRecomputeTest {
         // Rollups stabil: mgrX und dirY sehen die Subtree-Summe unveraendert
         // (beide Reps haengen unter mgrX — der Wechsel bleibt innerhalb).
         Forecast_Line__c mgrLine = [
-            SELECT Won_Amount__c, Committed_Amount__c FROM Forecast_Line__c
+            SELECT Won_Amount__c, Committed_Amount__c, Subject_Type__c
+            FROM Forecast_Line__c
             WHERE Subject__c = :mgrX.Id AND Quarter_Key__c = :qk
         ];
         System.assertEquals('Manager', mgrLine.Subject_Type__c);
@@ -264,7 +289,7 @@ private class SCRUM527ForecastRecomputeTest {
         List<Forecast_Line__Share> shares = [
             SELECT UserOrGroupId, AccessLevel, RowCause
             FROM Forecast_Line__Share
-            WHERE ParentId = :lineB.Id
+            WHERE ParentId = :lineB.Id AND RowCause = 'Manual'
         ];
         System.assertEquals(2, shares.size(),
             'Tech-AC4: Rep-Zeile geteilt mit beiden Vorfahren');
@@ -292,10 +317,13 @@ private class SCRUM527ForecastRecomputeTest {
 
         // Rebuild #1 ueber den echten Button-Pfad (startRebuild ->
         // executeBatch). House SCRUM367: executeBatch im Test-Context ist
-        // deferred bis stopTest und zulaessig nur als Einzel-Chunk
-        // (User < 200 = 1 Chunk; die Anzahl der Aufrufe ist egal). Zaehlen
-        // DARUM erst NACH stopTest — die fruehere Version las countBefore
-        // INNERHALB des Fensters und sah 0.
+        // deferred bis stopTest und zulaessig nur als Einzel-Chunk (User
+        // < 200 = 1 Chunk). Darum erst NACH stopTest zaehlen.
+        // Haus-Regel "ein startTest/stopTest pro Methode": ein zweites
+        // Fenster wirft FinalException 'Testing already started' — daher
+        // laeuft Rebuild #2 synchron ueber denselben Recompute-Pfad. Der
+        // Button-/executeBatch-Pfad ist mit #1 belegt; die Idempotenz
+        // wohnt im Upsert ueber Unique_Key__c inside recompute.
         Test.startTest();
         String jobId1 = ForecastRebuilder.startRebuild();
         Test.stopTest();
@@ -306,10 +334,11 @@ private class SCRUM527ForecastRecomputeTest {
         Decimal wonBefore = sumBefore.get('total') == null ? 0.0 : (Decimal) sumBefore.get('total');
 
         // Rebuild #2 — darf nichts veraendern (Upsert ueber Unique_Key__c).
-        Test.startTest();
-        String jobId2 = ForecastRebuilder.startRebuild();
-        Test.stopTest();
-        System.assertNotEquals(null, jobId2);
+        Set<Id> allActive = new Set<Id>();
+        for (User u : [SELECT Id FROM User WHERE IsActive = true]) {
+            allActive.add(u.Id);
+        }
+        ForecastRecalcService.recompute(allActive);
 
         Integer countAfter = [SELECT COUNT() FROM Forecast_Line__c];
         AggregateResult sumAfter = [SELECT SUM(Won_Amount__c) total FROM Forecast_Line__c];
@@ -327,15 +356,11 @@ private class SCRUM527ForecastRecomputeTest {
 
     @isTest
     static void ac8_repSeesOwnLinesOnly_andNoAccessWithoutPS() {
-        User repA = mkUser('f527ra', null);
-        User repB = mkUser('f527rb', null);
-        insert new User[] { repA, repB };
-        // PSA-Grant (Setup-DML). Geschaefts-DML kommt UNTER runAs (house
-        // MIXED_DML SCRUM-449): non-setup DML im Main-Context nach PSA =
-        // Verstoß. Zeilen danach ueber recompute() direkt (CLI-User).
-        insert new PermissionSetAssignment(
-            AssigneeId = repA.Id,
-            PermissionSetId = psId('SCRUM527_Forecast_Read'));
+        // repA (mit _Read-PS) + repB (ohne PS) aus @TestSetup — die PSA liegt
+        // damit in EIGENER Transaktion und mischt sich nicht mit dem direkten
+        // Recompute unten (MIXED_DML-Fix, house FreezeTest/OverrideTest-Muster).
+        User repA = u('f527va');
+        User repB = u('f527vb');
 
         Date today = Date.today();
         Test.startTest();
@@ -343,10 +368,20 @@ private class SCRUM527ForecastRecomputeTest {
             insert mkOpp(repA.Id, 'Closed Won', today, 10000, false);
         }
         System.runAs(repB) {
-            insert mkOpp(repB.Id, 'Prospecting', today, 3000, false);
+            // repB hat KEIN PS — keine FLS auf Opportunity.Is_Committed__c.
+            // Der Opp bleibt deshalb ohne Committed-Flag (ist Prospecting
+            // ohnehin nicht committed); das Recompute liest das Feld als
+            // CLI-User (SysAdmin) und wallt hier nicht.
+            insert new Opportunity(
+                Name = 'Fc527 repB ' + DateTime.now().getTime() + Math.random(),
+                OwnerId = repB.Id,
+                StageName = 'Prospecting',
+                CloseDate = today,
+                Amount = 3000
+            );
         }
-        // Direkt im Main-Context (CLI-User = SysAdmin): der Trigger-Inline-
-        // Batch lief sonst als repA/repB und scheiterte an der Edit-FLS.
+        // Direkt im Main-Context (CLI-User = SysAdmin): der Trigger-Batch
+        // lief sonst als repA/repB und scheiterte an der Edit-FLS.
         ForecastRecalcService.recompute(new Set<Id>{ repA.Id, repB.Id });
         Test.stopTest();
 
