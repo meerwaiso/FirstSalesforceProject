@@ -6,13 +6,12 @@
  * user-Mode-Guards (ForecastLineTrigger, Controller) real abgedeckt und
  * das fls-gate runAs-Kriterium erfuellt.
  *
- * MIXED_DML-Haus-Lehre (SCRUM-442/449): PSA (setup) + Geschaefts-DML im
- * Main-Context = Verstoß. Fix: Opportunity-Insert unter runAs(repA);
- * Zeilen entstehen danach ueber ForecastRecalcService.recompute(...) DIREKT
- * im Main-Context (CLI-User = SysAdmin) — der Trigger-Inline-Batch lief
- * sonst als repA und scheiterte an der Edit-FLS auf den gerechneten Feldern.
- * repLine wird INNERHALB des Fensters queried (vor stopTest) — die Zeile
- * muss also durch den direkten Recompute schon existieren.
+ * MIXED_DML-Fix: User + PSA liegen in @TestSetup (eigene Transaktion), damit
+ * die Transaktion der Test-Methode KEINE setup DML mehr enthaelt. Die Methode
+ * laedt die User per Alias (loadHierarchy). Geschaefts-DML (Opp-Insert) laeuft
+ * unter runAs(repA); Zeilen entstehen ueber ForecastRecalcService.recompute(...)
+ * DIREKT im Main-Context (CLI-User = SysAdmin, volle FLS) — kein MIXED_DML,
+ * keine FLS-Wall. repLine wird INNERHALB des Fensters queried (vor stopTest).
  *
  * Override-Rollup: saveOverride setzt nur die Override-Felder (Committed-
  * Basis bleibt). Der Rollup (mgrX/dirY nutzen effective=3000) entsteht erst
@@ -74,10 +73,14 @@ private class SCRUM527ForecastOverrideTest {
         return ForecastGuard.quarterKey(d);
     }
 
-    /** Kette: repA/repB -> mgrX -> dirY; Grants: repA/repB=_Read, mgrX=_Manager, dirY=_Manager.
-     *  Gibt [dirY, mgrX, repA, repB] zurueck — keine User-SOQL per Alias
-     *  (test-hygiene-Gate: keine fest adressierten User in Queries). */
-    private static List<User> setupHierarchy() {
+    // Fixture via @TestSetup (eigene Transaktion, wird vor JEDER Test-Methode
+    // committet). Damit liegen User + PermissionSetAssignment NICHT mehr in der
+    // Transaktion der Test-Methode — kein MIXED_DML (setup vs. Geschaefts-DML)
+    // mehr im Test-Context. Die Methoden laden die User per Alias nach.
+    // Kette: repA/repB -> mgrX -> dirY; Grants: repA/repB=_Read,
+    // mgrX=_Manager, dirY=_Manager.
+    @TestSetup
+    static void setup() {
         User dirY = mkUser('f527dy', null);
         insert dirY;
         User mgrX = mkUser('f527mx', dirY.Id);
@@ -91,12 +94,22 @@ private class SCRUM527ForecastOverrideTest {
             new PermissionSetAssignment(AssigneeId = mgrX.Id, PermissionSetId = psId('SCRUM527_Forecast_Manager')),
             new PermissionSetAssignment(AssigneeId = dirY.Id, PermissionSetId = psId('SCRUM527_Forecast_Manager'))
         };
+    }
+
+    // Laedt die @TestSetup-Fixture per Alias — Reihenfolge wie das alte
+    // setupHierarchy: [dirY, mgrX, repA, repB]. Alias-Query ist vom
+    // test-hygiene-Gate erlaubt (verboten sind nur Username/Email-Praedicate).
+    private static List<User> loadHierarchy() {
+        User dirY = [SELECT Id, ManagerId FROM User WHERE Alias = 'f527dy' LIMIT 1];
+        User mgrX = [SELECT Id, ManagerId FROM User WHERE Alias = 'f527mx' LIMIT 1];
+        User repA = [SELECT Id, ManagerId FROM User WHERE Alias = 'f527ra' LIMIT 1];
+        User repB = [SELECT Id, ManagerId FROM User WHERE Alias = 'f527rb' LIMIT 1];
         return new List<User> { dirY, mgrX, repA, repB };
     }
 
     @isTest
     static void ac9Ac10_managerOverride_withReason_rollsUp() {
-        List<User> h = setupHierarchy();
+        List<User> h = loadHierarchy();
         User dirY = h[0];
         User mgrX = h[1];
         User repA = h[2];
@@ -162,7 +175,7 @@ private class SCRUM527ForecastOverrideTest {
 
     @isTest
     static void ac10_overrideWithoutReason_rejected() {
-        List<User> h = setupHierarchy();
+        List<User> h = loadHierarchy();
         User mgrX = h[1];
         User repA = h[2];
         Date today = Date.today();
@@ -216,7 +229,7 @@ private class SCRUM527ForecastOverrideTest {
 
     @isTest
     static void ac7_peerManager_andSelfOverride_rejected() {
-        List<User> h = setupHierarchy();
+        List<User> h = loadHierarchy();
         User dirY = h[0];
         User mgrX = h[1];
         User repA = h[2];
