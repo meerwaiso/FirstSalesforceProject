@@ -432,6 +432,7 @@ public without sharing class CustomerDuplicateService {
     // (design "Referenz-Implementation"). Der heutige Loop-Body: voller
     // O(left×right)-Scan, frische Normalisierung pro Paar via pairHit.
     // Darf den neuen Code nicht aufrufen; der neue ruft das nicht auf.
+    @TestVisible
     static List<CustomerDuplicateRow> legacyPairsFor(List<Account> left, List<Account> right, Boolean dedupe) {
         List<CustomerDuplicateRow> rows = new List<CustomerDuplicateRow>();
         for (Account a : left) {
@@ -711,6 +712,7 @@ public without sharing class CustomerDuplicateService {
     // SCRUM-523: same bucketed walk as pairsFor — per i the candidates come
     // from the bucket union restricted to j > i, ascending, so the legacy
     // i-major/j-minor row order is preserved.
+    @TestVisible
     static List<CustomerDuplicateRow> pairsWithinBatch(List<Account> recs) {
         List<CustomerDuplicateRow> out = new List<CustomerDuplicateRow>();
         List<Norm> norms = normsFor(recs);
@@ -737,6 +739,7 @@ public without sharing class CustomerDuplicateService {
 
     // SCRUM-523 Referenz-Baseline — see legacyPairsFor. Der heutige Loop-Body:
     // voller O(n²/2)-Scan mit frischer Normalisierung pro Paar.
+    @TestVisible
     static List<CustomerDuplicateRow> legacyPairsWithinBatch(List<Account> recs) {
         List<CustomerDuplicateRow> out = new List<CustomerDuplicateRow>();
         for (Integer i = 0; i < recs.size(); i++) {
