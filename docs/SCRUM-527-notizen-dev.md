@@ -306,3 +306,46 @@ ProbeOverrideFlowTest, alle auf Test-Org gelaufen) beweist:
 @testSetup, Methoden laden Fixture per Alias. Recompute direkt in der Methode
 (CLI). NICHT anfassen: techAC3, ac9_managerPS (describe-only, PASS).
 techAC5: EIN startTest/stopTest-Paar (zweites -> "Testing already started").
+
+---
+
+## FINALSTAND 2026-12-11 (Handoff an Architect-Agent)
+
+**apex-gate GRUEN** (validate 21/21, in sync, run 0 % Fail-Rate). Die drei
+Delta-Klassen, die unter 75 % lagen, sind jetzt ueber der Schwelle:
+
+- `ForecastFreezeScheduler` (0 %): `execute()` delegiert an `@TestVisible
+  freezeIfDue(Date)` — Laufzeit-Verhalten unveraendert (`Date.today()`), aber
+  Tests koennen das Referenzdatum injizieren. Neue Klasse
+  `SCRUM527ForecastCoverageTest` (7 Methoden, alle PASS).
+- `ForecastQuarterlyController` (68,5 %): `getOwnForecast` (OK + NO_ACCESS)
+  und `saveOverride` canOverride-Fehlerpfad abgedeckt.
+- `ForecastLineTrigger` (71,7 %): Loesch-Guard-Test (kein Bypass -> addError).
+
+**ReportType `SCRUM527_Forecast_Vs_Actual`: deployed + verifiziert.** Ground
+Truth dafuer ist NUR das Retrieve INS Projektverzeichnis:
+- Analytics-REST `/analytics/reportTypes/<Name>` liefert ein FEHLER-ARRAY
+  ("is not a report type") — nicht als Existenz-Nachweis tauglich.
+- `retrieve --output-dir <extern>` -> `OutputDirOutsideProjectError`;
+  `--output-dir /tmp` -> "Nothing retrieved" (FALSCH-NEGATIV).
+- Retrieve OHNE `--output-dir` (in Projektordner) holt den ReportType; git
+  markiert `M`, Diff gegen Backup = nur Trailing-Newline. Deploy "Unchanged"
+  war also korrekt.
+- Report-INSTANZ + Level-Sharing (Public Groups based) sind ORG-Schritte
+  (@devops-agent), kein Quellcode.
+
+**Probe-Klassen in Test-Org** (`SCRUM527Probe{Ac8,OverrideFlow,Recompute,
+TestSetup}Test`): Debug-Artefakte, liegen in Test-Org aber NICHT im Branch.
+5/11 Methoden FAIL (ProbeAc8: MIXED_DML by design; ProbeRecompute: "0 lines"
+Diagnose).
+- LOESCHEN BLOCKIERT: Deny-Rule `*--post-destructive-changes*` ("Do NOT retry
+  or rephrase") — User-/DevOps-Entscheidungsbedarf.
+- KEIN CI-Risiko: ci.yml:197-217 erkennt die `*Test.cls`-Aenderungen im
+  Branch -> laeuft mit `RunSpecifiedTests` nur ueber die geaenderten
+  Testklassen, NICHT `RunAllTestsInOrg`. Die Probes werden von CI nie
+  ausgefuehrt; das Drift-Gate laeuft gegen Prod-Org (dort existieren sie nie).
+
+**Gates gesamt:** fls-gate GRUEN, test-hygiene-gate GRUEN, apex-gate GRUEN.
+**Test-Status:** 21/21 (5 Klassen), Pass Rate 100 %.
+**PS-Read-Back:** 3 PS (`SCRUM527_Forecast_Read`/`_Manager`/`SCRUM527_SalesOps`)
+je an devops-agent UND Meerwais Osmani zugewiesen (6 Zuweisungen).
