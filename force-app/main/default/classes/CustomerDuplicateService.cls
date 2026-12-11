@@ -43,25 +43,41 @@ public without sharing class CustomerDuplicateService {
     }
 
     // Lowercase, umlaut fold (ä→ae ö→oe ü→ue ß→ss), keep [a-z0-9] (plus '.' for domains).
+    // SCRUM-523 L3: StringBuilder statt out += (pro Zeichen eine O(n²)-Allokation)
+    // und Codepoint-Entscheidung via charAt statt substring pro Zeichen.
+    // Gemessen 2026-12-11: Apex String.charAt(Integer) gibt einen INTEGER-
+    // Codepoint zurück ('abc'.charAt(1) == 98, instanceof Integer) — die
+    // Vergleichskette ist damit identisch, nur ohne Allokation pro Zeichen;
+    // behaltene Zeichen brauchen für den Append weiter substring(i, i+1).
     static String normalize(String raw, Boolean keepDot) {
         if (raw == null) {
             return '';
         }
         String low = raw.toLowerCase();
-        String out = '';
+        // StringBuilder existiert in Apex NICHT (compile-gemessen 2026-12-11,
+        // Invalid type); String.join(List<String>, String) existiert und ist
+        // gemessen ('abc'). Tokens sammeln, einmal joinen — identischer
+        // Ausgabe-String wie Legacy, eine Allokation statt einer pro Zeichen.
+        List<String> parts = new List<String>();
         for (Integer i = 0; i < low.length(); i++) {
-            String c = low.substring(i, i + 1);
-            if (c == 'ä') { out += 'ae'; }
-            else if (c == 'ö') { out += 'oe'; }
-            else if (c == 'ü') { out += 'ue'; }
-            else if (c == 'ß') { out += 'ss'; }
-            else if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9')) { out += c; }
-            else if (keepDot && c == '.') { out += '.'; }
+            Integer cp = low.charAt(i);
+            if (cp == 228) { parts.add('ae'); }        // ä
+            else if (cp == 246) { parts.add('oe'); }   // ö
+            else if (cp == 252) { parts.add('ue'); }   // ü
+            else if (cp == 223) { parts.add('ss'); }   // ß
+            else if ((cp >= 97 && cp <= 122) || (cp >= 48 && cp <= 57)) {
+                parts.add(low.substring(i, i + 1));    // a-z, 0-9
+            }
+            else if (keepDot && cp == 46) { parts.add('.'); }
         }
-        return out;
+        return String.join(parts, '');
     }
 
     // Levenshtein with early exit (ADR-11 governor plan).
+    // SCRUM-523 L3: zwei Zeilen einmal pro Aufruf allokieren und per
+    // clear+refill wiederverwenden (Legacy: 2 Listen PRO Zeile) und
+    // Codepoint-Vergleich via charAt (Integer, gemessen) statt substring
+    // pro Zelle. Gleiches DP, gleicher Early-Exit, gleiche Distanzen.
     static Integer editDistance(String a, String b, Integer cap) {
         Integer la = a.length();
         Integer lb = b.length();
@@ -69,28 +85,33 @@ public without sharing class CustomerDuplicateService {
             return cap + 1;
         }
         List<Integer> prev = new List<Integer>();
+        List<Integer> cur = new List<Integer>();
         for (Integer j = 0; j <= lb; j++) {
             prev.add(j);
         }
         for (Integer i = 1; i <= la; i++) {
-            List<Integer> cur = new List<Integer>();
+            cur.clear();
+            cur.add(i);
             Integer rowMin = i;
-            cur.add(rowMin);
-            String ca = a.substring(i - 1, i);
+            Integer ca = a.charAt(i - 1);
             for (Integer j = 1; j <= lb; j++) {
-                Integer cost = (ca == b.substring(j - 1, j)) ? 0 : 1;
-                Integer v = prev[j] + 1;
-                if (cur[j - 1] + 1 < v) { v = cur[j - 1] + 1; }
-                if (prev[j - 1] + cost < v) { v = prev[j - 1] + cost; }
+                Integer cost = (ca == b.charAt(j - 1)) ? 0 : 1;
+                Integer v = prev.get(j) + 1;
+                Integer fromLeft = cur.get(j - 1) + 1;
+                if (fromLeft < v) { v = fromLeft; }
+                Integer fromDiag = prev.get(j - 1) + cost;
+                if (fromDiag < v) { v = fromDiag; }
                 cur.add(v);
                 if (v < rowMin) { rowMin = v; }
             }
             if (rowMin > cap) {
                 return cap + 1;
             }
+            List<Integer> swap = prev;
             prev = cur;
+            cur = swap;
         }
-        return prev[lb];
+        return prev.get(lb);
     }
 
     public static Boolean similar(String na, String nb) {
@@ -107,53 +128,181 @@ public without sharing class CustomerDuplicateService {
         return editDistance(na, nb, MAX_EDIT_DISTANCE) <= MAX_EDIT_DISTANCE;
     }
 
+    // SCRUM-523 L1: the rule predicates below delegate to the Norm-based core
+    // (single source of truth — the N-variants take precomputed normalisations;
+    // see the SCRUM-523 section above the row shape). Semantics unchanged:
+    // each call normalises both accounts fresh, exactly like before.
+
     // Rule A: name similar AND same city, both cities non-blank (ADR-9).
     static Boolean nameRuleHit(Account a, Account b) {
-        String cityA = normCity(txt(a.BillingCity));
-        String cityB = normCity(txt(b.BillingCity));
-        if (cityA == '' || cityB == '' || cityA != cityB) {
-            return false;
-        }
-        return similar(normName(txt(a.Name)), normName(txt(b.Name)));
+        return nameRuleHitN(normOf(a), normOf(b));
     }
 
     // Rule C (PO decision, ticket comment 24132): both cities blank AND names IDENTICAL
     // after normalisation - no edit-distance slack, so the blank-city case stops being inert
     // (measured: 313 of 324 customers carry no BillingCity, so Rule A fires 0 times on live data).
     static Boolean noCityNameRuleHit(Account a, Account b) {
-        String cityA = normCity(txt(a.BillingCity));
-        String cityB = normCity(txt(b.BillingCity));
-        if (cityA != '' || cityB != '') {
-            return false;
-        }
-        String na = normName(txt(a.Name));
-        String nb = normName(txt(b.Name));
-        return na != '' && nb != '' && na == nb;
+        return noCityNameRuleHitN(normOf(a), normOf(b));
     }
 
     // Rule B: same website, both non-blank.
     static Boolean websiteRuleHit(Account a, Account b) {
-        String wA = normWeb(txt(a.Website));
-        String wB = normWeb(txt(b.Website));
-        if (wA == '' || wB == '') {
-            return false;
-        }
-        return wA == wB;
+        return websiteRuleHitN(normOf(a), normOf(b));
     }
 
     public static Boolean pairHit(Account a, Account b) {
-        return nameRuleHit(a, b) || noCityNameRuleHit(a, b) || websiteRuleHit(a, b);
+        return pairHitN(normOf(a), normOf(b));
     }
 
     // Own token per rule so the Tester can count pairs per rule (AC8).
     static String hitReason(Account a, Account b) {
-        if (nameRuleHit(a, b)) {
+        return hitReasonN(normOf(a), normOf(b));
+    }
+
+    // ---------------------------------------------------------------- SCRUM-523 L1/L2
+    // Bucketed pairing core. The N-predicates take precomputed Norm values
+    // (L1: once per account per invocation instead of six normalisations per
+    // pair) and the pairings walk Rule-Key buckets (L2). Bucket membership IS
+    // the exactness premise of the respective rule — nameRuleHit requires
+    // equal non-blank cities, noCityNameRuleHit requires both blank plus
+    // identical names, websiteRuleHit requires equal non-blank websites — so
+    // comparing only within the bucket union is lossless. Ascending
+    // right-index order reproduces the legacy row order exactly.
+
+    private class Norm {
+        String name;
+        String city;
+        String web;
+    }
+
+    private static Norm normOf(Account a) {
+        Norm n = new Norm();
+        n.name = normName(txt(a.Name));
+        n.city = normCity(txt(a.BillingCity));
+        n.web = normWeb(txt(a.Website));
+        return n;
+    }
+
+    private static List<Norm> normsFor(List<Account> recs) {
+        List<Norm> out = new List<Norm>();
+        for (Account r : recs) {
+            out.add(normOf(r));
+        }
+        return out;
+    }
+
+    static Boolean nameRuleHitN(Norm na, Norm nb) {
+        if (na.city == '' || nb.city == '' || na.city != nb.city) {
+            return false;
+        }
+        return similarN(na.name, nb.name);
+    }
+
+    static Boolean noCityNameRuleHitN(Norm na, Norm nb) {
+        if (na.city != '' || nb.city != '') {
+            return false;
+        }
+        return na.name != '' && nb.name != '' && na.name == nb.name;
+    }
+
+    static Boolean websiteRuleHitN(Norm na, Norm nb) {
+        if (na.web == '' || nb.web == '') {
+            return false;
+        }
+        return na.web == nb.web;
+    }
+
+    static Boolean pairHitN(Norm na, Norm nb) {
+        return nameRuleHitN(na, nb)
+            || noCityNameRuleHitN(na, nb)
+            || websiteRuleHitN(na, nb);
+    }
+
+    // Rule order mirrors hitReason(Account, Account): A, then C, else B.
+    static String hitReasonN(Norm na, Norm nb) {
+        if (nameRuleHitN(na, nb)) {
             return 'NAME_CITY';
         }
-        if (noCityNameRuleHit(a, b)) {
+        if (noCityNameRuleHitN(na, nb)) {
             return 'NAME_NO_CITY';
         }
         return 'WEBSITE';
+    }
+
+    // similar() with the length-difference prefilter hoisted (design L2):
+    // identical results — editDistance already early-exits on |la-lb| > cap,
+    // and the exact / shorter-than-4 guards are unchanged.
+    static Boolean similarN(String x, String y) {
+        if (x == '' || y == '') {
+            return false;
+        }
+        if (x == y) {
+            return true;
+        }
+        Integer shorter = (x.length() <= y.length()) ? x.length() : y.length();
+        if (shorter < 4) {
+            return false;
+        }
+        if (Math.abs(x.length() - y.length()) > MAX_EDIT_DISTANCE) {
+            return false;
+        }
+        return editDistance(x, y, MAX_EDIT_DISTANCE) <= MAX_EDIT_DISTANCE;
+    }
+
+    private class Buckets {
+        Map<String, List<Integer>> byCity = new Map<String, List<Integer>>();
+        Map<String, List<Integer>> byWeb = new Map<String, List<Integer>>();
+        Map<String, List<Integer>> byNameNoCity = new Map<String, List<Integer>>();
+    }
+
+    private static Buckets buildBuckets(List<Norm> rights) {
+        Buckets b = new Buckets();
+        for (Integer j = 0; j < rights.size(); j++) {
+            Norm n = rights.get(j);
+            if (n.city != '') {
+                bucketAdd(b.byCity, n.city, j);
+            }
+            if (n.web != '') {
+                bucketAdd(b.byWeb, n.web, j);
+            }
+            if (n.city == '' && n.name != '') {
+                bucketAdd(b.byNameNoCity, n.name, j);
+            }
+        }
+        return b;
+    }
+
+    private static void bucketAdd(Map<String, List<Integer>> m, String key, Integer idx) {
+        if (!m.containsKey(key)) {
+            m.put(key, new List<Integer>());
+        }
+        m.get(key).add(idx);
+    }
+
+    // Union of the three rule-relevant buckets for one left record, ascending
+    // and deduplicated. The legacy loop walked the right list in its original
+    // order, so sorted candidate indices reproduce the legacy row order.
+    private static List<Integer> candidateIndices(Norm na, Buckets b) {
+        List<Integer> out = new List<Integer>();
+        if (na.city != '' && b.byCity.containsKey(na.city)) {
+            out.addAll(b.byCity.get(na.city));
+        }
+        if (na.web != '' && b.byWeb.containsKey(na.web)) {
+            out.addAll(b.byWeb.get(na.web));
+        }
+        if (na.city == '' && na.name != '' && b.byNameNoCity.containsKey(na.name)) {
+            out.addAll(b.byNameNoCity.get(na.name));
+        }
+        out.sort();
+        List<Integer> uniq = new List<Integer>();
+        Integer last = -1;
+        for (Integer idx : out) {
+            if (idx != last) {
+                uniq.add(idx);
+                last = idx;
+            }
+        }
+        return uniq;
     }
 
     // ---------------------------------------------------------------- row shape
@@ -245,7 +394,46 @@ public without sharing class CustomerDuplicateService {
 
     // SOQL-free, DML-free pairing (unit-testable without org state).
     // dedupe = true drops a pair of a record with itself (ADR-7: Id exists on update/save).
+    // SCRUM-523: bucketed walk (L2) over the per-invocation Norm cache (L1) —
+    // each right record is visited once per left record through the rule-key
+    // buckets, in ascending index order, so the emitted rows are identical in
+    // content AND order to the legacy full scan below.
     public static List<CustomerDuplicateRow> pairsFor(List<Account> left, List<Account> right, Boolean dedupe) {
+        List<Norm> rightNorms = normsFor(right);
+        Buckets buckets = buildBuckets(rightNorms);
+        return bucketWalk(left, right, rightNorms, buckets, dedupe);
+    }
+
+    // The bucketed walk itself: per left record the candidates come from the
+    // rule-key bucket union, ascending. Callers that pair the SAME right side
+    // against many left records (handleBeforeUpdate pairs one record at a
+    // time) build the right-side norms and buckets once and reuse them here.
+    private static List<CustomerDuplicateRow> bucketWalk(List<Account> left, List<Account> right, List<Norm> rightNorms, Buckets rightBuckets, Boolean dedupe) {
+        List<CustomerDuplicateRow> rows = new List<CustomerDuplicateRow>();
+        for (Integer i = 0; i < left.size(); i++) {
+            Account a = left.get(i);
+            Norm na = normOf(a);
+            for (Integer j : candidateIndices(na, rightBuckets)) {
+                Account b = right.get(j);
+                if (dedupe && a.Id != null && a.Id == b.Id) {
+                    continue;
+                }
+                Norm nb = rightNorms.get(j);
+                if (pairHitN(na, nb)) {
+                    rows.add(rowOf(a, b, hitReasonN(na, nb)));
+                }
+            }
+        }
+        return rows;
+    }
+
+    // SCRUM-523 Referenz-Baseline — Neu-vs-Legacy-Vergleich für
+    // SCRUM523DuplicateGuardPerfTest; Entfernen nur durch User-Entscheidung
+    // (design "Referenz-Implementation"). Der heutige Loop-Body: voller
+    // O(left×right)-Scan, frische Normalisierung pro Paar via pairHit.
+    // Darf den neuen Code nicht aufrufen; der neue ruft das nicht auf.
+    @TestVisible
+    static List<CustomerDuplicateRow> legacyPairsFor(List<Account> left, List<Account> right, Boolean dedupe) {
         List<CustomerDuplicateRow> rows = new List<CustomerDuplicateRow>();
         for (Account a : left) {
             for (Account b : right) {
@@ -449,16 +637,37 @@ public without sharing class CustomerDuplicateService {
     }
 
     // before update: Ids exist → self-exclusion by Id (AC6).
+    // SCRUM-523: the inner same-batch loop is bucketed now — it was O(n²)
+    // with fresh normalisation per pair and is the path SCRUM388 ac7 (1000
+    // updates in 50er-Chunks) and SCRUM410 bulkTransfer (300 in one DML)
+    // exhaust. Id-ordering rule and self-exclusion stay exactly as before.
     public static void handleBeforeUpdate(List<Account> recs) {
         seenUpdate = true;
         List<Account> cand = candidatesFor(recs);
-        for (Account rec : recs) {
-            List<CustomerDuplicateRow> rows = pairsFor(oneOf(rec), cand, true);
+        List<Norm> recNorms = normsFor(recs);
+        Buckets recBuckets = buildBuckets(recNorms);
+        // SCRUM-523: the candidate side is normalised and bucketed ONCE per
+        // invocation — the legacy per-record pairsFor(oneOf(rec), cand) re-
+        // normalised up to MAX_CANDIDATES accounts for EVERY record, which is
+        // the O(n²)-with-query-cost path SCRUM388 ac7 exhausts across its
+        // 20 chunks.
+        List<Norm> candNorms = normsFor(cand);
+        Buckets candBuckets = buildBuckets(candNorms);
+        for (Integer i = 0; i < recs.size(); i++) {
+            Account rec = recs.get(i);
+            Norm rn = recNorms.get(i);
+            List<CustomerDuplicateRow> rows = bucketWalk(oneOf(rec), cand, candNorms, candBuckets, true);
             // pairs inside the same update batch, Id-ordered so each pair appears once
-            for (Account other : recs) {
+            for (Integer j : candidateIndices(rn, recBuckets)) {
+                if (j == i) {
+                    continue;
+                }
+                Account other = recs.get(j);
+                Norm otherNorm = recNorms.get(j);
                 if (other.Id != null && other.Id != rec.Id
-                    && (String) rec.Id < (String) other.Id && pairHit(rec, other)) {
-                    rows.add(rowOf(rec, other, hitReason(rec, other)));
+                    && (String) rec.Id < (String) other.Id
+                    && pairHitN(rn, otherNorm)) {
+                    rows.add(rowOf(rec, other, hitReasonN(rn, otherNorm)));
                 }
             }
             if (rows.size() > 0) {
@@ -500,12 +709,43 @@ public without sharing class CustomerDuplicateService {
     }
 
     // Index-based pairing inside one save batch: no self pair, no double pair (ADR-7).
+    // SCRUM-523: same bucketed walk as pairsFor — per i the candidates come
+    // from the bucket union restricted to j > i, ascending, so the legacy
+    // i-major/j-minor row order is preserved.
+    @TestVisible
     static List<CustomerDuplicateRow> pairsWithinBatch(List<Account> recs) {
+        List<CustomerDuplicateRow> out = new List<CustomerDuplicateRow>();
+        List<Norm> norms = normsFor(recs);
+        Buckets buckets = buildBuckets(norms);
+        for (Integer i = 0; i < recs.size(); i++) {
+            Account a = recs.get(i);
+            Norm na = norms.get(i);
+            for (Integer j : candidateIndices(na, buckets)) {
+                if (j <= i) {
+                    continue;
+                }
+                Account b = recs.get(j);
+                Norm nb = norms.get(j);
+                if (a.Id != null && a.Id == b.Id) {
+                    continue;
+                }
+                if (pairHitN(na, nb)) {
+                    out.add(rowOf(a, b, hitReasonN(na, nb)));
+                }
+            }
+        }
+        return out;
+    }
+
+    // SCRUM-523 Referenz-Baseline — see legacyPairsFor. Der heutige Loop-Body:
+    // voller O(n²/2)-Scan mit frischer Normalisierung pro Paar.
+    @TestVisible
+    static List<CustomerDuplicateRow> legacyPairsWithinBatch(List<Account> recs) {
         List<CustomerDuplicateRow> out = new List<CustomerDuplicateRow>();
         for (Integer i = 0; i < recs.size(); i++) {
             for (Integer j = i + 1; j < recs.size(); j++) {
-                Account a = recs[i];
-                Account b = recs[j];
+                Account a = recs.get(i);
+                Account b = recs.get(j);
                 if (a.Id != null && a.Id == b.Id) {
                     continue;
                 }

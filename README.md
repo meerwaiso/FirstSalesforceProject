@@ -57,7 +57,6 @@ Was in der Prod-Org angekommen ist — neueste Auslieferung oben.
 - Release tag release/2026-12-10-SCRUM-521.
 
 **What is consciously not in it**
-- One-shot import of a whole group (hundreds of accounts) is not yet possible: the SCRUM-497 duplicate guard hits the CPU limit at around 250 accounts (measured; SCRUM-523 tracks the fix). Until then, group imports are chunked at 50 accounts or fewer per batch.
 - Report-level sharing (opening the report for sales management) could not be set via CLI — both analytics endpoints return 403, verified twice — a one-minute manual opening in the Prod UI is pending as a user check.
 - Multi-currency conversion is not in it: multi-currency is disabled in the orgs (verified two independent routes), figures sum the opportunity amount without conversion.
 
