@@ -32,12 +32,6 @@ public with sharing class ForecastQuarterlyController {
             && Forecast_Line__c.Override_Reason__c.getDescribe().isAccessible();
     }
 
-    private static final String LINE_FIELDS =
-        'SELECT Id, Subject__c, Subject_Type__c, Quarter_Key__c, Quarter_Year__c, '
-        + 'Quarter_Number__c, Won_Amount__c, Committed_Amount__c, Best_Case_Amount__c, '
-        + 'Override_Committed_Amount__c, Override_Reason__c, Override_By__c, '
-        + 'Override_Date__c, OwnerId ';
-
     /**
      * Eigene Zeilen (Rep: eigene; Manager: eigener Rollup + eigene Deal-Zeile
      * ist die SELBE Zeile — eine Zeile je User x Quartal).
@@ -50,10 +44,16 @@ public with sharing class ForecastQuarterlyController {
             out.put('status', 'NO_ACCESS');
             return out;
         }
-        List<Forecast_Line__c> lines = Database.query(
-            LINE_FIELDS + 'FROM Forecast_Line__c '
-            + 'WHERE Subject__c = :UserInfo.getUserId() '
-            + 'ORDER BY Quarter_Key__c');
+        // Inline-SOQL statt Database.query: compile-geprüft, keine
+        // dynamischen String-Binds (tmpVar1-Klasse, SCRUM-487/488).
+        List<Forecast_Line__c> lines = [
+                SELECT Id, Subject__c, Subject_Type__c, Quarter_Key__c, Quarter_Year__c,
+                       Quarter_Number__c, Won_Amount__c, Committed_Amount__c,
+                       Best_Case_Amount__c, Override_Committed_Amount__c,
+                       Override_Reason__c, Override_By__c, Override_Date__c, OwnerId
+                FROM Forecast_Line__c
+                WHERE Subject__c = :UserInfo.getUserId()
+                ORDER BY Quarter_Key__c];
         out.put('status', 'OK');
         out.put('lines', lines);
         return out;
@@ -72,9 +72,14 @@ public with sharing class ForecastQuarterlyController {
             out.put('status', 'NO_ACCESS');
             return out;
         }
-        List<Forecast_Line__c> lines = Database.query(
-            LINE_FIELDS + 'FROM Forecast_Line__c '
-            + 'ORDER BY Quarter_Key__c, Subject_Type__c');
+        // Inline-SOQL statt Database.query (tmpVar1-Klasse, SCRUM-487/488).
+        List<Forecast_Line__c> lines = [
+                SELECT Id, Subject__c, Subject_Type__c, Quarter_Key__c, Quarter_Year__c,
+                       Quarter_Number__c, Won_Amount__c, Committed_Amount__c,
+                       Best_Case_Amount__c, Override_Committed_Amount__c,
+                       Override_Reason__c, Override_By__c, Override_Date__c, OwnerId
+                FROM Forecast_Line__c
+                ORDER BY Quarter_Key__c, Subject_Type__c];
         out.put('status', 'OK');
         out.put('lines', lines);
         return out;
@@ -96,9 +101,10 @@ public with sharing class ForecastQuarterlyController {
             throw new OverrideException(
                 'Ein Override braucht einen Grund (AC10).');
         }
-        List<Forecast_Line__c> found = Database.query(
-            'SELECT Id, Subject__c, Subject_Type__c FROM Forecast_Line__c '
-            + 'WHERE Id = :lineId LIMIT 1');
+        List<Forecast_Line__c> found = [
+                SELECT Id, Subject__c, Subject_Type__c
+                FROM Forecast_Line__c
+                WHERE Id = :lineId LIMIT 1];
         if (found.isEmpty()) {
             throw new OverrideException('Zeile nicht gefunden: ' + lineId);
         }

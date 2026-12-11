@@ -120,11 +120,34 @@ Arbeitsnotizen, damit Kompression keine Befunddetails frisst. Spec: `docs/SCRUM-
 - **Diagnose (entscheidend):** SCRUM476CompanySizeTest ALLEIN gegen die Org (ohne mein deployter Code)
   = 13/13 Pass → Org-Baseline grün → die Fehler kamen aus MEINEM gestageten Code:
   deren Opp-DML → mein Trigger → inline Batch → `IN :Set`-Bind → tmpVar1 (SCRUM-488-Muster).
-- Fix (Commit 636ccc6): alle 5 `IN :Set`-Stellen auf List绑定 umgestellt (RecalcBatch.start,
-  RecalcService baseUsers/relevantKeys/lineIds, FreezeBatch snapIds). House-Doku:
-  SCRUM488AbsenceFixtureTest + DiscountApprovalHandler ("IN :Set wirft tmpVar1 in Testklassen").
-- Lehrregel: **Kein `IN :Set` in SOQL, die Trigger-/Batch-Pfade nehmen kann** — house-Konvention
-  (List binden). Betrifft auch string-SOQL (`getQueryLocator('... IN :ids')`).
+- Zwischenstep (Commit 636ccc6, NICHT der Fix): List-Konvertierung aller 5 `IN :Set`-Stellen —
+  brachte AENDERUNGSLOS (zwei identische Failure-Listen, gemessen). SCRUM-488-Doku sagt dasselbe:
+  "still threw tmpVar1 after the List conversion — the user-context switch is the other half".
+- **Eigentlicher Befund:** Die tmpVar1-Quelle ist der Collection-Bind im DYNAMischen
+  QueryLocator-String (`getQueryLocator('... IN :ids')`) — im Test-Kontext mit User-Kontextwechsel
+  (mein Trigger feuert in fremden runAs-Tests). House vermeidet das systematisch:
+  GroupRollupNightlyBatch/DecisionMakerBackfillBatch nutzen bind-freien QueryLocator +
+  `AccessLevel.SYSTEM_MODE` + In-Memory-Filtering in execute().
+  Inline-SOQL-Binds (`IN :Set`/`IN :List`) im Batch/Service-Kontext sind unbedenklich
+  (GroupRollupService bindet Sets inline, CI gruen auf master).
+- Fix (Commit 91ded1d): RecalcBatch.start + FreezeBatch.start auf bind-frei + SYSTEM_MODE umgestellt,
+  Filtering in execute(). Discriminator-Validate: 3 house Opp-Klassen (inkl. runAs-schwerem
+  SCRUM449OpportunityRiskFlsTest) gegen den gestageten Code.
+- Lehrregel: **Nie Collection-Binds in dynamische QueryLocator-Strings** — house-Muster:
+  bind-frei + SYSTEM_MODE + Filter in execute(). Inline-SOQL-Binds sind ok.
+
+## Org-Fakten + offene Punkte (gemessen 2026-12-11)
+- devops-agent@cline.test UND meerwais.osmani@resourceful-bear-6f1u4j.com: **beide System
+  Administrator** (Profile.Name per SOQL abgefragt). PS-Zuweisung bleibt house-pflicht
+  (fls-gate), ist aber keine FLS-Voraussetzung fuer den CLI-User.
+- OFFEN: Meine Testklassen failten in der Validate mit "fields being inaccessible on Sobject
+  Opportunity" (Is_Committed__c-Inserts in System-Kontext) — obgleich der CLI-User Admin ist.
+  Der Validate-Test-Kontext ist also NICHT identisch mit direktiem `sf apex run test`.
+  Nach Phase-2/3-Deploy + PS-Zuweisung: meine 4 Klassen DIREKT laufen lassen. Besteht der
+  Fehler dort weiter -> Tests auf runAs(PS-User) umstellen (house SCRUM-442-Muster:
+  Business-DML inside runAs, Setup-DML strikt davor).
+- Meine 4 Testklassen failten in der Validate erwartet: psId() findet die PS nicht (Phase 3
+  deployt sie erst) — dafuer gibt es den NoTestRun-Deploy-Plan.
 - CI-Status PR #256 (Run 48839360876, 17:43 UTC, auf Commit 8422656): Smoke + Drift Gate RED —
   das war die damalige Compile-Fehler-Lage (8422656), nicht die Org-Baseline. Nach Push von
   636ccc6 läuft CI neu.
