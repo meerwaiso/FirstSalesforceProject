@@ -5,6 +5,5 @@
     <description>SCRUM-527: Rep ODER Manager (bei Manager = Rollup-Zeile). OwnerId = Subject, wird im Service gesetzt.</description>
     <referenceTo>User</referenceTo>
     <relationshipName>Forecast_Lines</relationshipName>
-    <required>true</required>
     <type>Lookup</type>
 </CustomField>

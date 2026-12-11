@@ -44,7 +44,7 @@
         <name>CustomField</name>
     </types>
     <types>
-        <members>Forecast_Line__c.Forecast_Override_Reason_Pflicht__c</members>
+        <members>Forecast_Line__c.Forecast_Override_Reason_Pflicht</members>
         <name>ValidationRule</name>
     </types>
     <version>67.0</version>

@@ -1,0 +1,329 @@
+/**
+ * [SCRUM-527] AC1-AC6 (Recompute-Mathematik, Stage-/Quartals-/Owner-Wechsel)
+ * + technisches AC5 (Rebuild-Idempotenz) + AC8-Teil (Rep sieht nur eigene
+ * Zeilen, Controller-Wand ohne PS).
+ *
+ * House-Muster: SCRUM449 (mkUser/runAs/PSA-Reihenfolge), SCRUM497
+ * (DuplicateRuleHeader.allowSave — SCRUM-526: Prod-only Fuzzy-Rules,
+ * Test-Org gruen != Prod gruen), CaseOpenCount-Tests (Trigger->Batch laeuft
+ * im Test-Kontext inline: Database.executeBatch ist synchron).
+ *
+ * Setup-DML (User, PSA) strikt vor Geschaefts-DML (Opportunity) —
+ * MIXED_DML house-Lehre SCRUM-442.
+ *
+ * @author developer-agent
+ * @date 2026-12-11
+ */
+@isTest
+private class SCRUM527ForecastRecomputeTest {
+
+    // ---- Fixture-Helfer -------------------------------------------------
+
+    private static Database.DMLOptions allowSave() {
+        Database.DMLOptions dml = new Database.DMLOptions();
+        dml.DuplicateRuleHeader.allowSave = true;
+        return dml;
+    }
+
+    private static User mkUser(String alias, Id managerId) {
+        Profile p = [SELECT Id FROM Profile WHERE Name = 'Standard User' LIMIT 1];
+        return new User(
+            ProfileId = p.Id,
+            LastName = 'Fc527',
+            Alias = alias, // max 8 Zeichen (Org-Limit, SCRUM449 verifiziert)
+            Email = alias + '@example.invalid',
+            Username = alias + '_' + DateTime.now().getTime() + '@example.invalid',
+            EmailEncodingKey = 'UTF-8',
+            LanguageLocaleKey = 'en_US', // de_DE von dieser Org abgelehnt (SCRUM449)
+            LocaleSidKey = 'en_US',
+            TimeZoneSidKey = 'America/Los_Angeles', // UTC hier abgelehnt (SCRUM449)
+            ManagerId = managerId
+        );
+    }
+
+    private static Opportunity mkOpp(Id ownerId, String stage, Date close,
+                                     Decimal amt, Boolean committed) {
+        return new Opportunity(
+            Name = 'Fc527 ' + DateTime.now().getTime() + Math.random(),
+            OwnerId = ownerId,
+            StageName = stage,
+            CloseDate = close,
+            Amount = amt,
+            Is_Committed__c = committed
+        );
+    }
+
+    private static Id psId(String devName) {
+        return [SELECT Id FROM PermissionSet WHERE Name = :devName LIMIT 1].Id;
+    }
+
+    private static String qKey(Date d) {
+        return String.valueOf(d.year()) + '-Q'
+             + String.valueOf(Math.mod(d.month() - 1, 3) + 1);
+    }
+
+    // ---- Tests ------------------------------------------------------------
+
+    @isTest
+    static void ac1Ac2_threeFigures_perRepLine() {
+        User repA = mkUser('f527ra', null);
+        insert repA;
+        Date today = Date.today();
+        String qk = qKey(today);
+
+        Test.startTest();
+        insert new Opportunity[] {
+            mkOpp(repA.Id, 'Closed Won', today, 10000, false),
+            mkOpp(repA.Id, 'Proposal/Price Quote', today, 5000, true),
+            mkOpp(repA.Id, 'Prospecting', today, 7000, false),
+            mkOpp(repA.Id, 'Closed Lost', today, 99999, false)
+        };
+        Test.stopTest();
+
+        List<Forecast_Line__c> lines = [
+            SELECT Subject_Type__c, Quarter_Key__c, Won_Amount__c,
+                   Committed_Amount__c, Best_Case_Amount__c, OwnerId,
+                   Unique_Key__c
+            FROM Forecast_Line__c
+            WHERE Subject__c = :repA.Id
+        ];
+        System.assertEquals(8, lines.size(),
+            'Recompute legt alle 8 Scope-Quartale je User an (auch 0-Werte)');
+        Forecast_Line__c q = null;
+        for (Forecast_Line__c l : lines) {
+            if (l.Quarter_Key__c == qk) {
+                q = l;
+            }
+        }
+        System.assertNotEquals(null, q, 'Zeile fuer das aktuelle Quartal fehlt');
+        System.assertEquals('Rep', q.Subject_Type__c);
+        System.assertEquals(repA.Id, q.OwnerId, 'OwnerId = Subject (Sharing laeuft ueber Owner)');
+        System.assertEquals(10000.0, q.Won_Amount__c,
+            'AC1: Won = Summe Closed Won im Quartal');
+        System.assertEquals(5000.0, q.Committed_Amount__c,
+            'AC2: Committed = Summe Is_Committed ohne Closed Lost');
+        System.assertEquals(12000.0, q.Best_Case_Amount__c,
+            'AC2: Best Case = Summe aller OFFENEN Deals (5000 + 7000); Lost raus');
+        System.assertEquals(repA.Id + '|Rep|' + qk, q.Unique_Key__c,
+            'Upsert-Key-Format Subject|Type|Quarter');
+    }
+
+    @isTest
+    static void ac3Ac4_stageTransitions_updateFigures() {
+        User repA = mkUser('f527ra', null);
+        insert repA;
+        Date today = Date.today();
+        String qk = qKey(today);
+
+        Opportunity won = mkOpp(repA.Id, 'Closed Won', today, 10000, false);
+        Opportunity committed = mkOpp(repA.Id, 'Proposal/Price Quote', today, 5000, true);
+        insert new Opportunity[] { won, committed };
+
+        Test.startTest();
+        // AC4: ein Closed-Lost-Deal fliegt aus Committed und Best Case raus.
+        committed.StageName = 'Closed Lost';
+        update committed;
+        // AC3: der Won-Deal wird lost -> Won-Summe sinkt auf 0.
+        won.StageName = 'Closed Lost';
+        update won;
+        Test.stopTest();
+
+        Forecast_Line__c q = [
+            SELECT Won_Amount__c, Committed_Amount__c, Best_Case_Amount__c
+            FROM Forecast_Line__c
+            WHERE Subject__c = :repA.Id AND Quarter_Key__c = :qk
+        ];
+        System.assertEquals(0.0, q.Won_Amount__c,
+            'AC3: nach Lost-Umstellung zaehlt nichts mehr zu Won');
+        System.assertEquals(0.0, q.Committed_Amount__c,
+            'AC4: Lost zaehlt nicht mehr zu Committed');
+        System.assertEquals(0.0, q.Best_Case_Amount__c,
+            'AC4: Lost zaehlt nicht mehr zu Best Case');
+    }
+
+    @isTest
+    static void ac5_quarterMove_reflectsInBothQuarters() {
+        User repA = mkUser('f527ra', null);
+        insert repA;
+        Date today = Date.today();
+        // +4 Monate crossed immer eine Quartal-Grenze; das Zielquartal liegt
+        // damit (gleiches oder naechstes Fiskaljahr) immer im Scope.
+        Date moved = today.addMonths(4);
+        String qkNow = qKey(today);
+        String qkMoved = qKey(moved);
+
+        Opportunity o = mkOpp(repA.Id, 'Proposal/Price Quote', today, 5000, true);
+        insert o;
+
+        Test.startTest();
+        o.CloseDate = moved;
+        update o;
+        Test.stopTest();
+
+        Forecast_Line__c nowLine = [
+            SELECT Committed_Amount__c FROM Forecast_Line__c
+            WHERE Subject__c = :repA.Id AND Quarter_Key__c = :qkNow
+        ];
+        Forecast_Line__c movedLine = [
+            SELECT Committed_Amount__c FROM Forecast_Line__c
+            WHERE Subject__c = :repA.Id AND Quarter_Key__c = :qkMoved
+        ];
+        System.assertEquals(0.0, nowLine.Committed_Amount__c,
+            'AC5: das alte Quartal verliert den Deal');
+        System.assertEquals(5000.0, movedLine.Committed_Amount__c,
+            'AC5: das neue Quartal traegt ihn (Recompute deckt alle 8 Quartale ab)');
+    }
+
+    @isTest
+    static void ac6_ownerChange_movesFigures_rollupStable_sharesUpward() {
+        // 3-stufige Kette: repA/repB -> mgrX -> dirY (AC6 + AC7-Material).
+        User dirY = mkUser('f527dy', null);
+        insert dirY;
+        User mgrX = mkUser('f527mx', dirY.Id);
+        insert mgrX;
+        User repA = mkUser('f527ra', mgrX.Id);
+        User repB = mkUser('f527rb', mgrX.Id);
+        insert new User[] { repA, repB };
+
+        Date today = Date.today();
+        String qk = qKey(today);
+
+        Test.startTest();
+        insert new Opportunity[] {
+            mkOpp(repA.Id, 'Closed Won', today, 10000, false),
+            mkOpp(repA.Id, 'Proposal/Price Quote', today, 5000, true)
+        };
+        // AC6: Owner-Wechsel — alter UND neuer Ort werden gerechnet.
+        List<Opportunity> repAOpps = [
+            SELECT Id FROM Opportunity WHERE OwnerId = :repA.Id
+        ];
+        for (Opportunity o : repAOpps) {
+            o.OwnerId = repB.Id;
+        }
+        update repAOpps;
+        Test.stopTest();
+
+        // Rep-Zeilen: alles bei repB, bei repA null.
+        Forecast_Line__c lineA = [
+            SELECT Won_Amount__c, Committed_Amount__c FROM Forecast_Line__c
+            WHERE Subject__c = :repA.Id AND Quarter_Key__c = :qk
+        ];
+        Forecast_Line__c lineB = [
+            SELECT Won_Amount__c, Committed_Amount__c FROM Forecast_Line__c
+            WHERE Subject__c = :repB.Id AND Quarter_Key__c = :qk
+        ];
+        System.assertEquals(0.0, lineA.Won_Amount__c,
+            'AC6: alter Ort verliert die Betraege');
+        System.assertEquals(0.0, lineA.Committed_Amount__c);
+        System.assertEquals(10000.0, lineB.Won_Amount__c,
+            'AC6: neuer Ort traegt sie');
+        System.assertEquals(5000.0, lineB.Committed_Amount__c);
+
+        // Rollups stabil: mgrX und dirY sehen die Subtree-Summe unveraendert
+        // (beide Reps haengen unter mgrX — der Wechsel bleibt innerhalb).
+        Forecast_Line__c mgrLine = [
+            SELECT Won_Amount__c, Committed_Amount__c FROM Forecast_Line__c
+            WHERE Subject__c = :mgrX.Id AND Quarter_Key__c = :qk
+        ];
+        System.assertEquals('Manager', mgrLine.Subject_Type__c);
+        System.assertEquals(10000.0, mgrLine.Won_Amount__c,
+            'Rollup mgrX unveraendert (Subtree-Somme konstant)');
+        System.assertEquals(5000.0, mgrLine.Committed_Amount__c);
+        Forecast_Line__c dirLine = [
+            SELECT Won_Amount__c, Committed_Amount__c FROM Forecast_Line__c
+            WHERE Subject__c = :dirY.Id AND Quarter_Key__c = :qk
+        ];
+        System.assertEquals(10000.0, dirLine.Won_Amount__c,
+            'Rollup dirY (2. Ebene) unveraendert');
+        System.assertEquals(5000.0, dirLine.Committed_Amount__c);
+
+        // Technisches AC4: manuelle Shares (RowCause Manual) aufwaerts —
+        // repB-Zeile -> Edit an mgrX und dirY.
+        List<Forecast_Line__Share> shares = [
+            SELECT UserOrGroupId, AccessLevel, RowCause
+            FROM Forecast_Line__Share
+            WHERE ParentId = :lineB.Id
+        ];
+        System.assertEquals(2, shares.size(),
+            'Tech-AC4: Rep-Zeile geteilt mit beiden Vorfahren');
+        Map<Id, String> byUser = new Map<Id, String>();
+        for (Forecast_Line__Share s : shares) {
+            byUser.put(s.UserOrGroupId, s.AccessLevel);
+            System.assertEquals('Manual', s.RowCause,
+                'Tech-AC4: RowCause Manual (manuelles Sharing)');
+        }
+        System.assertEquals('Edit', byUser.get(mgrX.Id),
+            'Rep-Zeile: Edit an den direkten Vorfahren');
+        System.assertEquals('Edit', byUser.get(dirY.Id),
+            'Rep-Zeile: Edit bis an die 2. Ebene (Override-Faehigkeit)');
+    }
+
+    @isTest
+    static void techAC5_rebuildIsIdempotent() {
+        User repA = mkUser('f527ra', null);
+        insert repA;
+        Date today = Date.today();
+
+        Test.startTest();
+        insert mkOpp(repA.Id, 'Closed Won', today, 10000, false);
+        // Erstbefüllung lief inline ueber den Trigger. Snapshot davor:
+        Integer countBefore = [SELECT COUNT() FROM Forecast_Line__c];
+        Decimal wonBefore = [SELECT SUM(Won_Amount__c) s FROM Forecast_Line__c].s;
+        // Rebuild (Custom-Button-Pfad) — darf nichts veraendern.
+        String jobId = ForecastRebuilder.startRebuild();
+        Test.stopTest();
+        System.assertNotEquals(null, jobId, 'startRebuild gibt die Batch-Job-Id zurueck');
+
+        Integer countAfter = [SELECT COUNT() FROM Forecast_Line__c];
+        Decimal wonAfter = [SELECT SUM(Won_Amount__c) s FROM Forecast_Line__c].s;
+        System.assertEquals(countBefore, countAfter,
+            'Tech-AC5: Rebuild erzeugt keine Dubletten (Upsert ueber Unique_Key__c)');
+        System.assertEquals(wonBefore, wonAfter,
+            'Tech-AC5: zweiter Rechenweg ändert *** Werte');
+        System.assertEquals(8, countAfter, '8 Quartale je User');
+    }
+
+    @isTest
+    static void ac8_repSeesOwnLinesOnly_andNoAccessWithoutPS() {
+        User repA = mkUser('f527ra', null);
+        User repB = mkUser('f527rb', null);
+        insert new User[] { repA, repB };
+        // PSA-Grant (Setup-DML) VOR der Geschaefts-DML (house-Reihenfolge,
+        // MIXED_DML SCRUM-442).
+        insert new PermissionSetAssignment(
+            AssigneeId = repA.Id,
+            PermissionSetId = psId('SCRUM527_Forecast_Read'));
+
+        Date today = Date.today();
+        Test.startTest();
+        insert new Opportunity[] {
+            mkOpp(repA.Id, 'Closed Won', today, 10000, false),
+            mkOpp(repB.Id, 'Prospecting', today, 3000, false)
+        };
+        Test.stopTest();
+
+        // POSITIV: repA (mit _Read) sieht per Controller nur eigene Zeilen.
+        System.runAs(repA) {
+            Map<String, Object> result = ForecastQuarterlyController.getTeamForecast();
+            System.assertEquals('OK', result.get('status'));
+            List<Forecast_Line__c> visible =
+                (List<Forecast_Line__c>) result.get('lines');
+            System.assertEquals(8, visible.size(),
+                'AC8: rep sieht genau seine 8 eigenen Zeilen');
+            for (Forecast_Line__c l : visible) {
+                System.assertEquals(repA.Id, l.Subject__c,
+                    'AC8: keine fremde Zeile sichtbar (Peer-Isolation)');
+            }
+        }
+
+        // NEGATIV (tech AC3): repB ohne PS — Controller-Wand, keine Daten.
+        System.runAs(repB) {
+            Map<String, Object> result = ForecastQuarterlyController.getTeamForecast();
+            System.assertEquals('NO_ACCESS', result.get('status'),
+                'Tech-AC3: ohne PS keine Antwort, sondern NO_ACCESS-Wand');
+            System.assertEquals(false,
+                Forecast_Line__c.Won_Amount__c.getDescribe().isAccessible(),
+                'Tech-AC3: neues Feld ohne PS nicht lesbar (FLS-Gate)');
+        }
+    }
+}

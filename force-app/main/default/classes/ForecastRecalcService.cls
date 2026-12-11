@@ -1,0 +1,279 @@
+/**
+ * [SCRUM-527] ForecastRecalcService — Kern des Recompute: Opportunities ->
+ * Forecast_Line__c-Zeilen (Rep + Manager-Rollups) + Share-Maintenance.
+ *
+ * ADR-3: laeuft NUR asynchron (ForecastRecalcBatch / ForecastRebuilder) im
+ * System-Kontext (without sharing) — Trigger-/Service-DML lief sonst im FLS-
+ * Modus des agierenden Users (SCRUM-505 Befund) und ein Rep mit nur Read-PS
+ * koennte keine Systemwrites ausloesen.
+ *
+ * Rechenregel (eine Definition, house-Muster CaseOpenCountTrigger):
+ *   Basis(v, q)   = Personaldielen von v in Quartal q aus EINER GROUP-BY-SOQL:
+ *                   won       = Closed Won
+ *                   committed = Is_Committed__c=true ohne Closed Lost (AC4)
+ *                   best      = offene Stages (weder won noch lost)
+ *   adjusted(v, q)= Override von v (nur Leaf-Reps haben Overrides) sonst Basis
+ *   Zeile(x, q)   = Summe adjusted(v, q) ueber ALLE v im Subtree(x)
+ *                   (Subject_Type='Manager' wenn x Kinder hat, sonst 'Rep';
+ *                    eine Zeile je User x Quartal — Manager-Zeile schliesst
+ *                    eigene Deals ein, damit Director-Summen nicht doppeln)
+ *
+ * Governor (Design): 1 User-SOQL + 1 Aggregations-SOQL + 1 Line-SOQL +
+ * 1 Share-SOQL + Line-Upsert + Share-Insert pro Chunk — kein SOQL im Loop.
+ *
+ * Idempotent: Upsert ueber Unique_Key__c (External ID); ein zweiter Lauf mit
+ * unveraenderten Opportunities schreibt die selben Werte (technisches AK 5).
+ *
+ * @author developer-agent
+ * @date 2026-12-11
+ */
+public without sharing class ForecastRecalcService {
+
+    /** Chunk-Groesse (User pro Batch-Scope), Design: 200er-Chunks. */
+    public static final Integer CHUNK = 200;
+
+    private static final String STAGE_WON = 'Closed Won';
+    private static final String STAGE_LOST = 'Closed Lost';
+    private static final String TYPE_REP = 'Rep';
+    private static final String TYPE_MANAGER = 'Manager';
+
+    /**
+     * Rechnet alle Zeilen der betroffenen User NEU (alle 8 Scope-Quartale,
+     * nicht nur das betroffene Quartal — CloseDate-Verschiebung und
+     * Owner-Wechsel fallen damit automatisch richtig aus) plus alle Zeilen
+     * ihrer Manager-Vorfahren, und pflegt die manuellen Shares aufwaerts.
+     *
+     * @param affectedUsers User-Ids, deren Deals sich geaendert haben
+     *                      (Trigger: alt UND neu bei Owner-Wechsel).
+     */
+    public static void recompute(Set<Id> affectedUsers) {
+        if (affectedUsers == null || affectedUsers.isEmpty()) {
+            return;
+        }
+
+        // 1. User-Welt einmal je Transaktion (kein SOQL im Loop).
+        Map<Id, User> userMap = new Map<Id, User>([SELECT Id, ManagerId FROM User]);
+        Map<Id, Set<Id>> childMap = new Map<Id, Set<Id>>();
+        for (User u : userMap.values()) {
+            if (u.ManagerId != null) {
+                if (!childMap.containsKey(u.ManagerId)) {
+                    childMap.put(u.ManagerId, new Set<Id>());
+                }
+                childMap.get(u.ManagerId).add(u.Id);
+            }
+        }
+
+        // 2. Zu rechnende Zeilen-User = betroffene User + ihre Vorfahren
+        //    (aendert ein Rep seine Deals, aendern sich alle Rollups ueber ihm).
+        Set<Id> lineUsers = new Set<Id>();
+        Map<Id, List<Id>> ancestorsByUser = new Map<Id, List<Id>>();
+        for (Id u : affectedUsers) {
+            lineUsers.add(u);
+            List<Id> anc = ForecastGuard.ancestorsOf(u, userMap);
+            ancestorsByUser.put(u, anc);
+            lineUsers.addAll(anc);
+        }
+
+        // 3. Basis-Betraege: EINE Aggregations-SOQL ueber die Opportunities
+        //    aller User, deren Subtree in eine zu rechnende Zeile einfliesst.
+        Set<Id> baseUsers = new Set<Id>();
+        for (Id x : lineUsers) {
+            baseUsers.addAll(ForecastGuard.subtreeOf(x, childMap));
+        }
+        Map<String, Decimal> baseWon = new Map<String, Decimal>();
+        Map<String, Decimal> baseCommitted = new Map<String, Decimal>();
+        Map<String, Decimal> baseBest = new Map<String, Decimal>();
+        for (AggregateResult ar : [
+                SELECT OwnerId,
+                       CALENDAR_YEAR(CloseDate) yr,
+                       CALENDAR_QUARTER(CloseDate) qn,
+                       StageName,
+                       Is_Committed__c committedFlag,
+                       SUM(Amount) total
+                FROM Opportunity
+                WHERE OwnerId IN :baseUsers
+                  AND CloseDate >= :ForecastGuard.scopeStart()
+                  AND CloseDate <= :ForecastGuard.scopeEnd()
+                GROUP BY OwnerId, CALENDAR_YEAR(CloseDate), CALENDAR_QUARTER(CloseDate),
+                         StageName, Is_Committed__c
+        ]) {
+            String uid = String.valueOf(ar.get('OwnerId'));
+            String qk = String.valueOf(ForecastGuard.toInteger(ar.get('yr')))
+                      + '-Q' + String.valueOf(ForecastGuard.toInteger(ar.get('qn')));
+            String stage = (String) ar.get('StageName');
+            Boolean committedFlag = (Boolean) ar.get('committedFlag');
+            Decimal total = ForecastGuard.toDecimal(ar.get('total'));
+            String key = uid + '|' + qk;
+            if (stage == STAGE_WON) {
+                baseWon.put(key, (baseWon.containsKey(key) ? baseWon.get(key) : 0) + total);
+            }
+            if (committedFlag == true && stage != STAGE_LOST) {
+                baseCommitted.put(key, (baseCommitted.containsKey(key) ? baseCommitted.get(key) : 0) + total);
+            }
+            if (stage != STAGE_WON && stage != STAGE_LOST) {
+                baseBest.put(key, (baseBest.containsKey(key) ? baseBest.get(key) : 0) + total);
+            }
+        }
+
+        // 4. Bestehende Zeilen der relevanten User (Override-Werte fuer den
+        //    Rollup + Erhaltung der Override-Felder beim Upsert).
+        List<String> scopeQuarters = ForecastGuard.scopeQuarterKeys();
+        Set<String> relevantKeys = new Set<String>();
+        Map<Id, String> typeByUser = new Map<Id, String>();
+        for (Id x : baseUsers) {
+            String type = childMap.containsKey(x) && !childMap.get(x).isEmpty()
+                    ? TYPE_MANAGER : TYPE_REP;
+            typeByUser.put(x, type);
+            for (String q : scopeQuarters) {
+                relevantKeys.add(x + '|' + type + '|' + q);
+            }
+        }
+        Map<String, Forecast_Line__c> existingByKey = new Map<String, Forecast_Line__c>();
+        for (Forecast_Line__c l : [
+                SELECT Id, Unique_Key__c, Override_Committed_Amount__c, Override_Reason__c,
+                       Override_By__c, Override_Date__c
+                FROM Forecast_Line__c
+                WHERE Unique_Key__c IN :relevantKeys
+        ]) {
+            existingByKey.put(l.Unique_Key__c, l);
+        }
+
+        // 5. Zeilenwerte rechnen + Upsert (bypass: computed Felder sind nur
+        //    systemseitig aenderbar — ForecastLineTrigger).
+        List<Forecast_Line__c> toUpsert = new List<Forecast_Line__c>();
+        for (Id x : lineUsers) {
+            String type = typeByUser.containsKey(x) ? typeByUser.get(x)
+                    : (childMap.containsKey(x) && !childMap.get(x).isEmpty()
+                        ? TYPE_MANAGER : TYPE_REP);
+            Set<Id> sub = ForecastGuard.subtreeOf(x, childMap);
+            for (String q : scopeQuarters) {
+                String uk = x + '|' + type + '|' + q;
+                Forecast_Line__c ex = existingByKey.get(uk);
+                Forecast_Line__c line = new Forecast_Line__c(
+                    Unique_Key__c = uk,
+                    Subject__c = x,
+                    Subject_Type__c = type,
+                    Quarter_Key__c = q,
+                    Quarter_Year__c = Integer.valueOf(q.substringBefore('-')),
+                    Quarter_Number__c = Integer.valueOf(q.substringAfter('-Q'))
+                );
+                Decimal won = 0;
+                Decimal committed = 0;
+                Decimal best = 0;
+                for (Id v : sub) {
+                    String bk = v + '|' + q;
+                    won += baseWon.containsKey(bk) ? baseWon.get(bk) : 0;
+                    best += baseBest.containsKey(bk) ? baseBest.get(bk) : 0;
+                    // adjusted committed: Override nur wenn v eine Leaf-Re
+                    // Zeile mit Override hat (Manager zeilen sind nie overrides).
+                    Decimal base = baseCommitted.containsKey(bk) ? baseCommitted.get(bk) : 0;
+                    Decimal adjusted = base;
+                    if (typeByUser.containsKey(v) && typeByUser.get(v) == TYPE_REP) {
+                        Forecast_Line__c vLine = existingByKey.get(v + '|' + TYPE_REP + '|' + q);
+                        if (vLine != null && vLine.Override_Committed_Amount__c != null) {
+                            adjusted = vLine.Override_Committed_Amount__c;
+                        }
+                    }
+                    committed += adjusted;
+                }
+                line.Won_Amount__c = won;
+                line.Committed_Amount__c = committed;
+                line.Best_Case_Amount__c = best;
+                line.OwnerId = x;
+                // Override-Felder erhalten (Recompute aendert sie nie).
+                if (ex != null) {
+                    line.Id = ex.Id;
+                    line.Override_Committed_Amount__c = ex.Override_Committed_Amount__c;
+                    line.Override_Reason__c = ex.Override_Reason__c;
+                    line.Override_By__c = ex.Override_By__c;
+                    line.Override_Date__c = ex.Override_Date__c;
+                }
+                toUpsert.add(line);
+            }
+        }
+
+        ForecastGuard.bypass = true;
+        try {
+            if (!toUpsert.isEmpty()) {
+                Database.upsert(toUpsert, false);
+            }
+        } finally {
+            ForecastGuard.bypass = false;
+        }
+
+        // 6. Share-Maintenance: nur aufwaerts (ADR-4), nur fehlende Shares
+        //    einfügen — KEINE Revocation bei User-Wechsel (Design: Historie
+        //    bleibt fuer die damalige Fuehrungskraft lesbar, AC11).
+        maintainShares(toUpsert, lineUsers, ancestorsByUser, userMap);
+    }
+
+    /**
+     * Manuelle Shares (RowCause Manual) entlang der Manager-Kette:
+     * Rep-Zeile -> Edit an jeden Vorfahren; Manager-Zeile -> Read an jeden
+     * Vorfahren. Diff gegen bestehende Shares, nur Luecken einfügen.
+     */
+    @TestVisible
+    private static void maintainShares(List<Forecast_Line__c> lines,
+                                       Set<Id> lineUsers,
+                                       Map<Id, List<Id>> ancestorsByUser,
+                                       Map<Id, User> userMap) {
+        // Ancestors je Zeilen-User bereithalten (betroffene User haben sie;
+        // Vorfahren von Vorfahren werden nicht neu gebraucht — deren Zeilen
+        // wurden bereits in diesem oder einem frueheren Lauf geshared).
+        Map<Id, List<Id>> ancestors = new Map<Id, List<Id>>();
+        for (Id u : lineUsers) {
+            if (!ancestors.containsKey(u)) {
+                ancestors.put(u, ancestorsByUser.containsKey(u)
+                        ? ancestorsByUser.get(u)
+                        : ForecastGuard.ancestorsOf(u, userMap));
+            }
+        }
+
+        Set<Id> lineIds = new Set<Id>();
+        for (Forecast_Line__c l : lines) {
+            if (l.Id != null) {
+                lineIds.add(l.Id);
+            }
+        }
+        if (lineIds.isEmpty()) {
+            return;
+        }
+
+        // Bestehende manuelle Shares der betroffenen Zeilen (1 SOQL).
+        Set<String> existing = new Set<String>();
+        for (Forecast_Line__Share s : [
+                SELECT ParentId, UserOrGroupId
+                FROM Forecast_Line__Share
+                WHERE ParentId IN :lineIds AND RowCause = 'Manual'
+        ]) {
+            existing.add(s.ParentId + '|' + s.UserOrGroupId);
+        }
+
+        List<Forecast_Line__Share> toInsert = new List<Forecast_Line__Share>();
+        for (Forecast_Line__c l : lines) {
+            if (l.Id == null) {
+                continue; // Failed Upsert — naechster Lauf heilt
+            }
+            List<Id> anc = ancestors.containsKey(l.Subject__c)
+                    ? ancestors.get(l.Subject__c)
+                    : ForecastGuard.ancestorsOf(l.Subject__c, userMap);
+            String access = l.Subject_Type__c == TYPE_REP ? 'Edit' : 'Read';
+            for (Id a : anc) {
+                String pairKey = l.Id + '|' + a;
+                if (existing.contains(pairKey)) {
+                    continue;
+                }
+                existing.add(pairKey); // Dubletten im selben Lauf vermeiden
+                toInsert.add(new Forecast_Line__Share(
+                    ParentId = l.Id,
+                    UserOrGroupId = a,
+                    RowCause = 'Manual',
+                    AccessLevel = access
+                ));
+            }
+        }
+        if (!toInsert.isEmpty()) {
+            Database.insert(toInsert, false);
+        }
+    }
+}

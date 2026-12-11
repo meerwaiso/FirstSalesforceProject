@@ -5,6 +5,7 @@
     <description>SCRUM-527: Der korrigierte (eingefrorene) Snapshot.</description>
     <referenceTo>Forecast_Snapshot__c</referenceTo>
     <relationshipName>Forecast_Corrections</relationshipName>
+    <deleteConstraint>Restrict</deleteConstraint>
     <required>true</required>
     <type>Lookup</type>
 </CustomField>

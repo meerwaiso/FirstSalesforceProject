@@ -5,6 +5,5 @@
     <description>SCRUM-527: Rep oder Manager der eingefrorenen Zeile.</description>
     <referenceTo>User</referenceTo>
     <relationshipName>Forecast_Snapshots</relationshipName>
-    <required>true</required>
     <type>Lookup</type>
 </CustomField>

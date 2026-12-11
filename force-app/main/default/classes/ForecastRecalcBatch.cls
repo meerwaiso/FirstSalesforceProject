@@ -1,0 +1,63 @@
+/**
+ * [SCRUM-527] ForecastRecalcBatch — async Re-Compute nach Opportunity-Events
+ * (Design: Database.Batchable, 200er-Chunks, vom Trigger ge enqueued).
+ *
+ * Scope = betroffene User (QueryLocator ueber ihre Ids); der Payload traegt
+ * die betroffenen (User, Quartal)-Paare mit. Der Service rechnet bewusst ALLE
+ * 8 Scope-Quartale je User neu (Notizen #3): CloseDate-Verschiebung (altes +
+ * neues Quartal) und Owner-Wechsel fallen damit automatisch richtig aus —
+ * kein vergessbares Paar.
+ *
+ * Rekursion ausgeschlossen per Konstruktion: der Batch schreibt nur
+ * Forecast-Objekte, nie Opportunities (Design-Governor-Abschnitt).
+ *
+ * @author developer-agent
+ * @date 2026-12-11
+ */
+public without sharing class ForecastRecalcBatch
+        implements Database.Batchable<User> {
+
+    private final Map<Id, Set<String>> pairsByUser;
+
+    public ForecastRecalcBatch(Map<Id, Set<String>> pairsByUser) {
+        this.pairsByUser = pairsByUser == null
+                ? new Map<Id, Set<String>>()
+                : pairsByUser;
+    }
+
+    /** Enqueued den Re-Compute fuer die betroffenen User, 200er-Chunks. */
+    public static void enqueue(Map<Id, Set<String>> pairsByUser) {
+        if (pairsByUser == null || pairsByUser.isEmpty()) {
+            return;
+        }
+        List<Id> userIds = new List<Id>(pairsByUser.keySet());
+        Integer chunk = ForecastRecalcService.CHUNK;
+        for (Integer i = 0; i < userIds.size(); i += chunk) {
+            Integer end = Math.min(i + chunk, userIds.size());
+            Map<Id, Set<String>> part = new Map<Id, Set<String>>();
+            for (Integer j = i; j < end; j++) {
+                part.put(userIds.get(j), pairsByUser.get(userIds.get(j)));
+            }
+            Database.executeBatch(new ForecastRecalcBatch(part), chunk);
+        }
+    }
+
+    public Database.QueryLocator start(Database.BatchableContext ctx) {
+        Set<Id> ids = pairsByUser.keySet();
+        return Database.getQueryLocator(
+                'SELECT Id FROM User WHERE Id IN :ids');
+    }
+
+    public void execute(Database.BatchableContext ctx, List<User> scope) {
+        Set<Id> affected = new Set<Id>();
+        for (User u : scope) {
+            affected.add(u.Id);
+        }
+        ForecastRecalcService.recompute(affected);
+    }
+
+    public void finish(Database.BatchableContext ctx) {
+        // Kein eigenes Run-Log-Objekt (Design: scope-haltend) — Status ist in
+        // Setup > Apex Jobs sichtbar (house-Befund SCRUM-367).
+    }
+}

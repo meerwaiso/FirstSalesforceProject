@@ -52,6 +52,43 @@ Arbeitsnotizen, damit Kompression keine Befunddetails frisst. Spec: `docs/SCRUM-
 - `--tests` pro Klasse wiederholen (CLI 2.150.6: komma-Liste = EIN Name).
 
 ## Offene Prüfpunkte
-- [ ] Share-Insert `Forecast_Line__Share` RowCause=Manual im ersten Test beweisen (Design).
+- [ ] Share-Insert `Forecast_Line__Share` RowCause=Manual im ersten Test beweisen (Design) — Test geschrieben (RecomputeTest-Methode 4), Beweis steht erst nach grünem Test-Run aus.
 - [ ] ReportType-Spalten nach Deploy via Analytics-API verifizieren.
-- [ ] ValidationRule-Member-Form im Manifest klären.
+- [x] ValidationRule-Member-Form im Manifest: `Obj.RuleName` (z. B. `Forecast_Line__c.Forecast_Override_Reason_Pflicht`) — validiert im Phase-1-Deploy.
+
+## Phase-1-Deploy-Befunde (2026-12-11, Session proc_4cc2017dcf51)
+- User-Lookups (`Subject__c`): Plattform verbietet `required` UND `deleteConstraint` bei User-Lookups
+  ("Cannot add a lookup relationship child with cascade or restrict options to User") → Felder in
+  Metadaten OPTIONAL, Pflicht-Semantik via Trigger-addError (ForecastSnapshotTrigger before-insert)
+  + Service-Guards. OwnerId=Subject wird systemseitig gesetzt.
+- ValRule-Description >255 Zeichen = Deploy-Fehler → gekürzt.
+- ValRule-NAME mit `__c`-Suffix abgelehnt → umbenannt auf `Forecast_Override_Reason_Pflicht`
+  (House-Muster: `Limit_Days_Positive` ohne Suffix).
+- Run mit Fixes: GRÜN — 3 Objekte, 25 Felder, ValRule in Test-Org.
+
+## Implementierungs-Befunde Phase 2/3
+- `sforce.apex.execute` erfordert **global** → ForecastRebuilder `global` (House LeadScoreRebuilder ist
+  `public` — hat latent denselben Defekt; nicht übernommen).
+- PermissionSetAssignment-SOQL braucht "View Setup and Configuration" (Summer '20+) →
+  ForecastGuard.hasPermissionSet fängt QueryException defensiv ab (→ false); _Manager/_SalesOps tragen
+  ViewSetupAndConfiguration-UserPermission selbst.
+- Design-Lücke geschlossen: ForecastLineTrigger re-queued ForecastRecalcBatch bei Override-Änderung —
+  sonst bleibt der Manager-Rollup bis zum nächsten Opportunity-Event alt (AC7 "roll up like everything else").
+- Trigger heißt OpportunityForecastTrigger (Design nannte OpportunityTrigger — Kollisionssicherheit).
+- Freeze-Test: Kalender-Unabhängigkeit via manuell congeltem Snapshot (Frozen_On = gestern) —
+  house SCRUM-424 ac7-Lehre (date-dependent assertions).
+- Test-Hygiene: User-Handles als Return-Werte statt `WHERE Alias =`-SOQL; genau EIN startTest-Paar
+  pro Methode; DuplicateRuleHeader.allowSave (SCRUM-526-Lehre); PSA-Inserts vor Business-DML.
+- LWC ohne @track/@api-Decotators — House-Bundles nutzen reine Klassen-Eigenschaften.
+
+## Deploy-Plan ab hier (Reihenfolge)
+1. Phase 2 (Apex 8+4 Test, Trigger 3, LWC, ReportType, WebLink): validate --test-level NoTestRun →
+   start NoTestRun. (Memory: PS-name-assertende Tests machen Deploy-mit-Tests rot → NoTestRun.)
+2. Phase 3 (3 PS + ReportType): validate NoTestRun → start NoTestRun.
+3. PS-Zuweisung an BEIDE: `sf org assign permset -n <PS> -o Test-Org -b <user>` (CLI-User +
+   Meerwais Osmani) + Read-Back (fls-check.sh / PSA-SOQL).
+4. Test-Run: `sf apex run test` — JEWEILS eigener `--tests`-Flag (CLI 2.150.6: Komma-Liste = EIN Name).
+   Oder apex-gate.sh Stufe 3 (das ist das Haus-Gate für tech-AC3).
+5. Gates: fls-gate.py + test-hygiene-gate.py gegen den Diff.
+6. Drift-Gate: CI prod-drift = RunLocalTests auf Prod; Validierung staged PR-Metadaten → PS-Lookups
+   in meinen Tests sollten dort laufen; Fallback = ci/prod-known-test-failures.txt (dokumentierter Weg).
