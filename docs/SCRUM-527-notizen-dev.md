@@ -123,18 +123,34 @@ Arbeitsnotizen, damit Kompression keine Befunddetails frisst. Spec: `docs/SCRUM-
 - Zwischenstep (Commit 636ccc6, NICHT der Fix): List-Konvertierung aller 5 `IN :Set`-Stellen —
   brachte AENDERUNGSLOS (zwei identische Failure-Listen, gemessen). SCRUM-488-Doku sagt dasselbe:
   "still threw tmpVar1 after the List conversion — the user-context switch is the other half".
-- **Eigentlicher Befund:** Die tmpVar1-Quelle ist der Collection-Bind im DYNAMischen
-  QueryLocator-String (`getQueryLocator('... IN :ids')`) — im Test-Kontext mit User-Kontextwechsel
-  (mein Trigger feuert in fremden runAs-Tests). House vermeidet das systematisch:
-  GroupRollupNightlyBatch/DecisionMakerBackfillBatch nutzen bind-freien QueryLocator +
-  `AccessLevel.SYSTEM_MODE` + In-Memory-Filtering in execute().
-  Inline-SOQL-Binds (`IN :Set`/`IN :List`) im Batch/Service-Kontext sind unbedenklich
-  (GroupRollupService bindet Sets inline, CI gruen auf master).
-- Fix (Commit 91ded1d): RecalcBatch.start + FreezeBatch.start auf bind-frei + SYSTEM_MODE umgestellt,
-  Filtering in execute(). Discriminator-Validate: 3 house Opp-Klassen (inkl. runAs-schwerem
-  SCRUM449OpportunityRiskFlsTest) gegen den gestageten Code.
-- Lehrregel: **Nie Collection-Binds in dynamische QueryLocator-Strings** — house-Muster:
-  bind-frei + SYSTEM_MODE + Filter in execute(). Inline-SOQL-Binds sind ok.
+- (Erst-Hypothese "Collection-Bind" — FALSCH, disproved: siehe Root Cause unten.
+  Die Binds waren von Anfang an nicht die Ursache.)
+- Zwischenfixe 91ded1d (bind-freier QueryLocator + SYSTEM_MODE) und cd37ceb (keine
+  Collection-Binds mehr, voller Scan + Memory-Filter) — beide AENDERUNGSLOS.
+- **ROOT CAUSE (bewiesen — fls-check + Anonymous-Experimente + Stack-Trace):**
+  1. `fls-check.sh Opportunity Is_Committed__c`: Feld existiert, aber **KEINE FLS an
+     jemanden — auch nicht an Sys-Admin** (Auto-Grant unzuverlaessig; PS kommt erst
+     in Phase 3).
+  2. Anonymous-Experiment (CLI-User): exakte Query-Form = **"Invalid field:
+     'Is_Committed__c'" schon beim Compile** — der SOQL-Compiler verweigert Felder,
+     die der User nicht sehen darf.
+  3. Validate-Stack-Trace (`recompute: line 88` -> nach Edit `line 90` — bewegt sich
+     mit dem Code, also laeuft der staged Code) + "Variable does not exist: tmpVar1":
+     die Runtime-Manifestation derselben Mauer — die Query kompiliert im Deploy-
+     Kontext (FLS aus), faultet aber zur Laufzeit im User-Kontext, wenn das Custom-
+     Feld fuer den User unsichtbar ist.
+  Kette im Haus-Test: deren Opp-DML -> mein Trigger (feuert auf JEDE Opp-DML) ->
+  inline Batch (erbt den User-Kontext) -> recompute-Query auf Is_Committed__c ->
+  Mauer -> deren Test fault. In-Test-Angelegte User bekommen mein PS nie — auch
+  keine Org-weite Zuweisung heilt die runAs-Faelle.
+- **Fix (dieser Commit): FLS-Gate im Trigger** — `Opportunity.Is_Committed__c
+  .getDescribe().isAccessible()` sonst return (kein Enqueue, keine Feld-Accesses).
+  User ohne FLS: Trigger no-op, ihre Transaction bleibt gruen; der Nightly-Full-
+  Rebuild (System-Kontext) konvergiert die Lines. User mit _Read-PS: volluer Pfad.
+  Meine Testklassen: gruen nach Phase-3-Deploy + PS-Zuweisung an den CLI-User.
+- Lehrregel: **Ein Trigger, der auf fremde DML feuert und Custom-Felder liest oder
+  schreibt, braucht ein Describe-Gate — sonst bricht er die Transaction jedes Users,
+  der das Feld nicht sehen darf. "tmpVar1" ist eine Maskerade dieser Mauer.**
 
 ## Org-Fakten + offene Punkte (gemessen 2026-12-11)
 - devops-agent@cline.test UND meerwais.osmani@resourceful-bear-6f1u4j.com: **beide System
