@@ -256,3 +256,53 @@ tmpVar1 WEG, FLS-Wand WEG (PS deployed + zugewiesen + Describe-Proxy greift).
 quarterNumber/quarterEnd public; recompute public static; freeze public static).
 **test-hygiene-gate:** verbietet nur `WHERE Username/Email='...@...'` in SOQL —
 meine User werden dynamisch angelegt, nie per UsernameQP gequeryt -> Fix ok.
+
+---
+
+## KORREKTUR 2026-12-11 (Probe-bewiesen — ersetzt die runAs-Analyse oben)
+
+**Die obige "PSA outside runAs + recompute im Main-Context"-Annahme (Z.232-241)
+ist FALSCH.** Probe-Reihe (SCRUM527ProbeRecomputeTest / ProbeAc8Test /
+ProbeOverrideFlowTest, alle auf Test-Org gelaufen) beweist:
+
+1. **MIXED_DML ist pro User.** PSA(Insert, setup) von CLI-User + jede
+   non-setup DML (Opportunity/Forecast_Line__c) vom SELBEN User in derselben
+   Transaktion = `MIXED_DML_OPERATION`. Exakt: "Opportunity, original object:
+   PermissionSetAssignment". Unter `runAs(andererUser)` entfaellt der Konflikt
+   (anderer User hat das PSA nicht-getaetigt) — ABER dann scheitert der
+   Recompute-Upsert an FLS (der runAs-User hat nur Read, kein Edit auf die
+   gerechneten Felder). Also: runAs umgeht MIXED_DML nicht fuer uns.
+2. **`Database.upsert(toUpsert, false)` mit allOrNone=false SCHLUCKT den
+   MIXED_DML-Fehler als SaveResult** -> 0 Zeilen, KEINE Exception. Darum
+   "List has no rows" statt sichtbarem Fehler. (ForecastRecalcService L205-212
+   hat keinen catch — wirft nichts, upsert gibt 0 erfolgreiche Zeilen zurueck.)
+3. **DER EINZIGE FIX = `@TestSetup`.** User + PermissionSetAssignment in
+   `@TestSetup` (eigene Transaktion, wird vor jeder Test-Methode committet).
+   Die Test-Methode enthaelt dann KEINE setup DML mehr -> recompute im
+   Main-Context (CLI=SysAdmin, volle FLS) laeuft ohne MIXED_DML.
+   Probe-bewiesen: probe_testSetupDirectRecompute PASS,
+   probe_testSetupRunAsOppThenRecompute PASS (100 %).
+   **Achtung Haus-Lesson SCRUM449:** @TestSetup-Statiken sind NICHT ueber
+   Methoden sichtbar -> Fixture-User in der Methode per ALIAS nachladen
+   (`WHERE Alias='...'` — test-hygiene-gate erlaubt Alias, nur Username/Email
+   sind verboten).
+4. **ZWEI PRODUKTIONS-BUGS gefunden + gefixt (Commit 624a6ac):**
+   a) `ForecastQuarterlyController.saveOverride`: `update line` (line aus der
+      Check-Query mit Subject__c/Subject_Type__c gecacht) schrieb die
+      gecachten Felder zurueck; _Manager hat auf Subject__c nur Read ->
+      "fields being inaccessible"-FLS-Wall. FIX: `update new
+      Forecast_Line__c(Id=..., 4 Override-Felder)` — frisches sObject.
+   b) `ForecastRecalcService.recompute` L181: Override wurde auf DIE EIGENE
+      Zeile angewandt (v==x, leaf Rep mit Override) -> repA.Committed
+      ueberschrieben mit 3000 statt roh 5000. Design (AC9-Test L144): Original
+      bleibt sichtbar, Override wirkt nur in Vorfahren-Rollups.
+      FIX: `if (v != x && ... TYPE_REP)` — Override nur fuer FREMDE
+      Subtree-Mitglieder.
+5. **Override-Flow komplett probe-verifiziert** (ProbeOverrideFlowTest PASS):
+   saveOverride unter runAs(mgrX) -> repA.Committed=5000 (roh), Override=3000;
+   mgrX/dirY Rollup=3000 (effective). @TestSetup + beide Fixes zusammen.
+
+**RESTRUKTUR-PLAN (naechster Schritt):** 4 Testklassen -> User+PSA in
+@testSetup, Methoden laden Fixture per Alias. Recompute direkt in der Methode
+(CLI). NICHT anfassen: techAC3, ac9_managerPS (describe-only, PASS).
+techAC5: EIN startTest/stopTest-Paar (zweites -> "Testing already started").
