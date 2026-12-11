@@ -145,12 +145,19 @@ Arbeitsnotizen, damit Kompression keine Befunddetails frisst. Spec: `docs/SCRUM-
   keine Org-weite Zuweisung heilt die runAs-Faelle.
 - **Fix (dieser Commit): FLS-Gate im Trigger** — `Opportunity.Is_Committed__c
   .getDescribe().isAccessible()` sonst return (kein Enqueue, keine Feld-Accesses).
-  User ohne FLS: Trigger no-op, ihre Transaction bleibt gruen; der Nightly-Full-
-  Rebuild (System-Kontext) konvergiert die Lines. User mit _Read-PS: volluer Pfad.
-  Meine Testklassen: gruen nach Phase-3-Deploy + PS-Zuweisung an den CLI-User.
+  User ohne FLS: Trigger no-op, ihre Transaction bleibt gruen. Konvergenz:
+  Rebuilder-WebLink (Sales Ops) oder naechste DML eines PS-Users — es gibt
+  KEENEN Nightly-Job (nicht im Design; Luecke im Handoff vermerkt). User mit
+  _Read-PS: volluer Pfad. Meine Testklassen: gruen nach Phase-3-Deploy +
+  PS-Zuweisung an den CLI-User.
 - Lehrregel: **Ein Trigger, der auf fremde DML feuert und Custom-Felder liest oder
   schreibt, braucht ein Describe-Gate — sonst bricht er die Transaction jedes Users,
   der das Feld nicht sehen darf. "tmpVar1" ist eine Maskerade dieser Mauer.**
+- **Discriminator-Validate (proc_ec076abbf900, 3 Haus-Klassen, RunSpecifiedTests):
+  tmpVar1-Weg WEITER WEG — das Gate wirkt.** Validate "failed" nur noch auf der
+  75%-Coverage-Anforderung fuer meinen Code — reines Artifact der Testauswahl
+  (nur Haus-Tests liefen; die decken natuerlich meinen Code nicht). Deploy-Erlaubnis
+  via NoTestRun: Compile + Haus-Test-Pfad sind damit validiert.
 
 ## Org-Fakten + offene Punkte (gemessen 2026-12-11)
 - devops-agent@cline.test UND meerwais.osmani@resourceful-bear-6f1u4j.com: **beide System

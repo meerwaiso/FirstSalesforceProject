@@ -26,9 +26,10 @@ trigger OpportunityForecastTrigger on Opportunity (
     // im Kontext eines Users ohne FLS auf Is_Committed__c (z. B. in-Test-
     // angelegte User fremder Haus-Tests, die mein PS nie bekommen), dann
     // fault die Query/DML-Schicht (tmpVar1 bzw. "fields being inaccessible")
-    // mitten in der fremden Transaction. In dem Fall wird nicht enqueued; der
-    // Nightly-Full-Rebuild laeuft im System-Kontext und konvergiert die
-    // Lines. User mit SCRUM527_Forecast_Read PS triggern regulaer.
+    // mitten in der fremden Transaction. In dem Fall wird nicht enqueued;
+    // Sales-User sollten alle das _Read-PS tragen (house fls-gate-Regel),
+    // fuer Uebrigkeitsfaelle konvergiert der Rebuilder-WebLink (Sales Ops).
+    // User mit SCRUM527_Forecast_Read PS triggern regulaer.
     if (!Opportunity.Is_Committed__c.getDescribe().isAccessible()) {
         return;
     }
