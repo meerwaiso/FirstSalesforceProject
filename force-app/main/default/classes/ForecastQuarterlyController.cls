@@ -124,14 +124,19 @@ public with sharing class ForecastQuarterlyController {
             throw new OverrideException(
                 'Dieser Rep liegt nicht in Ihrem Subtree (AC7).');
         }
-        line.Override_Committed_Amount__c = amount;
-        line.Override_Reason__c = reason;
-        line.Override_By__c = UserInfo.getUserId();
-        line.Override_Date__c = System.now();
-        // User-Mode-Update: das _Manager-PS traegt Edit-FLS auf den vier
-        // Override-Feldern; die gerechneten Felder stehen nicht auf der
-        // Instance und werden deshalb nicht mitgeschrieben (house SCRUM-459:
-        // update schreibt alle GECACTHTEN Felder — partial query ist safe).
-        update line;
+        // SCRUM-459-Falle: `line` traegt Subject__c/Subject_Type__c aus der
+        // Check-Query als gecachte Felder. `update line` wuerde ALLE gecachten
+        // Felder zurueckschreiben — das _Manager-PS hat auf Subject__c aber nur
+        // Read-FLS -> "fields being inaccessible"-Wall. Darum ein FRISCHES
+        // sObject, das nur die vier Override-Feldern traegt (die einzigen, auf
+        // die _Manager Edit-FLS hat). Die gerechneten Betragsfelder sind hier
+        // ohnehin nicht gecacht und werden nicht mitgeschrieben.
+        update new Forecast_Line__c(
+            Id = lineId,
+            Override_Committed_Amount__c = amount,
+            Override_Reason__c = reason,
+            Override_By__c = UserInfo.getUserId(),
+            Override_Date__c = System.now()
+        );
     }
 }

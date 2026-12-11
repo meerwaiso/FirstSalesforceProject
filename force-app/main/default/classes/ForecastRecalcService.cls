@@ -174,11 +174,15 @@ public without sharing class ForecastRecalcService {
                     String bk = v + '|' + q;
                     won += baseWon.containsKey(bk) ? baseWon.get(bk) : 0;
                     best += baseBest.containsKey(bk) ? baseBest.get(bk) : 0;
-                    // adjusted committed: Override nur wenn v eine Leaf-Re
-                    // Zeile mit Override hat (Manager zeilen sind nie overrides).
+                    // adjusted committed: Override nur wenn v eine FREMDE
+                    // Leaf-Re-Zeile im Subtree mit Override hat. Die eigene
+                    // Zeile (v == x) nutzt immer den rohen base-Wert — das
+                    // Original bleibt neben dem Override sichtbar (Design,
+                    // AC9-Test); der Override wirkt nur in die Rollup-Zeilen
+                    // der Vorfahren. (Manager zeilen sind nie overrides.)
                     Decimal base = baseCommitted.containsKey(bk) ? baseCommitted.get(bk) : 0;
                     Decimal adjusted = base;
-                    if (typeByUser.containsKey(v) && typeByUser.get(v) == TYPE_REP) {
+                    if (v != x && typeByUser.containsKey(v) && typeByUser.get(v) == TYPE_REP) {
                         Forecast_Line__c vLine = existingByKey.get(v + '|' + TYPE_REP + '|' + q);
                         if (vLine != null && vLine.Override_Committed_Amount__c != null) {
                             adjusted = vLine.Override_Committed_Amount__c;
