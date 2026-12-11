@@ -92,8 +92,10 @@ public with sharing class ForecastQuarterlyController {
      */
     @AuraEnabled
     public static void saveOverride(Id lineId, Decimal amount, String reason) {
-        if (!ForecastGuard.hasPermissionSet(UserInfo.getUserId(),
-                                            'SCRUM527_Forecast_Manager')) {
+        // Manager-Fähigkeit via FLS-Describe (kein PSA-Query — s. Guard
+        // .canOverride: PermissionSetAssignment braucht "View Setup and
+        // Configuration", die Capability ist hier die präzisere Prüfung).
+        if (!ForecastGuard.canOverride()) {
             throw new OverrideException(
                 'Nur Manager duerfen Overrides setzen.');
         }

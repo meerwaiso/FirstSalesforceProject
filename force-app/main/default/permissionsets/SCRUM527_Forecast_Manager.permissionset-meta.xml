@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
-    <description>SCRUM-527: wie Forecast_Read + Edit auf Forecast_Line__c (Override-Felder) + ViewSetupAndConfiguration (PSA-Check im Controller). An ALLE Manager zuweisen — Deploy != Assign. Self-contained: kein PS-Include in Metadaten moeglich.</description>
+    <description>SCRUM-527: wie Forecast_Read + Edit auf Forecast_Line__c (Override-Felder) + Opportunity.Is_Committed__c. An ALLE Manager zuweisen — Deploy != Assign. Self-contained: kein PS-Include in Metadaten moeglich.</description>
     <fieldPermissions>
         <editable>false</editable>
         <field>Forecast_Line__c.Best_Case_Amount__c</field>
@@ -131,8 +131,4 @@
         <object>Forecast_Snapshot__c</object>
         <viewAllRecords>false</viewAllRecords>
     </objectPermissions>
-    <userPermissions>
-        <enabled>true</enabled>
-        <name>ViewSetupAndConfiguration</name>
-    </userPermissions>
 </PermissionSet>

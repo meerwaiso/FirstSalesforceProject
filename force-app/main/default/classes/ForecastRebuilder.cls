@@ -25,6 +25,12 @@ global without sharing class ForecastRebuilder
      * @return die Batch-Job-Id (String, 18-stellig)
      */
     global static String startRebuild() {
+        // SalesOps-Fähigkeit als Guard: der Rebuilder läuft synchron im
+        // Klicker-Kontext (sforce.apex.execute) — ohne PS trifft der
+        // Recompute die FLS-Mauer auf den Forecast-Feldern.
+        if (!ForecastGuard.canCorrectFrozen()) {
+            return 'Nur Sales Ops duerfen den Rebuild starten (FLS-Check).';
+        }
         return Database.executeBatch(new ForecastRebuilder(), DEFAULT_BATCH_SIZE);
     }
 

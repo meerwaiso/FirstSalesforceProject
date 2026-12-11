@@ -26,42 +26,27 @@ public without sharing class ForecastGuard {
     /** Maximale Tiefe der Manager-Kette (Design: Zykusschutz). */
     public static final Integer MAX_CHAIN_DEPTH = 10;
 
-    /** PS-Check ist pro Transaktion gecacht (1 SOQL je User+PS). */
-    private static final Map<String, Boolean> PS_CACHE = new Map<String, Boolean>();
-
-    /** Hat der User das PS mit diesem DeveloperName? (gecacht) */
-    public static Boolean hasPermissionSet(Id userId, String devName) {
-        String key = userId + '|' + devName;
-        if (PS_CACHE.containsKey(key)) {
-            return PS_CACHE.get(key);
-        }
-        Integer cnt;
-        try {
-            cnt = [
-                SELECT COUNT()
-                FROM PermissionSetAssignment
-                WHERE AssigneeId = :userId
-                  AND PermissionSet.Name = :devName
-            ];
-        } catch (QueryException qe) {
-            // Seit Summer '20 ist PermissionSetAssignment nur mit "View Setup
-            // and Configuration" (alternativ Assign Permission Sets / Manage
-            // Users) abfragbar — offizielle Objektdoku. Wer die Query nicht
-            // senden darf, haelt das PS typischerweise nicht; defensiv False
-            // statt QueryException im Controller-Pfad. _Manager/_SalesOps
-            // tragen ViewSetupAndConfiguration zusaetzlich im PS.
-            PS_CACHE.put(key, false);
-            return false;
-        }
-        Boolean has = cnt > 0;
-        PS_CACHE.put(key, has);
-        return has;
+    /**
+     * Manager-Fähigkeit: Edit auf die Override-Felder einer Rep-Zeile.
+     * FLS-Describe-Check statt PSA-Query: PermissionSetAssignment ist nur
+     * mit "View Setup and Configuration" abfragbar (Summer '20+), und die
+     * Capability "Override editieren" ist genau das, was zu prüfen ist.
+     * Wahr nur für Inhaber des SCRUM527_Forecast_Manager-PS (alleiniges
+     * Edit-Grant auf Override_Committed_Amount__c).
+     */
+    public static Boolean canOverride() {
+        return Forecast_Line__c.Override_Committed_Amount__c.getDescribe()
+                .isUpdateable();
     }
 
-    /** Fuer Tests: Cache leeren (PSA-Inserte mitten in der Transaktion). */
-    @TestVisible
-    private static void resetCaches() {
-        PS_CACHE.clear();
+    /**
+     * SalesOps-Fähigkeit: Edit auf die Snapshot-Beträge (Korridor nach
+     * Freeze). Wahr nur für Inhaber des SCRUM527_SalesOps-PS (alleiniges
+     * Edit-Grant auf die Snapshot-Betragsfelder).
+     */
+    public static Boolean canCorrectFrozen() {
+        return Forecast_Snapshot__c.Committed_Effective__c.getDescribe()
+                .isUpdateable();
     }
 
     /**

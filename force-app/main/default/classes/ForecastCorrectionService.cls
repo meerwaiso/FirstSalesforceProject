@@ -37,9 +37,9 @@ public with sharing class ForecastCorrectionService {
     @AuraEnabled
     public static Id correctSnapshot(Id snapshotId, String fieldName,
                                      Decimal newValue, String reason) {
-        // Guard 1: nur Sales Ops.
-        if (!ForecastGuard.hasPermissionSet(UserInfo.getUserId(),
-                                            'SCRUM527_SalesOps')) {
+        // Guard 1: nur Sales Ops — Fähigkeit via FLS-Describe (Edit auf die
+        // Snapshot-Beträge; s. Guard.canCorrectFrozen — kein PSA-Query noetig).
+        if (!ForecastGuard.canCorrectFrozen()) {
             throw new CorrectionException(
                 'Nur Sales Ops duerfen eingefrorene Quartale korrigieren.');
         }

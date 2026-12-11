@@ -65,10 +65,9 @@ trigger ForecastLineTrigger on Forecast_Line__c (
             if (overrideTouched) {
                 Id runner = UserInfo.getUserId();
                 Boolean guardOk = true;
-                if (!ForecastGuard.hasPermissionSet(runner,
-                                                    'SCRUM527_Forecast_Manager')) {
-                    l.addError('Nur Manager mit SCRUM527_Forecast_Manager '
-                             + 'duerfen Overrides setzen (AC9).');
+                if (!ForecastGuard.canOverride()) {
+                    l.addError('Nur Manager duerfen Overrides setzen '
+                             + '(AC9 — FLS-Describe-Check).');
                     guardOk = false;
                 } else if (l.Subject_Type__c != 'Rep') {
                     l.addError('Overrides sind nur fuer Rep-Zeilen '

@@ -170,8 +170,4 @@
         <object>Forecast_Snapshot__c</object>
         <viewAllRecords>false</viewAllRecords>
     </objectPermissions>
-    <userPermissions>
-        <enabled>true</enabled>
-        <name>ViewSetupAndConfiguration</name>
-    </userPermissions>
 </PermissionSet>
