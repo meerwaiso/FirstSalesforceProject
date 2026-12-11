@@ -7,13 +7,15 @@
  * congelten Snapshot (Frozen_On = gestern) — damit haengt der Test nicht am
  * Quartalskalender (house-Lehre SCRUM-424 ac7).
  *
- * MIXED_DML-Haus-Lehre (SCRUM-442/449): PSA (setup) + Geschaefts-DML im
- * Main-Context = Verstoß. ac12: Opportunity-Insert unter runAs(repA),
- * Zeilen ueber ForecastRecalcService.recompute(...) direkt (CLI-User); der
- * Override-Rollup braucht einen ZWEITEN Recompute nach saveOverride, damit
- * der Snapshot den effective Wert (3000) congeliert. ac13: die Snapshot-
- * Fixture-Inserts laufen unter runAs(salesops) — salesops hat object-Edit auf
- * Forecast_Snapshot__c (_SalesOps), also Darf-Create.
+ * MIXED_DML-Fix: User + PSA liegen in @TestSetup (eigene Transaktion), damit
+ * die Test-Methoden keine setup DML mehr enthalten. ac12: Opp-Insert unter
+ * runAs(repA), Zeilen ueber ForecastRecalcService.recompute(...) direkt
+ * (CLI-User = SysAdmin); der Override-Rollup braucht einen ZWEITEN Recompute
+ * nach saveOverride, damit der Snapshot den effective Wert (3000) congeliert.
+ * ac13: die Snapshot-Fixture-Inserts laufen im Main-Context (CLI-User hat
+ * volle Object-Rechte) — salesops hat auf Forecast_Snapshot__c nur Edit
+ * (kein Create; das Create liegt beim Freeze-Batch), korrigiert aber unter
+ * runAs(salesops) (Edit auf Snapshot + Create auf Forecast_Correction__c).
  *
  * qKey/quarterEnd: ForecastGuard.quarterKey/quarterNumber/quarterEnd ist die
  * Haus-Formel (month-1)/3+1 — die fruehere Test-Helfer-Formel
@@ -79,16 +81,20 @@ private class SCRUM527ForecastFreezeTest {
         return ForecastGuard.quarterEnd(d.year(), ForecastGuard.quarterNumber(d));
     }
 
-    @isTest
-    static void ac12_freeze_snapshotsPerSubject_idempotent_immutable() {
+    // Fixture via @TestSetup (eigene Transaktion) — User + PSA ausserhalb der
+    // Test-Methoden, damit kein MIXED_DML (setup vs. Geschaefts-DML) im
+    // Test-Context entsteht. Superset fuer ac12 (dirY/mgrX/repA/salesops) und
+    // ac13 (repA/salesops/repNoPs). repNoPs bleibt absichtlich ohne PS.
+    @TestSetup
+    static void setup() {
         User dirY = mkUser('f527dy', null);
         insert dirY;
         User mgrX = mkUser('f527mx', dirY.Id);
         insert mgrX;
         User repA = mkUser('f527ra', mgrX.Id);
-        insert repA;
         User salesops = mkUser('f527so', null);
-        insert salesops;
+        User repNoPs = mkUser('f527rn', null);
+        insert new User[] { repA, salesops, repNoPs };
         insert new PermissionSetAssignment[] {
             new PermissionSetAssignment(AssigneeId = repA.Id,
                 PermissionSetId = psId('SCRUM527_Forecast_Read')),
@@ -97,6 +103,20 @@ private class SCRUM527ForecastFreezeTest {
             new PermissionSetAssignment(AssigneeId = salesops.Id,
                 PermissionSetId = psId('SCRUM527_SalesOps'))
         };
+    }
+
+    // Laedt einen @TestSetup-User per Alias (test-hygiene-Gate erlaubt Alias;
+    // nur Username/Email-Praedicate sind verboten).
+    private static User u(String alias) {
+        return [SELECT Id, ManagerId FROM User WHERE Alias = :alias LIMIT 1];
+    }
+
+    @isTest
+    static void ac12_freeze_snapshotsPerSubject_idempotent_immutable() {
+        User dirY = u('f527dy');
+        User mgrX = u('f527mx');
+        User repA = u('f527ra');
+        User salesops = u('f527so');
 
         Date today = Date.today();
         String qk = qKey(today);
@@ -161,8 +181,15 @@ private class SCRUM527ForecastFreezeTest {
         Map<Id, String> shareAccess = new Map<Id, String>();
         for (Forecast_Snapshot__Share sh : snapShares) {
             shareAccess.put(sh.UserOrGroupId, sh.AccessLevel);
-            System.assertEquals('Manual', sh.RowCause,
-                'Tech-AC4: Snapshot-Shares sind manuell');
+            // Die Owner-Zeile (repA = Snapshot-Owner, impliziter Zugriff) ist
+            // kein manueller Share — Tech-AC4 prueft nur die manuell vergebenen
+            // Ketten-/Sales-Ops-Shares. Der Owner-RowCause wird bewusst
+            // ignoriert, damit die Existenz der impliziten Owner-Zeile den
+            // Share-Nachweis nicht bricht.
+            if (sh.RowCause != 'Owner') {
+                System.assertEquals('Manual', sh.RowCause,
+                    'Tech-AC4: Snapshot-Shares sind manuell');
+            }
         }
         System.assertEquals('Read', shareAccess.get(mgrX.Id),
             'Tech-AC4: Vorfahre liest den Rep-Snapshot');
@@ -209,22 +236,15 @@ private class SCRUM527ForecastFreezeTest {
 
     @isTest
     static void ac13_salesOpsCorrection_withTrail_andGuards() {
-        User repA = mkUser('f527ra', null);
-        insert repA;
-        User salesops = mkUser('f527so', null);
-        insert salesops;
-        User repNoPs = mkUser('f527rn', null);
-        insert repNoPs;
-        insert new PermissionSetAssignment(AssigneeId = salesops.Id,
-            PermissionSetId = psId('SCRUM527_SalesOps'));
+        User repA = u('f527ra');
+        User salesops = u('f527so');
+        User repNoPs = u('f527rn');
 
         Date today = Date.today();
         String qk = qKey(today);
 
         // Manuell congelierter Snapshot (Frozen_On = gestern): der
         // Korrektur-Korridor ist damit unabhaengig vom Quartalsende.
-        // Insert UNTER runAs(salesops) — MIXED_DML house (non-setup DML nach
-        // PSA muss unter runAs; salesops hat object-Edit/Create auf Snapshot).
         Forecast_Snapshot__c snap = new Forecast_Snapshot__c(
             Subject__c = repA.Id,
             Subject_Type__c = 'Rep',
@@ -235,20 +255,38 @@ private class SCRUM527ForecastFreezeTest {
             Best_Case_Amount__c = 7000.0,
             Frozen_On__c = today.addDays(-1)
         );
+        // Quarter_Key__c hat max. 10 Zeichen — ein 'qk-ZUKUNFT'-Suffix wäre
+        // 15 und wirft STRING_TOO_LONG. Ein kurzer, eindeutig zukuenftiger
+        // Key genegt: GUARD 3 prueft Frozen_On (heute+30), nicht den Key.
         Forecast_Snapshot__c futureSnap = new Forecast_Snapshot__c(
             Subject__c = repA.Id,
             Subject_Type__c = 'Rep',
-            Quarter_Key__c = qk + '-ZUKUNFT',
-            Unique_Key__c = repA.Id + '|Rep|' + qk + '-ZUKUNFT|SNAP',
+            Quarter_Key__c = '2099-Q1',
+            Unique_Key__c = repA.Id + '|Rep|2099-Q1|SNAP',
             Won_Amount__c = 0.0,
             Committed_Effective__c = 0.0,
             Best_Case_Amount__c = 0.0,
             Frozen_On__c = today.addDays(30)
         );
-        System.runAs(salesops) {
-            insert snap;
-            insert futureSnap;
-        }
+        // Snapshot-Inserts im Main-Context (CLI-User = volle Object-Rechte).
+        // salesops hat auf Forecast_Snapshot__c nur Edit (kein Create) — das
+        // Create liegt beim Freeze-Batch (System-Kontext). Mit @TestSetup ist
+        // keine PSA in dieser Transaktion -> kein MIXED_DML fuer den CLI-Insert.
+        insert snap;
+        insert futureSnap;
+
+        // Snapshot-Owner ist immer der Subject (ForecastSnapshotTrigger
+        // erzaedt OwnerId = Subject__c), OWD Private. Sales-Ops sieht den
+        // Snapshot nur ueber einen Edit-Share — genau das, was der
+        // Freeze-Batch in Prod fuer salesOps erzeugt. Die manuelle Fixture
+        // baut diesen Share hier nach (CLI-User hat Create auf Share;
+        // salesops haette kein Create auf Forecast_Snapshot__c).
+        insert new Forecast_Snapshot__Share(
+            ParentId = snap.Id, UserOrGroupId = salesops.Id,
+            AccessLevel = 'Edit', RowCause = 'Manual');
+        insert new Forecast_Snapshot__Share(
+            ParentId = futureSnap.Id, UserOrGroupId = salesops.Id,
+            AccessLevel = 'Edit', RowCause = 'Manual');
 
         // POSITIV: Sales Ops korrigiert — Trail-Zeile + Snapshot-Wert.
         Id trailId;

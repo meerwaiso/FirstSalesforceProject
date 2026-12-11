@@ -95,16 +95,22 @@ public with sharing class ForecastCorrectionService {
         insert trail;
 
         // 2. Snapshot-Update — einziger erlaubter Pfad, deshalb bypass.
+        // SCRUM-459-Falle: `snap` cacheert alle vier geprueften Felder (drei
+        // Betraege + Frozen_On__c) aus der Check-Query; `update snap` wuerde
+        // sie ALLE zurueckschreiben und salesops braucht dann Edit-FLS auf
+        // Frozen_On__c (das _SalesOps nicht hat). FRISCHES sObject mit nur dem
+        // korrigierten Feld (+ Id) schreibt genau ein Feld.
+        Forecast_Snapshot__c toUpdate;
         if (fieldName == 'Won_Amount') {
-            snap.Won_Amount__c = newValue;
+            toUpdate = new Forecast_Snapshot__c(Id = snap.Id, Won_Amount__c = newValue);
         } else if (fieldName == 'Committed_Effective') {
-            snap.Committed_Effective__c = newValue;
+            toUpdate = new Forecast_Snapshot__c(Id = snap.Id, Committed_Effective__c = newValue);
         } else {
-            snap.Best_Case_Amount__c = newValue;
+            toUpdate = new Forecast_Snapshot__c(Id = snap.Id, Best_Case_Amount__c = newValue);
         }
         ForecastGuard.bypass = true;
         try {
-            update snap;
+            update toUpdate;
         } finally {
             ForecastGuard.bypass = false;
         }

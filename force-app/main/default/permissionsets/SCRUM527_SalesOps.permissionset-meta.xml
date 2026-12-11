@@ -2,7 +2,7 @@
 <PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
     <description>SCRUM-527: Read auf alle drei Forecast-Objekte, Create auf Forecast_Correction__c (Trail), Edit auf die drei Snapshot-Betraege (Korridor nach Freeze). An Sales-Ops-Korrektur-User zuweisen — Deploy != Assign.</description>
     <fieldPermissions>
-        <editable>false</editable>
+        <editable>true</editable>
         <field>Forecast_Correction__c.Corrected_By__c</field>
         <readable>true</readable>
     </fieldPermissions>
