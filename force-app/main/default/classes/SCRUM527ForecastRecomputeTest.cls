@@ -400,8 +400,18 @@ private class SCRUM527ForecastRecomputeTest {
         System.assertNotEquals(null, jobId1, 'startRebuild gibt die Batch-Job-Id zurueck');
 
         Integer countBefore = [SELECT COUNT() FROM Forecast_Line__c];
-        AggregateResult sumBefore = [SELECT SUM(Won_Amount__c) total FROM Forecast_Line__c];
-        Decimal wonBefore = sumBefore.get('total') == null ? 0.0 : (Decimal) sumBefore.get('total');
+        // Plain select + Apex-Summe statt SUM()-Aggregat: im Prod-Drift-Gate
+        // (Check-only, Feld vor Release nicht sichtbar) wirft SUM(field)
+        // "Invalid field: 'X'", plain select dagegen "No such column 'X'" —
+        // nur Letzteres erkennt der Gate-Classifier als erwartete Vor-Release-
+        // Drift (ci.yml ursache()). Semantisch identisch fuer den
+        // Idempotenz-Check; Test-Org-Verhalten unveraendert.
+        Decimal wonBefore = 0.0;
+        for (Forecast_Line__c lb : [SELECT Won_Amount__c FROM Forecast_Line__c]) {
+            if (lb.Won_Amount__c != null) {
+                wonBefore += lb.Won_Amount__c;
+            }
+        }
 
         // Rebuild #2 — darf nichts veraendern (Upsert ueber Unique_Key__c).
         Set<Id> allActive = new Set<Id>();
@@ -411,8 +421,12 @@ private class SCRUM527ForecastRecomputeTest {
         ForecastRecalcService.recompute(allActive);
 
         Integer countAfter = [SELECT COUNT() FROM Forecast_Line__c];
-        AggregateResult sumAfter = [SELECT SUM(Won_Amount__c) total FROM Forecast_Line__c];
-        Decimal wonAfter = sumAfter.get('total') == null ? 0.0 : (Decimal) sumAfter.get('total');
+        Decimal wonAfter = 0.0;
+        for (Forecast_Line__c la : [SELECT Won_Amount__c FROM Forecast_Line__c]) {
+            if (la.Won_Amount__c != null) {
+                wonAfter += la.Won_Amount__c;
+            }
+        }
 
         System.assertEquals(countBefore, countAfter,
             'Tech-AC5: Rebuild erzeugt keine Dubletten (Upsert ueber Unique_Key__c)');
