@@ -129,3 +129,169 @@ Fix #1 (Database.query + SYSTEM_MODE) macht den Recompute zum echten System-Dien
    gemessen haengt ' 00:00:00' an. house isoDate() in SCRUM504 nutzt String.valueOf.)
   Run 707WU00001ZzVl0: 26 Tests, 54% pass — alle recompute()-Pfade mit
   'unexpected token: 00' (recompute:106). Nach String.valueOf-Fix erneut laufen.
+
+## STAND 2026-12-12 (nach Fix#1-Commit db80a59, gepusht)
+
+### Fix #1 — DONE + VERIFIED + COMMITTED (db80a59) + GEPUSHT
+- ForecastRecalcService.recompute(): Aggregations-SOQL bind-frei + SYSTEM_MODE
+  (House-Pattern ForecastFreezeBatch). Dates via String.valueOf(date) (NICHT
+  Date.toString() — das haengt ' 00:00:00' an -> SOQL 'unexpected token: 00';
+  gemessen Anonymous-Probe). NICHT Date.format('yyyy-MM-dd') — Date hat kein
+  format(String) (nur DateTime); Compile-Fehler bestaetigt.
+- Test-Org: CoverageTest 8/8 GREEN (Run 707WU00001ZzkY9), inkl.
+  trigger_lineDeleteBlockedWithoutBypass (vorher tmpVar1). SYSTEM_MODE in
+  Test-/Trigger-Kontext OK (nur ANONYMOUS verbietet es SYSTEM_MODE).
+- Deploy 0Af... (ForecastRecalcService) Succeeded.
+
+### Fix #2 — NOT STARTED (Plan)
+Failing in Prod: 'fields being inaccessible on Sobject Opportunity/Forecast_Snapshot__c'
+= DML auf SCRUM527-Felder (Is_Committed__c) ohne FLS (Prod-Test-Runner hat PS nicht).
+Betroffen: RecomputeTest ac1Ac2/ac3Ac4/ac5/ac6/techAC5, FreezeTest ac13.
+URSACHEN-MUSTER: mkOpp() setzt Is_Committed__c; Tests inserten Opportunities im
+MAIN-Context (z.B. ac1Ac2 L117) — in Test-Org OK (SysAdmin), in Prod rot.
+FIX (User-Vorgabe, wie SCRUM-521): Deals/Snapshots inside System.runAs eines
+Users mit SCRUM527-PS. MIXED_DML-Haus-Regel: PSA muss in @TestSetup (eigene
+Transaktion), weil Geschaefts-DML im Method-Body sonst still scheitert
+(RecomputeTest-Header L11-19). SCRUM521_Muster: mkUser->insert (setup DML
+first), lookupPs, assign (setup DML), dann runAs.
+-> Plan: PS-haltenden Fixture-User pro Testklasse in @TestSetup anlegen+PSA;
+   Method-Body laedt User per Alias, runAs(user){ insert Deals/Snapshots }.
+   Deal-Owner kann repA bleiben; runAs-User braucht Edit auf Is_Committed__c
+   (_Read-PS granted Read+Edit).重 Test-Org muss weiter gruen bleiben.
+
+### Fix #3 — NOT STARTED (Plan, Architect-freigegeben)
+Teil (a) Apex-Sharing-Reason statt RowCause 'Manual':
+- Docs bestaetigt: 'Apex managed sharing must use an Apex sharing reason'
+  (custom RowCause). Custom Object: sharingReason via Metadata-API
+  <sharingReasons> im CustomObject-File ODER Classic-UI 'Apex Sharing Reasons'.
+  Referenz in Apex: Schema.Forecast_Line__Share.RowCause.<Reason__c>.
+  Vorteil (Architect-Rationale 'robuster, unabhaengig vom Owner'): Apex-managed
+  Shares ueberleben Owner-Wechsel/Deaktivierung (Manual-Shares werden geloescht).
+  Insert braucht Database.insert(shares,false,AccessLevel.SYSTEM_MODE)
+  (nur 'Modify All Data' darf Apex-managed sharing anlegen/aendern).
+- ORTE: ForecastRecalcService L272 (Query-Filter RowCause='Manual') + L297
+  (Insert RowCause='Manual'); ForecastFreezeBatch L133/L156;
+  ForecastCorrectionService L138.
+- METADATA: <sharingReasons> in Forecast_Line__c.object-meta.xml (aktuell 13
+  Zeilen, sharingModel=Private, KEINE sharingReasons). package.xml-Member
+  'Forecast_Line__c.<Reason>' Typ SharingReason (blog) — GENAU pruefen via
+  context7/Metadata-Docs VOR dem Schreiben (nicht raten!).
+Teil (b) Manager-Kette pro Line persistieren:
+- Jetzt: Sharing via ForecastGuard.ancestorsOf(Subject__c) = LIVE aus
+  User.ManagerId. Manager-Wechsel -> recompute() uebersreibt ALLE Scope-Quartale
+  -> vergaenessche Quartale werden mit neuer Kette neu geshared (rewrite history).
+- FIX: pro Forecast_Line__c die Manager-Kette zum Berechnungszeitpunkt speichern
+  (z.B. Text-Feld Manager_Chain__c, kommagetrennte Ids oder aehnlich), Sharing
+  daraus ableiten. -> NEUES FELD + FLS/PS-Eintrag + Logik + Tests.
+
+### CRITICAL CONTEXT
+- Worktree: /home/fino/Desktop/SoftwareProjects/Salesforce/worktrees/SCRUM-527
+- Branch feature/SCRUM-527-forecast, HEAD db80a59 (gepusht), base origin/master 1645664.
+- Commit-Identitaet: git -c user.name='developer-agent' -c user.email='developer-agent@cline.de'
+- PR #256. Drift-Gate-Lauf auf db80a59 wurde durch Push getriggert (~28 min, NICHT blocken).
+- Test-Org Alias Test-Org (devops-agent@cline.test, Admin/SysAdmin). Prod-Org NICHT anfassen.
+- Jira SCRUM-527 id 15070; transitions: 21=In Bearbeitung, 31=In Überprüfung (Review).
+  Aktuell: developer-agent / In Bearbeitung.
+- Handoff an @architect-agent: Comment + reassign + Column 'Review' (transition 31) + Ping.
+- deny rule: KEIN --post-destructive-changes (Probe-Klassen-Loeschung blockiert, User/DevOps-Entscheid).
+
+## FIX#3 KONKRET-PLAN (2026-12-12, nach Code-Lektuere)
+
+### DRIFT-GATE STATUS (db80a59, Push ~10:43):
+- Apex-independent pass, Lint pass, Smoke pass, README pass.
+- Prod-Org Drift Gate: PENDING (läuft, ~28min). NICHT blocken — finaler Push
+  nach Fix#2/#3 triggert neuen Lauf.
+
+### DRIFT-GATE-URSPRUNG KLARGESTELLT:
+- GATED (rot, 7 Tests) = tmpVar1-Set (CoverageTest.trigger_lineDelete,
+  FreezeTest.ac12, OverrideTest x3, RecomputeTest.ac8, SharingFlsTest.ac7).
+  -> Fix#1 behebt das.
+- WARNING (nicht gated, 7) = 'cannot see new fields yet — expected before
+  release'. Die 'fields being inaccessible' (6: RecomputeTest ac1Ac2/ac3Ac4/
+  ac5/ac6/techAC5, FreezeTest.ac13) sind DmlException — probable zur
+  Pre-Release-Warning-Klasse (nicht gated). => Fix#1 sollte Drift-Gate GRUEN
+  machen. Fix#2 macht Prod-Tests robust (wenn PS deployed), ist aber kein
+  Gate-Blocker. (Drift-Gate-Resultat auf db80a59 bestaetigt/relativiert.)
+
+### FIX#3(a) APEX-SHARING-REASON — 3 OBJEKTE, 3 SHARE-TYPEN:
+RowCause='Manual' Vorkommen:
+1. Forecast_Line__Share  (ForecastRecalcService L272 Query-Filter + L297 Insert)
+   -> Shares an Manager-Ancestors; Access Edit(Rep)/Read(Manager).
+2. Forecast_Snapshot__Share (ForecastFreezeBatch L133 Query + L156 Insert)
+   -> Shares an SalesOps(Edit) + Ancestors(Read). Insert L162 Database.insert(...,false).
+3. Forecast_Correction__Share (ForecastCorrectionService L138 Insert)
+   -> Trail-Read-Shares an SalesOps. Insert L143 Database.insert(...,false).
+
+METADATA (bestaetigt via Metadata-API-Docs): <sharingReasons> ist gueltiges
+Child von CustomObject. Format:
+  <sharingReasons><fullName><Name>__c</fullName><label>...</label></sharingReasons>
+- __c-Suffix wird angehaengt; reserved (Manual/Team/SharingRule/RecordCollection)
+  verboten; max 10/Object; Label max 40.
+- APEX-Referenz: Schema.Forecast_Line__Share.RowCause.<Name__c> (etc.).
+- INSERT BRAUCHT 'Modify All Data' -> Database.insert(shares,false,
+  AccessLevel.SYSTEM_MODE). AKTUELL steht dort Database.insert(...,false) OHNE
+  SYSTEM_MODE -> MUSS auf SYSTEM_MODE.
+- Query-Filter (bestehende Shares) muessen vom neuen RowCause filtern
+  (RowCause='<Name>__c'), NICHT mehr 'Manual'.
+- Object-meta-Files existieren: Forecast_Line__c, Forecast_Snapshot__c,
+  Forecast_Correction__c (je object-meta.xml).
+NAME-ENTSCHEIDUNG: ein Reason pro Objekt (semantisch):
+  Forecast_Line__c:        Forecast_Hierarchy__c  'Forecast Hierarchy'
+  Forecast_Snapshot__c:    Forecast_Hierarchy__c  'Forecast Hierarchy'
+  Forecast_Correction__c:  Correction_Trail__c    'Correction Trail'
+(Aehnlichkeit Snapshot/Line ok — beides Hierarchy-Shares; Correction ist Trail.)
+
+### FIX#3(b) MANAGER-KETTE PRO LINE:
+- Forecast_Line__c braucht neues Feld, z.B. Manager_Chain__c (Text, laengs,
+  nullable) — speichert die zum Berechnungszeitpunkt gueltige Manager-Kette
+  (kommapgetrennte User-Ids, oberster zuerst ODER umgekehrt — konsistent waehlen).
+- Recompute: beim Anlegen/Aktualisieren einer Rep-Zeile die Kette aus
+  ForecastGuard.ancestorsOf(Subject) persistieren; Sharing-Dauerleitung nutzt
+  die PERSISTIERTE Kette (nicht live), damit Manager-Wechsel vergaengene
+  Quartale nicht umbaut.
+  ACHTUNG: recompute laeuft ueber ALLE 8 Scope-Quartale -> wenn es die Kette
+  JEWAELS live neu holte,Rewrite. Mit persistiertem Chain: nur frische Zeilen
+  neu, alte behalten Chain.
+- FLS: neues Feld in PS-Eintrag (mindestens _Read Read? bzw. das PS, das die
+  Zeilen liest). fls-gate.py verlangt PS-Eintrag fuer jedes neue Feld.
+- Tests: AC11 (Manager-Wechsel umbaut vergaengene Quartale nicht) — neuen/
+  angepassten Test.
+
+### FIX#2 — TEST-REFACTOR (Prod-FLS):
+Failing: RecomputeTest ac1Ac2/ac3Ac4/ac5/ac6/techAC5, FreezeTest ac13.
+Muster: mkOpp setzt Is_Committed__c; Insert im Main-Context (Prod: kein FLS).
+FIX: runAs(User mit SCRUM527_Forecast_Read) fuer Deal-/Snapshot-DML.
+MIXED_DML: PSA in @TestSetup. Problem: Reps werden im Method-Body erstellt
+(f527ra etc.), @TestSetup kann PSA nicht an Body-User haengen.
+LOESUNG: pro Testklasse einen 'deal-creator'-Fixture-User mit _Read-PS in
+@TestSetup anlegen; Method-Body laedt ihn (Alias), runAs(creator){ insert
+Deals owner=repA }. PRUEFEN: darf creator OwnerId=repA setzen? (Standard User
+mit Create auf Opportunity + PS Edit auf Is_Committed__c). Falls OwnerId-Setzen
+probleme -> alternieren: repA selbst in @TestSetup mit PS anlegen.
+Test-Org muss weiter gruen (runAs-User hat PS -> FLS ok; SysAdmin-Verhalten
+unveraendert).
+
+### REIHENFOLGE (commits kohaerent halten):
+1. Fix#2 (test-only, self-contained) -> Commit.
+2. Fix#3(a)+(b) (Metadata+Prod+Feld+Logic+Tests) -> Commit.
+   (Fix#3 aendert RowCause -> Test-Assertion.ac6/SharingFls/Freeze mitanfassen.)
+3. Test-Org-Regression (5 Klassen) -> gruen?
+4. Push -> Drift-Gate.
+5. Handoff @architect-agent (Comment+Reassign+Transition 31+Ping).
+
+## STATUS 2026-12-12 (nach Fix#1-Commit db80a59, vor Fix#2/#3):
+- **Fix#1 (tmpVar1): DONE.** Verified: CoverageTest 8/8 (run 707WU00001ZzkY9).
+  Committed db80a59, pushed. Drift Gate auf db80a59 = PENDING (run 48964684328).
+  Analyse: tmpVar1 war die GATED failure; die 6 "fields being inaccessible" sind
+  Pre-Release-WARNINGS -> Fix#1 sollte das Gate gruendrehen.
+- **Fix#3(a) Apex-Sharing-Reason: BLOCKED.** SFDX-Source-Format-Conversion fuer
+  SharingReason schlaegt fehl: "ConversionError: Invalid XML tags or unable to find
+  matching parent xml file for SharingReason". 3 Varianten probiert (fullName+Datei
+  mit __c / fullName ohne __c / beides ohne __c) — alle gleicher Fehler.
+  metadataRegistry.json bestaetigt: Layout ist RICHTIG (sharingreason = CustomObject-
+  Child, directoryName 'sharingReasons', suffix 'sharingReason', name 'SharingReason').
+  => strukturelles/converterseitiges Problem in CLI 2.150.6, nicht Naming.
+  Experimentelle Dateien zuruecgerollt (Tree clean, nur Fix#1 committed).
+  NEXT-OPTIONEN: (a) <sharingReasons> inline in object-meta.xml, (b) mdapi-Format-
+  deploy, (c) CLI-Update 2.150.6->2.160.6 (User-Action), (d) Classic/Tooling anlegen.
+- **Fix#3(b) Manager-Chain + Fix#2 (Prod-FLS runAs): NOT STARTED** (Plan oben).
