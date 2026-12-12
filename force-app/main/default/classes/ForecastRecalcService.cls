@@ -83,23 +83,32 @@ public without sharing class ForecastRecalcService {
         Map<String, Decimal> baseWon = new Map<String, Decimal>();
         Map<String, Decimal> baseCommitted = new Map<String, Decimal>();
         Map<String, Decimal> baseBest = new Map<String, Decimal>();
-        // tmpVar1 (SCRUM-487/488): keine Collection-Binds in SOQL, die der
-        // Trigger->Batch-Pfad im User-Kontext ausfuehrt — auch List-Binds
-        // werfen dort tmpVar1 (gemessen: Stack Trace recompute:88). Scope-
-        // weite Aggregation ohne Owner-Filter + Memory-Filter.
-        for (AggregateResult ar : [
-                SELECT OwnerId,
-                       CALENDAR_YEAR(CloseDate) yr,
-                       CALENDAR_QUARTER(CloseDate) qn,
-                       StageName,
-                       Is_Committed__c committedFlag,
-                       SUM(Amount) total
-                FROM Opportunity
-                WHERE CloseDate >= :ForecastGuard.scopeStart()
-                  AND CloseDate <= :ForecastGuard.scopeEnd()
-                GROUP BY OwnerId, CALENDAR_YEAR(CloseDate), CALENDAR_QUARTER(CloseDate),
-                         StageName, Is_Committed__c
-        ]) {
+        // tmpVar1-Fix (SCRUM-527 Drift-Gate, 2026-12-12): bind-freier
+        // Query-String + SYSTEM_MODE (House-Pattern ForecastFreezeBatch).
+        // Gemessen: Inline-SOQL mit :scopeStart()/:scopeEnd()-Binds wirft
+        // unter der Prod-Drift-Gate "Variable does not exist: tmpVar1" —
+        // API v67 "secure by default" laesst DB-Operationen im USER-MODE
+        // laufen; der Recompute ist aber ein System-Dienst (without sharing,
+        // async, ADR-3) und muss die Scope-Aggregation systemweit sehen.
+        // Database.query, NICHT getQueryLocator — Aggregate ist mit Locator
+        // verboten (Apex-Docs). Date-Literale ueber String.valueOf(date):
+        // GEMESSEN (Run 707WU00001ZzVl0 + Anonymous-Probe) liefert
+        // Date.toString() 'YYYY-MM-DD 00:00:00' — SOQLs Date-Literal-Parser
+        // wirft dann "unexpected token: '00'". String.valueOf(date) gibt
+        // dagegen das saubere 'YYYY-MM-DD' zurueck (Probe Zeile 3). Nicht
+        // Date.format('yyyy-MM-dd') — Date hat kein format(String).
+        // Memory-Filter gegen baseUsers bleibt wie bisher (kein Bind noetig).
+        String aggSoql =
+                'SELECT OwnerId, CALENDAR_YEAR(CloseDate) yr, '
+              + 'CALENDAR_QUARTER(CloseDate) qn, StageName, '
+              + 'Is_Committed__c committedFlag, SUM(Amount) total '
+              + 'FROM Opportunity '
+              + 'WHERE CloseDate >= ' + String.valueOf(ForecastGuard.scopeStart())
+              + ' AND CloseDate <= ' + String.valueOf(ForecastGuard.scopeEnd())
+              + ' GROUP BY OwnerId, CALENDAR_YEAR(CloseDate), '
+              + 'CALENDAR_QUARTER(CloseDate), StageName, Is_Committed__c';
+        for (SObject so : Database.query(aggSoql, AccessLevel.SYSTEM_MODE)) {
+            AggregateResult ar = (AggregateResult) so;
             Id ownerId = (Id) ar.get('OwnerId');
             if (!baseUsers.contains(ownerId)) {
                 continue; // Memory-Filter statt IN :Collection
