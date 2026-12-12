@@ -295,3 +295,24 @@ unveraendert).
   NEXT-OPTIONEN: (a) <sharingReasons> inline in object-meta.xml, (b) mdapi-Format-
   deploy, (c) CLI-Update 2.150.6->2.160.6 (User-Action), (d) Classic/Tooling anlegen.
 - **Fix#3(b) Manager-Chain + Fix#2 (Prod-FLS runAs): NOT STARTED** (Plan oben).
+
+## UPDATE 2026-12-12 — Fix#3a-Format GELÖST (Metadata deployt):
+- **URSACHE** des ConversionError: XML-KOMMENTAR vor dem Root-Element in der
+  `.sharingReason-meta.xml`. SDR-2.150.6-Konverter lehnt SharingReason-Dateien
+  mit Kommentar ab ("Invalid XML tags or unable to find matching parent xml file").
+  NICHT das Naming, NICHT das Verzeichnis-Layout (SCRUM-508-Notiz bestätigt:
+  sharingReasons ist gueltiges CustomObject-Child-Verzeichnis).
+- **LOESUNG (verifiziert via Retrieve aus der Org):** Canonical Decomposed-Format
+  OHNE Kommentar: `objects/<Obj>/sharingReasons/<Name>__c.sharingReason-meta.xml`,
+  Root `<SharingReason xmlns="http://soap.sforce.com/2006/04/metadata">`,
+  `<fullName>` MIT `__c`, `<label>`. Keine Kommentare in dieser Datei-Typ-Datei.
+- **Status Test-Org:** alle 3 Reasons deployt + Succeeded (0 Errors):
+  Forecast_Line__c.Forecast_Hierarchy__c, Forecast_Snapshot__c.Forecast_Hierarchy__c,
+  Forecast_Correction__c.Correction_Trail__c. Schema-Enum kompiliert:
+  `Schema.Forecast_Line__Share.RowCause.Forecast_Hierarchy__c` -> DEBUG ok.
+- **NOCH AUSSTEHEND fuer Fix#3a:** Production-Code — RowCause-Umstellung in
+  ForecastRecalcService (L272/297), ForecastFreezeBatch (L133/156),
+  ForecastCorrectionService (L138) auf die neuen Reasons + `Database.insert(...,
+  AccessLevel.SYSTEM_MODE)` (Apex-Sharing braucht Modify-All-Data) + Query-Filter
+  `WHERE RowCause='Manual'` -> neue Reason + 4 Test-Assertion-Stellen
+  (RecomputeTest L292/299, FreezeTest L190/284-289).
