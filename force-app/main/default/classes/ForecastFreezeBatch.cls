@@ -130,7 +130,7 @@ public without sharing class ForecastFreezeBatch
         Set<String> existing = new Set<String>();
         for (Forecast_Snapshot__Share s : [
                 SELECT ParentId, UserOrGroupId FROM Forecast_Snapshot__Share
-                WHERE RowCause = 'Manual']) {
+                WHERE RowCause IN ('Manual', 'Forecast_Hierarchy__c')]) {
             if (snapIds.contains(s.ParentId)) {
                 existing.add(s.ParentId + '|' + s.UserOrGroupId);
             }
@@ -153,13 +153,14 @@ public without sharing class ForecastFreezeBatch
                 toInsert.add(new Forecast_Snapshot__Share(
                     ParentId = s.Id,
                     UserOrGroupId = t,
-                    RowCause = 'Manual',
+                    RowCause = Schema.Forecast_Snapshot__Share.RowCause.Forecast_Hierarchy__c,
                     AccessLevel = salesOps.contains(t) ? 'Edit' : 'Read'
                 ));
             }
         }
         if (!toInsert.isEmpty()) {
-            Database.insert(toInsert, false);
+            // Apex-managed Sharing erfordert Modify All Data — API 67: User-Mode-Default.
+            Database.insert(toInsert, false, System.AccessLevel.SYSTEM_MODE);
         }
     }
 }

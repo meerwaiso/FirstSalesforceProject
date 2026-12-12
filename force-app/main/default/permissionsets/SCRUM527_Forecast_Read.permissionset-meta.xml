@@ -13,6 +13,11 @@
     </fieldPermissions>
     <fieldPermissions>
         <editable>false</editable>
+        <field>Forecast_Line__c.Manager_Chain__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
         <field>Forecast_Line__c.Override_By__c</field>
         <readable>true</readable>
     </fieldPermissions>

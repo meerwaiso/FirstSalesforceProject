@@ -187,8 +187,8 @@ private class SCRUM527ForecastFreezeTest {
             // ignoriert, damit die Existenz der impliziten Owner-Zeile den
             // Share-Nachweis nicht bricht.
             if (sh.RowCause != 'Owner') {
-                System.assertEquals('Manual', sh.RowCause,
-                    'Tech-AC4: Snapshot-Shares sind manuell');
+                System.assertEquals('Forecast_Hierarchy__c', sh.RowCause,
+                    'Tech-AC4: Snapshot-Shares sind Apex-managed (Forecast_Hierarchy__c)');
             }
         }
         System.assertEquals('Read', shareAccess.get(mgrX.Id),
@@ -268,25 +268,37 @@ private class SCRUM527ForecastFreezeTest {
             Best_Case_Amount__c = 0.0,
             Frozen_On__c = today.addDays(30)
         );
-        // Snapshot-Inserts im Main-Context (CLI-User = volle Object-Rechte).
-        // salesops hat auf Forecast_Snapshot__c nur Edit (kein Create) — das
-        // Create liegt beim Freeze-Batch (System-Kontext). Mit @TestSetup ist
-        // keine PSA in dieser Transaktion -> kein MIXED_DML fuer den CLI-Insert.
-        insert snap;
-        insert futureSnap;
+        // FIX#2 (Prod): Fixture-Inserts unter runAs(salesops) + SYSTEM_MODE.
+        // Kein PS gewaehrt Create auf Forecast_Snapshot__c (Create liegt per
+        // Design beim Freeze-Batch/System-Kontext) und der Prod-CI-User hat
+        // keine Edit-FLS auf die Snapshot-Betraege ("fields being
+        // inaccessible", Drift-Gate f8a2977). SYSTEM_MODE umgeht beide Weende
+        // (im Test-Kontext zulaessig, house: DiscountApprovalService); runAs
+        // dokumentiert die Absicht — ein PS-Inhaber createet die Fixture.
+        // Mit @TestSetup ist keine PSA in dieser Transaktion -> kein MIXED_DML.
+        System.runAs(salesops) {
+            Database.insert(
+                new List<Forecast_Snapshot__c>{ snap, futureSnap },
+                false, System.AccessLevel.SYSTEM_MODE);
+        }
 
         // Snapshot-Owner ist immer der Subject (ForecastSnapshotTrigger
         // erzaedt OwnerId = Subject__c), OWD Private. Sales-Ops sieht den
         // Snapshot nur ueber einen Edit-Share — genau das, was der
-        // Freeze-Batch in Prod fuer salesOps erzeugt. Die manuelle Fixture
-        // baut diesen Share hier nach (CLI-User hat Create auf Share;
-        // salesops haette kein Create auf Forecast_Snapshot__c).
-        insert new Forecast_Snapshot__Share(
-            ParentId = snap.Id, UserOrGroupId = salesops.Id,
-            AccessLevel = 'Edit', RowCause = 'Manual');
-        insert new Forecast_Snapshot__Share(
-            ParentId = futureSnap.Id, UserOrGroupId = salesops.Id,
-            AccessLevel = 'Edit', RowCause = 'Manual');
+        // Freeze-Batch in Prod fuer salesOps erzeugt. Die Fixture baut diesen
+        // Share nach — SYSTEM_MODE, weil Apex-managed Sharing (eigener
+        // RowCause) Modify All Data erfordert und der CI-/runAs-User es
+        // nicht hat (Fix#3: RowCause Forecast_Hierarchy__c statt Manual).
+        Database.insert(new List<Forecast_Snapshot__Share>{
+            new Forecast_Snapshot__Share(
+                ParentId = snap.Id, UserOrGroupId = salesops.Id,
+                AccessLevel = 'Edit',
+                RowCause = Schema.Forecast_Snapshot__Share.RowCause.Forecast_Hierarchy__c),
+            new Forecast_Snapshot__Share(
+                ParentId = futureSnap.Id, UserOrGroupId = salesops.Id,
+                AccessLevel = 'Edit',
+                RowCause = Schema.Forecast_Snapshot__Share.RowCause.Forecast_Hierarchy__c)
+        }, false, System.AccessLevel.SYSTEM_MODE);
 
         // POSITIV: Sales Ops korrigiert — Trail-Zeile + Snapshot-Wert.
         Id trailId;

@@ -145,13 +145,18 @@ public without sharing class ForecastRecalcService {
             }
         }
         // tmpVar1: kein Collection-Bind — Forecast_Line__c ist klein
-        // (Quartiere x User), voller Scan + Memory-Filter.
+        // (Quartiere x User), voller Scan + Memory-Filter. SYSTEM_MODE
+        // (Fix#2, decision #60 — recompute ist ein echter System-Service):
+        // der Trigger-Batch laeuft unter API 67 als EINREIHENDER User; ohne
+        // SYSTEM_MODE scheitert Query/Upsert am FLS-Wall (Prod-Befund
+        // SCRUM-527) — und Manager_Chain__c ist fuer den CI-User unbeschriftet.
         Map<String, Forecast_Line__c> existingByKey = new Map<String, Forecast_Line__c>();
-        for (Forecast_Line__c l : [
-                SELECT Id, Unique_Key__c, Override_Committed_Amount__c, Override_Reason__c,
-                       Override_By__c, Override_Date__c
-                FROM Forecast_Line__c
-        ]) {
+        for (Forecast_Line__c l : Database.query(
+                'SELECT Id, Unique_Key__c, Manager_Chain__c, '
+                + 'Override_Committed_Amount__c, Override_Reason__c, '
+                + 'Override_By__c, Override_Date__c '
+                + 'FROM Forecast_Line__c',
+                AccessLevel.SYSTEM_MODE)) {
             if (relevantKeys.contains(l.Unique_Key__c)) {
                 existingByKey.put(l.Unique_Key__c, l);
             }
@@ -165,6 +170,12 @@ public without sharing class ForecastRecalcService {
                     : (childMap.containsKey(x) && !childMap.get(x).isEmpty()
                         ? TYPE_MANAGER : TYPE_REP);
             Set<Id> sub = ForecastGuard.subtreeOf(x, childMap);
+            // Fix#3b (AC11): Manager-Kette pro User einmal serialisieren —
+            // wird bei NEUANLAGE der Zeile eingefroren (siehe unten).
+            String xChain = ForecastGuard.serializeChain(
+                    ancestorsByUser.containsKey(x)
+                            ? ancestorsByUser.get(x)
+                            : ForecastGuard.ancestorsOf(x, userMap));
             for (String q : scopeQuarters) {
                 String uk = x + '|' + type + '|' + q;
                 Forecast_Line__c ex = existingByKey.get(uk);
@@ -211,6 +222,12 @@ public without sharing class ForecastRecalcService {
                     line.Override_By__c = ex.Override_By__c;
                     line.Override_Date__c = ex.Override_Date__c;
                 }
+                // Fix#3b (AC11): Manager-Kette persistieren — bestehende Zeilen
+                // behalten ihre eingefrorene Kette (ein Manager-Wechsel haengt
+                // Vergangenheits-Sichtbarkeit nicht um); leere Kette (Altbestand
+                // vor Deployment) wird einmalig nachgepflegt.
+                line.Manager_Chain__c = (ex != null && ex.Manager_Chain__c != null)
+                        ? ex.Manager_Chain__c : xChain;
                 toUpsert.add(line);
             }
         }
@@ -218,7 +235,9 @@ public without sharing class ForecastRecalcService {
         ForecastGuard.bypass = true;
         try {
             if (!toUpsert.isEmpty()) {
-                Database.upsert(toUpsert, false);
+                // Fix#2/decision #60: System-Service — API 67 User-Mode-Default
+                // würde den Upsert als einreichenden User ausführen (FLS-Wall).
+                Database.upsert(toUpsert, false, System.AccessLevel.SYSTEM_MODE);
             }
         } finally {
             ForecastGuard.bypass = false;
@@ -231,7 +250,8 @@ public without sharing class ForecastRecalcService {
     }
 
     /**
-     * Manuelle Shares (RowCause Manual) entlang der Manager-Kette:
+     * Apex-managed Shares (RowCause Forecast_Hierarchy__c) entlang der
+     * PERSISTIERTEN Manager-Kette der Zeile (Manager_Chain__c, Fix#3b/AC11):
      * Rep-Zeile -> Edit an jeden Vorfahren; Manager-Zeile -> Read an jeden
      * Vorfahren. Diff gegen bestehende Shares, nur Luecken einfügen.
      */
@@ -262,15 +282,16 @@ public without sharing class ForecastRecalcService {
             return;
         }
 
-        // Bestehende manuelle Shares der betroffenen Zeilen (1 SOQL).
+        // Bestehende Shares der betroffenen Zeilen (1 SOQL) — inklusive der
+        // Alt-Shares mit RowCause 'Manual' (Migration: bestehende Paare
+        // bleiben bestehen, NEUE Shares laufen ueber den Apex-Sharing-Reason).
         // tmpVar1 (SCRUM-487/488): kein Collection-Bind — Line-Share-Tabelle
         // ist klein, voller Scan + Memory-Filter.
         Set<String> existing = new Set<String>();
-        for (Forecast_Line__Share s : [
-                SELECT ParentId, UserOrGroupId
-                FROM Forecast_Line__Share
-                WHERE RowCause = 'Manual'
-        ]) {
+        for (Forecast_Line__Share s : Database.query(
+                'SELECT ParentId, UserOrGroupId FROM Forecast_Line__Share '
+                + 'WHERE RowCause IN (\'Manual\', \'Forecast_Hierarchy__c\')',
+                AccessLevel.SYSTEM_MODE)) {
             if (lineIds.contains(s.ParentId)) {
                 existing.add(s.ParentId + '|' + s.UserOrGroupId);
             }
@@ -281,9 +302,16 @@ public without sharing class ForecastRecalcService {
             if (l.Id == null) {
                 continue; // Failed Upsert — naechster Lauf heilt
             }
-            List<Id> anc = ancestors.containsKey(l.Subject__c)
-                    ? ancestors.get(l.Subject__c)
-                    : ForecastGuard.ancestorsOf(l.Subject__c, userMap);
+            // Fix#3b (AC11): Shares folgen der PERSISTIERTEN Kette der Zeile —
+            // nicht dem aktuellen ManagerId. Ein Manager-Wechsel haengt die
+            // Vergangenheits-Sichtbarkeit nicht um. Nur Zeilen mit leerer
+            // Kette (Altbestand vor Deployment) fallen auf die Live-Kette zurueck.
+            List<Id> anc = ForecastGuard.parseChain(l.Manager_Chain__c);
+            if (anc.isEmpty()) {
+                anc = ancestors.containsKey(l.Subject__c)
+                        ? ancestors.get(l.Subject__c)
+                        : ForecastGuard.ancestorsOf(l.Subject__c, userMap);
+            }
             String access = l.Subject_Type__c == TYPE_REP ? 'Edit' : 'Read';
             for (Id a : anc) {
                 String pairKey = l.Id + '|' + a;
@@ -294,13 +322,15 @@ public without sharing class ForecastRecalcService {
                 toInsert.add(new Forecast_Line__Share(
                     ParentId = l.Id,
                     UserOrGroupId = a,
-                    RowCause = 'Manual',
+                    RowCause = Schema.Forecast_Line__Share.RowCause.Forecast_Hierarchy__c,
                     AccessLevel = access
                 ));
             }
         }
         if (!toInsert.isEmpty()) {
-            Database.insert(toInsert, false);
+            // Apex-managed Sharing erfordert Modify All Data (house:
+            // DiscountApprovalService) — API 67: DML laeuft im User-Mode-Default.
+            Database.insert(toInsert, false, System.AccessLevel.SYSTEM_MODE);
         }
     }
 }

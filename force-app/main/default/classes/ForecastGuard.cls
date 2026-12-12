@@ -74,6 +74,41 @@ public without sharing class ForecastGuard {
     }
 
     /**
+     * SCRUM-527 Fix#3b (AC11): serialisiert die Manager-Kette in den
+     * ';'-getrennten String fuer Forecast_Line__c.Manager_Chain__c
+     * (naechster Vorfahre zuerst). User-Ids enthalten kein ';' — kein
+     * Escaping noetig. Leere Kette -> null (Feld bleibt leer).
+     */
+    public static String serializeChain(List<Id> ancestors) {
+        if (ancestors == null || ancestors.isEmpty()) {
+            return null;
+        }
+        String result = null;
+        for (Id a : ancestors) {
+            result = (result == null)
+                    ? String.valueOf(a) : result + ';' + String.valueOf(a);
+        }
+        return result;
+    }
+
+    /**
+     * Deserialisiert Manager_Chain__c zurueck in die User-Id-Liste
+     * (Reihenfolge erhalten). null/leer -> leere Liste.
+     */
+    public static List<Id> parseChain(String chain) {
+        List<Id> result = new List<Id>();
+        if (chain == null || chain.length() == 0) {
+            return result;
+        }
+        for (String part : chain.split(';')) {
+            if (part.length() > 0) {
+                result.add(Id.valueOf(part));
+            }
+        }
+        return result;
+    }
+
+    /**
      * Alle User im Subtree von userId (INKLUSIVE userId), ueber die Child-Map
      * (ManagerId -> Kinder), BFS. result.add() liefert false bei Dubletten —
      * das ist der Zykusschutz.

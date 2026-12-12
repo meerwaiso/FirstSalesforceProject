@@ -8,6 +8,14 @@
  * als Einzel-Chunk + Timing deferred bis stopTest — Logik deshalb DIREKT
  * antreiben, nicht auf den Trigger-Batch verlassen).
  *
+ * FIX#2 (Prod-Drift-Gate, user 2026-12-12): Deal-Inserte laufen unter
+ * System.runAs eines _Read-PS-Inhabers aus @TestSetup (Prod-CI-User hat
+ * keine FLS auf Opportunity.Is_Committed__c); Zeilen entstehen ueber
+ * ForecastRecalcService.recompute(...) DIREKT im Main-Context (OverrideTest/
+ * ac8-Muster, in Prod bewiesen) — der Trigger-Batch laeuft unter API 67 als
+ * einreichender User, deshalb braucht der Service SYSTEM_MODE (decision #60). ac6-Kette (dirY/mgrX/repA/repB) liegt deshalb in @TestSetup
+ * (PSA-in-Body = MIXED_DML-Falle, s. unten).
+ *
  * MIXED_DML-Haus-Lehre (SCRUM-442/449, gemessen Run 707WU00001Nl2Tv):
  * PermissionSetAssignment (setup) + Geschaefts-DML (non-setup) in
  * DERSELBEN Transaktion = Verstoß; die DML scheitert still (upsert
@@ -82,20 +90,65 @@ private class SCRUM527ForecastRecomputeTest {
         return ForecastGuard.quarterKey(d);
     }
 
-    // ---- ac8-Fixture via @TestSetup -------------------------------------
-    // repA (mit _Read-PS) + repB (ohne PS) in EIGENER Transaktion. Die PSA
-    // darf nicht in derselben Transaktion wie ac8s Recompute-DML stehen
+    // ---- Fixture via @TestSetup (EIGENE Transaktion) ----------------------
+    // f527va (_Read-PS): Deal-Insert-User fuer ac1Ac2/ac3Ac4/ac5/techAC5/ac8
+    //   (Fix#2: runAs-Faehigkeit gegen die Prod-FLS-Wall auf Is_Committed__c).
+    // f527vb (ohne PS): ac8-Negativtest.
+    // f527dy/f527mx/f527ra/f527rb: ac6-Kette (dirY <- mgrX <- repA/repB);
+    //   f527ra traegt das _Read-PS fuer den runAs-Deal-Insert.
+    // f527my (mgrY, ohne Vorfahren): ac11 "neuer" Manager — wird nur als
+    //   userMap-Ziel verwendet (kein DML als mgrY), deshalb kein PS noetig.
+    // Die PSA darf nicht in derselben Transaktion wie Recompute-DML stehen
     // (MIXED_DML: setup + non-setup im Main-Context, house SCRUM-449/442;
-    // exakt das FreezeTest/OverrideTest-Muster). Eigene Aliase (f527va/
-    // f527vb), damit die uebrigen Methoden ihre f527ra/rb/dy/mx-User behalten.
+    // exakt das FreezeTest/OverrideTest-Muster) — deshalb @TestSetup.
     @TestSetup
     static void setup() {
-        User repA = mkUser('f527va', null);
-        User repB = mkUser('f527vb', null);
-        insert new User[] { repA, repB };
-        insert new PermissionSetAssignment(
-            AssigneeId = repA.Id,
-            PermissionSetId = psId('SCRUM527_Forecast_Read'));
+        User repVa = mkUser('f527va', null);
+        User repVb = mkUser('f527vb', null);
+        User mgrY = mkUser('f527my', null);
+        User dirY = mkUser('f527dy', null);
+        // Kette nur in Abhaengigkeitsreihenfolge setzbar (mkUser legt nur
+        // das sObject an, Id kommt erst beim Insert): dirY <- mgrX <- repRa/repRb.
+        insert new User[] { repVa, repVb, mgrY, dirY };
+        User mgrX = mkUser('f527mx', dirY.Id);
+        insert mgrX;
+        User repRa = mkUser('f527ra', mgrX.Id);
+        User repRb = mkUser('f527rb', mgrX.Id);
+        insert new User[] { repRa, repRb };
+        insert new PermissionSetAssignment[] {
+            new PermissionSetAssignment(
+                AssigneeId = repVa.Id,
+                PermissionSetId = psId('SCRUM527_Forecast_Read')),
+            // SCRUM381_LeadFollowUp ist der einzige Zugriffsweg auf
+            // Opportunity.Loss_Reason__c (Default-FLS des Felds = 'kein Zugriff';
+            // house SCRUM-381, in Prod deployed — zugewiesen von SCRUM445/505/
+            // 506/509/449 u.a.). repVa legt fuer ac1Ac2/ac3Ac4 Closed-Lost-Deals
+            // an; ohne dieses PS scheitert der Insert unter runAs an der Feld-FLS.
+            new PermissionSetAssignment(
+                AssigneeId = repVa.Id,
+                PermissionSetId = psId('SCRUM381_LeadFollowUp')),
+            // SCRUM459_FollowupMonitoring_Write: ac3Ac4 schliesst Deals
+            // (StageName -> 'Closed Lost' flippingt IsClosed) und feuert damit den
+            // OpportunityFollowupMonitorTrigger (SCRUM-459, after update). Dessen
+            // recalculate() queryt UND schreibt sechs Monitoring-Felder in USER-Mode
+            // (FLS governing — HouseKommentar L34), also braucht runAs(repVa)
+            // Read+Edit darauf. In Prod deployed (SCRUM459/505/506/509 u.a.).
+            new PermissionSetAssignment(
+                AssigneeId = repVa.Id,
+                PermissionSetId = psId('SCRUM459_FollowupMonitoring_Write')),
+            // SCRUM459_FollowupMonitoring_Read: recalculate() liest ausserdem
+            // Followup_Obligation__c (Q2, WHERE Opportunity__c IN :ids). Ohne
+            // Object-Read wird das Objekt unter API-67-User-Mode fuer den Query
+            // gestript und der Bind scheitert als 'Variable does not exist:
+            // tmpVar1' - House SCRUM-459 weist dem runAs-User denselben Read-PS
+            // zu (readBackUnderSalesRepPermissions). In Prod deployed.
+            new PermissionSetAssignment(
+                AssigneeId = repVa.Id,
+                PermissionSetId = psId('SCRUM459_FollowupMonitoring_Read')),
+            new PermissionSetAssignment(
+                AssigneeId = repRa.Id,
+                PermissionSetId = psId('SCRUM527_Forecast_Read'))
+        };
     }
 
     // Laedt einen @TestSetup-User per Alias (test-hygiene-Gate erlaubt Alias;
@@ -108,18 +161,25 @@ private class SCRUM527ForecastRecomputeTest {
 
     @isTest
     static void ac1Ac2_threeFigures_perRepLine() {
-        User repA = mkUser('f527ra', null);
-        insert repA;
+        // Fix#2: _Read-PS-Inhaber aus @TestSetup (Prod: CI-User hat keine
+        // FLS auf Opportunity.Is_Committed__c — Deal-Insert nur als runAs).
+        User repA = u('f527va');
         Date today = Date.today();
         String qk = qKey(today);
 
         Test.startTest();
-        insert new Opportunity[] {
-            mkOpp(repA.Id, 'Closed Won', today, 10000, false),
-            mkOpp(repA.Id, 'Proposal/Price Quote', today, 5000, true),
-            mkOpp(repA.Id, 'Prospecting', today, 7000, false),
-            mkOpp(repA.Id, 'Closed Lost', today, 99999, false)
-        };
+        System.runAs(repA) {
+            insert new Opportunity[] {
+                mkOpp(repA.Id, 'Closed Won', today, 10000, false),
+                mkOpp(repA.Id, 'Proposal/Price Quote', today, 5000, true),
+                mkOpp(repA.Id, 'Prospecting', today, 7000, false),
+                mkOpp(repA.Id, 'Closed Lost', today, 99999, false)
+            };
+        }
+        // Zeilen via Direkt-Recompute im Main-Context (OverrideTest-Muster,
+        // in Prod bewiesen; house SCRUM367: Logik direkt antreiben statt auf
+        // den Trigger-Batch zu verlassen).
+        ForecastRecalcService.recompute(new Set<Id>{ repA.Id });
         Test.stopTest();
 
         List<Forecast_Line__c> lines = [
@@ -152,26 +212,28 @@ private class SCRUM527ForecastRecomputeTest {
 
     @isTest
     static void ac3Ac4_stageTransitions_updateFigures() {
-        User repA = mkUser('f527ra', null);
-        insert repA;
+        // Fix#2: Deal-Seed + Stage-Transitions unter runAs (_Read-PS-Inhaber).
+        User repA = u('f527va');
         Date today = Date.today();
         String qk = qKey(today);
 
-        Opportunity won = mkOpp(repA.Id, 'Closed Won', today, 10000, false);
-        Opportunity committed = mkOpp(repA.Id, 'Proposal/Price Quote', today, 5000, true);
-        insert new Opportunity[] { won, committed };
-
         Test.startTest();
-        // AC4: ein Closed-Lost-Deal fliegt aus Committed und Best Case raus.
-        // Loss_Reason__c ist Pflicht bei StageName='Closed Lost'
-        // (Haus-ValRule LossReason_PflichtBeiClosedLost).
-        committed.StageName = 'Closed Lost';
-        committed.Loss_Reason__c = 'Sonstiges';
-        update committed;
-        // AC3: der Won-Deal wird lost -> Won-Summe sinkt auf 0.
-        won.StageName = 'Closed Lost';
-        won.Loss_Reason__c = 'Sonstiges';
-        update won;
+        System.runAs(repA) {
+            Opportunity won = mkOpp(repA.Id, 'Closed Won', today, 10000, false);
+            Opportunity committed = mkOpp(repA.Id, 'Proposal/Price Quote', today, 5000, true);
+            insert new Opportunity[] { won, committed };
+            // AC4: ein Closed-Lost-Deal fliegt aus Committed und Best Case raus.
+            // Loss_Reason__c ist Pflicht bei StageName='Closed Lost'
+            // (Haus-ValRule LossReason_PflichtBeiClosedLost).
+            committed.StageName = 'Closed Lost';
+            committed.Loss_Reason__c = 'Sonstiges';
+            update committed;
+            // AC3: der Won-Deal wird lost -> Won-Summe sinkt auf 0.
+            won.StageName = 'Closed Lost';
+            won.Loss_Reason__c = 'Sonstiges';
+            update won;
+        }
+        ForecastRecalcService.recompute(new Set<Id>{ repA.Id });
         Test.stopTest();
 
         Forecast_Line__c q = [
@@ -189,8 +251,8 @@ private class SCRUM527ForecastRecomputeTest {
 
     @isTest
     static void ac5_quarterMove_reflectsInBothQuarters() {
-        User repA = mkUser('f527ra', null);
-        insert repA;
+        // Fix#2: Deal-Insert + CloseDate-Verschiebung unter runAs.
+        User repA = u('f527va');
         Date today = Date.today();
         // +4 Monate crossed immer eine Quartal-Grenze; das Zielquartal liegt
         // damit (gleiches oder naechstes Fiskaljahr) immer im Scope.
@@ -198,12 +260,14 @@ private class SCRUM527ForecastRecomputeTest {
         String qkNow = qKey(today);
         String qkMoved = qKey(moved);
 
-        Opportunity o = mkOpp(repA.Id, 'Proposal/Price Quote', today, 5000, true);
-        insert o;
-
         Test.startTest();
-        o.CloseDate = moved;
-        update o;
+        System.runAs(repA) {
+            Opportunity o = mkOpp(repA.Id, 'Proposal/Price Quote', today, 5000, true);
+            insert o;
+            o.CloseDate = moved;
+            update o;
+        }
+        ForecastRecalcService.recompute(new Set<Id>{ repA.Id });
         Test.stopTest();
 
         Forecast_Line__c nowLine = [
@@ -222,24 +286,25 @@ private class SCRUM527ForecastRecomputeTest {
 
     @isTest
     static void ac6_ownerChange_movesFigures_rollupStable_sharesUpward() {
-        // 3-stufige Kette: repA/repB -> mgrX -> dirY (AC6 + AC7-Material).
-        User dirY = mkUser('f527dy', null);
-        insert dirY;
-        User mgrX = mkUser('f527mx', dirY.Id);
-        insert mgrX;
-        User repA = mkUser('f527ra', mgrX.Id);
-        User repB = mkUser('f527rb', mgrX.Id);
-        insert new User[] { repA, repB };
+        // 3-stufige Kette aus @TestSetup (Fix#2): repA/repB -> mgrX -> dirY.
+        // repA traegt das _Read-PS (runAs-Deal-Insert gegen die Prod-FLS-Wall).
+        User dirY = u('f527dy');
+        User mgrX = u('f527mx');
+        User repA = u('f527ra');
+        User repB = u('f527rb');
 
         Date today = Date.today();
         String qk = qKey(today);
 
         Test.startTest();
-        insert new Opportunity[] {
-            mkOpp(repA.Id, 'Closed Won', today, 10000, false),
-            mkOpp(repA.Id, 'Proposal/Price Quote', today, 5000, true)
-        };
+        System.runAs(repA) {
+            insert new Opportunity[] {
+                mkOpp(repA.Id, 'Closed Won', today, 10000, false),
+                mkOpp(repA.Id, 'Proposal/Price Quote', today, 5000, true)
+            };
+        }
         // AC6: Owner-Wechsel — alter UND neuer Ort werden gerechnet.
+        // Main-Context (CI-/CLI-User mit vollem Record-Zugriff).
         List<Opportunity> repAOpps = [
             SELECT Id FROM Opportunity WHERE OwnerId = :repA.Id
         ];
@@ -247,6 +312,8 @@ private class SCRUM527ForecastRecomputeTest {
             o.OwnerId = repB.Id;
         }
         update repAOpps;
+        // Fix#2: Zeilen via Direkt-Recompute (beide Orte + ancestors mgrX/dirY).
+        ForecastRecalcService.recompute(new Set<Id>{ repA.Id, repB.Id });
         Test.stopTest();
 
         // Rep-Zeilen: alles bei repB, bei repA null.
@@ -284,20 +351,20 @@ private class SCRUM527ForecastRecomputeTest {
             'Rollup dirY (2. Ebene) unveraendert');
         System.assertEquals(5000.0, dirLine.Committed_Amount__c);
 
-        // Technisches AC4: manuelle Shares (RowCause Manual) aufwaerts —
-        // repB-Zeile -> Edit an mgrX und dirY.
+        // Technisches AC4: Hierarchie-Shares (RowCause Forecast_Hierarchy__c,
+        // Apex-managed) aufwaerts — repB-Zeile -> Edit an mgrX und dirY.
         List<Forecast_Line__Share> shares = [
             SELECT UserOrGroupId, AccessLevel, RowCause
             FROM Forecast_Line__Share
-            WHERE ParentId = :lineB.Id AND RowCause = 'Manual'
+            WHERE ParentId = :lineB.Id AND RowCause = 'Forecast_Hierarchy__c'
         ];
         System.assertEquals(2, shares.size(),
             'Tech-AC4: Rep-Zeile geteilt mit beiden Vorfahren');
         Map<Id, String> byUser = new Map<Id, String>();
         for (Forecast_Line__Share s : shares) {
             byUser.put(s.UserOrGroupId, s.AccessLevel);
-            System.assertEquals('Manual', s.RowCause,
-                'Tech-AC4: RowCause Manual (manuelles Sharing)');
+            System.assertEquals('Forecast_Hierarchy__c', s.RowCause,
+                'Tech-AC4: RowCause Forecast_Hierarchy__c (Apex-managed Sharing)');
         }
         System.assertEquals('Edit', byUser.get(mgrX.Id),
             'Rep-Zeile: Edit an den direkten Vorfahren');
@@ -307,13 +374,16 @@ private class SCRUM527ForecastRecomputeTest {
 
     @isTest
     static void techAC5_rebuildIsIdempotent() {
-        User repA = mkUser('f527ra', null);
-        insert repA;
+        // Fix#2: _Read-PS-Inhaber aus @TestSetup; Seed-Insert unter runAs
+        // (Prod-FLS-Wall auf Is_Committed__c).
+        User repA = u('f527va');
         Date today = Date.today();
 
-        // Seed ausserhalb des Fensters: der Trigger-Inline-Batch laeuft hier
-        // synchron (house SCRUM367) und legt repA-Zeilen an (Won=10000).
-        insert mkOpp(repA.Id, 'Closed Won', today, 10000, false);
+        // Seed ausserhalb des Fensters (house SCRUM367): die Zeilen
+        // entstehen ueber Rebuild #1 unten (Service schreibt per SYSTEM_MODE).
+        System.runAs(repA) {
+            insert mkOpp(repA.Id, 'Closed Won', today, 10000, false);
+        }
 
         // Rebuild #1 ueber den echten Button-Pfad (startRebuild ->
         // executeBatch). House SCRUM367: executeBatch im Test-Context ist
@@ -408,5 +478,99 @@ private class SCRUM527ForecastRecomputeTest {
                 Forecast_Line__c.Won_Amount__c.getDescribe().isAccessible(),
                 'Tech-AC3: neues Feld ohne PS nicht lesbar (FLS-Gate)');
         }
+    }
+    /**
+     * AC11 (Fix#3b, user-Punkt 3): Die Manager-Kette ist pro Zeile
+     * PERSISTIERT (Manager_Chain__c). Ein Manager-Wechsel darf die
+     * Vergangenheits-Sichtbarkeit nicht umhaengen: die Shares einer Zeile
+     * folgen der eingefrorenen Kette, NICHT dem aktuellen ManagerId.
+     *
+     * Beweis (sicher, ein Fenster, kein Setup-DML nach Geschaefts-DML):
+     *  1. Lauf 1 legt die Rep-Zeile unter der LIVE-Kette mgrX;dirY an —
+     *     Kette wird persistiert, Shares gehen an mgrX (Edit) + dirY (Edit).
+     *  2. Ausserhalb des Fensters werden die Shares geloescht (Geschaefts-
+     *     DML) und maintainShares mit einem userMap aufgerufen, in dem
+     *     repA.ManagerId auf mgrY zeigt (AENDERUNG nur im Speicher — kein
+     *     User-DML). Die Shares muessen auf der PERSISTIERTEN Kette
+     *     (mgrX;dirY) neu entstehen — NICHT auf mgrY. Wuerde die Logik die
+     *     Live-Kette verwenden (der Bug), entstaenden Shares an mgrY.
+     */
+    @isTest
+    static void ac11_persistedChain_sharesFollowLineNotLiveManager() {
+        // Kette aus @TestSetup: repA(f527ra, _Read) -> mgrX -> dirY.
+        // mgrY(f527my) haengt unter KEINEM Vorfahren — er ist der "neue"
+        // Manager, auf den die Live-Kette nach dem Wechsel zeigen wuerde.
+        User repA = u('f527ra');
+        User mgrX = u('f527mx');
+        User dirY = u('f527dy');
+        User mgrY = u('f527my');
+
+        Date today = Date.today();
+        String qk = qKey(today);
+
+        Test.startTest();
+        System.runAs(repA) {
+            insert mkOpp(repA.Id, 'Closed Won', today, 10000, false);
+        }
+        // Lauf 1: Zeile entsteht UNTER der aktuellen Kette mgrX;dirY.
+        ForecastRecalcService.recompute(new Set<Id>{ repA.Id });
+        Test.stopTest();
+
+        Forecast_Line__c line1 = [
+            SELECT Id, Manager_Chain__c, Won_Amount__c, Subject_Type__c
+            FROM Forecast_Line__c
+            WHERE Subject__c = :repA.Id AND Quarter_Key__c = :qk
+        ];
+        System.assertEquals(mgrX.Id + ';' + dirY.Id, line1.Manager_Chain__c,
+            'AC11: Kette bei Anlagen eingefroren (naechster Vorfahre zuerst)');
+        System.assertEquals(10000.0, line1.Won_Amount__c,
+            'AC11: Won-Summe aus Lauf 1');
+
+        // Lauf-1-Shares: rep-Zeile -> Edit an mgrX und dirY.
+        Set<Id> shares1 = new Set<Id>();
+        for (Forecast_Line__Share sh : [
+                SELECT UserOrGroupId, AccessLevel FROM Forecast_Line__Share
+                WHERE ParentId = :line1.Id
+                  AND RowCause = 'Forecast_Hierarchy__c']) {
+            System.assertEquals('Edit', sh.AccessLevel,
+                'AC11: Rep-Zeile gibt Edit an die Kette');
+            shares1.add(sh.UserOrGroupId);
+        }
+        System.assertEquals(new Set<Id>{ mgrX.Id, dirY.Id }, shares1,
+            'AC11: Lauf-1-Shares genau an der Live-Kette mgrX;dirY');
+
+        // --- AENDERUNG nur im Speicher: Chains-Shares loeschen (nur den
+        //     Forecast_Hierarchy__c-RowCause — ein impliziter Owner-Share
+        //     bleibt unangetastet), dann maintainShares mit userMap, in dem
+        //     repA.ManagerId = mgrY (Live-Kette wuerde auf mgrY zeigen).
+        //     Kein User-DML -> kein MIXED_DML-Risiko.
+        delete [SELECT Id FROM Forecast_Line__Share
+                WHERE ParentId = :line1.Id
+                  AND RowCause = 'Forecast_Hierarchy__c'];
+
+        Map<Id, User> userMap = new Map<Id, User>([
+            SELECT Id, ManagerId FROM User
+            WHERE Id IN :new Set<Id>{ repA.Id, mgrX.Id, dirY.Id, mgrY.Id }
+        ]);
+        userMap.get(repA.Id).ManagerId = mgrY.Id; // Live-Aenderung simulieren
+
+        ForecastRecalcService.maintainShares(
+            new List<Forecast_Line__c>{ line1 },
+            new Set<Id>{ repA.Id },
+            new Map<Id, List<Id>>(),  // leer — erzwingt reliance auf die persistierte Kette
+            userMap);
+
+        // Shares muessen auf der PERSISTIERTEN Kette (mgrX;dirY) neu stehen.
+        Set<Id> shares2 = new Set<Id>();
+        for (Forecast_Line__Share sh : [
+                SELECT UserOrGroupId FROM Forecast_Line__Share
+                WHERE ParentId = :line1.Id
+                  AND RowCause = 'Forecast_Hierarchy__c']) {
+            shares2.add(sh.UserOrGroupId);
+        }
+        System.assertEquals(new Set<Id>{ mgrX.Id, dirY.Id }, shares2,
+            'AC11: Shares folgen der PERSISTIERTEN Kette — nicht dem geaenderten ManagerId');
+        System.assertEquals(false, shares2.contains(mgrY.Id),
+            'AC11: der neue Manager erhaelt KEINE Shares auf der Alt-Zeile');
     }
 }

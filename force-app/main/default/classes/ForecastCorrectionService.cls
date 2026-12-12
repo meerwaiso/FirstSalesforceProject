@@ -121,7 +121,8 @@ public with sharing class ForecastCorrectionService {
         return trail.Id;
     }
 
-    /** Read-Shares der Trail-Zeile an alle Inhaber des SalesOps-PS. */
+    /** Read-Shares der Trail-Zeile (RowCause Correction_Trail__c) an alle
+     *  Inhaber des SalesOps-PS. */
     @TestVisible
     private static void shareTrailWithSalesOps(Id trailId) {
         List<Forecast_Correction__Share> shares =
@@ -135,12 +136,14 @@ public with sharing class ForecastCorrectionService {
             shares.add(new Forecast_Correction__Share(
                 ParentId = trailId,
                 UserOrGroupId = psa.AssigneeId,
-                RowCause = 'Manual',
+                RowCause = Schema.Forecast_Correction__Share.RowCause.Correction_Trail__c,
                 AccessLevel = 'Read'
             ));
         }
         if (!shares.isEmpty()) {
-            Database.insert(shares, false);
+            // Apex-managed Sharing erfordert Modify All Data — der Sales-Ops-User
+            // hat es nicht; API 67: DML laeuft im User-Mode-Default.
+            Database.insert(shares, false, System.AccessLevel.SYSTEM_MODE);
         }
     }
 }
