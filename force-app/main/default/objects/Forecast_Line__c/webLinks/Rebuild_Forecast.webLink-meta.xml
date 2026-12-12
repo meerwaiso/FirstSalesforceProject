@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<WebLink xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Rebuild_Forecast</fullName>
+    <availability>online</availability>
+    <displayType>button</displayType>
+    <linkType>javascript</linkType>
+    <masterLabel>Forecast neu berechnen</masterLabel>
+    <openType>onClickJavaScript</openType>
+    <protected>false</protected>
+    <url>if (confirm('Forecast fuer ALLE aktiven User x 8 Quartale neu berechnen? Der Lauf laeuft im Hintergrund und ist wiederholbar (SCRUM-527).')) { var re = sforce.apex.execute('ForecastRebuilder','startRebuild',[]); alert('Neuberechnung gestartet (Apex-Id ' + re + ').'); }</url>
+</WebLink>

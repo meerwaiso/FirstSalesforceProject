@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Committed_Effective__c</fullName>
+    <label>Committed effektiv (Stichtag)</label>
+    <description>SCRUM-527: Erwarteter Betrag MIT Override zum Stichtag (COALESCE(Override, Committed)). Grundlage des Soll-Ist-Vergleichs (AC14).</description>
+    <precision>16</precision>
+    <scale>2</scale>
+    <type>Currency</type>
+</CustomField>

@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <!-- SCRUM-527 Phase 1: die drei neuen Objekte + ihre Felder + das neue
+         Opportunity-Feld + die Override-Validierungsregel. Kein Apex, keine
+         Permission Sets — diese Phase ist ohne Tests validierbar/deploybar,
+         damit Phase 2/3 (Apex, PS) gegen existierende Felder bauen kann.
+         Member-Formen aus scr505/scr507 uebernommen. -->
+    <types>
+        <members>Forecast_Line__c</members>
+        <members>Forecast_Snapshot__c</members>
+        <members>Forecast_Correction__c</members>
+        <name>CustomObject</name>
+    </types>
+    <types>
+        <members>Opportunity.Is_Committed__c</members>
+        <members>Forecast_Line__c.Subject__c</members>
+        <members>Forecast_Line__c.Subject_Type__c</members>
+        <members>Forecast_Line__c.Quarter_Key__c</members>
+        <members>Forecast_Line__c.Quarter_Year__c</members>
+        <members>Forecast_Line__c.Quarter_Number__c</members>
+        <members>Forecast_Line__c.Unique_Key__c</members>
+        <members>Forecast_Line__c.Won_Amount__c</members>
+        <members>Forecast_Line__c.Committed_Amount__c</members>
+        <members>Forecast_Line__c.Best_Case_Amount__c</members>
+        <members>Forecast_Line__c.Override_Committed_Amount__c</members>
+        <members>Forecast_Line__c.Override_Reason__c</members>
+        <members>Forecast_Line__c.Override_By__c</members>
+        <members>Forecast_Line__c.Override_Date__c</members>
+        <members>Forecast_Snapshot__c.Subject__c</members>
+        <members>Forecast_Snapshot__c.Subject_Type__c</members>
+        <members>Forecast_Snapshot__c.Quarter_Key__c</members>
+        <members>Forecast_Snapshot__c.Unique_Key__c</members>
+        <members>Forecast_Snapshot__c.Won_Amount__c</members>
+        <members>Forecast_Snapshot__c.Committed_Effective__c</members>
+        <members>Forecast_Snapshot__c.Best_Case_Amount__c</members>
+        <members>Forecast_Snapshot__c.Frozen_On__c</members>
+        <members>Forecast_Correction__c.Snapshot__c</members>
+        <members>Forecast_Correction__c.Field_Name__c</members>
+        <members>Forecast_Correction__c.Old_Value__c</members>
+        <members>Forecast_Correction__c.New_Value__c</members>
+        <members>Forecast_Correction__c.Reason__c</members>
+        <members>Forecast_Correction__c.Corrected_By__c</members>
+        <members>Forecast_Correction__c.Corrected_Date__c</members>
+        <name>CustomField</name>
+    </types>
+    <types>
+        <members>Forecast_Line__c.Forecast_Override_Reason_Pflicht</members>
+        <name>ValidationRule</name>
+    </types>
+    <version>67.0</version>
+</Package>

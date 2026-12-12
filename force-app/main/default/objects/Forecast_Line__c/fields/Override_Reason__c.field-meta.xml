@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Override_Reason__c</fullName>
+    <label>Override-Grund</label>
+    <description>SCRUM-527: Pflicht, sobald ein Override gesetzt ist (Validation Rule Forecast_Override_Reason_Pflicht__c, AC10).</description>
+    <length>255</length>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

@@ -1,0 +1,94 @@
+<template>
+    <lightning-card title="Quartals-Forecast" icon-name="standard:forecast">
+        <div class="slds-p-around_medium">
+            <template if:true={noAccess}>
+                <div class="slds-text-color_error slds-p-around_small">
+                    Kein Zugriff auf die Quartalsprognose — das Permission Set
+                    SCRUM527_Forecast_Read wird benoetigt.
+                </div>
+            </template>
+
+            <template if:false={noAccess}>
+                <template if:true={errorMessage}>
+                    <div class="slds-text-color_error slds-p-around_small">
+                        {errorMessage}
+                    </div>
+                </template>
+
+                <template if:true={loading}>
+                    <lightning-spinner
+                        alternative-text="Laedt..."
+                        size="small">
+                    </lightning-spinner>
+                </template>
+
+                <table class="slds-table slds-table_bordered slds-table_cell-buffer">
+                    <thead>
+                        <tr>
+                            <th scope="col">Quartal</th>
+                            <th scope="col">Typ</th>
+                            <th scope="col">Won</th>
+                            <th scope="col">Committed (gerechnet)</th>
+                            <th scope="col">Override</th>
+                            <th scope="col">Best Case</th>
+                            <th scope="col">Override-Grund</th>
+                            <th scope="col"></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <template for:each={rows} for:item="row">
+                            <tr key={row.key}>
+                                <td>{row.quarter}</td>
+                                <td>{row.subjectType}</td>
+                                <td>{row.won}</td>
+                                <td>{row.committed}</td>
+                                <td>{row.override}</td>
+                                <td>{row.bestCase}</td>
+                                <td>{row.reason}</td>
+                                <td>
+                                    <template if:true={row.canOverride}>
+                                        <lightning-button
+                                            label="Override"
+                                            data-lineid={row.lineId}
+                                            onclick={openOverride}>
+                                        </lightning-button>
+                                    </template>
+                                </td>
+                            </tr>
+                        </template>
+                    </tbody>
+                </table>
+
+                <template if:true={showOverrideForm}>
+                    <div class="slds-p-around_small slds-theme_info">
+                        <p>
+                            <strong>Committed-Override</strong> — Betrag leer
+                            lassen, um einen Override zu entfernen.
+                        </p>
+                        <lightning-input
+                            type="number"
+                            label="Override-Betrag"
+                            value={overrideAmount}
+                            onchange={onAmountChange}>
+                        </lightning-input>
+                        <lightning-textarea
+                            label="Grund (Pflicht)"
+                            value={overrideReason}
+                            onchange={onReasonChange}>
+                        </lightning-textarea>
+                        <lightning-button
+                            class="slds-var-m-right_x-small"
+                            label="Speichern"
+                            variant="brand"
+                            onclick={submitOverride}>
+                        </lightning-button>
+                        <lightning-button
+                            label="Abbrechen"
+                            onclick={closeOverride}>
+                        </lightning-button>
+                    </div>
+                </template>
+            </template>
+        </div>
+    </lightning-card>
+</template>

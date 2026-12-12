@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Corrected_By__c</fullName>
+    <label>Korrigiert von</label>
+    <description>SCRUM-527: Running user, setzt der Service (PS SCRUM527_SalesOps).</description>
+    <referenceTo>User</referenceTo>
+    <relationshipName>Forecast_Corrections_By</relationshipName>
+    <type>Lookup</type>
+</CustomField>

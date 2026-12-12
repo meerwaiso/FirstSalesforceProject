@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Corrected_Date__c</fullName>
+    <label>Korrigiert am</label>
+    <description>SCRUM-527: System.now() beim Setzen der Trail-Zeile.</description>
+    <type>DateTime</type>
+</CustomField>

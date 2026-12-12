@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Manager_Chain__c</fullName>
+    <label>Manager-Kette (eingefroren)</label>
+    <description>SCRUM-527 (AC11): Manager-Kette bei Zeilen-Anlage eingefroren (User-Ids, ';'-getrennt, naechster Vorfahre zuerst). Shares alter Zeilen folgen dieser Kette — ein Manager-Wechsel haengt die Vergangenheits-Sichtbarkeit nicht um.</description>
+    <length>255</length>
+    <required>false</required>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

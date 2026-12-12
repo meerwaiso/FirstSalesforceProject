@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Won_Amount__c</fullName>
+    <label>Won (Stichtag)</label>
+    <description>SCRUM-527: Tatsächlich gewonnener Betrag zum Stichtag. Korrektur nur ueber Sales-Ops-Korridor mit Trail (AC13).</description>
+    <precision>16</precision>
+    <scale>2</scale>
+    <type>Currency</type>
+</CustomField>

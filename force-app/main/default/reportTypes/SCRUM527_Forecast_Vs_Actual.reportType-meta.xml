@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ReportType xmlns="http://soap.sforce.com/2006/04/metadata">
+    <baseObject>Forecast_Snapshot__c</baseObject>
+    <category>other</category>
+    <deployed>true</deployed>
+    <description>SCRUM-527: Vergleicht eingefrorene Quartals-Snapshots (erwartet vs. tatsaechlich gewonnen) je Rep/Team. Report-Instanz + Level-Sharing = Org-Schritt; Spalten-/Filternamen fuer die Instanz via Analytics-API /analytics/reportTypes/SCRUM527_Forecast_Vs_Actual.</description>
+    <label>Quartals-Forecast Vs Actual</label>
+    <sections>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Subject_Type__c</field>
+            <table>Forecast_Snapshot__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Subject__c.Name</field>
+            <table>Forecast_Snapshot__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Quarter_Key__c</field>
+            <table>Forecast_Snapshot__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Won_Amount__c</field>
+            <table>Forecast_Snapshot__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Committed_Effective__c</field>
+            <table>Forecast_Snapshot__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Best_Case_Amount__c</field>
+            <table>Forecast_Snapshot__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Frozen_On__c</field>
+            <table>Forecast_Snapshot__c</table>
+        </columns>
+        <masterLabel>Snapshots</masterLabel>
+    </sections>
+</ReportType>

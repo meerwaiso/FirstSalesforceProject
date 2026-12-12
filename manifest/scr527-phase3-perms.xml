@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>SCRUM527_Forecast_Read</members>
+        <members>SCRUM527_Forecast_Manager</members>
+        <members>SCRUM527_SalesOps</members>
+        <name>PermissionSet</name>
+    </types>
+    <types>
+        <members>SCRUM527_Forecast_Vs_Actual</members>
+        <name>ReportType</name>
+    </types>
+    <version>67.0</version>
+</Package>

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>ForecastGuard</members>
+        <members>ForecastRecalcService</members>
+        <members>ForecastRecalcBatch</members>
+        <members>ForecastRebuilder</members>
+        <members>ForecastFreezeBatch</members>
+        <members>ForecastFreezeScheduler</members>
+        <members>ForecastCorrectionService</members>
+        <members>ForecastQuarterlyController</members>
+        <members>SCRUM527ForecastRecomputeTest</members>
+        <members>SCRUM527ForecastOverrideTest</members>
+        <members>SCRUM527ForecastFreezeTest</members>
+        <members>SCRUM527ForecastSharingFlsTest</members>
+        <name>ApexClass</name>
+    </types>
+    <types>
+        <members>OpportunityForecastTrigger</members>
+        <members>ForecastLineTrigger</members>
+        <members>ForecastSnapshotTrigger</members>
+        <name>ApexTrigger</name>
+    </types>
+    <types>
+        <members>Forecast_Line__c.Rebuild_Forecast</members>
+        <name>WebLink</name>
+    </types>
+    <types>
+        <members>forecastQuarterly</members>
+        <name>LightningComponentBundle</name>
+    </types>
+    <version>67.0</version>
+</Package>
