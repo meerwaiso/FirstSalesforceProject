@@ -97,8 +97,8 @@ Label „Committed“, `required=false`, default false. Der Committed-Marker des
 - **Correction:** Read-Share an alle Inhaber des `_SalesOps`-PS bei der Korrektur.
 - **Peer-Isolation:** Shares gehen ausschließlich aufwärts — ein Peer erhält von diesem Zweig keine Share (AC7).
 - **Rep ohne Manager** (`ManagerId=null`, aktuell 0/8 Usern): nur eigene Zeile, keine Rollup (AC8).
-- **Rep-Wechsel/Abgang (AC11):** Zeilen werden nur bei Opportunity-Änderungen neu gerechnet, nie bei User-Änderungen ⇒ Vergangenheitszahlen unverändert. Shares werden beim Re-Compute neu gediff't; keine Revocation bei User-Wechsel (bewusst: Historie bleibt für damalige Führungskraft lesbar — im Ticket kommentieren, falls PO das anders will).
-- **Verifikation:** manuelle Shares per Apex (`*__Share`, RowCause `Manual`) auf Custom-Objekten sind Standard-Verhalten, aber im ersten Testlauf zu beweisen (Insert + runAs-Leseprobe). Falls die Objekt-Metadata manuelles Sharing nicht trägt: `<sharingModel>Private</sharingModel>` + Sharing-Settings im Objekt-XML nachziehen — vor Merge per Probe klären, nicht raten.
+- **Rep-Wechsel/Abgang (AC11):** Zeilen werden nur bei Opportunity-Änderungen neu gerechnet, nie bei User-Änderungen ⇒ Vergangenheitszahlen unverändert. **Pro-Zeilige Manager-Kette (User-Punkt 3):** jede Zeile friert ihre Vorfahrenkette bei Create in `Manager_Chain__c` ein (`;`-separiert, nearest-first); Shares folgen dieser **persistierten** Kette — nicht dem live `ManagerId`. Damit stehen Zahlen UND Shares alter Zeilen an der eingefrorenen Kette; ein Managerwechsel schreibt beides nicht um (Architekt: AC11 erst komplett, wenn beide an der eingefrorenen Kette stehen). Altdaten ohne Chain: Fallback auf die Live-Kette.
+- **Verifikation:** Shares werden per Apex mit **benannten Apex-Sharing-Reasons** inserted (User-Punkt 3 ersetzt `RowCause Manual`): `Forecast_Hierarchy__c` (Forecast_Line__c + Forecast_Snapshot__c) und `Correction_Trail__c` (Forecast_Correction__c) — via `Schema.<Obj>.RowCause.<Reason>` + `Database.insert(..., AccessLevel.SYSTEM_MODE)`. Bewiesen im Testlauf (Insert + runAs-Leseprobe, AC7/AC11).
 
 ## Governor-Limits (Mitigation)
 
@@ -119,5 +119,5 @@ Label „Committed“, `required=false`, default false. Der Committed-Marker des
 1. Alle Artefakte deployen clean gegen Test-Org (kein Profil-Edit, keine OWD-Änderung).
 2. `fls-gate.py` grün: jedes neue/geänderte Feld nennt ein PS; jedes PS hat Zuweisung mit Read-Back.
 3. Apex-Gate (`scripts/apex-gate.sh`) grün für alle neuen Testklassen; Negative-Access-Test gegen eingeschränkten User vorhanden.
-4. Share-Insert-Verifikation (`*__Share` RowCause Manual) als Testbeweis.
+4. Share-Insert-Verifikation als Testbeweis — Mechanik per User-Punkt 3 von `RowCause Manual` auf benannte Apex-Sharing-Reasons umgestellt (`Forecast_Hierarchy__c` / `Correction_Trail__c`), verifiziert über Insert + runAs-Leseprobe.
 5. Rebuild idempotent: zweiter Lauf ändert keine Werte (Upsert über `Unique_Key__c`).

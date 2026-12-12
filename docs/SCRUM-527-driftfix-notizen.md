@@ -329,3 +329,44 @@ unveraendert).
 - LOCAL COMMITS (nicht gepusht, um den gruenen db80a59-Run nicht zu kapern):
   f76d1fb (Notizen) + b0bbb56 (Fix#3a-Metadata). Push erst mit komletter
   Fix#3a-Einheit (Metadata + Production + Tests) oder beim Handoff.
+
+## FIX#2 + FIX#3 FERTIG — 27/27 GRÜN — 9a04589 GEPUSHT (2026-12-12)
+
+### Fix#3 Produktionscode (Apex-Sharing-Reason + persistierte Kette) — FERTIG
+- RowCause 'Manual' -> Apex-Sharing-Reasons: Forecast_Hierarchy__c (Forecast_Line__c
+  + Forecast_Snapshot__c), Correction_Trail__c (Forecast_Correction__c). Insert via
+  Schema.<Obj>.RowCause.<Reason> + Database.insert(..., SYSTEM_MODE). (Metadata: b0bbb56.)
+- Forecast_Line__c.Manager_Chain__c (Text(255), ';' separiert, nearest-first): bei
+  Create eingefroren (serializeChain(ancestorsOf)), bei Bestandszeilen BEWAHRT.
+  Shares folgen der PERSISTIERTEN Kette (parseChain), nicht dem live ManagerId —
+  ein Managerwechsel schreibt Vergangenheits-Sichtbarkeit nicht um (AC11). Leere
+  Chain (Altdaten) -> Fallback ancestorsOf(live). In allen 3 SCRUM527-PS gelegt
+  (readable true / editable false), kein Profil-Edit.
+
+### Fix#2 runAs — DER FUND: der SCRUM-459-Trigger braucht DREI PS bei repVa
+Deal-Close unter runAs feuert OpportunityFollowupMonitorTrigger (SCRUM-459, after
+update). Dessen recalculate() erzwingt bei repVa drei zusätzliche Zuweisungen:
+  1. SCRUM381_LeadFollowUp                             -> Opportunity.Loss_Reason__c
+     (Default-FLS des Felds = 'kein Zugriff'; einziger Zugriffsweg).
+  2. SCRUM459_FollowupMonitoring_Write -> Edit auf die 6 Monitoring-Felder
+     (recalculate schreibt sie in USER-MODE; ein Read-PS mit editable=false lässt
+     jeden Trigger-Write scheitern — House-Kommentar Handler L34).
+  3. SCRUM459_FollowupMonitoring_Read  -> Read auf Followup_Obligation__c
+     (recalculate Q2: 'WHERE Opportunity__c IN :ids').
+**tmpVar1-Wurzel (ac3Ac4): NICHT das Scalar-Bind-Problem aus Fix#1.** Ohne Object-Read
+auf Followup_Obligation__c wird das Objekt unter API-67-User-Mode im gebundenen Query
+gestrippt -> 'Variable does not exist: tmpVar1' (irreführende Meldung). House-Beleg:
+SCRUM-459 eigener runAs-Test readBackUnderSalesRepPermissions weist dem runAs-User
+Rep+Read zu. Diagnose verlief in drei FLS-Stufen: Loss_Reason__c (-> ac1Ac2 grün)
+-> 'No such column Followup_Required__c' (-> _Write) -> tmpVar1 (-> _Read).
+
+### RUNTIME + GATES + PUSH
+- 5-Klassen-Suite: 27/27 PASS, 100 % (testres4, run 707WU00001a01rV, TEST_EXIT 0).
+- fls-gate.py GRÜN (exit 0). test-hygiene-gate.py GRÜN (13 Klassen, org-unabhängig).
+- Coverage der von 9a04589 geänderten Klassen alle ≥ 75 %: ForecastRecalcService 95,
+  ForecastFreezeBatch 91, ForecastCorrectionService 86, ForecastGuard 79.
+  (ForecastQuarterlyController 31 / ForecastLineTrigger 67 / ForecastFreezeScheduler 61
+  stehen im Delta vs origin/master, men sind in 9a04589 UNVERÄNDERT; apex-gate war
+  beim ed7576b-Run GRÜN — 'Metadata, Apex & Session Smoke: success'.)
+- 9a04589 gepusht (ed7576b..9a04589, fast-forward). CI run 48973557863 läuft
+  (Drift Gate + Metadata/Smoke pending beim Notieren).
