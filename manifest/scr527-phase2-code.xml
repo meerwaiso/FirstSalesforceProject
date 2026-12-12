@@ -13,6 +13,7 @@
         <members>SCRUM527ForecastOverrideTest</members>
         <members>SCRUM527ForecastFreezeTest</members>
         <members>SCRUM527ForecastSharingFlsTest</members>
+        <members>SCRUM527ForecastCoverageTest</members>
         <name>ApexClass</name>
     </types>
     <types>
