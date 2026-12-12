@@ -316,3 +316,16 @@ unveraendert).
   AccessLevel.SYSTEM_MODE)` (Apex-Sharing braucht Modify-All-Data) + Query-Filter
   `WHERE RowCause='Manual'` -> neue Reason + 4 Test-Assertion-Stellen
   (RecomputeTest L292/299, FreezeTest L190/284-289).
+
+## DRIFT GATE GRÜN (db80a59, bestätigt 2026-12-12 11:10:29Z):
+- Prod-Org Drift Gate auf db80a59 (Fix#1) = **SUCCESS** (26m55s, job 150601658586,
+  conclusion=success, run 48964684328). Der rote Gate auf f8a2977 ist GRÜN.
+- => Fix#1 (bind-freie Aggregations-SOQL + SYSTEM_MODE) war die richtige UND
+  hinreichende Korrektur FUER DAS GATE: tmpVar1 war die einzige GATED failure;
+  die 6 "fields being inaccessible" (Opportunity/Forecast_Snapshot) sind
+  Pre-Release-WARNINGS ("cannot see new fields yet — expected before release"),
+  NICHT gated. Fix#2 (runAs-Refactor) bleibt fuer Prod-Robustheit sinnvoll,
+  ist aber nicht mehr gate-blockierend.
+- LOCAL COMMITS (nicht gepusht, um den gruenen db80a59-Run nicht zu kapern):
+  f76d1fb (Notizen) + b0bbb56 (Fix#3a-Metadata). Push erst mit komletter
+  Fix#3a-Einheit (Metadata + Production + Tests) oder beim Handoff.
