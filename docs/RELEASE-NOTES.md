@@ -34,10 +34,10 @@ Was in der Prod-Org angekommen ist — neueste Auslieferung oben.
 - Deploys von master 4c9de82 (PR #258): Phase 1 0Afg500000HnbO1CAJ, Phase 2 0Afg500000HnbRFCAZ (Layouts, Tab, Report), Phase 3 0Afg500000HnegrCAB — alle Succeeded; finale Validierung RunSpecifiedTests: 55 Tests, 0 Fehler.
 - Permission Sets: Read-PS und Config-PS dem CLI-User und dem End-User zugewiesen; 4 Zuweisungszeilen zurueckgelesen; alle finf Gewicht-Felder in der Config-PS editierbar.
 - Release-Tag release/2026-12-14-SCRUM-529 zeigt auf Merge-Commit 4c9de82 (remote gemessen via git ls-remote).
+- Report-Zugaenglichkeit nachtraeglich synchronisiert (14.12., DevOps): der Sales-Report-Ordner in Prod war abweichend vom deklarierten Repo-Stand (accessType Public seit SCRUM-378); ein ReportFolder-Deploy (0Afg500000HnjTdCAJ, Succeeded, changed:true) hat ihn synchronisiert — der Report "Kunden_Datenqualitaet" ist damit fuer alle Nutzer mit Report-Berechtigung, also auch Sales Management, geoeffnet.
 
 **What is consciously not in it**
-- Der behaviorale Nachweis durch eine echte Endnutzer-Session in Prod (dass ein Nutzer ohne Sales-Ops-Recht die Gewichtungen nicht aendern kann) steht aus — keine Endnutzer-Zugangsdaten verfuegbar; der negative Zugriffstest lief in der Test-Org gruen (Tester, alle 8 ACs).
-- Die Report-Level-Sharing ("wer darf den Report oeffnen") ist im Release-Protokoll nicht dokumentiert; der Report selbst ist mit Phase 2 deployed. Falls er fuer Sales Management noch nicht geoeffnet ist, ist das ein manuelles Minutenschritt in der Prod-UI (Prezedenz SCRUM-521).
+- Der behaviorale Nachweis durch eine echte Endnutzer-Session in Prod (dass ein Nutzer ohne Sales-Ops-Recht die Gewichtungen nicht aendern kann, und dass der Report in der UI oeffnet) steht aus — keine Endnutzer-Zugangsdaten verfuegbar; der negative Zugriffstest lief in der Test-Org gruen (Tester, alle 8 ACs).
 - Die Account-Record-Page aus SCRUM-504 (SCRUM504_LastContact) existiert in Prod, rendert aber per Design kein Layout; falls sie als Default zugewiesen ist, sieht man dort weder Score noch Luecken-Liste. Die Felder liegen auf dem Account-Layout — Nutzer der Standard-Record-Page sehen beide. Ein Nachzug waere eine FlexiPage-Aenderung unter SCRUM-504, nicht diese Story.
 
 **Deploy-ID**
