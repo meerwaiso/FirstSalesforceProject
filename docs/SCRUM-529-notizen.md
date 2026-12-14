@@ -117,3 +117,61 @@
   deploy start --dry-run --test-level NoTestRun = der Dry-Run-Pfad hier).
 - Org: Test-Org (devops-agent@cline.test, trailblaze-Instanz). Prod-Org
   existiert als Alias — NIEMALS deployen.
+- Destructive (Komponente aus Org löschen): sf project deploy start
+  --manifest <leere package.xml, nur <version>> --pre-destructive-changes
+  destructiveChanges.xml --test-level NoTestRun. --pre-destructive-changes
+  OHNE --manifest wird abgelehnt ("All of the following must be provided").
+
+## Verifikation & gemessene Befunde Test-Org (2026-12-14, Developer)
+- **Backfill**: recomputeAll() sync stirbt bei 51 Enqueues ("Too many
+  queueable jobs added to the queue: 51" — interaktiv ~50/Tx). Chunked
+  anonym 40 Accounts/Tx × 9 Läufe → ALLE 333 Accounts gescort, Readback
+  COUNT(score=null)=0. Verteilung: <50: 321, 50–79: 1, 80–99: 8, 100: 3.
+- **SCRUM-497-Konflikt (wichtig für Architect)**: CustomerDuplicateGuard
+  enqueued PRO-account einen CustomerDuplicateReport-Queueable, wenn die
+  Account-Name-ähnliche Paare hat (Test-Org-Dichte ~30 %). Limits gemessen:
+  Batch-/Queueable-Kontext = höchstens 1 zusätzlicher Enqueue/Tx (2. →
+  LimitException ": 2"), interaktiv ~50. FOLGE: DataQualityConfigTrigger →
+  executeBatch(Rebuilder, 200) stirbt in diesem Org, sobald ein Chunk
+  ≥2 Paar-Accounts enthält (in ORG-Batch UND Test-Batch gemessen).
+  Go-live-Backfill ist NICHT betroffen (chunked interaktiv). Options:
+  Bug bei 497 (Guard soll bei Nicht-Identitäts-Updates nicht enqueuen)
+  oder Rebuild-Redesign; Batch-Größe 1 überlebt, skaliert aber nicht.
+- **System.runAs verbraucht EINE DML-Statement-Zählung** (leer Block = +1,
+  gemessen m5/m6). Absolute Limits-Assertions um trigger-getriebene Updates
+  herum sind ungültig (Name-only-Update in runAs liest legit 2 DML + 2
+  Queries — Guard-Referenzqueries + Phantom). Damping-Gate stattdessen per
+  DIREKTEM Handler-Call beweisen (0 DML / 0 Queries, gemessen).
+- **'' → null**: leere Strings in Text-Feldern (und Formel-''-Ergebnisse)
+  kommen als null zurück. Assertions: String.isBlank, nie assertEquals('').
+- **Test-Fixtures nicht ähnlich benennen**: 'TEST-529-RB1/2/3' paarten beim
+  497-Guard → Queueable-Limit tötete den Batch-Test. Use unrelated names
+  (Aldenheim Metall / Bergisch Gartenbau / Cuxhaven Logistik — grün).
+- **Default-0-Felder machen '!= null'-Assertions vakuum**: bulk-Test
+  strengthening auf Luecken != null (Service schreibt Luecken immer
+  nicht-leer für diese Fixtures).
+- **Test-Runs nicht während Bulk-Org-Aktionen starten**: der erste Run
+  (12:43) lief während des Backfills (~100 Enqueues) → 9 FALSE failures;
+  ruhiger Org-Zustand → nur 3 echte.
+- **Formel-Feld-FLS**: Data_Quality_Anzeige__c war für den CLI-User
+  unsichtbar ("No such column" in SOQL) OHNE fieldPermissions-Eintrag —
+  die Notiz "Formula-Felder nicht FLS-setzbar (505a)" ist FALSCH: Haus
+  520 hat einen lives Eintrag (Renewal_Due_90D__c readable=true
+  editable=false). Eintrag in Read-PS ergänzt; nach Deployment+Zuweisung:
+  visible=true, Readback 'UNVOELLLSTAENDIG' ✓.
+- **PS-Zuweisung (PSA-Readback)**: Read-PS → 10 User (alle aktiven außer
+  Chatter-Systemuser: devops-agent, meerwais.osmani, 5 System-User nach
+  Haus-382-Muster, scr527.mgrb/repa1/repb1); Config-PS → 3 (devops-agent,
+  meerwais, scr527.mgrb). Formelle Sales-Ops-Zuweisung = Org-Schritt für
+  PO/DevOps.
+- **Endergebnis**: SCRUM529AccountDataQualityTest 11/11 grün,
+  SCRUM529AccountDataQualityFlsTest 5/5 grün (synchronous runs),
+  fls-gate.py --org Test-Org grün. Probe-Klassen wieder entfernt
+  (Org via destructive deploy + lokal gelöscht).
+
+## To-dos (Stand nach Verifikation)
+- [x] Tests laufen + grün (11/11, 5/5)
+- [x] PS zuweisen (Read → 10, Config → 3), PSA-Readback + Feld-Readback
+- [x] Backfill Test-Org (chunked, 333 Accounts, null-Count = 0)
+- [x] fls-gate.py --org Test-Org grün
+- [ ] Push + PR + Jira-Handoff (comment, assign, column, ping)
