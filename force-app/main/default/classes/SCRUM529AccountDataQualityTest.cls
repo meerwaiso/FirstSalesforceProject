@@ -94,8 +94,10 @@ public class SCRUM529AccountDataQualityTest {
         System.assert(String.isBlank(check.Data_Quality_Luecken__c),
             'AC1: nothing missing -> gaps list blank, got '
             + check.Data_Quality_Luecken__c);
-        System.assertEquals('', check.Data_Quality_Anzeige__c,
-            'score 100 -> no incomplete flag');
+        // Same '' -> null normalization as above, and the formula evaluates
+        // to '' for score >= 50 (measured 2026-12-14).
+        System.assert(String.isBlank(check.Data_Quality_Anzeige__c),
+            'score 100 -> no incomplete flag, got ' + check.Data_Quality_Anzeige__c);
     }
 
     // ----------------------------------------------------------------------
@@ -188,13 +190,14 @@ public class SCRUM529AccountDataQualityTest {
             insert a;
             accId = a.Id;
         }
-        // Absolute Limits counts on trigger-driven Account updates are
-        // org-dependent: pre-existing org automation adds DML/queries to
-        // EVERY account update (measured 2026-12-14: a Name-only update on
-        // an inert record costs 2 DML + 2 queries). The damping gate is
-        // therefore proven at handler level — a direct call whose old-vs-new
-        // delta is irrelevant must issue NO DML and NO query — and the
-        // end-to-end update must leave the stored score untouched.
+        // Damping-gate proof at handler level, called DIRECTLY: an irrelevant
+        // old-vs-new delta must issue no DML and no query. Measured
+        // 2026-12-14 why absolute Limits counts cannot be used around a
+        // trigger-driven update: System.runAs itself consumes ONE DML
+        // statement count (an empty runAs block shows +1), and the SCRUM-497
+        // duplicate guard queries candidates on every account update — so a
+        // Name-only update inside runAs legitimately reads 2 DML + 2 queries
+        // with the service completely inert. The direct call shows 0/0.
         Account full = [SELECT Id, Name, Industry, Website, Phone, BillingStreet,
                                BillingCity, BillingPostalCode, BillingCountry,
                                Data_Quality_Score__c, Data_Quality_Luecken__c
@@ -203,11 +206,9 @@ public class SCRUM529AccountDataQualityTest {
         renamed.Name = 'TEST-529-IRREL-3';
         Integer dmlGate = Limits.getDmlStatements();
         Integer qGate = Limits.getQueries();
-        System.runAs(admin()) {
-            AccountDataQualityHandler.handleAfterUpdate(
-                new List<Account>{renamed},
-                new Map<Id, Account>{full.Id => full});
-        }
+        AccountDataQualityHandler.handleAfterUpdate(
+            new List<Account>{renamed},
+            new Map<Id, Account>{full.Id => full});
         System.assertEquals(0, Limits.getDmlStatements() - dmlGate,
             'irrelevant change: handler issues no DML');
         System.assertEquals(0, Limits.getQueries() - qGate,
