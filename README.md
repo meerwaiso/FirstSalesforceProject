@@ -36,6 +36,35 @@ Was in der Prod-Org angekommen ist — neueste Auslieferung oben.
 
 <!-- Neue Eintraege hier oben einfuegen, direkt unter dieser Zeile. -->
 
+## 14.12.2026 — Account Data Quality Score 0 bis 100: Vollstaendigkeits-Bewertung, sichtbare Luecken-Liste, Bereinigungs-Report pro Owner (SCRUM-529)
+
+**What changes for you**
+- Jeder Account traegt jetzt einen Datenqualitaets-Score von 0 bis 100. Gezaehlt werden finf Vollstaendigkeits-Elemente: Branche, Website, Telefon, vollstaendige Rechnungsadresse (Strasse, Ort, PLZ, Land) und mindestens ein Kontakt mit E-Mail-Adresse. Je mehr Elemente vorhanden sind, desto hoeher der Score; alle finf ergeben 100.
+- Accounts unter 50 werden auf dem Account sichtbar als "UNVOELLLSTAENDIG" gekennzeichnet und zeigen eine kurze Liste genau dessen, was fehlt — der Rep weiss, was er pflegen muss.
+- Der Score aktualisiert sich automatisch, sobald sich der Account oder seine Kontakte aendern — auch wenn ein Kontakt hinzugefuegt, geloescht oder seine E-Mail-Adresse verliert. Niemand muss einen Datensatz oeffnen.
+- Sales Management sieht in einem Report alle unvollstaendigen Accounts pro Owner, schlechtester zuerst — jede Rep kann gebeten werden, die eigenen Accounts zu bereinigen.
+- Nur Sales Operations darf aendern, wie stark jedes Element zaehlt (finf Gewichtswerte auf einem Konfigurationsrecord); alle anderen sehen Score und Luecken-Liste lesend. Ohne Konfigurationsrecord gelten die Defaults (20 Punkte je Element).
+
+**Where you see it**
+- Score, Luecken-Liste und "UNVOELLLSTAENDIG"-Kennzeichnung auf dem Account-Layout (Standard-Record-Page); der Report "Kunden_Datenqualitaet" im Ordner "Sales": alle Accounts unter 50, pro Owner, schlechtester Score zuerst.
+
+**Measured in the production org on 14.12.2026 (own read-backs after the deploy)**
+- Eigene SOQL-Zaehlung (14.12., PO): 13 Accounts insgesamt, 0 ohne Score (Backfill vollstaendig), 1 unter 50 (Score 0, vollstaendige Luecken-Liste), 3 mit 100 — der Bereich 0 bis 100 ist lebendig.
+- Backfill-Batch 707g500001CvOpZ: Completed, 0 Errors. Bestandsaccounts wurden einmalig bewertet, ohne dass jemand sie oeffnete.
+- Deploys von master 4c9de82 (PR #258): Phase 1 0Afg500000HnbO1CAJ, Phase 2 0Afg500000HnbRFCAZ (Layouts, Tab, Report), Phase 3 0Afg500000HnegrCAB — alle Succeeded; finale Validierung RunSpecifiedTests: 55 Tests, 0 Fehler.
+- Permission Sets: Read-PS und Config-PS dem CLI-User und dem End-User zugewiesen; 4 Zuweisungszeilen zurueckgelesen; alle finf Gewicht-Felder in der Config-PS editierbar.
+- Release-Tag release/2026-12-14-SCRUM-529 zeigt auf Merge-Commit 4c9de82 (remote gemessen via git ls-remote).
+
+**What is consciously not in it**
+- Der behaviorale Nachweis durch eine echte Endnutzer-Session in Prod (dass ein Nutzer ohne Sales-Ops-Recht die Gewichtungen nicht aendern kann) steht aus — keine Endnutzer-Zugangsdaten verfuegbar; der negative Zugriffstest lief in der Test-Org gruen (Tester, alle 8 ACs).
+- Die Report-Level-Sharing ("wer darf den Report oeffnen") ist im Release-Protokoll nicht dokumentiert; der Report selbst ist mit Phase 2 deployed. Falls er fuer Sales Management noch nicht geoeffnet ist, ist das ein manuelles Minutenschritt in der Prod-UI (Prezedenz SCRUM-521).
+- Die Account-Record-Page aus SCRUM-504 (SCRUM504_LastContact) existiert in Prod, rendert aber per Design kein Layout; falls sie als Default zugewiesen ist, sieht man dort weder Score noch Luecken-Liste. Die Felder liegen auf dem Account-Layout — Nutzer der Standard-Record-Page sehen beide. Ein Nachzug waere eine FlexiPage-Aenderung unter SCRUM-504, nicht diese Story.
+
+**Deploy-ID**
+Prod-Deploys (master 4c9de82, Tag release/2026-12-14-SCRUM-529): Phase 1 0Afg500000HnbO1CAJ, Phase 2 0Afg500000HnbRFCAZ, Phase 3 0Afg500000HnegrCAB. Details in DevOps-Kommentar 24611 und docs/SCRUM-529-prod-release-protokoll.md (c376b22).
+
+---
+
 ## 10.12.2026 — Group revenue roll-up across account hierarchies: own figures, subtree totals, key-account marking (SCRUM-521)
 
 **What changes for you**
