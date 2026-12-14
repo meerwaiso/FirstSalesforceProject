@@ -1,0 +1,445 @@
+/**
+ * [SCRUM-529] Functional tests for the account data quality score:
+ * score computation, gaps list, trigger coverage (account fields, contact
+ * insert/email-removal/delete/move), weight config + async rebuild (AC8),
+ * rebuilder backfill (go-live AC), governor limits (bulk), loadFailed
+ * resilience (AC3 hard rule) and the formula flag.
+ *
+ * House pattern SCRUM516LeadScoreTest (live, green in CI):
+ *   - baseSetup() is SOQL ONLY (MIXED_DML house rule, SCRUM487 shape): every
+ *     SETUP write (User, PermissionSetAssignment, test-local PS) runs first in
+ *     system context; EVERY non-setup write (config fixtures, account/contact
+ *     business DML) then runs INSIDE a runAs(admin) savepoint or runAs(user);
+ *   - ONE bulk insert per fixture list = ONE trigger firing (house bulk rule);
+ *   - Test.startTest/stopTest ONCE per method (2nd pair -> FinalException);
+ *   - clearConfig() first: the live Test-Org may hold the "Standard" record
+ *     once Sales Ops creates it — fixtures must own the config table.
+ *
+ * Grants under test: none here (FLS lives in SCRUM529AccountDataQualityFlsTest).
+ *
+ * @author developer-agent
+ * @date 2026-12-14
+ */
+@isTest
+public class SCRUM529AccountDataQualityTest {
+
+    private static Profile stdUser;
+    private static User adminUser;
+
+    private static void baseSetup() {
+        // SOQL only — no DML here (MIXED_DML house rule).
+        stdUser = [SELECT Id FROM Profile WHERE Name = 'Standard User' LIMIT 1];
+    }
+
+    private static User admin() {
+        if (adminUser == null) {
+            adminUser = new User(Id = UserInfo.getUserId());
+        }
+        return adminUser;
+    }
+
+    private static void clearConfig() {
+        // Clean slate inside the admin savepoint: without a config record the
+        // service uses the defaults (20 per element) — most tests assume that.
+        DELETE [SELECT Id FROM Data_Quality_Config__c];
+    }
+
+    private static Account mkAccount(String name, String industry,
+                                     String website, String phone,
+                                     Boolean fullAddress) {
+        Account a = new Account(Name = name);
+        if (industry != null) { a.Industry = industry; }
+        if (website != null) { a.Website = website; }
+        if (phone != null) { a.Phone = phone; }
+        if (fullAddress) {
+            a.Street = 'Hauptstr. 1';
+            a.City = 'Muenchen';
+            a.PostalCode = '80331';
+            a.Country = 'Germany';
+        }
+        return a;
+    }
+
+    private static Account requery(Id accountId) {
+        return [SELECT Id, Name, Industry, Website, Phone, Street, City,
+                       PostalCode, Country, Data_Quality_Score__c,
+                       Data_Quality_Luecken__c, Data_Quality_Anzeige__c
+                FROM Account WHERE Id = :accountId];
+    }
+
+    // ----------------------------------------------------------------------
+    // AC1: all five elements present -> 100, gaps empty, flag empty
+    // ----------------------------------------------------------------------
+    @isTest
+    static void insert_allFiveElements_score100_noGaps() {
+        baseSetup();
+        System.runAs(admin()) { clearConfig(); }
+        Id accId;
+        System.runAs(admin()) {
+            Account a = mkAccount('TEST-529-ALL', 'Technology',
+                                  'https://example.com', '+49 89 1234', true);
+            insert a;
+            accId = a.Id;
+            insert new Contact(LastName = 'Mueller', AccountId = accId,
+                               Email = 'mueller@example.com');
+        }
+        Account check = requery(accId);
+        System.assertEquals(100, check.Data_Quality_Score__c,
+            'AC1: all five elements -> 100');
+        System.assertEquals('', check.Data_Quality_Luecken__c,
+            'AC1: nothing missing -> gaps list empty');
+        System.assertEquals('', check.Data_Quality_Anzeige__c,
+            'score 100 -> no incomplete flag');
+    }
+
+    // ----------------------------------------------------------------------
+    // Two of five present -> 40 (< 50) and the gaps list names exactly the
+    // three missing elements in the house vocabulary.
+    // ----------------------------------------------------------------------
+    @isTest
+    static void insert_twoElements_score40_gapsListed() {
+        baseSetup();
+        System.runAs(admin()) { clearConfig(); }
+        Id accId;
+        System.runAs(admin()) {
+            Account a = mkAccount('TEST-529-TWO', 'Technology',
+                                  null, '+49 89 1234', false);
+            insert a;
+            accId = a.Id;
+        }
+        Account check = requery(accId);
+        System.assertEquals(40, check.Data_Quality_Score__c,
+            '2 of 5 default weights -> round(100*40/100) = 40');
+        System.assertEquals('Website, Rechnungsadresse, Kontakt',
+            check.Data_Quality_Luecken__c,
+            'gaps list names the missing elements (German labels)');
+        System.assertEquals('UNVOELLLSTAENDIG', check.Data_Quality_Anzeige__c,
+            'score < 50 -> incomplete flag set');
+    }
+
+    // ----------------------------------------------------------------------
+    // Nothing present -> 0 and all five gaps listed.
+    // ----------------------------------------------------------------------
+    @isTest
+    static void insert_nothing_score0_allFiveGaps() {
+        baseSetup();
+        System.runAs(admin()) { clearConfig(); }
+        Id accId;
+        System.runAs(admin()) {
+            Account a = new Account(Name = 'TEST-529-EMPTY');
+            insert a;
+            accId = a.Id;
+        }
+        Account check = requery(accId);
+        System.assertEquals(0, check.Data_Quality_Score__c,
+            'no elements -> score 0');
+        System.assertEquals('Branche, Website, Telefon, Rechnungsadresse, Kontakt',
+            check.Data_Quality_Luecken__c, 'all five gaps listed');
+    }
+
+    // ----------------------------------------------------------------------
+    // AC3: a relevant account field change recomputes the score.
+    // ----------------------------------------------------------------------
+    @isTest
+    static void update_industryAdded_scoreRises() {
+        baseSetup();
+        System.runAs(admin()) { clearConfig(); }
+        Id accId;
+        System.runAs(admin()) {
+            Account a = new Account(Name = 'TEST-529-UPD');
+            insert a;
+            accId = a.Id;
+        }
+        System.assertEquals(0, requery(accId).Data_Quality_Score__c,
+            'precondition: bare account scores 0');
+        System.runAs(admin()) {
+            Account a = requery(accId);
+            a.Industry = 'Technology';
+            update a;
+        }
+        Account check = requery(accId);
+        System.assertEquals(20, check.Data_Quality_Score__c,
+            'AC3: industry added -> 20/100');
+        System.assertNotEquals(null, check.Data_Quality_Luecken__c);
+        System.assertEquals(false,
+            check.Data_Quality_Luecken__c.contains('Branche'),
+            'Branche is no longer a gap');
+    }
+
+    // ----------------------------------------------------------------------
+    // Update-storm damping: an update of an IRRELEVANT field must not cause
+    // any service DML. Proven via Limits inside a startTest/stopTest window
+    // (a probe that can actually fail).
+    // ----------------------------------------------------------------------
+    @isTest
+    static void update_irrelevantField_noServiceWrite() {
+        baseSetup();
+        System.runAs(admin()) { clearConfig(); }
+        Id accId;
+        System.runAs(admin()) {
+            Account a = mkAccount('TEST-529-IRREL', 'Technology',
+                                  'https://example.com', '+49 89 1234', true);
+            insert a;
+            accId = a.Id;
+        }
+        Integer dmlBefore = Limits.getDmlStatements();
+        Integer queriesBefore = Limits.getQueries();
+        System.runAs(admin()) {
+            Account a = new Account(Id = accId, Name = 'TEST-529-IRREL-2');
+            update a;
+        }
+        System.assertEquals(1, Limits.getDmlStatements() - dmlBefore,
+            'irrelevant field update: only the Name update, NO service write');
+        System.assertEquals(0, Limits.getQueries() - queriesBefore,
+            'irrelevant field update: no recompute query');
+        System.assertEquals(100, requery(accId).Data_Quality_Score__c,
+            'score untouched');
+    }
+
+    // ----------------------------------------------------------------------
+    // AC: contact lifecycle — insert with email raises the score, removing
+    // the email drops it, deleting the contact drops it.
+    // ----------------------------------------------------------------------
+    @isTest
+    static void contactInsert_email_scoreRises() {
+        baseSetup();
+        System.runAs(admin()) { clearConfig(); }
+        Id accId;
+        System.runAs(admin()) {
+            Account a = mkAccount('TEST-529-CON1', 'Technology',
+                                  null, null, false);
+            insert a;
+            accId = a.Id;
+        }
+        System.assertEquals(20, requery(accId).Data_Quality_Score__c,
+            'precondition: only Branche -> 20');
+        Id conId;
+        System.runAs(admin()) {
+            Contact c = new Contact(LastName = 'Schmidt', AccountId = accId,
+                                    Email = 'schmidt@example.com');
+            insert c;
+            conId = c.Id;
+        }
+        System.assertEquals(40, requery(accId).Data_Quality_Score__c,
+            'contact with email -> Kontakt element present -> 40');
+
+        // Email removed -> element gone again.
+        System.runAs(admin()) {
+            Contact c = new Contact(Id = conId, Email = null);
+            update c;
+        }
+        System.assertEquals(20, requery(accId).Data_Quality_Score__c,
+            'email removed -> score drops back to 20');
+
+        // Re-add, then delete the contact entirely.
+        System.runAs(admin()) {
+            Contact c = new Contact(Id = conId, Email = 'schmidt@example.com');
+            update c;
+            delete new Contact(Id = conId);
+        }
+        System.assertEquals(20, requery(accId).Data_Quality_Score__c,
+            'contact deleted -> score drops back to 20');
+    }
+
+    // ----------------------------------------------------------------------
+    // AC: moving a contact to another account updates old AND new account.
+    // ----------------------------------------------------------------------
+    @isTest
+    static void contactMoved_updatesOldAndNewAccount() {
+        baseSetup();
+        System.runAs(admin()) { clearConfig(); }
+        Id accA; Id accB; Id conId;
+        System.runAs(admin()) {
+            Account a = mkAccount('TEST-529-A', 'Technology',
+                                  null, null, false);
+            Account b = new Account(Name = 'TEST-529-B');
+            insert new List<Account>{a, b}; // ONE bulk insert
+            accA = a.Id;
+            accB = b.Id;
+            Contact c = new Contact(LastName = 'Oezcan', AccountId = accA,
+                                    Email = 'o@example.com');
+            insert c;
+            conId = c.Id;
+        }
+        System.assertEquals(40, requery(accA).Data_Quality_Score__c,
+            'precondition: A has Branche+Kontakt -> 40');
+        System.assertEquals(0, requery(accB).Data_Quality_Score__c,
+            'precondition: B is bare -> 0');
+        System.runAs(admin()) {
+            Contact c = new Contact(Id = conId, AccountId = accB);
+            update c;
+        }
+        System.assertEquals(20, requery(accA).Data_Quality_Score__c,
+            'A lost the contact -> 20');
+        System.assertEquals(20, requery(accB).Data_Quality_Score__c,
+            'B gained the contact element -> 20');
+    }
+
+    // ----------------------------------------------------------------------
+    // AC8/config: a weight change re-scores everything (DataQualityConfig-
+    // Trigger enqueues the rebuild; startTest/stopTest runs it synchronously).
+    // ----------------------------------------------------------------------
+    @isTest
+    static void weightsChanged_rebuildRescoresAccounts() {
+        baseSetup();
+        System.runAs(admin()) { clearConfig(); }
+        Id accId;
+        System.runAs(admin()) {
+            Account a = mkAccount('TEST-529-W', 'Technology',
+                                  null, null, false);
+            insert a;
+            accId = a.Id;
+        }
+        System.assertEquals(20, requery(accId).Data_Quality_Score__c,
+            'precondition: default weights -> Branche alone = 20');
+        Test.startTest();
+        System.runAs(admin()) {
+            insert new Data_Quality_Config__c(
+                Name = 'Standard',
+                Punkte_Branche__c = 40, Punkte_Website__c = 10,
+                Punkte_Telefon__c = 10, Punkte_Adresse__c = 10,
+                Punkte_Kontakt__c = 30);
+        }
+        Test.stopTest();
+        System.assertEquals(40, requery(accId).Data_Quality_Score__c,
+            'AC8: weights 40/100 for Branche alone -> 40 after rebuild');
+    }
+
+    // ----------------------------------------------------------------------
+    // Go-live backfill (AC): the Rebuilder heals accounts whose score was
+    // wiped, and a second pass changes nothing (idempotent).
+    // ----------------------------------------------------------------------
+    @isTest
+    static void rebuilder_backfillsAndIsIdempotent() {
+        baseSetup();
+        System.runAs(admin()) { clearConfig(); }
+        Id a1; Id a2; Id a3;
+        System.runAs(admin()) {
+            Account x = mkAccount('TEST-529-RB1', null, null, null, false);
+            Account y = mkAccount('TEST-529-RB2', 'Technology',
+                                  'https://example.com', null, false);
+            Account z = mkAccount('TEST-529-RB3', 'Technology',
+                                  'https://example.com', '+49 89 1', true);
+            insert new List<Account>{x, y, z}; // ONE bulk insert
+            a1 = x.Id; a2 = y.Id; a3 = z.Id;
+            // Wipe the scores to simulate legacy records from before go-live.
+            update new List<Account>{
+                new Account(Id = a1, Data_Quality_Score__c = null,
+                            Data_Quality_Luecken__c = null),
+                new Account(Id = a2, Data_Quality_Score__c = null,
+                            Data_Quality_Luecken__c = null),
+                new Account(Id = a3, Data_Quality_Score__c = null,
+                            Data_Quality_Luecken__c = null)};
+        }
+        System.assertEquals(null, requery(a1).Data_Quality_Score__c,
+            'precondition: scores wiped');
+        Test.startTest();
+        Database.executeBatch(new AccountDataQualityRebuilder(), 200);
+        Test.stopTest();
+        System.assertEquals(0, requery(a1).Data_Quality_Score__c,
+            'backfill heals the bare account to 0');
+        System.assertEquals(40, requery(a2).Data_Quality_Score__c,
+            'backfill: Branche+Website -> 40');
+        System.assertEquals(80, requery(a3).Data_Quality_Score__c,
+            'backfill: Branche+Website+Telefon+Adresse -> 80');
+        // Idempotency: a second pass (synchronous, no 2nd startTest) changes
+        // nothing — the service only DMLs on real changes.
+        Integer processed = AccountDataQualityService.recomputeAll();
+        System.assert(processed >= 3, 'recomputeAll processed the stock');
+        System.assertEquals(0, requery(a1).Data_Quality_Score__c);
+        System.assertEquals(40, requery(a2).Data_Quality_Score__c);
+        System.assertEquals(80, requery(a3).Data_Quality_Score__c,
+            'idempotent: second pass keeps the scores');
+    }
+
+    // ----------------------------------------------------------------------
+    // Governor limits (design ADR-7): 200 accounts + 400 contacts in ONE
+    // bulk insert each must not produce per-record SOQL/DML.
+    // ----------------------------------------------------------------------
+    @isTest
+    static void bulk_200Accounts_400Contacts_lowQueryCount() {
+        baseSetup();
+        System.runAs(admin()) { clearConfig(); }
+        List<Account> accounts = new List<Account>();
+        for (Integer i = 0; i < 200; i++) {
+            accounts.add(mkAccount('TEST-529-BULK-' + i,
+                                   i % 2 == 0 ? 'Technology' : null,
+                                   null, null, false));
+        }
+        List<Contact> contacts = new List<Contact>();
+        for (Integer i = 0; i < 400; i++) {
+            contacts.add(new Contact(
+                LastName = 'Bulk' + i,
+                AccountId = accounts.get(i % 200).Id, // set after insert below
+                Email = 'bulk' + i + '@example.com'));
+        }
+        Integer queries; Integer dml;
+        Test.startTest();
+        System.runAs(admin()) {
+            insert accounts; // ONE bulk insert = ONE trigger firing
+            for (Integer i = 0; i < contacts.size(); i++) {
+                contacts[i].AccountId = accounts.get(i % 200).Id;
+            }
+            insert contacts; // ONE bulk insert
+        }
+        Test.stopTest();
+        Integer scored = [SELECT COUNT() FROM Account
+                          WHERE Name LIKE 'TEST-529-BULK-%'
+                            AND Data_Quality_Score__c != null];
+        System.assertEquals(200, scored, 'every seeded account carries a score');
+        queries = Limits.getQueries();
+        dml = Limits.getDmlStatements();
+        System.assert(queries <= 6,
+            'bulk: no SOQL per record, got ' + queries + ' queries');
+        System.assert(dml <= 5,
+            'bulk: no DML per record, got ' + dml + ' statements');
+    }
+
+    // ----------------------------------------------------------------------
+    // AC3 hard rule + ADR-8: a user who cannot read the config (no PS on the
+    // config object) still saves the account — the service writes NOTHING
+    // (loadFailed path) and the save survives.
+    // ----------------------------------------------------------------------
+    @isTest
+    static void loadFailed_userWithoutConfigRead_saveSurvives_noScoreWritten() {
+        baseSetup();
+        // ---- setup DML first (house MIXED_DML rule) ----
+        PermissionSet ps = new PermissionSet(
+            Name = 's529TestAccObj', Label = 'SCRUM529 Test Account Object');
+        insert ps;
+        insert new ObjectPermissions(
+            ParentId = ps.Id, SObjectType = 'Account',
+            PermissionsCreate = true, PermissionsEdit = true,
+            PermissionsRead = true);
+        String stamp = String.valueOf(DateTime.now().getTime());
+        User u = new User(
+            ProfileId = stdUser.Id,
+            LastName = 'SCRUM-529 NoCfg',
+            Alias = 's529ncfg',
+            Email = 'scr529ncfg_' + stamp + '@example.invalid',
+            Username = 'scr529ncfg_' + stamp + '@example.invalid',
+            EmailEncodingKey = 'UTF-8',
+            LanguageLocaleKey = 'en_US',
+            LocaleSidKey = 'en_US',
+            TimeZoneSidKey = 'Europe/Berlin');
+        insert u;
+        insert new PermissionSetAssignment(AssigneeId = u.Id,
+                                           PermissionSetId = ps.Id);
+        // ---- business DML ----
+        System.runAs(admin()) { clearConfig(); }
+        Id accId;
+        System.runAs(u) {
+            // Would score 80 with readable config (4 of 5 elements) — must
+            // NOT be written because the config is unreadable for this user.
+            Account a = mkAccount('TEST-529-LF', 'Technology',
+                                  'https://example.com', '+49 89 1234', true);
+            insert a; // must not throw (AC3 hard rule)
+            accId = a.Id;
+        }
+        Account check = requery(accId);
+        System.assert(check.Data_Quality_Score__c == null
+                      || check.Data_Quality_Score__c.intValue() != 80,
+            'loadFailed: no score written for a config-blind user, got '
+            + check.Data_Quality_Score__c);
+    }
+}
