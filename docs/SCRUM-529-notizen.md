@@ -354,3 +354,15 @@
   Validierung ohne Allowlist.
 - Probe-Klasse `SCRUM529CpuProbeTest` nach Messung entfernt (Repo gelöscht +
   Org via destructive deploy) — Messwerte stehen in diesem Abschnitt.
+
+## Tester-Verifikation (2026-12-14, tester-agent)
+
+Gemessene Fakten (Test-Org = Alias `devops-agent@cline.test`, 2026-12-14):
+
+- SOQL: 333 Accounts gesamt; `Data_Quality_Score__c = null` → **0** (AC6-Backfill bestätigt); `Score < 50` → **321**.
+- Report `Kunden_Datenqualitaet` Id `00OWU00000SDBGr2AP`. Metadata: scope organization, Filter lessThan 50, Gruppierung USERS.NAME flat, Sort Score Asc, showGrandTotal, **timeFrameFilter DUE_DATE/INTERVAL_CUSTOM** — Architect-Pflicht (a): Report-Zeilenzahl gegen SOQL-Zähler 321 abgleichen, beide Zahlen nennen.
+- PSA-Readback: Read-PS `0PSWU00000YmRYc4AN` → **10 User**; Config-PS `0PSWU00000YmRYb4AN` → **3 User** — deckungsgleich mit Handover 24603 (Deploy≠Assign erneut verifiziert).
+- Fixtures: LOW = `001WU0000242xNSYAY` ("Sample Account for Entitlements", Score 0, Lücken "Branche, Website, Telefon, Rechnungsadresse, Kontakt", Anzeige "UNVOELLLSTAENDIG"); FULL = `001WU0000242xNHYAY` (Burlington Textiles Corp of America, Score 100, kein Marker).
+- Feld-Labels: "Data Quality Score", "Data Quality Lücken", "Datenqualität unvollständig?"; Layout-Sektion "Datenqualität" (Account-Account Layout, Zeile 323).
+- Der Branch trägt KEINE 529-E2E-Spec → neu angelegt: `tests/e2e/SCRUM-529-datenqualitaet.spec.ts`.
+- Apex-Verifikation: `SCRUM529AccountDataQualityTest` + `SCRUM529AccountDataQualityFlsTest` per RunSpecifiedTests selbst erneut gefahren (Ergebnis unten im Jira-Kommentar).
