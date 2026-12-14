@@ -78,40 +78,74 @@ public without sharing class CustomerDuplicateService {
     // clear+refill wiederverwenden (Legacy: 2 Listen PRO Zeile) und
     // Codepoint-Vergleich via charAt (Integer, gemessen) statt substring
     // pro Zelle. Gleiches DP, gleicher Early-Exit, gleiche Distanzen.
+    // SCRUM-529 L4 (CPU fix, user directive 2026-12-14): gemeinsames
+    // Prefix+Suffix VOR dem DP wegschneiden — Levenshtein ist dagegen
+    // invariant, die Distanzen sind exakt die gleichen — und Integer[]
+    // statt List<Integer> (kein Boxen, kein clear/add-Dispatch pro Zelle).
+    // Gemessen (Probe SCRUM529CpuProbeTest): die ac5_ac7-Replica brannte
+    // 14.700 ms CPU — 25 Accounts mit GLEICHER Stadt pairingfen jedes
+    // gleich-städtige Paar über einen vollen ~27x28-Zell-Scan (~5-10 ms
+    // pro Paar, List<Integer>-Boxing), innerhalb- + verschachtelter
+    // Guard-Lauf zusammen ~1300 Paare. Nach Trim: 1x1-Rest-Scans für
+    // Near-Duplicate-Namen; p4 (unterschiedliche Städte, 0 DP-Aufrufe)
+    // misst 243 ms — die Stadt-Gleichheit war das Eintrittstor.
     static Integer editDistance(String a, String b, Integer cap) {
         Integer la = a.length();
         Integer lb = b.length();
         if (Math.abs(la - lb) > cap) {
             return cap + 1;
         }
-        List<Integer> prev = new List<Integer>();
-        List<Integer> cur = new List<Integer>();
-        for (Integer j = 0; j <= lb; j++) {
-            prev.add(j);
+        // Gemeinsames Prefix wegschneiden (exakte Invarianz).
+        Integer p = 0;
+        while (p < la && p < lb && a.charAt(p) == b.charAt(p)) {
+            p++;
         }
-        for (Integer i = 1; i <= la; i++) {
-            cur.clear();
-            cur.add(i);
+        // Gemeinsames Suffix wegschneiden (überlappt das Prefix-Reststück nicht).
+        Integer sa = la;
+        Integer sb = lb;
+        while (sa > p && sb > p && a.charAt(sa - 1) == b.charAt(sb - 1)) {
+            sa--;
+            sb--;
+        }
+        String ra = a.substring(p, sa);
+        String rb = b.substring(p, sb);
+        Integer raLen = ra.length();
+        Integer rbLen = rb.length();
+        if (raLen == 0 || rbLen == 0) {
+            // Reines Einfügen/Löschen: Distanz = Längendifferenz (exakt).
+            Integer diff = Math.abs(raLen - rbLen);
+            return diff > cap ? cap + 1 : diff;
+        }
+        if (Math.abs(raLen - rbLen) > cap) {
+            return cap + 1;
+        }
+        Integer[] prev = new Integer[rbLen + 1];
+        Integer[] cur = new Integer[rbLen + 1];
+        for (Integer j = 0; j <= rbLen; j++) {
+            prev[j] = j;
+        }
+        for (Integer i = 1; i <= raLen; i++) {
+            cur[0] = i;
             Integer rowMin = i;
-            Integer ca = a.charAt(i - 1);
-            for (Integer j = 1; j <= lb; j++) {
-                Integer cost = (ca == b.charAt(j - 1)) ? 0 : 1;
-                Integer v = prev.get(j) + 1;
-                Integer fromLeft = cur.get(j - 1) + 1;
+            Integer ca = ra.charAt(i - 1);
+            for (Integer j = 1; j <= rbLen; j++) {
+                Integer cost = (ca == rb.charAt(j - 1)) ? 0 : 1;
+                Integer v = prev[j] + 1;
+                Integer fromLeft = cur[j - 1] + 1;
                 if (fromLeft < v) { v = fromLeft; }
-                Integer fromDiag = prev.get(j - 1) + cost;
+                Integer fromDiag = prev[j - 1] + cost;
                 if (fromDiag < v) { v = fromDiag; }
-                cur.add(v);
+                cur[j] = v;
                 if (v < rowMin) { rowMin = v; }
             }
             if (rowMin > cap) {
                 return cap + 1;
             }
-            List<Integer> swap = prev;
+            Integer[] swap = prev;
             prev = cur;
             cur = swap;
         }
-        return prev.get(lb);
+        return prev[rbLen];
     }
 
     public static Boolean similar(String na, String nb) {

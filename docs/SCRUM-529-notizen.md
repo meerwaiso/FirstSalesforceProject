@@ -310,3 +310,47 @@
   = **Pass** in Prod-Validierung (Test des Skip-Pfads, umgebungsunabhängig);
   `SCRUM497TesterRulesTest.ac5_ac7` CPU-Fail war **nur Test-Org** (Contention
   durch überlappende Runs; isoliert 7/7; in Prod-Validierung bestanden).
+  — **KORREKTUR 2026-12-14 (User): keine reine Contention.** Der Burn ist real
+  und am Limit: isoliert SYNCHRON reproduziert = Fail, 15 499 ms (> 10-s-Limit).
+  Der frühere isolierte asynchrone 7/7-Lauf hat den Burn nicht widerlegt
+  (anderer Lauf-Typ/Kandidatenzustand). Fix siehe unten.
+
+## CPU-Regression ac5_ac7 — Ursache, Messung, Fix (2026-12-14, User-Anweisung)
+
+- User: Smoke rot erneut auf `6790ce0` (`Apex CPU time limit exceeded` in
+  `SCRUM497TesterRulesTest.ac5_ac7_bulkSaveOfTwentyFive`), zweiter Lauf in Folge
+  → als Regression behandelt, nicht als Flake. Bestätigt durch Messung.
+- Messung (Probe `SCRUM529CpuProbeTest`, Test-Org, synchron, identische Daten):
+  - p1 volle ac5_ac7-Replik (25 Accounts, Stadt `Bulkcity`, 15 Near-Dup-Paare):
+    **14 706 ms** → LimitException.
+  - p4 gleich groß, eindeutige Namen + Städte (kein Pairing): **243 ms** →
+    Burn sitzt im PAIRING-Pfad, nicht in Trigger/Service/529-Scoring.
+  - p2 Guard-Engine gegen aktuelle Org-Kandidaten: 24 ms (CAND=0).
+  - p5 529-Service-Compute auf 25 Sätzen: 5 ms.
+  - Pre-Fix-Service (`4557c8a`) deployed: p1 ebenfalls LimitException → die
+    Enqueue-Änderung ist NICHT die Ursache; Ursache = vorbestehender
+    Levenshtein-DP über `List<Integer>`-Zeilen für gleiches-Stadt-Paare
+    (O(n·m) pro Paar + Boxen/clear()/add() pro Zelle).
+- **Fix `CustomerDuplicateService.editDistance`**: gemeinsames Präfix/Suffix
+  trimmen (exakte Levenshtein-Invarianz — identische Distanzen, nur kleinere
+  DP) + `Integer[]` statt `List<Integer>` (kein Boxing pro Zelle).
+  p1: 14 706 → **1 345 ms**; ac5_ac7: 15 499 (Fail) → **1 897 ms (Pass)**;
+  SCRUM497TesterRulesTest **7/7** (Umlaut-/RuleC-Semantik erhalten);
+  Blast-Radius-Suite (10 Klassen, asynchron, `707WU00001aSK0q`) **43/43**
+  inkl. 523-Alt-Neu-Identität und 497-Guard-Bulk-Job-Vertrag.
+- **521-Pattern-Rework (User-Anweisung)**: `SCRUM529AccountDataQualityTest`
+  macht JEDE Business-DML in `runAs(dataUser())` — Temp-User (Standard-Profil)
+  mit BEIDEN SCRUM529-PS, zugewiesen per Setup-DML in System-Kontext. Der
+  runAs-Subject wird VOR dem Block ausgewertet → die User/PSA-Inserts laufen
+  nie in einem runAs (MixedDML-sicher). Prod-Validierungs-Runner hält KEINE
+  PS → `configFieldsInvisible` → loadFailed → Score 0; dataUser macht die
+  Config lesbar, wo die PS-Metadaten existieren (Test-Org: deployed;
+  Prod-Validierung: staged). **13/13 grün** (Test-Org, synchron).
+  Rebauer-`executeBatch`/`recomputeAll()` in runAs(dataUser()) gewrappt
+  (Batch-Kontext wird beim START captured); Damping-Gate-Messung INS den
+  runAs-Block gezogen (runAs verbraucht einen DML-Statement-Count).
+- `ci/prod-known-test-failures.txt`: **alle 12 SCRUM529-Einträge entfernt**
+  (User-Entscheidung) — mit dem Rework bestehen die Tests in der Prod-
+  Validierung ohne Allowlist.
+- Probe-Klasse `SCRUM529CpuProbeTest` nach Messung entfernt (Repo gelöscht +
+  Org via destructive deploy) — Messwerte stehen in diesem Abschnitt.

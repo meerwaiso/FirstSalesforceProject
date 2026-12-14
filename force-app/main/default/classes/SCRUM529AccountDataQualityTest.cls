@@ -17,6 +17,17 @@
  *
  * Grants under test: none here (FLS lives in SCRUM529AccountDataQualityFlsTest).
  *
+ * Data-setup user (house SCRUM521 pattern, user directive 2026-12-14): every
+ * business DML runs inside runAs(dataUser()) — a temp Standard-User-profile
+ * user holding BOTH SCRUM529 Permission Sets, assigned via setup DML in
+ * system context (the runAs subject is evaluated BEFORE the block, so the
+ * User/PSA inserts never land inside a runAs — MixedDML-safe). The
+ * Prod-validation runner holds NO permission sets, and the service's
+ * config-visibility gate (ADR-8) would then skip scoring for it — the tests
+ * were green only where the runner happened to carry the Read-PS (Test-Org)
+ * and red in Prod validation. dataUser() makes the config readable wherever
+ * the PS metadata exists (Test-Org: deployed; Prod validation: staged).
+ *
  * @author developer-agent
  * @date 2026-12-14
  */
@@ -24,24 +35,63 @@
 public class SCRUM529AccountDataQualityTest {
 
     private static Profile stdUser;
-    private static User adminUser;
+    private static User dataUserObj;
 
     private static void baseSetup() {
         // SOQL only — no DML here (MIXED_DML house rule).
         stdUser = [SELECT Id FROM Profile WHERE Name = 'Standard User' LIMIT 1];
     }
 
-    private static User admin() {
-        if (adminUser == null) {
-            adminUser = new User(Id = UserInfo.getUserId());
+    private static Id lookupPs(String psName) {
+        List<PermissionSet> found =
+            [SELECT Id FROM PermissionSet WHERE Name = :psName LIMIT 1];
+        System.assert(!found.isEmpty(),
+            'precondition: Permission Set ' + psName
+                + ' must be deployed (Test-Org) / staged (Prod validation)');
+        return found[0].Id;
+    }
+
+    // House SCRUM521 pattern: the data-setup user HOLDS the SCRUM529
+    // Permission Sets. SETUP DML (User + both PSAs) runs first in system
+    // context; every business DML then runs inside runAs(dataUser()) so the
+    // service's config-visibility gate sees readable config fields — in
+    // Test-Org AND in Prod validation (whose runner holds no PS at all).
+    private static User dataUser() {
+        if (dataUserObj == null) {
+            String stamp = String.valueOf(DateTime.now().getTime());
+            User u = new User(
+                ProfileId = stdUser.Id,
+                LastName = 'SCRUM-529 Data',
+                Alias = 's529data',
+                Email = 'scr529data_' + stamp + '@example.invalid',
+                Username = 'scr529data_' + stamp + '@example.invalid',
+                EmailEncodingKey = 'UTF-8',
+                LanguageLocaleKey = 'en_US',
+                LocaleSidKey = 'en_US',
+                TimeZoneSidKey = 'Europe/Berlin');
+            insert u; // setup DML — first, system context
+            insert new PermissionSetAssignment(
+                AssigneeId = u.Id,
+                PermissionSetId = lookupPs('SCRUM529_AccountDataQuality_Read'));
+            insert new PermissionSetAssignment(
+                AssigneeId = u.Id,
+                PermissionSetId = lookupPs('SCRUM529_AccountDataQuality_Config'));
+            dataUserObj = u;
         }
-        return adminUser;
+        return dataUserObj;
     }
 
     private static void clearConfig() {
-        // Clean slate inside the admin savepoint: without a config record the
-        // service uses the defaults (20 per element) — most tests assume that.
-        DELETE [SELECT Id FROM Data_Quality_Config__c];
+        // Clean slate for the fixtures: without a config record the service
+        // uses the defaults (20 per element) — most tests assume that. Both
+        // orgs hold an EMPTY config table today (Test-Org: storage full;
+        // Prod pre-release: object new), so the DELETE stays dormant. The
+        // dataUser's Config-PS grants Read/Create/Edit but NOT Delete — a
+        // non-empty table would need an admin context (documented limit).
+        List<Data_Quality_Config__c> rows = [SELECT Id FROM Data_Quality_Config__c];
+        if (!rows.isEmpty()) {
+            DELETE rows;
+        }
     }
 
     private static Account mkAccount(String name, String industry,
@@ -76,9 +126,9 @@ public class SCRUM529AccountDataQualityTest {
     @isTest
     static void insert_allFiveElements_score100_noGaps() {
         baseSetup();
-        System.runAs(admin()) { clearConfig(); }
+        System.runAs(dataUser()) { clearConfig(); }
         Id accId;
-        System.runAs(admin()) {
+        System.runAs(dataUser()) {
             Account a = mkAccount('TEST-529-ALL', 'Technology',
                                   'https://example.com', '+49 89 1234', true);
             insert a;
@@ -107,9 +157,9 @@ public class SCRUM529AccountDataQualityTest {
     @isTest
     static void insert_twoElements_score40_gapsListed() {
         baseSetup();
-        System.runAs(admin()) { clearConfig(); }
+        System.runAs(dataUser()) { clearConfig(); }
         Id accId;
-        System.runAs(admin()) {
+        System.runAs(dataUser()) {
             Account a = mkAccount('TEST-529-TWO', 'Technology',
                                   null, '+49 89 1234', false);
             insert a;
@@ -131,9 +181,9 @@ public class SCRUM529AccountDataQualityTest {
     @isTest
     static void insert_nothing_score0_allFiveGaps() {
         baseSetup();
-        System.runAs(admin()) { clearConfig(); }
+        System.runAs(dataUser()) { clearConfig(); }
         Id accId;
-        System.runAs(admin()) {
+        System.runAs(dataUser()) {
             Account a = new Account(Name = 'TEST-529-EMPTY');
             insert a;
             accId = a.Id;
@@ -151,16 +201,16 @@ public class SCRUM529AccountDataQualityTest {
     @isTest
     static void update_industryAdded_scoreRises() {
         baseSetup();
-        System.runAs(admin()) { clearConfig(); }
+        System.runAs(dataUser()) { clearConfig(); }
         Id accId;
-        System.runAs(admin()) {
+        System.runAs(dataUser()) {
             Account a = new Account(Name = 'TEST-529-UPD');
             insert a;
             accId = a.Id;
         }
         System.assertEquals(0, requery(accId).Data_Quality_Score__c,
             'precondition: bare account scores 0');
-        System.runAs(admin()) {
+        System.runAs(dataUser()) {
             Account a = requery(accId);
             a.Industry = 'Technology';
             update a;
@@ -182,9 +232,9 @@ public class SCRUM529AccountDataQualityTest {
     @isTest
     static void update_irrelevantField_noServiceWrite() {
         baseSetup();
-        System.runAs(admin()) { clearConfig(); }
+        System.runAs(dataUser()) { clearConfig(); }
         Id accId;
-        System.runAs(admin()) {
+        System.runAs(dataUser()) {
             Account a = mkAccount('TEST-529-IRREL', 'Technology',
                                   'https://example.com', '+49 89 1234', true);
             insert a;
@@ -204,19 +254,26 @@ public class SCRUM529AccountDataQualityTest {
                         FROM Account WHERE Id = :accId];
         Account renamed = full.clone();
         renamed.Name = 'TEST-529-IRREL-3';
-        Integer dmlGate = Limits.getDmlStatements();
-        Integer qGate = Limits.getQueries();
-        AccountDataQualityHandler.handleAfterUpdate(
-            new List<Account>{renamed},
-            new Map<Id, Account>{full.Id => full});
-        System.assertEquals(0, Limits.getDmlStatements() - dmlGate,
-            'irrelevant change: handler issues no DML');
-        System.assertEquals(0, Limits.getQueries() - qGate,
-            'irrelevant change: handler issues no query');
+        // Gates INSIDE the runAs block: System.runAs itself consumes one DML
+        // statement count (measured 2026-12-14) — measuring across the block
+        // boundary would charge that to the handler. The service is active
+        // for dataUser (config readable), so 0/0 here is the real damping
+        // proof, not a loadFailed artefact.
+        System.runAs(dataUser()) {
+            Integer dmlGate = Limits.getDmlStatements();
+            Integer qGate = Limits.getQueries();
+            AccountDataQualityHandler.handleAfterUpdate(
+                new List<Account>{renamed},
+                new Map<Id, Account>{full.Id => full});
+            System.assertEquals(0, Limits.getDmlStatements() - dmlGate,
+                'irrelevant change: handler issues no DML');
+            System.assertEquals(0, Limits.getQueries() - qGate,
+                'irrelevant change: handler issues no query');
+        }
         Integer scoreBefore = requery(accId).Data_Quality_Score__c.intValue();
         System.assertEquals(80, scoreBefore,
             'precondition: 4 of 5 elements (no contact) -> 80, written by the insert trigger');
-        System.runAs(admin()) {
+        System.runAs(dataUser()) {
             update new Account(Id = accId, Name = 'TEST-529-IRREL-2');
         }
         System.assertEquals(scoreBefore, requery(accId).Data_Quality_Score__c.intValue(),
@@ -230,9 +287,9 @@ public class SCRUM529AccountDataQualityTest {
     @isTest
     static void contactInsert_email_scoreRises() {
         baseSetup();
-        System.runAs(admin()) { clearConfig(); }
+        System.runAs(dataUser()) { clearConfig(); }
         Id accId;
-        System.runAs(admin()) {
+        System.runAs(dataUser()) {
             Account a = mkAccount('TEST-529-CON1', 'Technology',
                                   null, null, false);
             insert a;
@@ -241,7 +298,7 @@ public class SCRUM529AccountDataQualityTest {
         System.assertEquals(20, requery(accId).Data_Quality_Score__c,
             'precondition: only Branche -> 20');
         Id conId;
-        System.runAs(admin()) {
+        System.runAs(dataUser()) {
             Contact c = new Contact(LastName = 'Schmidt', AccountId = accId,
                                     Email = 'schmidt@example.com');
             insert c;
@@ -251,7 +308,7 @@ public class SCRUM529AccountDataQualityTest {
             'contact with email -> Kontakt element present -> 40');
 
         // Email removed -> element gone again.
-        System.runAs(admin()) {
+        System.runAs(dataUser()) {
             Contact c = new Contact(Id = conId, Email = null);
             update c;
         }
@@ -259,7 +316,7 @@ public class SCRUM529AccountDataQualityTest {
             'email removed -> score drops back to 20');
 
         // Re-add, then delete the contact entirely.
-        System.runAs(admin()) {
+        System.runAs(dataUser()) {
             Contact c = new Contact(Id = conId, Email = 'schmidt@example.com');
             update c;
             delete new Contact(Id = conId);
@@ -274,9 +331,9 @@ public class SCRUM529AccountDataQualityTest {
     @isTest
     static void contactMoved_updatesOldAndNewAccount() {
         baseSetup();
-        System.runAs(admin()) { clearConfig(); }
+        System.runAs(dataUser()) { clearConfig(); }
         Id accA; Id accB; Id conId;
-        System.runAs(admin()) {
+        System.runAs(dataUser()) {
             Account a = mkAccount('TEST-529-A', 'Technology',
                                   null, null, false);
             Account b = new Account(Name = 'TEST-529-B');
@@ -292,7 +349,7 @@ public class SCRUM529AccountDataQualityTest {
             'precondition: A has Branche+Kontakt -> 40');
         System.assertEquals(0, requery(accB).Data_Quality_Score__c,
             'precondition: B is bare -> 0');
-        System.runAs(admin()) {
+        System.runAs(dataUser()) {
             Contact c = new Contact(Id = conId, AccountId = accB);
             update c;
         }
@@ -309,9 +366,9 @@ public class SCRUM529AccountDataQualityTest {
     @isTest
     static void weightsChanged_rebuildRescoresAccounts() {
         baseSetup();
-        System.runAs(admin()) { clearConfig(); }
+        System.runAs(dataUser()) { clearConfig(); }
         Id accId;
-        System.runAs(admin()) {
+        System.runAs(dataUser()) {
             Account a = mkAccount('TEST-529-W', 'Technology',
                                   null, null, false);
             insert a;
@@ -320,7 +377,7 @@ public class SCRUM529AccountDataQualityTest {
         System.assertEquals(20, requery(accId).Data_Quality_Score__c,
             'precondition: default weights -> Branche alone = 20');
         Test.startTest();
-        System.runAs(admin()) {
+        System.runAs(dataUser()) {
             insert new Data_Quality_Config__c(
                 Name = 'Standard',
                 Punkte_Branche__c = 40, Punkte_Website__c = 10,
@@ -339,9 +396,9 @@ public class SCRUM529AccountDataQualityTest {
     @isTest
     static void rebuilder_backfillsAndIsIdempotent() {
         baseSetup();
-        System.runAs(admin()) { clearConfig(); }
+        System.runAs(dataUser()) { clearConfig(); }
         Id a1; Id a2; Id a3;
-        System.runAs(admin()) {
+        System.runAs(dataUser()) {
             // Names deliberately unrelated: the SCRUM-497 duplicate guard
             // pairs similar account names and enqueues one queueable per
             // paired account — a batch-context transaction survives at most
@@ -367,7 +424,11 @@ public class SCRUM529AccountDataQualityTest {
         System.assertEquals(null, requery(a1).Data_Quality_Score__c,
             'precondition: scores wiped');
         Test.startTest();
-        Database.executeBatch(new AccountDataQualityRebuilder(), 200);
+        // Batch context is captured at START (house 521 measurement): the
+        // starter must hold the Read-PS, else the batch's config gate fails.
+        System.runAs(dataUser()) {
+            Database.executeBatch(new AccountDataQualityRebuilder(), 200);
+        }
         Test.stopTest();
         System.assertEquals(0, requery(a1).Data_Quality_Score__c,
             'backfill heals the bare account to 0');
@@ -377,7 +438,10 @@ public class SCRUM529AccountDataQualityTest {
             'backfill: Branche+Website+Telefon+Adresse -> 80');
         // Idempotency: a second pass (synchronous, no 2nd startTest) changes
         // nothing — the service only DMLs on real changes.
-        Integer processed = AccountDataQualityService.recomputeAll();
+        Integer processed;
+        System.runAs(dataUser()) {
+            processed = AccountDataQualityService.recomputeAll();
+        }
         System.assert(processed >= 3, 'recomputeAll processed the stock');
         System.assertEquals(0, requery(a1).Data_Quality_Score__c);
         System.assertEquals(40, requery(a2).Data_Quality_Score__c);
@@ -392,7 +456,7 @@ public class SCRUM529AccountDataQualityTest {
     @isTest
     static void bulk_200Accounts_400Contacts_lowQueryCount() {
         baseSetup();
-        System.runAs(admin()) { clearConfig(); }
+        System.runAs(dataUser()) { clearConfig(); }
         List<Account> accounts = new List<Account>();
         for (Integer i = 0; i < 200; i++) {
             accounts.add(mkAccount('TEST-529-BULK-' + i,
@@ -408,7 +472,7 @@ public class SCRUM529AccountDataQualityTest {
         }
         Integer queries; Integer dml;
         Test.startTest();
-        System.runAs(admin()) {
+        System.runAs(dataUser()) {
             insert accounts; // ONE bulk insert = ONE trigger firing
             for (Integer i = 0; i < contacts.size(); i++) {
                 contacts[i].AccountId = accounts.get(Math.mod(i, 200)).Id;
@@ -459,7 +523,7 @@ public class SCRUM529AccountDataQualityTest {
             TimeZoneSidKey = 'Europe/Berlin');
         insert u;
         // ---- business DML ----
-        System.runAs(admin()) { clearConfig(); }
+        System.runAs(dataUser()) { clearConfig(); }
         Boolean accAccessible;
         System.runAs(u) { accAccessible = Account.SObjectType.getDescribe().isAccessible(); }
         System.assert(accAccessible,
@@ -497,7 +561,7 @@ public class SCRUM529AccountDataQualityTest {
     @isTest
     static void bulk_200_maxOneJobPerTransaction() {
         baseSetup();
-        System.runAs(admin()) { clearConfig(); }
+        System.runAs(dataUser()) { clearConfig(); }
         List<Account> accounts = new List<Account>();
         for (Integer c = 0; c < 40; c++) {
             for (Integer e = 0; e < 5; e++) {
@@ -510,7 +574,7 @@ public class SCRUM529AccountDataQualityTest {
         Test.startTest();
         Integer total = Limits.getQueueableJobs();
         // P1: bulk insert of 200 accounts — clustered pairs everywhere
-        System.runAs(admin()) { insert accounts; }
+        System.runAs(dataUser()) { insert accounts; }
         Integer p1 = Limits.getQueueableJobs() - total;
         // P2: bulk update of 200 accounts — Industry is relevant, every
         // score changes, the service re-writes every account
@@ -518,7 +582,7 @@ public class SCRUM529AccountDataQualityTest {
                              WHERE Name LIKE 'TEST-529-ONE-%'];
         for (Account a : upd) { a.Industry = 'Technology'; }
         Integer before2 = Limits.getQueueableJobs();
-        System.runAs(admin()) { update upd; }
+        System.runAs(dataUser()) { update upd; }
         Integer p2 = Limits.getQueueableJobs() - before2;
         // Non-vacuous: "no enqueues" must not hide an inert service —
         // the guard-free Luecken field proves the writes happened.
@@ -535,19 +599,19 @@ public class SCRUM529AccountDataQualityTest {
                                      AccountId = accounts.get(i).Id));
         }
         Integer before3 = Limits.getQueueableJobs();
-        System.runAs(admin()) { insert contacts; }
+        System.runAs(dataUser()) { insert contacts; }
         Integer p3 = Limits.getQueueableJobs() - before3;
         // P4: bulk update of 200 contacts — LastName only; neither Email
         // nor AccountId changes, so the contact trigger must not collect
         // anything and the service must not write
         for (Contact c : contacts) { c.LastName = 'Two' + c.LastName.substring(3); }
         Integer before4 = Limits.getQueueableJobs();
-        System.runAs(admin()) { update contacts; }
+        System.runAs(dataUser()) { update contacts; }
         Integer p4 = Limits.getQueueableJobs() - before4;
         // P5: bulk delete of the 200 contacts -> scores drop -> service
         // re-writes all 200 accounts
         Integer before5 = Limits.getQueueableJobs();
-        System.runAs(admin()) { delete contacts; }
+        System.runAs(dataUser()) { delete contacts; }
         Integer p5 = Limits.getQueueableJobs() - before5;
         Integer txJobs = Limits.getQueueableJobs() - total;
         Test.stopTest();
@@ -581,8 +645,14 @@ public class SCRUM529AccountDataQualityTest {
      */
     @IsTest
     static void diagnostic_serviceWritePath_visibleWhereScoresStayZero() {
+        baseSetup();
         Account a = mkAccount('TEST-529-DIAG-1', 'Technology', null, null, false);
-        insert a;
+        // Under the PS-holding data user the service MUST write — the
+        // Prod-validation cause (runner without config FLS -> loadFailed,
+        // measured run 49306238473) is gone for this class via dataUser().
+        System.runAs(dataUser()) {
+            insert a;
+        }
         Account back = requery(a.Id);
         // Apex String.valueOf(null) returns NULL (unlike Java) — the message
         // is evaluated even when the assert passes, so null-check explicitly
