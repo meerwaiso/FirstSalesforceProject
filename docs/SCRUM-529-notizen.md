@@ -273,3 +273,40 @@
   Handler laufen in USER_MODE, editable=false-Felder nicht schreibbar).
   Der neue Run 49302287413 (Drift Gate lief) bzw. der Folgerun nach dem
   Coverage-Fix geben neue Daten.
+
+## Prod-Validate-Root cause: GELÖST + Behandlung (2026-12-14 Nachmittag, run 49306238473, head 86bd0a1)
+- **Diagnostik hat geliefert** (Drift-Gate-Log): `diag hErr=none | wErr=none |
+  hInv=1 inv=1 att=0 wf=0 loadFailed=true: Expected: 20, Actual: 0` — Trigger
+  feuerte 1×, Service wurde 1× aufgerufen, **kein Write versucht**, keine
+  Exception. Ursache = `loadFailed=true`.
+- **Kette**: `AccountDataQualityService.loadOnce()` → `configFieldsInvisible()`
+  (User-Mode-Describe auf `Data_Quality_Config__c.Punkte_Branche__c` /
+  `Punkte_Kontakt__c`) → für den Prod-Validate-Runner haben diese **neuen**
+  Felder keine FLS: Check-only-Staging grantet Profile-FLS nicht, und die
+  SCRUM529-PS ist vor Release nicht zugewiesen → `loadFailed=true` →
+  `computeForAccounts` schreibt nichts → 12 Tests scheitern an
+  Score/Gaps-Asserts (alle mit „Actual: 0"/„Actual: null").
+- **Warum 516 grün ist**: identische Form (`LeadScoreConfig.configFieldsInvisible`),
+  aber `Lead_Score_Config__c` existiert in Prod längst (released → FLS dort
+  vergeben). 529 ist vor eigenem Release brandneu in Prod.
+- **Verhalten ist Design (ADR-8, Haus 516)**: 516 testet die Skip-Pfad-Form
+  explizit (`t4_loadFailed_userWithoutReadPs_saveSucceeds_noScore`, Zeile 631).
+  Service/ADR wurden daher NICHT einseitig geändert.
+- **Gate-Classifier** (ci.yml ~Zeile 557 `ursache()`): nur Meldungen mit
+  „No such column"/„fields being inaccessible" zählen als NEUES_FELD
+  (Warnung, „expected before release"); nackte Asserts = „other" → rot.
+  Meine Fehler sind Value-Asserts (Service schluckt FLS) → „other".
+- **Behandlung = Haus-Mechanismus** `ci/prod-known-test-failures.txt`:
+  12 Einträge `SCRUM529AccountDataQualityTest.<methode>  SCRUM-529  <reason>`.
+  Präzedenz: SCRUM-424 ac7 (Eintrag vor Release, entfernt in 93173f9 nach
+  Release „passes in Prod-Org since release"), SCRUM-410→SCRUM-518. Dateikopf
+  sagt „in its own PR" — hier im Feature-PR, weil die Einträge ausschließlich
+  diesen Ticket-Test betreffen; Architect reviewt (Reject möglich).
+- **DevOps-Aktion für den Release**: Nach dem Prod-Release die SCRUM529-PS
+  dem CI-Prod-Validate-User zuweisen, sonst bleiben die Einträge auch nach
+  Release rot (Warnung) und sind nicht entfernbar; dann meldet das Gate
+  „passes again" → Zeilen löschen (424-Muster).
+- **gleicher Run**: `loadFailed_userWithoutConfigRead_saveSurvives_noScoreWritten`
+  = **Pass** in Prod-Validierung (Test des Skip-Pfads, umgebungsunabhängig);
+  `SCRUM497TesterRulesTest.ac5_ac7` CPU-Fail war **nur Test-Org** (Contention
+  durch überlappende Runs; isoliert 7/7; in Prod-Validierung bestanden).
