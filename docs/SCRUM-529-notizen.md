@@ -175,3 +175,45 @@
 - [x] Backfill Test-Org (chunked, 333 Accounts, null-Count = 0)
 - [x] fls-gate.py --org Test-Org grün
 - [ ] Push + PR + Jira-Handoff (comment, assign, column, ping)
+
+## User-Direktive 2026-12-14: Bulk ≤ 1 Job pro Transaktion — Investigation abgeschlossen
+- **Root cause der 51-Job-Storms**: `CustomerDuplicateService.handleAfterUpdate`
+  enqueued PRO-record einen CustomerDuplicateReport-Job (Probe v2: 3 Paar-Accounts
+  → +5 Jobs über Outer- + Service-Rewrite-Invocations; recomputeAll über den
+  Bestand → ": 51"). Der INSERT-Pfad batched bereits (1 Job, bulkRun-Flag).
+  Batch-/Queueable-Kontext toleriert max. 1 zusätzlichen Enqueue/Tx (gemessen ": 2")
+  → genau das tötete die Rebuilder-Chunks (Befund #1 im Handoff).
+- **Fix (SCRUM-529, User-Direktive "collect ids and enqueue once")**:
+  handleAfterUpdate sammelt alle Rows (`pendingPairs.remove` konsumiert) → EIN Job
+  pro Invocation; shared Per-Transaktions-Flag `reportEnqueued` in BEIDEN Pfaden
+  (Insert + Update) → ≤ 1 Job pro Tx, ordensoffen (wer zuerst Rows hat, enqueued;
+  die verschachtelte Invocation — Service-Rewrite derselben Accounts — bleibt still).
+  Notification-Semantik: 1 batchierte FeedItem-Meldung pro Tx statt pro Record
+  (Insert-Pfad hatte bulkRun-Semantik schon immer).
+- **Probe v3 (gemessen, Klassen danach gelöscht)**: M1 Insert 3 paired → +1;
+  M2 Update mit Paaren + Service-Write → +1 (ins +0); M3 Contact im selben Tx → +0.
+- **Counter-Semantik (gemessen)**: `Limits.getQueueableJobs()` zählt
+  `System.enqueueJob` (+1 Control), zählt `Database.executeBatch` NICHT (+0 bei
+  Config-Insert); `runAs` erzeugt KEINE Phantom-Queueables (+0 leerer Block).
+- **Neuer Test**: `bulk_200_maxOneJobPerTransaction` in
+  SCRUM529AccountDataQualityTest — Worst-Case-Fixtures: 40 Cluster × 5 Accounts
+  mit geteilter Website (websiteRuleHit in jedem Cluster, keine über Cluster),
+  5 Phasen (Account-Insert, Account-Update, Contact-Insert, Contact-Update
+  irrelevant, Contact-Delete): ≤ 1 Job pro Phase, Tx-Gesamt ≤ 1, P4 (LastName
+  nur) == 0; nicht-vakuum: Luecken-Count 200 nach P2 + Endstand Score 40 nach P5.
+- **Blast radius**: Guard-Änderung betrifft CustomerDuplicateService (497/523-Code).
+  Keine 497/523-Testklasse assertiert Jobs/FeedItems (grep; Job-Body skipped in
+  Tests via CustomerDuplicateReport:48). Asynch-Run 707WU00001aRxEv über
+  SCRUM529AccountDataQualityTest, ...FlsTest, SCRUM497DuplicatePairTest,
+  SCRUM497GuardImportTest, SCRUM523DuplicateGuardPerfTest, SCRUM497ReportTest.
+- **Run-Ergebnis 707WU00001aRxEv: 36/36 Passed, 100 %,** outcome Passed —
+  inkl. neuem bulk_200_maxOneJobPerTransaction (Pass) und aller vier
+  497/523-Blast-Radius-Klassen.
+- **Org-Weiterleitung (Rebuilder-Batch mit Gewichtswechsel) BLOCKIERT**:
+  Config-Insert scheiterte an `STORAGE_LIMIT_EXCEEDED` (Test-Org-Speicher voll;
+  Rollback sauber, 0 Config-Zeilen). Die AsyncApexJob-Zeilen "Completed err: 2"
+  vom 12:44 sind ALTE Jobs des prä-Fix rebuilder-Tests, nicht neu. Nachweis
+  steht damit im Test-Kontext (Probe v3 + 200er-Bulk-Test, grün).
+  **Befund für DevOps/User**: Test-Org-Storage erreicht — weitere Daten-Inserts
+  (FeedItems der Storm-Jobs? Test-Daten?) schlägen fehl; vor einem künftigen
+  Org-Level-Rebuild-Lauf Storage prüfen/räumen.

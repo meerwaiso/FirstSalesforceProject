@@ -613,6 +613,11 @@ public without sharing class CustomerDuplicateService {
     static Boolean seenInsert = false;
     static Boolean seenUpdate = false;
     static Boolean capReached = false;
+    // SCRUM-529: at most ONE duplicate-notification job per transaction,
+    // shared by BOTH paths (insert collects its rows, update consumes
+    // pendingPairs; whichever runs first enqueues, the nested one stays
+    // silent — the rows are the same pairs re-normalised).
+    static Boolean reportEnqueued = false;
 
     // before insert: the check runs BEFORE the save; pairs inside one batch are value-based
     // because the new records have no Id yet (ADR-7).
@@ -689,6 +694,13 @@ public without sharing class CustomerDuplicateService {
         Id actor = System.UserInfo.getUserId();
         Boolean bulkRun = recs.size() > 1;
         if (rows.size() > 0) {
+            // SCRUM-529: shared per-transaction flag — if the scoring
+            // service's re-write already enqueued this transaction's
+            // notification (nested update path), stay silent. One job max.
+            if (reportEnqueued) {
+                return;
+            }
+            reportEnqueued = true;
             CustomerDuplicateReport job = new CustomerDuplicateReport(actor, rows, recs.size(), bulkRun, capReached);
             System.enqueueJob(job);
         }
@@ -699,13 +711,39 @@ public without sharing class CustomerDuplicateService {
             return;
         }
         Id actor = System.UserInfo.getUserId();
+        // SCRUM-529 (user directive 2026-12-14): ONE job per transaction for
+        // the update path, mirroring handleAfterInsert (which already batches:
+        // "rows.size() > 0 -> a single job"). The previous per-record enqueue
+        // was the measured source of the queue storm: a Name-only update of
+        // paired accounts enqueued one job per record (probe: 3 paired
+        // accounts -> +5 jobs across outer + service-rewrite invocations;
+        // the whole-stock recompute hit "Too many queueable jobs: 51").
+        // Batch/queueable context tolerates at most ONE additional enqueue per
+        // transaction (measured ": 2"), so per-record here also killed the
+        // Rebuilder chunks. pendingPairs.remove() consumes each record's rows
+        // so a nested invocation (the scoring service re-writing the same
+        // accounts) never re-enqueues the same pairs; a per-transaction flag
+        // keeps the total at <= 1 even when both invocations collect rows.
+        List<CustomerDuplicateRow> rows = new List<CustomerDuplicateRow>();
         for (Account rec : recs) {
-            if (!pendingPairs.containsKey(rec.Id)) {
-                continue;
+            List<CustomerDuplicateRow> recRows = pendingPairs.remove(rec.Id);
+            if (recRows != null) {
+                rows.addAll(recRows);
             }
-            CustomerDuplicateReport job = new CustomerDuplicateReport(actor, pendingPairs.get(rec.Id), 1, false, capReached);
-            System.enqueueJob(job);
         }
+        if (rows.isEmpty()) {
+            return;
+        }
+        if (reportEnqueued) {
+            // A notification for this transaction is already on its way; these
+            // rows are the same pairs re-normalised by a nested invocation.
+            return;
+        }
+        dedupeRows(rows);
+        reportEnqueued = true;
+        Boolean bulkRun = recs.size() > 1;
+        CustomerDuplicateReport job = new CustomerDuplicateReport(actor, rows, recs.size(), bulkRun, capReached);
+        System.enqueueJob(job);
     }
 
     // Index-based pairing inside one save batch: no self pair, no double pair (ADR-7).

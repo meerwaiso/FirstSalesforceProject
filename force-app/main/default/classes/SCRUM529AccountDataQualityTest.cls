@@ -480,4 +480,88 @@ public class SCRUM529AccountDataQualityTest {
             'loadFailed: no score written for a config-blind user, got '
             + check.Data_Quality_Score__c);
     }
+
+    /**
+     * [SCRUM-529] User directive 2026-12-14: a mass insert or update of 200
+     * accounts or contacts must not enqueue more than one job per
+     * transaction. Worst-case fixtures: 40 clusters of 5 accounts sharing
+     * one website (websiteRuleHit pairs inside every cluster, none across
+     * clusters), so the 497 guard sees pairs in EVERY phase. The scoring
+     * service itself enqueues nothing — it writes synchronously; the only
+     * legitimate job is the guard's ONE per-transaction duplicate
+     * notification (shared flag in CustomerDuplicateService, measured:
+     * +1 insert, +1 update-with-nested-service-write, +0 same-tx contact).
+     * Limits.getQueueableJobs() counts System.enqueueJob (+1 measured) but
+     * NOT Database.executeBatch (+0 measured).
+     */
+    @isTest
+    static void bulk_200_maxOneJobPerTransaction() {
+        baseSetup();
+        System.runAs(admin()) { clearConfig(); }
+        List<Account> accounts = new List<Account>();
+        for (Integer c = 0; c < 40; c++) {
+            for (Integer e = 0; e < 5; e++) {
+                accounts.add(mkAccount('TEST-529-ONE-C' + c + '-' + e,
+                                       null,
+                                       'https://cluster-' + c + '.example.com',
+                                       null, false));
+            }
+        }
+        Test.startTest();
+        Integer total = Limits.getQueueableJobs();
+        // P1: bulk insert of 200 accounts — clustered pairs everywhere
+        System.runAs(admin()) { insert accounts; }
+        Integer p1 = Limits.getQueueableJobs() - total;
+        // P2: bulk update of 200 accounts — Industry is relevant, every
+        // score changes, the service re-writes every account
+        List<Account> upd = [SELECT Id, Industry FROM Account
+                             WHERE Name LIKE 'TEST-529-ONE-%'];
+        for (Account a : upd) { a.Industry = 'Technology'; }
+        Integer before2 = Limits.getQueueableJobs();
+        System.runAs(admin()) { update upd; }
+        Integer p2 = Limits.getQueueableJobs() - before2;
+        // Non-vacuous: "no enqueues" must not hide an inert service —
+        // the guard-free Luecken field proves the writes happened.
+        Integer scored = [SELECT COUNT() FROM Account
+                          WHERE Name LIKE 'TEST-529-ONE-%'
+                            AND Data_Quality_Luecken__c != null];
+        System.assertEquals(200, scored, 'service wrote every account in P2');
+        // P3: bulk insert of 200 contacts with email -> every account
+        // score rises -> the service re-writes all 200 accounts
+        List<Contact> contacts = new List<Contact>();
+        for (Integer i = 0; i < 200; i++) {
+            contacts.add(new Contact(LastName = 'One' + i,
+                                     Email = 'one' + i + '@example.com',
+                                     AccountId = accounts.get(i).Id));
+        }
+        Integer before3 = Limits.getQueueableJobs();
+        System.runAs(admin()) { insert contacts; }
+        Integer p3 = Limits.getQueueableJobs() - before3;
+        // P4: bulk update of 200 contacts — LastName only; neither Email
+        // nor AccountId changes, so the contact trigger must not collect
+        // anything and the service must not write
+        for (Contact c : contacts) { c.LastName = 'Two' + c.LastName.substring(3); }
+        Integer before4 = Limits.getQueueableJobs();
+        System.runAs(admin()) { update contacts; }
+        Integer p4 = Limits.getQueueableJobs() - before4;
+        // P5: bulk delete of the 200 contacts -> scores drop -> service
+        // re-writes all 200 accounts
+        Integer before5 = Limits.getQueueableJobs();
+        System.runAs(admin()) { delete contacts; }
+        Integer p5 = Limits.getQueueableJobs() - before5;
+        Integer txJobs = Limits.getQueueableJobs() - total;
+        Test.stopTest();
+        System.assert(p1 <= 1, 'P1 bulk insert 200 accounts: at most one job per transaction, got ' + p1);
+        System.assert(p2 <= 1, 'P2 bulk update 200 accounts: at most one job per transaction, got ' + p2);
+        System.assert(p3 <= 1, 'P3 bulk insert 200 contacts: at most one job per transaction, got ' + p3);
+        System.assertEquals(0, p4, 'P4 irrelevant contact update: no job and no service write');
+        System.assert(p5 <= 1, 'P5 bulk delete 200 contacts: at most one job per transaction, got ' + p5);
+        System.assert(txJobs <= 1, 'whole transaction (5 bulk phases): at most one job, got ' + txJobs);
+        // End state proves the delete re-scored: contacts gone -> the
+        // Kontakt element is lost -> 40 (website + industry) remains
+        Account after = requery(accounts.get(0).Id);
+        System.assertEquals(40, after.Data_Quality_Score__c.intValue(),
+            'P5 contact delete re-scored the account down, got '
+            + after.Data_Quality_Score__c);
+    }
 }
