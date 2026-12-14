@@ -71,9 +71,49 @@
 - 516-Testklassen im Repo: SCRUM516LeadScoreTest.cls, SCRUM516LeadScoreFlsTest.cls (Form-Vorlage).
 
 ## To-dos
-- [ ] Test-Form-Vorlage lesen (SCRUM516LeadScoreTest / FlsTest)
-- [ ] Text-Formel-Beispiel ohne <length> (Account-Feld 394-Nachweis)
-- [ ] Report-Typ-Spalten via Analytics-API verifizieren
-- [ ] Implementieren: Object+6 Felder, 3 Trigger, 3 Klassen, Layouts, Tab, 2 PS, Report, Tests
-- [ ] Manifeste, validate, deploy (Test-Org), PS zuweisen, Backfill, Readbacks
-- [ ] Commit/push/PR + Jira-Handoff (comment, assign, column, ping)
+- [x] Test-Form-Vorlage lesen (SCRUM516LeadScoreTest / FlsTest)
+- [x] Text-Formel-Beispiel ohne <length> (Satisfaction_Arger__c = Haus-Beleg)
+- [x] Report-Typ-Spalten via Analytics-API verifiziert: reportType MUSS
+      AccountList sein ("Account" ist kein gueltiger reportType — BAD_REQUEST);
+      detailColumnInfo/USERS.NAME + ACCOUNT.NAME gueltig; Custom-Feldspalten
+      im Format Account.<ApiName> (453-Beweis, deployt).
+- [x] Implementieren: Object+8 Felder, 3 Trigger, 3 Klassen, 2 Testklassen,
+      Layouts, Tab, 2 PS, Report, 3 Manifeste
+- [ ] Tests laufen (Hintergrund-Run proc_03d672b43e4b)
+- [ ] PS zuweisen (Read-PS an CLI-User + Test-Account), PSA-Readback
+- [ ] Backfill Rebuilder Test-Org + Readback Score!=null
+- [ ] Push + PR + Jira-Handoff (comment, assign, column, ping)
+
+## Deploy-Log Test-Org (2026-12-14)
+- Phase 1 (Felder+Object): Dry-Run OK, deploy OK.
+- Phase 2 (Layouts/Tab/Report): FEHLER 1: Report <scope>org</scope> abgelehnt
+  ("not one of the picklist choices") → <scope>organization</scope> (14 Haus-
+  Reports nutzen das). FEHLER 2: Manifest-Member "Account-Account (Sales)
+  Layout" nicht gefunden → URL-kodiert "Account-Account %28Sales%29 Layout"
+  (Haus-Manifeste 359/365/367 nutzen %28/%29). Danach: Succeeded (5 Komponenten).
+- Phase 3 (Apex+PS): Dry-Run FEHLGRÜN mit 4 Fehlerklassen, alle gefixt:
+  1. Account hat KEIN Street/City/PostalCode/Country — Rechnungsadresse ist
+     BillingStreet/BillingCity/BillingPostalCode/BillingCountry
+     ("No such column 'Street' on entity 'Account'"). Design §3 nannte die
+     Contact-Feldnamen; auf Account sind es die Billing*-Felder.
+  2. Apex hat KEIN List.sublist(start,end) und KEINEN %-Modulo-Operator
+     ("Found punctuation symbol '%' that isn't valid") → manueller Chunk-Loop
+     + Math.mod(a,b) (Haus-Beleg CaseReminderService).
+  3. Rundung: Decimal.ROUND_HALF_UP existiert nicht →
+     System.RoundingMode.HALF_UP.
+  4. PS-Description "data value too large" → Read-PS-Beschreibung auf 180
+     Zeichen gekuerzt (Config-PS 226, beide <=255).
+  Auch: Test-PS-Ansatz verworfen — es gibt KEIN Haus-Muster fuer
+  DML-erstellte PermissionSets (Repo-Grep: leer); loadFailed-Test laeuft
+  ohne PS (Standard User hat Account-CRUD per Profil, fehlt nur Config-Zugriff).
+  Danach Dry-Run: Succeeded. Echt-Deploy Phase 3: Succeeded.
+- Test-Run: `sf apex run test --tests SCRUM529AccountDataQualityTest
+  --tests SCRUM529AccountDataQualityFlsTest` (ein --tests pro Klasse,
+  CLI-2.150.6-Regel).
+
+## Wichtige Befehle
+- Deploy: sf project deploy start --manifest <file> --target-org Test-Org
+  --test-level NoTestRun (validate-Command akzeptiert kein NoTestRun;
+  deploy start --dry-run --test-level NoTestRun = der Dry-Run-Pfad hier).
+- Org: Test-Org (devops-agent@cline.test, trailblaze-Instanz). Prod-Org
+  existiert als Alias — NIEMALS deployen.

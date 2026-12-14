@@ -71,9 +71,9 @@ public without sharing class AccountDataQualityHandler {
         }
         try {
             List<Account> accounts = [
-                SELECT Id, Industry, Website, Phone, Street, City,
-                       PostalCode, Country, Data_Quality_Score__c,
-                       Data_Quality_Luecken__c
+                SELECT Id, Industry, Website, Phone, BillingStreet,
+                       BillingCity, BillingPostalCode, BillingCountry,
+                       Data_Quality_Score__c, Data_Quality_Luecken__c
                 FROM Account
                 WHERE Id IN :accountIds
             ];
@@ -84,14 +84,17 @@ public without sharing class AccountDataQualityHandler {
         }
     }
 
-    /** The seven score-relevant account fields (design §3). */
+    /** The seven score-relevant account fields (design §3; the billing
+     *  address on Account is BillingStreet/BillingCity/BillingPostalCode/
+     *  BillingCountry — plain Street/City do not exist on Account, measured
+     *  compile error "No such column 'Street' on entity 'Account'"). */
     private static Boolean relevantChanged(Account o, Account n) {
         return o.Industry != n.Industry
             || o.Website != n.Website
             || o.Phone != n.Phone
-            || o.Street != n.Street
-            || o.City != n.City
-            || o.PostalCode != n.PostalCode
-            || o.Country != n.Country;
+            || o.BillingStreet != n.BillingStreet
+            || o.BillingCity != n.BillingCity
+            || o.BillingPostalCode != n.BillingPostalCode
+            || o.BillingCountry != n.BillingCountry;
     }
 }

@@ -130,16 +130,18 @@ public without sharing class AccountDataQualityService {
             ids.add(a.Id);
         }
         Set<Id> withEmailContact = new Set<Id>();
-        for (Integer i = 0; i < ids.size(); i += 200) {
-            List<Id> chunk = ids.size() - i >= 200 ? ids.sublist(i, i + 200)
-                                                   : ids.sublist(i);
-            for (AggregateResult ar : [
-                    SELECT AccountId, COUNT(Id) cnt
-                    FROM Contact
-                    WHERE AccountId IN :chunk AND Email != null
-                    GROUP BY AccountId]) {
-                withEmailContact.add((Id) ar.get('AccountId'));
+        // Manual 200-chunks (Apex has no List.sublist; house rule: no SOQL
+        // in a loop — one aggregate per chunk).
+        List<Id> chunk = new List<Id>();
+        for (Id accId : ids) {
+            chunk.add(accId);
+            if (chunk.size() >= 200) {
+                withEmailContact.addAll(queryContacts(chunk));
+                chunk = new List<Id>();
             }
+        }
+        if (!chunk.isEmpty()) {
+            withEmailContact.addAll(queryContacts(chunk));
         }
 
         List<Account> write = new List<Account>();
@@ -147,8 +149,10 @@ public without sharing class AccountDataQualityService {
             Boolean hasBranche  = !String.isBlank(a.Industry);
             Boolean hasWebsite  = !String.isBlank(a.Website);
             Boolean hasTelefon  = !String.isBlank(a.Phone);
-            Boolean hasAdresse  = !String.isBlank(a.Street) && !String.isBlank(a.City)
-                && !String.isBlank(a.PostalCode) && !String.isBlank(a.Country);
+            Boolean hasAdresse  = !String.isBlank(a.BillingStreet)
+                && !String.isBlank(a.BillingCity)
+                && !String.isBlank(a.BillingPostalCode)
+                && !String.isBlank(a.BillingCountry);
             Boolean hasKontakt  = withEmailContact.contains(a.Id);
 
             Integer present = 0;
@@ -162,7 +166,7 @@ public without sharing class AccountDataQualityService {
             // All weights zero is a Pflege error; guard the division.
             Integer score = total == 0 ? 0
                 : clamp(((Decimal) 100 * present / total)
-                        .setScale(0, Decimal.ROUND_HALF_UP).intValue());
+                        .setScale(0, System.RoundingMode.HALF_UP).intValue());
             String gaps = gaps(hasBranche, hasWebsite, hasTelefon,
                                hasAdresse, hasKontakt);
 
@@ -205,9 +209,9 @@ public without sharing class AccountDataQualityService {
         Id lastId = null;
         while (true) {
             List<Account> batch = [
-                SELECT Id, Industry, Website, Phone, Street, City,
-                       PostalCode, Country, Data_Quality_Score__c,
-                       Data_Quality_Luecken__c
+                SELECT Id, Industry, Website, Phone, BillingStreet,
+                       BillingCity, BillingPostalCode, BillingCountry,
+                       Data_Quality_Score__c, Data_Quality_Luecken__c
                 FROM Account
                 WHERE Id > :lastId
                 ORDER BY Id
@@ -225,6 +229,19 @@ public without sharing class AccountDataQualityService {
             }
         }
         return processed;
+    }
+
+    /** ONE aggregate query for one chunk of account ids (no SOQL in a loop). */
+    private static Set<Id> queryContacts(List<Id> chunk) {
+        Set<Id> result = new Set<Id>();
+        for (AggregateResult ar : [
+                SELECT AccountId, COUNT(Id) cnt
+                FROM Contact
+                WHERE AccountId IN :chunk AND Email != null
+                GROUP BY AccountId]) {
+            result.add((Id) ar.get('AccountId'));
+        }
+        return result;
     }
 
     /** Clamp to [0,100] — AC1 guaranteed even if weights sum oddly. */

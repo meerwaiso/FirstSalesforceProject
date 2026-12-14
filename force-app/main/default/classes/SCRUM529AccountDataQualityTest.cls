@@ -52,18 +52,21 @@ public class SCRUM529AccountDataQualityTest {
         if (website != null) { a.Website = website; }
         if (phone != null) { a.Phone = phone; }
         if (fullAddress) {
-            a.Street = 'Hauptstr. 1';
-            a.City = 'Muenchen';
-            a.PostalCode = '80331';
-            a.Country = 'Germany';
+            // The billing address on Account is Billing* — plain Street/City
+            // do not exist on Account (measured compile error 2026-12-14).
+            a.BillingStreet = 'Hauptstr. 1';
+            a.BillingCity = 'Muenchen';
+            a.BillingPostalCode = '80331';
+            a.BillingCountry = 'Germany';
         }
         return a;
     }
 
     private static Account requery(Id accountId) {
-        return [SELECT Id, Name, Industry, Website, Phone, Street, City,
-                       PostalCode, Country, Data_Quality_Score__c,
-                       Data_Quality_Luecken__c, Data_Quality_Anzeige__c
+        return [SELECT Id, Name, Industry, Website, Phone, BillingStreet,
+                       BillingCity, BillingPostalCode, BillingCountry,
+                       Data_Quality_Score__c, Data_Quality_Luecken__c,
+                       Data_Quality_Anzeige__c
                 FROM Account WHERE Id = :accountId];
     }
 
@@ -363,14 +366,14 @@ public class SCRUM529AccountDataQualityTest {
         List<Account> accounts = new List<Account>();
         for (Integer i = 0; i < 200; i++) {
             accounts.add(mkAccount('TEST-529-BULK-' + i,
-                                   i % 2 == 0 ? 'Technology' : null,
+                                   Math.mod(i, 2) == 0 ? 'Technology' : null,
                                    null, null, false));
         }
         List<Contact> contacts = new List<Contact>();
         for (Integer i = 0; i < 400; i++) {
             contacts.add(new Contact(
                 LastName = 'Bulk' + i,
-                AccountId = accounts.get(i % 200).Id, // set after insert below
+                AccountId = accounts.get(Math.mod(i, 200)).Id, // set after insert below
                 Email = 'bulk' + i + '@example.com'));
         }
         Integer queries; Integer dml;
@@ -378,7 +381,7 @@ public class SCRUM529AccountDataQualityTest {
         System.runAs(admin()) {
             insert accounts; // ONE bulk insert = ONE trigger firing
             for (Integer i = 0; i < contacts.size(); i++) {
-                contacts[i].AccountId = accounts.get(i % 200).Id;
+                contacts[i].AccountId = accounts.get(Math.mod(i, 200)).Id;
             }
             insert contacts; // ONE bulk insert
         }
@@ -404,13 +407,11 @@ public class SCRUM529AccountDataQualityTest {
     static void loadFailed_userWithoutConfigRead_saveSurvives_noScoreWritten() {
         baseSetup();
         // ---- setup DML first (house MIXED_DML rule) ----
-        PermissionSet ps = new PermissionSet(
-            Name = 's529TestAccObj', Label = 'SCRUM529 Test Account Object');
-        insert ps;
-        insert new ObjectPermissions(
-            ParentId = ps.Id, SObjectType = 'Account',
-            PermissionsCreate = true, PermissionsEdit = true,
-            PermissionsRead = true);
+        // No test-local PS needed: the Standard User profile carries
+        // object-level Account access (precondition asserted below); what the
+        // user LACKS is any access to Data_Quality_Config__c — exactly the
+        // loadFailed condition. (House pattern: no DML-created PermissionSets;
+        // none exists in the repo.)
         String stamp = String.valueOf(DateTime.now().getTime());
         User u = new User(
             ProfileId = stdUser.Id,
@@ -423,10 +424,13 @@ public class SCRUM529AccountDataQualityTest {
             LocaleSidKey = 'en_US',
             TimeZoneSidKey = 'Europe/Berlin');
         insert u;
-        insert new PermissionSetAssignment(AssigneeId = u.Id,
-                                           PermissionSetId = ps.Id);
         // ---- business DML ----
         System.runAs(admin()) { clearConfig(); }
+        Boolean accAccessible;
+        System.runAs(u) { accAccessible = Account.SObjectType.getDescribe().isAccessible(); }
+        System.assert(accAccessible,
+            'Precondition: the Standard User must have Account object access, '
+            + 'else the insert below fails on CRUD, not testing loadFailed.');
         Id accId;
         System.runAs(u) {
             // Would score 80 with readable config (4 of 5 elements) — must

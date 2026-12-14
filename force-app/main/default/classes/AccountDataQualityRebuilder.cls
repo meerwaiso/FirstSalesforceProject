@@ -48,9 +48,9 @@ public without sharing class AccountDataQualityRebuilder
     }
 
     public Database.QueryLocator start(Database.BatchableContext ctx) {
-        String soql = 'SELECT Id, Industry, Website, Phone, Street, City,'
-            + ' PostalCode, Country, Data_Quality_Score__c,'
-            + ' Data_Quality_Luecken__c FROM Account';
+        String soql = 'SELECT Id, Industry, Website, Phone, BillingStreet,'
+            + ' BillingCity, BillingPostalCode, BillingCountry,'
+            + ' Data_Quality_Score__c, Data_Quality_Luecken__c FROM Account';
         return Database.getQueryLocator(soql);
     }
 

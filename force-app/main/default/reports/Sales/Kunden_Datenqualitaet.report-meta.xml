@@ -13,7 +13,9 @@
      — OWNER erscheint als Gruppen-zeile, ACCOUNT.NAME als Detail-Spalte
      (beides in detailColumnInfo der API verifiziert).
      Sortierung: Score Asc = schlechtester zuerst (AC).
-     scope=org (Design §6, source-persistabel, Haus 394).
+     scope=organization (Design §6 nanm "org"; der Deploy-wert ist
+     "organization" — "org" wurde vom Deploy verworfen, Haus: 14
+     Reports nutzen <scope>organization</scope>).
      params co=1 und timeFrameFilter DUE_DATE/INTERVAL_CUSTOM: die Org fuegt
      diese bei neuen Reports von selbst hinzu (Haus 453-Beleg) — hier explizit
      mitgefuehrt, damit Branch und Test-Org identisch bleiben (Drift-Gate).
@@ -52,7 +54,7 @@
         <value>1</value>
     </params>
     <reportType>AccountList</reportType>
-    <scope>org</scope>
+    <scope>organization</scope>
     <showDetails>true</showDetails>
     <showGrandTotal>true</showGrandTotal>
     <showSubTotals>true</showSubTotals>
