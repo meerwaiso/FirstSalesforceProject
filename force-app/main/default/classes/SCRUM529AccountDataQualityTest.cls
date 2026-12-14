@@ -89,8 +89,11 @@ public class SCRUM529AccountDataQualityTest {
         Account check = requery(accId);
         System.assertEquals(100, check.Data_Quality_Score__c,
             'AC1: all five elements -> 100');
-        System.assertEquals('', check.Data_Quality_Luecken__c,
-            'AC1: nothing missing -> gaps list empty');
+        // Measured 2026-12-14: an empty string written to a Text field comes
+        // back as null — "empty" is blank, not ''.
+        System.assert(String.isBlank(check.Data_Quality_Luecken__c),
+            'AC1: nothing missing -> gaps list blank, got '
+            + check.Data_Quality_Luecken__c);
         System.assertEquals('', check.Data_Quality_Anzeige__c,
             'score 100 -> no incomplete flag');
     }
@@ -185,18 +188,38 @@ public class SCRUM529AccountDataQualityTest {
             insert a;
             accId = a.Id;
         }
-        Integer dmlBefore = Limits.getDmlStatements();
-        Integer queriesBefore = Limits.getQueries();
+        // Absolute Limits counts on trigger-driven Account updates are
+        // org-dependent: pre-existing org automation adds DML/queries to
+        // EVERY account update (measured 2026-12-14: a Name-only update on
+        // an inert record costs 2 DML + 2 queries). The damping gate is
+        // therefore proven at handler level — a direct call whose old-vs-new
+        // delta is irrelevant must issue NO DML and NO query — and the
+        // end-to-end update must leave the stored score untouched.
+        Account full = [SELECT Id, Name, Industry, Website, Phone, BillingStreet,
+                               BillingCity, BillingPostalCode, BillingCountry,
+                               Data_Quality_Score__c, Data_Quality_Luecken__c
+                        FROM Account WHERE Id = :accId];
+        Account renamed = full.clone();
+        renamed.Name = 'TEST-529-IRREL-3';
+        Integer dmlGate = Limits.getDmlStatements();
+        Integer qGate = Limits.getQueries();
         System.runAs(admin()) {
-            Account a = new Account(Id = accId, Name = 'TEST-529-IRREL-2');
-            update a;
+            AccountDataQualityHandler.handleAfterUpdate(
+                new List<Account>{renamed},
+                new Map<Id, Account>{full.Id => full});
         }
-        System.assertEquals(1, Limits.getDmlStatements() - dmlBefore,
-            'irrelevant field update: only the Name update, NO service write');
-        System.assertEquals(0, Limits.getQueries() - queriesBefore,
-            'irrelevant field update: no recompute query');
-        System.assertEquals(100, requery(accId).Data_Quality_Score__c,
-            'score untouched');
+        System.assertEquals(0, Limits.getDmlStatements() - dmlGate,
+            'irrelevant change: handler issues no DML');
+        System.assertEquals(0, Limits.getQueries() - qGate,
+            'irrelevant change: handler issues no query');
+        Integer scoreBefore = requery(accId).Data_Quality_Score__c.intValue();
+        System.assertEquals(80, scoreBefore,
+            'precondition: 4 of 5 elements (no contact) -> 80, written by the insert trigger');
+        System.runAs(admin()) {
+            update new Account(Id = accId, Name = 'TEST-529-IRREL-2');
+        }
+        System.assertEquals(scoreBefore, requery(accId).Data_Quality_Score__c.intValue(),
+            'Name-only update leaves the stored score untouched');
     }
 
     // ----------------------------------------------------------------------
@@ -318,11 +341,17 @@ public class SCRUM529AccountDataQualityTest {
         System.runAs(admin()) { clearConfig(); }
         Id a1; Id a2; Id a3;
         System.runAs(admin()) {
-            Account x = mkAccount('TEST-529-RB1', null, null, null, false);
-            Account y = mkAccount('TEST-529-RB2', 'Technology',
-                                  'https://example.com', null, false);
-            Account z = mkAccount('TEST-529-RB3', 'Technology',
-                                  'https://example.com', '+49 89 1', true);
+            // Names deliberately unrelated: the SCRUM-497 duplicate guard
+            // pairs similar account names and enqueues one queueable per
+            // paired account — a batch-context transaction survives at most
+            // ONE such enqueue (measured 2026-12-14, "Too many queueable
+            // jobs added to the queue: 2"), which killed the first run of
+            // this test because RB1/RB2/RB3 all paired with each other.
+            Account x = mkAccount('Aldenheim Metall', null, null, null, false);
+            Account y = mkAccount('Bergisch Gartenbau', 'Technology',
+                                  'https://bg.example.com', null, false);
+            Account z = mkAccount('Cuxhaven Logistik', 'Technology',
+                                  'https://cx.example.com', '+49 89 1', true);
             insert new List<Account>{x, y, z}; // ONE bulk insert
             a1 = x.Id; a2 = y.Id; a3 = z.Id;
             // Wipe the scores to simulate legacy records from before go-live.
@@ -386,10 +415,14 @@ public class SCRUM529AccountDataQualityTest {
             insert contacts; // ONE bulk insert
         }
         Test.stopTest();
+        // Non-vacuous (measured 2026-12-14): the score field default is 0, so
+        // "score != null" would pass even with the service inert. Luecken is
+        // only ever written by the service and is non-blank for every one of
+        // these fixtures (each account misses at least three elements).
         Integer scored = [SELECT COUNT() FROM Account
                           WHERE Name LIKE 'TEST-529-BULK-%'
-                            AND Data_Quality_Score__c != null];
-        System.assertEquals(200, scored, 'every seeded account carries a score');
+                            AND Data_Quality_Luecken__c != null];
+        System.assertEquals(200, scored, 'every seeded account carries a service-written gaps list');
         queries = Limits.getQueries();
         dml = Limits.getDmlStatements();
         System.assert(queries <= 6,

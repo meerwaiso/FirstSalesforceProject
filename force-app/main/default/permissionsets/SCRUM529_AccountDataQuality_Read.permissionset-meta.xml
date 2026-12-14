@@ -2,7 +2,7 @@
 <!-- No User objectPermissions entry: measured 2026-11-29, Test-Org drops such an entry (house SCRUM-483/516). -->
 <PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>SCRUM529_AccountDataQuality_Read</fullName>
-    <description>SCRUM-529: Score+Luecken read-only (nur System schreibt), Config-Gewichte fuer alle lesbar (R1/OP-1 Haus 516), Edit nur per Config-PS. Formel-Feld ohne FLS-Eintrag (gemessen 505a).</description>
+    <description>SCRUM-529: Score+Luecken read-only (nur System schreibt), Config-Gewichte fuer alle lesbar (R1/OP-1 Haus 516), Edit nur per Config-PS. Formula-Anzeige mit FLS-Eintrag lesbar (Haus 520; gemessen: ohne Eintrag fuer Nicht-Admins unsichtbar).</description>
     <classAccesses>
         <apexClass>AccountDataQualityHandler</apexClass>
         <enabled>true</enabled>
@@ -23,6 +23,11 @@
     <fieldPermissions>
         <editable>false</editable>
         <field>Account.Data_Quality_Luecken__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Account.Data_Quality_Anzeige__c</field>
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
