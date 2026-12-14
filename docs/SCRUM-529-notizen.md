@@ -366,3 +366,25 @@ Gemessene Fakten (Test-Org = Alias `devops-agent@cline.test`, 2026-12-14):
 - Feld-Labels: "Data Quality Score", "Data Quality Lücken", "Datenqualität unvollständig?"; Layout-Sektion "Datenqualität" (Account-Account Layout, Zeile 323).
 - Der Branch trägt KEINE 529-E2E-Spec → neu angelegt: `tests/e2e/SCRUM-529-datenqualitaet.spec.ts`.
 - Apex-Verifikation: `SCRUM529AccountDataQualityTest` + `SCRUM529AccountDataQualityFlsTest` per RunSpecifiedTests selbst erneut gefahren (Ergebnis unten im Jira-Kommentar).
+
+Probe-Befunde (2026-12-14, Einmal-Skripte in scratch/):
+
+- **Lightning Record Page**: Account hat KEINE eigene FlexiPage — die Details-Tab
+  rendert die Classic-Layout-Sektion (Haus 4b). Per `page.ariaSnapshot()` sichtbar:
+  `heading "Datenqualität" [level=3]`, listitem `Datenqualität unvollständig? UNVOELLLSTAENDIG`,
+  text `Data Quality Score 0`, text `Data Quality Lücken Branche, Website, Telefon,
+  Rechnungsadresse, Kontakt` (Fixture LOW). Fixture FULL: `Data Quality Score 100`,
+  listitem ohne Marker-Wert.
+- **Classic-UI nicht separat prüfbar**: Die Org leitet `${my.salesforce.com}/<AccountId>`
+  per Redirect auf `/lightning/r/Account/.../view` — es gibt keinen separaten
+  Classic-Renderer in dieser Org. "Beide UIs" heißt damit: Classic-Layout-Metadaten
+  (Repo + Org, deployt) und Lightning-Rendering (empirisch verifiziert). Fuer Prod
+  bleibt der Architekt-Org-Schritt (eigene Lightning-Record-Page dort Sektion
+  nachpflegen) ein Uebergabe-Punkt an DevOps.
+- **Report**: Frame-URL `.../reports/lightningReportApp.app`; lazy Grid rendert
+  zuerst nur Caption-Zeile, aber die Total-Zeile steht frueh: Frame-Text enthaelt
+  `Total Records 321` — identisch zum SOQL-Zaehler Score<50 (321). Caption:
+  `Account Owner ... Sorted by Account Owner, A-to-Z Ascending USERS.NAME`.
+  timeFrameFilter blendet nichts aus (Pflicht (a) erfuellt: Report 321 = SOQL 321).
+- E2E-Spec: `tests/e2e/SCRUM-529-datenqualitaet.spec.ts`, Commits 5b79d39 (Skelett)
+  und 8b61c76 (Assertionen aus Probe). Smoke 2/2 gruen vorab.
