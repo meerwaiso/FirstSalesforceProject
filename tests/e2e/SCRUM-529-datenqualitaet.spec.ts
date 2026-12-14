@@ -144,19 +144,28 @@ test.describe('SCRUM-529 Account Data Quality', () => {
     expect(soql, 'SOQL-Vorbedingung: Accounts mit Score<50 muessen existieren').toBeGreaterThan(0);
 
     const frame = await reportFrame(page);
-    // "Total Records N" im Frame-Text pollen (lazy Grid; Zeilen rendern
-    // spaeter als die Total-Zeile, House 477)
-    const deadline = Date.now() + 90000;
+    // "Total Records N" im Frame-Text pollen — ACHTUNG: die Total-Zeile
+    // rendert voruebergehend einen Zwischenwert waehrend der Report-Ausfuehrung
+    // (gemessen 2026-12-14: 318 beim ersten Match, Endwert 321 Sekunden spaeter
+    // im Failure-Screenshot). Darum auf STABILITAET warten: zwei Lesen im
+    // Abstand von 4 s muessen denselben Wert liefern, bevor asserted wird.
+    const deadline = Date.now() + 120000;
     let text = '';
-    let m: RegExpMatchArray | null = null;
+    let reported = -1;
+    let stable = -1;
     for (;;) {
       text = await frame.evaluate(() => document.body.innerText);
-      m = text.match(/Total Records\s+(\d[\d.]*)/);
-      if (m) break;
-      if (Date.now() > deadline) throw new Error(`Report-Frame zeigt keine "Total Records"-Zeile (SOQL sagt ${soql})`);
-      await page.waitForTimeout(2000);
+      const m = text.match(/Total Records\s+(\d[\d.]*)/);
+      if (m) {
+        const v = parseInt(m[1].replace(/[^\d]/g, ''), 10);
+        if (v === stable) { reported = v; break; }
+        stable = v;
+      }
+      if (Date.now() > deadline) {
+        throw new Error(`Report-Total bleibt instabil/ausbleibend (letzter Wert ${reported === -1 ? 'keiner' : stable}; SOQL sagt ${soql})`);
+      }
+      await page.waitForTimeout(4000);
     }
-    const reported = parseInt(m![1].replace(/[^\d]/g, ''), 10);
     // Architect-Pflicht (a): beide Zahlen im Fehlmeldungs-Kontext nennen
     expect(reported, `Report-Total muss dem SOQL-Zaehler (${soql}) exakt entsprechen`).toBe(soql);
     // Gruppierung pro Owner sichtbar (Caption-Zeile, House 477)
