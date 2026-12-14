@@ -40,6 +40,17 @@ public without sharing class AccountDataQualityService {
     // ---- per-transaction cache of the five weights (house 487/516 loadOnce) --
     public static Boolean loaded = false;
     public static Boolean loadFailed = false;
+    // SCRUM-529 diagnostics (Prod validation runs 49295175376/49302287413):
+    // the AC3 catches keep every save alive — and swallowed the REAL error,
+    // so each score silently stayed 0/null in Prod while Test-Org was green
+    // (SCRUM516LeadScoreTest, same shape, passed the SAME Prod validation —
+    // it is not the Read-PS/editable=false design). Counters + last error
+    // make the write path visible to tests: the drift-gate log can then
+    // NAME the Prod cause instead of hiding it behind a bare assert.
+    public static Integer computeInvocations = 0;
+    public static Integer writeAttempts = 0;
+    public static Integer writeFailures = 0;
+    public static String  lastWriteFailure;
     public static Integer wBranche;
     public static Integer wWebsite;
     public static Integer wTelefon;
@@ -116,6 +127,7 @@ public without sharing class AccountDataQualityService {
         if (accounts == null || accounts.isEmpty()) {
             return;
         }
+        computeInvocations++;
         loadOnce();
         if (loadFailed) {
             // Visible state instead of a crash: no score written, the account/
@@ -187,12 +199,17 @@ public without sharing class AccountDataQualityService {
             return;
         }
         Savepoint scored = Database.setSavepoint();
+        writeAttempts++;
         try {
             update write; // ONE bulkified statement
         } catch (Exception e) {
             // An unrelated rule/lock refused the write: roll the statement back
             // so no account ends up half-written and the triggering save —
             // the account or contact edit itself — continues (house SCRUM-476).
+            // SCRUM-529: the reason is RECORDED, not just swallowed — see the
+            // diagnostic statics at the top of the class.
+            lastWriteFailure = e.getTypeName() + ': ' + e.getMessage();
+            writeFailures++;
             Database.Rollback(scored);
         }
     }

@@ -564,4 +564,38 @@ public class SCRUM529AccountDataQualityTest {
             'P5 contact delete re-scored the account down, got '
             + after.Data_Quality_Score__c);
     }
+
+    /**
+     * SCRUM-529 Prod-validation diagnostic. The drift-gate runs at heads
+     * 4557c8a and 46f37cc zeroed EVERY score in Prod validation while
+     * Test-Org stayed green (36/36, 55/55) — the AC3 catches keep saves
+     * alive and swallowed the real error with them. SCRUM516LeadScoreTest
+     * (same shape: score field editable=false, trigger-driven service
+     * write) PASSED the same Prod validation, so the design is not the
+     * cause. This method passes silently where the service writes
+     * (Test-Org) and fails with the captured state where it does not, so
+     * the drift-gate log NAMES the Prod cause: hInv=0 -> the trigger never
+     * fired; hErr -> the handler caught something; att/wf/wErr -> the
+     * write was attempted and refused (with why); loadFailed -> the config
+     * query died. Remove once the Prod cause is fixed or ticketed.
+     */
+    @IsTest
+    static void diagnostic_serviceWritePath_visibleWhereScoresStayZero() {
+        Account a = mkAccount('TEST-529-DIAG-1', 'Technology', null, null, false);
+        insert a;
+        Account back = requery(a.Id);
+        // Apex String.valueOf(null) returns NULL (unlike Java) — the message
+        // is evaluated even when the assert passes, so null-check explicitly
+        // (measured NPE on line 588, run 707WU00001aS12r).
+        String hErr = AccountDataQualityHandler.lastHandlerFailure;
+        String wErr = AccountDataQualityService.lastWriteFailure;
+        System.assertEquals(20, back.Data_Quality_Score__c,
+            'diag hErr=' + (hErr == null ? 'none' : hErr.left(110))
+            + ' | wErr=' + (wErr == null ? 'none' : wErr.left(110))
+            + ' | hInv=' + AccountDataQualityHandler.handlerInvocations
+            + ' inv=' + AccountDataQualityService.computeInvocations
+            + ' att=' + AccountDataQualityService.writeAttempts
+            + ' wf=' + AccountDataQualityService.writeFailures
+            + ' loadFailed=' + AccountDataQualityService.loadFailed);
+    }
 }

@@ -217,3 +217,38 @@
   **Befund für DevOps/User**: Test-Org-Storage erreicht — weitere Daten-Inserts
   (FeedItems der Storm-Jobs? Test-Daten?) schlägen fehl; vor einem künftigen
   Org-Level-Rebuild-Lauf Storage prüfen/räumen.
+
+## Apex-Gate-coverage: Cross-Ticket-Klasse SCRUM497 (2026-12-14, CI run 49302287413)
+- **Befund**: `scripts/apex-gate.sh` Stage 1 (check-only validate des Branch-
+  Delta, RunSpecifiedTests) verlangt ≥75 % Coverage auf JEDER geänderten Apex-
+  Klasse aus den gewählten Tests. Gewählt wird per Workflow-Scope: Tickets aus
+  BRANCHNAME + GEÄNDERTEN PFADEN (Union), dann `^(tickets)[A-Za-z0-9_]*Test.cls`.
+  `CustomerDuplicateService.cls` (497-Code, von mir geändert) trägt keine
+  Ticketnummer im Pfad → Scope blieb {529} → Coverage 54,9 % < 75 % → Gate rot,
+  obwohl Stage 2 (in sync) und Stage 3 (run) grün waren.
+- **Fix (legitim, nicht CI-Gaming)**: neuer Test `SCRUM497GuardBulkJobTest.cls`
+  pinnt die neue Guard-Vertrag (“≤ 1 Job pro Tx bei Massenvorgang”) DIRECT in
+  der 497-Suite — der Workflow“s eigene Pfad-Attribution (“changed paths cannot
+  lie”) zieht damit 497 in den Scope, und die 497-Suite deckt ihre Klasse.
+  Zwei Methoden: (1) `clusteredFixtures_actuallyPair_withinBatch` — Nicht-
+  Vakuität: `pairsWithinBatch` (@TestVisible) muss > 0 Paare finden, sonst
+  würden die Job-Assertions mit 0 erkannten Paaren trivial bestehen;
+  (2) `bulkInsertAndUpdate_200PairedAccounts_maxOneJobPerTransaction` —
+  p1/p2 ≤ 1 + (p1+p2) ≥ 1 + 200 aktualisiert.
+- **Prod-Duplicate-Rule**: Prod hat eine AKTIVE Standard-Account-Duplicate-
+  Rule (Alert on insert) — gehäufte Fixtures werfen dort DUPLICATES_DETECTED;
+  daher `Database.insert/update` mit `DuplicateRuleHeader.allowSave=true`
+  (Haus-Pattern, wie SCRUM497GuardImportTest).
+- **Pre-Validation**: Run 707WU00001aS2wD über den VOLLSTÄNDIGEN künftigen CI-
+  Scope (alle 8× SCRUM497*Test inkl. neu, 2× SCRUM529*Test) — Ergebnis in
+  Notizen nachtrag, bevor gepusht wird.
+- **529-Prod-Validate-Fails (run 49295175376)**: 10 Methoden von
+  SCRUM529AccountDataQualityTest schlugen in der Prod-Validierung fehl
+  (Service schrieb nichts: Score „Actual: 0" = Default, Luecken null).
+  Keine Component-Drift-Fehler — Metadaten validieren in Prod; nur die Test-
+  phase lieferte diese Asserts. Ursache unbekannt (Prod nicht ansteuerbar);
+  Hypothesen: Prod-eigene Account-Automation/Validation-Rule blockiert das
+  Service-Update im Trigger-Kontext, od. User-Mode-FLS (Haus 449: Event-
+  Handler laufen in USER_MODE, editable=false-Felder nicht schreibbar).
+  Der neue Run 49302287413 (Drift Gate lief) bzw. der Folgerun nach dem
+  Coverage-Fix geben neue Daten.

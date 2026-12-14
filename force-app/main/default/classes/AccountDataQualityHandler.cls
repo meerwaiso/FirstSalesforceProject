@@ -19,14 +19,23 @@
  */
 public without sharing class AccountDataQualityHandler {
 
+    // SCRUM-529 diagnostics — see AccountDataQualityService: the Prod
+    // validation zeroed every score with the real error swallowed. These
+    // counters let a test NAME whether the trigger never fired (hInv=0),
+    // the handler caught something (hErr) or the service write failed.
+    public static Integer handlerInvocations = 0;
+    public static String  lastHandlerFailure;
+
     /** after insert: score every new account (AC: score from go-live on). */
     public static void handleAfterInsert(List<Account> newAccounts) {
+        handlerInvocations++;
         if (newAccounts == null || newAccounts.isEmpty()) {
             return;
         }
         try {
             AccountDataQualityService.computeForAccounts(newAccounts);
         } catch (Exception e) {
+            lastHandlerFailure = e.getTypeName() + ': ' + e.getMessage();
             System.debug(LoggingLevel.WARN,
                 'SCRUM-529 scoring skipped on insert: ' + e.getMessage());
         }
@@ -39,6 +48,7 @@ public without sharing class AccountDataQualityHandler {
      */
     public static void handleAfterUpdate(List<Account> newAccounts,
                                          Map<Id, Account> oldMap) {
+        handlerInvocations++;
         List<Account> recompute = new List<Account>();
         for (Account a : newAccounts) {
             Account old = oldMap.get(a.Id);
@@ -55,6 +65,7 @@ public without sharing class AccountDataQualityHandler {
         try {
             AccountDataQualityService.computeForAccounts(recompute);
         } catch (Exception e) {
+            lastHandlerFailure = e.getTypeName() + ': ' + e.getMessage();
             System.debug(LoggingLevel.WARN,
                 'SCRUM-529 scoring skipped on update: ' + e.getMessage());
         }
@@ -66,6 +77,7 @@ public without sharing class AccountDataQualityHandler {
      * old AND new account are both in the set, decided by the trigger).
      */
     public static void handleAccountIds(Set<Id> accountIds) {
+        handlerInvocations++;
         if (accountIds == null || accountIds.isEmpty()) {
             return;
         }
@@ -79,6 +91,7 @@ public without sharing class AccountDataQualityHandler {
             ];
             AccountDataQualityService.computeForAccounts(accounts);
         } catch (Exception e) {
+            lastHandlerFailure = e.getTypeName() + ': ' + e.getMessage();
             System.debug(LoggingLevel.WARN,
                 'SCRUM-529 scoring skipped (contact path): ' + e.getMessage());
         }

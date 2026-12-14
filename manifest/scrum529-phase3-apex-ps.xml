@@ -10,6 +10,8 @@
         <members>AccountDataQualityRebuilder</members>
         <members>SCRUM529AccountDataQualityTest</members>
         <members>SCRUM529AccountDataQualityFlsTest</members>
+        <members>SCRUM497GuardBulkJobTest</members>
+        <members>CustomerDuplicateService</members>
         <name>ApexClass</name>
     </types>
     <types>
