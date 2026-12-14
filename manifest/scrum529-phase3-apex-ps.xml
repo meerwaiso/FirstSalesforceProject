@@ -1,0 +1,29 @@
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <!-- SCRUM-529 Phase 3: Apex (Service/Handler/Rebuilder + 3 Trigger +
+         2 Testklassen) und die beiden Permission Sets. Deployt mit
+         NoTestRun (Haus-Memory: Tests, die PS-Metadaten anfassen, laufen
+         separat — stale PS im Deploy => rot + Rollback), danach
+         sf apex run test fuer die Testklassen. -->
+    <types>
+        <members>AccountDataQualityService</members>
+        <members>AccountDataQualityHandler</members>
+        <members>AccountDataQualityRebuilder</members>
+        <members>SCRUM529AccountDataQualityTest</members>
+        <members>SCRUM529AccountDataQualityFlsTest</members>
+        <members>SCRUM497GuardBulkJobTest</members>
+        <members>CustomerDuplicateService</members>
+        <name>ApexClass</name>
+    </types>
+    <types>
+        <members>AccountDataQualityTrigger</members>
+        <members>ContactDataQualityTrigger</members>
+        <members>DataQualityConfigTrigger</members>
+        <name>ApexTrigger</name>
+    </types>
+    <types>
+        <members>SCRUM529_AccountDataQuality_Read</members>
+        <members>SCRUM529_AccountDataQuality_Config</members>
+        <name>PermissionSet</name>
+    </types>
+    <version>62.0</version>
+</Package>

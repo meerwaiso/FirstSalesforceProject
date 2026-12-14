@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-529: Management-Report "unvollstaendige Accounts pro Owner,
+     schlechtester zuerst" (AC). reportType AccountList (der Standard-
+     Account-Report-Typ; "Account" ist KEIN gueltiger reportType-Wert —
+     verifiziert via sf api request rest
+     /services/data/v62.0/analytics/reportTypes/AccountList).
+     Filter: Data_Quality_Score__c lessThan 50 (Schwelle fest, Design ADR-4).
+     Gruppierung: USERS.NAME = Account-Owner (OWNER_FULL_NAME ist KEINE
+     gueltige AccountList-Spalte — aus der Analytics-API reportTypes/
+     AccountList gelesen, house Beleg SCRUM-453). groupingsDown ist FLAT
+     und die Gruppierung darf NICHT zusaetzlich in <columns> stehen
+     ("You can't include groupings in the selected columns list", Haus 453)
+     — OWNER erscheint als Gruppen-zeile, ACCOUNT.NAME als Detail-Spalte
+     (beides in detailColumnInfo der API verifiziert).
+     Sortierung: Score Asc = schlechtester zuerst (AC).
+     scope=organization (Design §6 nanm "org"; der Deploy-wert ist
+     "organization" — "org" wurde vom Deploy verworfen, Haus: 14
+     Reports nutzen <scope>organization</scope>).
+     params co=1 und timeFrameFilter DUE_DATE/INTERVAL_CUSTOM: die Org fuegt
+     diese bei neuen Reports von selbst hinzu (Haus 453-Beleg) — hier explizit
+     mitgefuehrt, damit Branch und Test-Org identisch bleiben (Drift-Gate).
+     Report-Level-Sharing ("wer darf oeffnen") ist nicht in der Quelle →
+     Org-Schritt DevOps beim Release (Design §6). -->
+<Report xmlns="http://soap.sforce.com/2006/04/metadata">
+    <columns>
+        <field>ACCOUNT.NAME</field>
+    </columns>
+    <columns>
+        <field>Account.Data_Quality_Score__c</field>
+    </columns>
+    <columns>
+        <field>Account.Data_Quality_Luecken__c</field>
+    </columns>
+    <description>SCRUM-529: Alle Accounts mit Datenqualitaets-Score unter 50, gruppiert nach Owner, schlechtester zuerst, mit Lücken-Liste — Grundlage fuer die Aufforderung jedes Reps, die eigenen Accounts zu bereinigen.</description>
+    <filter>
+        <criteriaItems>
+            <column>Account.Data_Quality_Score__c</column>
+            <columnToColumn>false</columnToColumn>
+            <isUnlocked>false</isUnlocked>
+            <operator>lessThan</operator>
+            <value>50</value>
+        </criteriaItems>
+        <language>en_US</language>
+    </filter>
+    <format>Summary</format>
+    <groupingsDown>
+        <dateGranularity>Day</dateGranularity>
+        <field>USERS.NAME</field>
+        <sortOrder>Asc</sortOrder>
+    </groupingsDown>
+    <name>Kunden_Datenqualitaet</name>
+    <params>
+        <name>co</name>
+        <value>1</value>
+    </params>
+    <reportType>AccountList</reportType>
+    <scope>organization</scope>
+    <showDetails>true</showDetails>
+    <showGrandTotal>true</showGrandTotal>
+    <showSubTotals>true</showSubTotals>
+    <sortColumn>Account.Data_Quality_Score__c</sortColumn>
+    <sortOrder>Asc</sortOrder>
+    <timeFrameFilter>
+        <dateColumn>DUE_DATE</dateColumn>
+        <interval>INTERVAL_CUSTOM</interval>
+    </timeFrameFilter>
+</Report>

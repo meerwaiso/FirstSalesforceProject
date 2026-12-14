@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Data_Quality_Anzeige__c</fullName>
+    <label>Datenqualität unvollständig?</label>
+    <description>SCRUM-529: Sichtbare Kennzeichnung unvollständiger Accounts unter der Schwelle 50 (fest, AC "vorerst fest"; konfigurierbare Schwelle waere ein eigenes Ticket). Text-Formel ohne length (Haus 394/442). System-computed, read-only; kein fieldPermissions-Eintrag in PS (Formel-Felder nicht FLS-setzbar, Design §7 / gemessen 505a).</description>
+    <formula>IF(Data_Quality_Score__c &lt; 50, "UNVOELLLSTAENDIG", "")</formula>
+    <formulaTreatBlanksAs>BlankAsZero</formulaTreatBlanksAs>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Text</type>
+</CustomField>

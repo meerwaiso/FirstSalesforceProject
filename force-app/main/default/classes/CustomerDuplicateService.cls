@@ -78,40 +78,74 @@ public without sharing class CustomerDuplicateService {
     // clear+refill wiederverwenden (Legacy: 2 Listen PRO Zeile) und
     // Codepoint-Vergleich via charAt (Integer, gemessen) statt substring
     // pro Zelle. Gleiches DP, gleicher Early-Exit, gleiche Distanzen.
+    // SCRUM-529 L4 (CPU fix, user directive 2026-12-14): gemeinsames
+    // Prefix+Suffix VOR dem DP wegschneiden — Levenshtein ist dagegen
+    // invariant, die Distanzen sind exakt die gleichen — und Integer[]
+    // statt List<Integer> (kein Boxen, kein clear/add-Dispatch pro Zelle).
+    // Gemessen (Probe SCRUM529CpuProbeTest): die ac5_ac7-Replica brannte
+    // 14.700 ms CPU — 25 Accounts mit GLEICHER Stadt pairingfen jedes
+    // gleich-städtige Paar über einen vollen ~27x28-Zell-Scan (~5-10 ms
+    // pro Paar, List<Integer>-Boxing), innerhalb- + verschachtelter
+    // Guard-Lauf zusammen ~1300 Paare. Nach Trim: 1x1-Rest-Scans für
+    // Near-Duplicate-Namen; p4 (unterschiedliche Städte, 0 DP-Aufrufe)
+    // misst 243 ms — die Stadt-Gleichheit war das Eintrittstor.
     static Integer editDistance(String a, String b, Integer cap) {
         Integer la = a.length();
         Integer lb = b.length();
         if (Math.abs(la - lb) > cap) {
             return cap + 1;
         }
-        List<Integer> prev = new List<Integer>();
-        List<Integer> cur = new List<Integer>();
-        for (Integer j = 0; j <= lb; j++) {
-            prev.add(j);
+        // Gemeinsames Prefix wegschneiden (exakte Invarianz).
+        Integer p = 0;
+        while (p < la && p < lb && a.charAt(p) == b.charAt(p)) {
+            p++;
         }
-        for (Integer i = 1; i <= la; i++) {
-            cur.clear();
-            cur.add(i);
+        // Gemeinsames Suffix wegschneiden (überlappt das Prefix-Reststück nicht).
+        Integer sa = la;
+        Integer sb = lb;
+        while (sa > p && sb > p && a.charAt(sa - 1) == b.charAt(sb - 1)) {
+            sa--;
+            sb--;
+        }
+        String ra = a.substring(p, sa);
+        String rb = b.substring(p, sb);
+        Integer raLen = ra.length();
+        Integer rbLen = rb.length();
+        if (raLen == 0 || rbLen == 0) {
+            // Reines Einfügen/Löschen: Distanz = Längendifferenz (exakt).
+            Integer diff = Math.abs(raLen - rbLen);
+            return diff > cap ? cap + 1 : diff;
+        }
+        if (Math.abs(raLen - rbLen) > cap) {
+            return cap + 1;
+        }
+        Integer[] prev = new Integer[rbLen + 1];
+        Integer[] cur = new Integer[rbLen + 1];
+        for (Integer j = 0; j <= rbLen; j++) {
+            prev[j] = j;
+        }
+        for (Integer i = 1; i <= raLen; i++) {
+            cur[0] = i;
             Integer rowMin = i;
-            Integer ca = a.charAt(i - 1);
-            for (Integer j = 1; j <= lb; j++) {
-                Integer cost = (ca == b.charAt(j - 1)) ? 0 : 1;
-                Integer v = prev.get(j) + 1;
-                Integer fromLeft = cur.get(j - 1) + 1;
+            Integer ca = ra.charAt(i - 1);
+            for (Integer j = 1; j <= rbLen; j++) {
+                Integer cost = (ca == rb.charAt(j - 1)) ? 0 : 1;
+                Integer v = prev[j] + 1;
+                Integer fromLeft = cur[j - 1] + 1;
                 if (fromLeft < v) { v = fromLeft; }
-                Integer fromDiag = prev.get(j - 1) + cost;
+                Integer fromDiag = prev[j - 1] + cost;
                 if (fromDiag < v) { v = fromDiag; }
-                cur.add(v);
+                cur[j] = v;
                 if (v < rowMin) { rowMin = v; }
             }
             if (rowMin > cap) {
                 return cap + 1;
             }
-            List<Integer> swap = prev;
+            Integer[] swap = prev;
             prev = cur;
             cur = swap;
         }
-        return prev.get(lb);
+        return prev[rbLen];
     }
 
     public static Boolean similar(String na, String nb) {
@@ -613,6 +647,11 @@ public without sharing class CustomerDuplicateService {
     static Boolean seenInsert = false;
     static Boolean seenUpdate = false;
     static Boolean capReached = false;
+    // SCRUM-529: at most ONE duplicate-notification job per transaction,
+    // shared by BOTH paths (insert collects its rows, update consumes
+    // pendingPairs; whichever runs first enqueues, the nested one stays
+    // silent — the rows are the same pairs re-normalised).
+    static Boolean reportEnqueued = false;
 
     // before insert: the check runs BEFORE the save; pairs inside one batch are value-based
     // because the new records have no Id yet (ADR-7).
@@ -689,6 +728,13 @@ public without sharing class CustomerDuplicateService {
         Id actor = System.UserInfo.getUserId();
         Boolean bulkRun = recs.size() > 1;
         if (rows.size() > 0) {
+            // SCRUM-529: shared per-transaction flag — if the scoring
+            // service's re-write already enqueued this transaction's
+            // notification (nested update path), stay silent. One job max.
+            if (reportEnqueued) {
+                return;
+            }
+            reportEnqueued = true;
             CustomerDuplicateReport job = new CustomerDuplicateReport(actor, rows, recs.size(), bulkRun, capReached);
             System.enqueueJob(job);
         }
@@ -699,13 +745,39 @@ public without sharing class CustomerDuplicateService {
             return;
         }
         Id actor = System.UserInfo.getUserId();
+        // SCRUM-529 (user directive 2026-12-14): ONE job per transaction for
+        // the update path, mirroring handleAfterInsert (which already batches:
+        // "rows.size() > 0 -> a single job"). The previous per-record enqueue
+        // was the measured source of the queue storm: a Name-only update of
+        // paired accounts enqueued one job per record (probe: 3 paired
+        // accounts -> +5 jobs across outer + service-rewrite invocations;
+        // the whole-stock recompute hit "Too many queueable jobs: 51").
+        // Batch/queueable context tolerates at most ONE additional enqueue per
+        // transaction (measured ": 2"), so per-record here also killed the
+        // Rebuilder chunks. pendingPairs.remove() consumes each record's rows
+        // so a nested invocation (the scoring service re-writing the same
+        // accounts) never re-enqueues the same pairs; a per-transaction flag
+        // keeps the total at <= 1 even when both invocations collect rows.
+        List<CustomerDuplicateRow> rows = new List<CustomerDuplicateRow>();
         for (Account rec : recs) {
-            if (!pendingPairs.containsKey(rec.Id)) {
-                continue;
+            List<CustomerDuplicateRow> recRows = pendingPairs.remove(rec.Id);
+            if (recRows != null) {
+                rows.addAll(recRows);
             }
-            CustomerDuplicateReport job = new CustomerDuplicateReport(actor, pendingPairs.get(rec.Id), 1, false, capReached);
-            System.enqueueJob(job);
         }
+        if (rows.isEmpty()) {
+            return;
+        }
+        if (reportEnqueued) {
+            // A notification for this transaction is already on its way; these
+            // rows are the same pairs re-normalised by a nested invocation.
+            return;
+        }
+        dedupeRows(rows);
+        reportEnqueued = true;
+        Boolean bulkRun = recs.size() > 1;
+        CustomerDuplicateReport job = new CustomerDuplicateReport(actor, rows, recs.size(), bulkRun, capReached);
+        System.enqueueJob(job);
     }
 
     // Index-based pairing inside one save batch: no self pair, no double pair (ADR-7).
