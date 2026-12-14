@@ -242,6 +242,27 @@
 - **Pre-Validation**: Run 707WU00001aS2wD über den VOLLSTÄNDIGEN künftigen CI-
   Scope (alle 8× SCRUM497*Test inkl. neu, 2× SCRUM529*Test) — Ergebnis in
   Notizen nachtrag, bevor gepusht wird.
+  **ERGEBNIS: 55/55 Passed, 100 %** — inkl. SCRUM497GuardBulkJobTest
+  (Pairing-Nicht-Vakuität bestätigt: pairsWithinBatch > 0; Job-Deltas ≤ 1).
+- **Diagnostik (Prod-Validate-Fails)**: Service+Handler zeichnen jetzt den
+  verschluckten Fehler auf (public statics im Haus-Stil: computeInvocations/
+  writeAttempts/writeFailures/lastWriteFailure; handlerInvocations/
+  lastHandlerFailure) + Test-Methode
+  `diagnostic_serviceWritePath_visibleWhereScoresStayZero` (besteht still,
+  wo der Service schreibt; scheitert mit captured state, wo nicht).
+  **Falle gemessen (run 707WU00001aS12r, NPE Zeile 588)**: Apex
+  `String.valueOf(null)` gibt NULL zurück (anders als Java!) — Assert-Message
+  wird auch bei BESTEHENDEM Assert ausgewertet → `.left()` auf null → NPE.
+  Fix: explizite Null-Checks. Danach run 707WU00001aRi8k: **13/13 Passed**.
+- **Prod-Validate-Analyse**: 516-Test (gleiche Form) bestand dieselbe
+  Validierung → nicht das Read-PS/editable=false-Design. Hypothesen, die die
+  Diagnostik in Prod unterscheiden wird: Prod-eigene Account-Automation
+  verweigert das Service-Update (wErr), Trigger feuert nie (hInv=0), Handler
+  fing etwas (hErr), Config-Query tot (loadFailed).
+- **Commits**: 46f37cc (Guard-Fix + 529-Bulk-Test), 86bd0a1 (Coverage-Fix +
+  Diagnostik + Manifest). CI-Run 49306238473 (head 86bd0a1) — Smoke muss
+  grün werden (Coverage über 497-Scope), Drift-Gate ~35 min; bei erneuten
+  529-Fails in Prod benennt die Diag-Message die Ursache im Gate-Log.
 - **529-Prod-Validate-Fails (run 49295175376)**: 10 Methoden von
   SCRUM529AccountDataQualityTest schlugen in der Prod-Validierung fehl
   (Service schrieb nichts: Score „Actual: 0" = Default, Luecken null).
