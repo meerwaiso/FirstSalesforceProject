@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Data_Quality_Score__c</fullName>
+    <defaultValue>0</defaultValue>
+    <description>SCRUM-529: Datenqualitaets-Score des Accounts, 0-100. round(100 * Summe der Gewichte der vorhandenen Elemente / Summe aller Gewichte); Elemente: Branche, Website, Telefon, komplette Rechnungsadresse, mind. ein Kontakt mit E-Mail. Nur das System schreibt (Trigger + Rebuilder); Read-PS holds editable=false. Schwelle 50 = "unvollstaendig" (fest, Design ADR-4).</description>
+    <externalId>false</externalId>
+    <label>Data Quality Score</label>
+    <precision>3</precision>
+    <required>false</required>
+    <scale>0</scale>
+    <trackTrending>false</trackTrending>
+    <type>Number</type>
+    <unique>false</unique>
+</CustomField>

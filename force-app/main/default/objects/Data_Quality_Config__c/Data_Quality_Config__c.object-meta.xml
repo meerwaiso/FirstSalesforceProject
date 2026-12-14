@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>SCRUM-529: Single-Record-Konfiguration der Gewichtung des Account-Datenqualitaets-Scores (0-100). Genau ein Datensatz, Name "Standard"; der Service faellt ohne Record auf die Defaults zurueck (20 je Element), daher kein Seed noetig. Editing triggert den asynchronen Rebuild aller Accounts (DataQualityConfigTrigger). Sharing ReadWrite (Haus 487/516): FLS steuert die Gewichtung, nicht Sharing.</description>
+    <enableHistory>false</enableHistory>
+    <label>Data Quality Config</label>
+    <pluralLabel>Data Quality Configs</pluralLabel>
+    <nameField>
+        <label>Name</label>
+        <type>Text</type>
+    </nameField>
+    <sharingModel>ReadWrite</sharingModel>
+</CustomObject>

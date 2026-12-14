@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Punkte_Adresse__c</fullName>
+    <defaultValue>20</defaultValue>
+    <description>SCRUM-529: Gewichtung des Elements "Rechnungsadresse" (Street, City, PostalCode und Country alle gefuellt) im Datenqualitaets-Score. Score = round(100 * Summe der Gewichte der vorhandenen Elemente / Summe aller Gewichte). Default 20; nur Sales Ops aendert (SCRUM529_AccountDataQuality_Config).</description>
+    <externalId>false</externalId>
+    <label>Punkte: Rechnungsadresse</label>
+    <precision>3</precision>
+    <required>false</required>
+    <scale>0</scale>
+    <trackTrending>false</trackTrending>
+    <type>Number</type>
+    <unique>false</unique>
+</CustomField>
