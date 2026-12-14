@@ -49,3 +49,34 @@ Validierung (Fingerprint 8ba4f720) stammte vor dem 529-Prod-Deploy. Drift Gate =
   letzte Assertion scheitern).
 - **AK-Abdeckung**: 384-Suite grün (Prod-Validierung läuft über den Drift Gate
   des PR-Runs); AC4-Test erhalten + erweitert; 529-Tests separat verifiziert.
+
+## Tester-Verifikation (2026-12-14, tester-agent)
+
+Alle Läufe gegen Test-Org, Worktree `../wt-530` (Head a88bb77):
+
+- **Apex-Eigenlauf** (RunSpecifiedTests, Run 707WU00001aVH2e): **29/29 Pass** —
+  SCRUM384AccountLockTest 11x, SCRUM529AccountDataQualityTest 13x,
+  SCRUM529AccountDataQualityFlsTest 5x; 0 Failures, 0 Skipped, 74.6s.
+- **Non-Vakuitäts-Beweis** (Architect-Scope 24619): Temp-Deploy ALTER Handler
+  (c376b22, Boolean hasFired) + NEUE Testklasse (a88bb77) mit
+  `--test-level RunSpecifiedTests -t SCRUM384AccountLockTest` →
+  **Deploy Failed, testErrors: 2** (9 von 11 Bestanden):
+  1. test_AC4: „Nach Aufheben muss Lock_Reason__c automatisch null sein (AC4):
+     Expected: null, Actual: offene Forderung" — exakt die Prod-Assertion.
+  2. test_Handler_NestedFiringOhneTransition_KonsumiertKeinClear:
+     „SCRUM-530: Unlock nach transition-losem Firing muss den Grund leeren:
+     Expected: null, Actual: offene Forderung".
+  Deploy lief über Rollback (Test-Fehler ⇒ Deploy Failed ⇒ Org unverändert);
+  Org-Stand danach per 384-Klassen-Rerun erneut verifiziert.
+  Hinweis: Guard „Test-Org ohne test-level" erzwang das explizite Level;
+  $SC brauchte eine kopierte sfdx-project.json (InvalidProjectWorkspaceError).
+- **E2E-Regression**: SCRUM-529-datenqualitaet.spec.ts **3/3 Pass** (53s).
+  SCRUM-384-account-blocking.spec.ts **nicht ausführbar**: Fixture-Seed
+  `sf data create record -s Account` scheitert mit **STORAGE_LIMIT_EXCEEDED**
+  (manuell reproduziert; Befund des Developers aus 24604 bestätigt —
+  Test-Org-Datenspeicher voll). Org-Infrastruktur, KEIN 530-Defekt; 384-ACs
+  werden über die Apex-Suite (11/11, inkl. test_AC4) abgedeckt.
+  Storage-Räumen ist Org-Eigentümersache — nicht Teil dieses Tickets.
+- **CI-Selbstcheck**: Run 49357431657 → headSha a88bb77, conclusion success
+  (Drift Gate = Prod-Vollsuite, test_AC4 grün im Vollsuite-Kontext).
+- WT-530 trägt ungetrackten node_modules-Symlink (E2E-Läufe) — nicht committet.
