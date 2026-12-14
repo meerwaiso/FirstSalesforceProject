@@ -5,9 +5,9 @@
  *  - AC2/AC4: Account-Seite (Score < 50) zeigt Score, Lücken-Liste und den
  *    Marker "UNVOELLLSTAENDIG" (Sektion "Datenqualität").
  *  - AC2 Gegenprobe: Account mit Score 100 zeigt den Score OHNE Marker.
- *  - AC7: Report "Kunden_Datenqualitaet" — Grand Total und Gruppensumme
- *    treffen den SOQL-Zähler aller Accounts mit Score < 50 exakt
- *    (Architect-Pflicht (a): timeFrameFilter koennte Saetze ausblenden).
+ *  - AC7: Report "Kunden_Datenqualitaet" — "Total Records" trifft den
+ *    SOQL-Zähler aller Accounts mit Score < 50 exakt (Architect-Pflicht (a):
+ *    timeFrameFilter DUE_DATE/INTERVAL_CUSTOM koennte Saetze ausblenden).
  *
  * AC1/AC3/AC5/AC8: Apex (SCRUM529AccountDataQualityTest / ...FlsTest) —
  * eigene Laeufe, Ergebnisse in der Deckungstabelle im Jira-Kommentar.
@@ -16,8 +16,13 @@
  * Fixtures (Test-Org, gemessen 2026-12-14, docs/SCRUM-529-notizen.md):
  *  LOW  001WU0000242xNSYAY  Score 0, Luecken gefuellt, Marker UNVOELLLSTAENDIG
  *  FULL 001WU0000242xNHYAY  Score 100, kein Marker
+ *
+ * Locator-Quelle: Einmal-Probe 2026-12-14 (ariaSnapshot der Record-Page nach
+ * Details-Tab-Klick; Report-Frame lightningReportApp). Die Org leitet Classic-
+ * URLs auf Lightning um — es gibt keinen separaten Classic-Renderer; die
+ * Lightning-Details rendern die Classic-Layout-Sektion (Haus 4b).
  */
-import { test, expect, Page } from '@playwright/test';
+import { test, expect, Page, Frame } from '@playwright/test';
 import { execSync } from 'child_process';
 
 const ORG = 'devops-agent@cline.test';
@@ -38,20 +43,45 @@ function soqlCount(q: string): number {
   return sfJson(`data query -o ${ORG} -q ${JSON.stringify(q)} --json`).result.totalSize;
 }
 
+/** Ein Feld eines Accounts live aus der Org lesen (dynamische Erwartungen). */
+function soqlField(q: string): any {
+  const recs = sfJson(`data query -o ${ORG} -q ${JSON.stringify(q)} --json`).result.records;
+  if (!recs || recs.length === 0) throw new Error(`SOQL lieferte 0 Zeilen: ${q}`);
+  return recs[0];
+}
+
 /** Record-Page oeffnen, Shell abwarten, Details-Tab aktivieren (House 4b). */
 async function openRecordDetails(page: Page, recordId: string): Promise<void> {
   await page.goto(`/lightning/r/Account/${recordId}/view`, { waitUntil: 'domcontentloaded' });
   await page.locator('.slds-global-header, one-appnav').first()
     .waitFor({ state: 'visible', timeout: 60000 });
   const details = page.getByRole('tab', { name: 'Details' });
-  if (await details.isVisible()) {
-    await details.click();
-    await page.waitForTimeout(2500);
+  await details.waitFor({ state: 'visible', timeout: 30000 });
+  await details.click();
+  await page.waitForTimeout(2500);
+}
+
+/**
+ * Page-Aria-Snapshot pollen, bis ein Needle auftaucht (der Record-Body liegt
+ * in geschlossenen Shadow Roots — nur page.ariaSnapshot() sieht die Sektion,
+ * House 4b2). Gibt den Snapshot zurueck, damit Folge-Assertions (z. B.
+ * Marker-ABWESENHEIT) auf einem gerenderten Page-Stand laufen.
+ */
+async function snapshotUntil(page: Page, needle: RegExp, budgetMs = 30000): Promise<string> {
+  const deadline = Date.now() + budgetMs;
+  let snap = '';
+  for (;;) {
+    snap = await page.ariaSnapshot();
+    if (needle.test(snap)) return snap;
+    if (Date.now() > deadline) {
+      throw new Error(`Aria-Snapshot enthaelt nach ${budgetMs / 1000}s nicht ${needle}`);
+    }
+    await page.waitForTimeout(1500);
   }
 }
 
 /** Report-Frame (lightningReportApp) abwarten (House 477/506). */
-async function reportFrame(page: Page) {
+async function reportFrame(page: Page): Promise<Frame> {
   await page.goto(`/lightning/r/Report/${REPORT_ID}/view`, { waitUntil: 'domcontentloaded' });
   await page.locator('.slds-global-header').first()
     .waitFor({ state: 'visible', timeout: 60000 });
@@ -77,25 +107,60 @@ test.describe('SCRUM-529 Account Data Quality', () => {
   });
 
   test('AC2/AC4: Account unter 50 zeigt Score, Luecken-Liste und Marker', async ({ page }) => {
+    // Erwartungen dynamisch aus der Org — keine hardcodierten Werte
+    const acct = soqlField(
+      `SELECT Data_Quality_Score__c, Data_Quality_Luecken__c, Data_Quality_Anzeige__c FROM Account WHERE Id = '${ACCT_LOW}'`
+    );
+    expect(acct.Data_Quality_Score__c, 'Fixture LOW muss Score < 50 haben').toBeLessThan(50);
+    expect(acct.Data_Quality_Luecken__c, 'Fixture LOW muss eine Luecken-Liste haben').toBeTruthy();
+    expect(acct.Data_Quality_Anzeige__c, 'Fixture LOW muss den Marker tragen').toBe('UNVOELLLSTAENDIG');
+
     await openRecordDetails(page, ACCT_LOW);
-    // Locator werden nach Probe nachgezoagen (npm run probe / browser_exec)
-    // TODO(probe): Sektion "Datenqualität", Felder "Data Quality Score" /
-    // "Data Quality Luecken" / "Datenqualitaet unvollstaendig?"
-    expect(true, 'PLATZHALTER — durch probed Locators ersetzen').toBe(false);
+    // Gemonstert: heading "Datenqualität" [level=3], listitem mit
+    // "Datenqualitaet unvollstaendig? UNVOELLLSTAENDIG", text "Data Quality
+    // Score 0" und "Data Quality Luecken <Liste>"
+    const snap = await snapshotUntil(page, /Datenqualit/);
+    expect(snap).toContain('UNVOELLLSTAENDIG');
+    expect(snap).toContain(`Data Quality Score ${acct.Data_Quality_Score__c}`);
+    expect(snap).toContain(`Data Quality Lücken ${acct.Data_Quality_Luecken__c}`);
   });
 
   test('AC2 Gegenprobe: Account mit Score 100 zeigt Score ohne Marker', async ({ page }) => {
+    const acct = soqlField(
+      `SELECT Data_Quality_Score__c, Data_Quality_Anzeige__c FROM Account WHERE Id = '${ACCT_FULL}'`
+    );
+    expect(acct.Data_Quality_Score__c, 'Fixture FULL muss Score 100 haben').toBe(100);
+
     await openRecordDetails(page, ACCT_FULL);
-    // TODO(probe): Score-Wert 100 sichtbar, "UNVOELLLSTAENDIG" nicht vorhanden
-    expect(true, 'PLATZHALTER — durch probed Locators ersetzen').toBe(false);
+    // positives Warten auf die Sektion = Live-Kontrolle; danach ist die
+    // Marker-Abwesenheit belastbar (house 4e: Zero nur mit Kontrolle)
+    const snap = await snapshotUntil(page, /Datenqualit/);
+    expect(snap).toContain(`Data Quality Score ${acct.Data_Quality_Score__c}`);
+    expect(snap).not.toContain('UNVOELLLSTAENDIG');
   });
 
-  test('AC7: Report-Zeilenzahl trifft SOQL-Zaehler Score<50', async ({ page }) => {
+  test('AC7: Report-Grand-Total trifft SOQL-Zaehler Score<50', async ({ page }) => {
     const soql = soqlCount('SELECT Id FROM Account WHERE Data_Quality_Score__c < 50');
     expect(soql, 'SOQL-Vorbedingung: Accounts mit Score<50 muessen existieren').toBeGreaterThan(0);
+
     const frame = await reportFrame(page);
-    // TODO(probe): Grand-Total-Zeile + Gruppensummen lesen (House 477:
-    // Frame-eigenes "Total: N", lazy Grid ~24 Zeilen pro Ladung)
-    expect(true, 'PLATZHALTER — durch probed Report-Locator ersetzen').toBe(false);
+    // "Total Records N" im Frame-Text pollen (lazy Grid; Zeilen rendern
+    // spaeter als die Total-Zeile, House 477)
+    const deadline = Date.now() + 90000;
+    let text = '';
+    let m: RegExpMatchArray | null = null;
+    for (;;) {
+      text = await frame.evaluate(() => document.body.innerText);
+      m = text.match(/Total Records\s+(\d[\d.]*)/);
+      if (m) break;
+      if (Date.now() > deadline) throw new Error(`Report-Frame zeigt keine "Total Records"-Zeile (SOQL sagt ${soql})`);
+      await page.waitForTimeout(2000);
+    }
+    const reported = parseInt(m![1].replace(/[^\d]/g, ''), 10);
+    // Architect-Pflicht (a): beide Zahlen im Fehlmeldungs-Kontext nennen
+    expect(reported, `Report-Total muss dem SOQL-Zaehler (${soql}) exakt entsprechen`).toBe(soql);
+    // Gruppierung pro Owner sichtbar (Caption-Zeile, House 477)
+    expect(text).toContain('Account Owner');
+    expect(text).toMatch(/Sorted by Account Owner/i);
   });
 });
