@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-532: Custom ReportType fuer die AC7-Verlaengerungsliste.
+     Grund: der Standardtyp ContactList ("Accounts & Contacts") traegt hasOuterJoin=False
+     -> Kontakte ohne AccountId werden strukturell ausgeschlossen (Tester-Messung:
+     517 von 696 in Test-Org; Architect 24641 bestaetigt). baseObject Contact, KEIN Join:
+     scope organization bedeutet dann tatsächlich alle Kontakte.
+     Shape = Hausmuster reportTypes/SCRUM483_Meine_Uebergabes bzw.
+     SCRUM521_Schluesselkunden_Gruppen (checkedByDefault/field/table + masterLabel).
+     Owner-Spalte: Owner.Name — die Contact.Owner-Relationship ist per SOQL verifiziert
+     (SELECT Owner.Name FROM Contact liefert den Namen). Der Report-Gruppierungs-Key
+     wird NICHT geraten, sondern per Analytics-Describe (detailColumnInfo) nach dem
+     Deploy bestaetigt (Architect-Spec 24641, Punkt 2). -->
+<ReportType xmlns="http://soap.sforce.com/2006/04/metadata">
+    <baseObject>Contact</baseObject>
+    <category>other</category>
+    <deployed>true</deployed>
+    <description>SCRUM-531 AC7 / SCRUM-532: eine Zeile pro Kontakt — auch ohne Account-Bezug — mit den Marketing-Einwilligungsfeldern und dem Kontakt-Owner; Basis fuer den Report Marketing_Konsent_Ablauf_30_Tage.</description>
+    <label>Marketing-Kontakte</label>
+    <sections>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>FirstName</field>
+            <table>Contact</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>LastName</field>
+            <table>Contact</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Owner.Name</field>
+            <table>Contact</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>MarketingConsentStatus__c</field>
+            <table>Contact</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>MarketingConsentDate__c</field>
+            <table>Contact</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>MarketingConsentSource__c</field>
+            <table>Contact</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>MarketingConsentExpiresOn__c</field>
+            <table>Contact</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>MarketingConsent_Expiring_30D__c</field>
+            <table>Contact</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>CreatedDate</field>
+            <table>Contact</table>
+        </columns>
+        <masterLabel>Marketing-Kontakte</masterLabel>
+    </sections>
+</ReportType>

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>MarketingConsentSource__c</fullName>
+    <label>Einwilligungsquelle</label>
+    <description>SCRUM-531: Quelle der Einwilligung (Web-Formular / Veranstaltung / Telefonat / Schriftlich), Pflicht bei &quot;Einwilligung erteilt&quot;. Legacy_Uebernahme = ehrliche Provenienz der SCRUM-359-Migration (PO-Entscheid 24631), keine erfundene Business-Quelle.</description>
+    <trackTrending>false</trackTrending>
+    <type>Picklist</type>
+    <valueSet>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>Web_Formular</fullName>
+                <default>false</default>
+                <label>Web-Formular</label>
+            </value>
+            <value>
+                <fullName>Veranstaltung</fullName>
+                <default>false</default>
+                <label>Veranstaltung</label>
+            </value>
+            <value>
+                <fullName>Telefonat</fullName>
+                <default>false</default>
+                <label>Telefonat</label>
+            </value>
+            <value>
+                <fullName>Schriftlich</fullName>
+                <default>false</default>
+                <label>Schriftlich</label>
+            </value>
+            <value>
+                <fullName>Legacy_Uebernahme</fullName>
+                <default>false</default>
+                <label>Legacy-Uebernahme (SCRUM-359)</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

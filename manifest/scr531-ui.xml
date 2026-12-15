@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-531 UI-Deploy: Permission-Set-Tripel + Layout + Report.
+     Nach dem Core-Deploy (die Felder muessen zuerst existieren, damit Report-Spalten
+     im ReportType auftauchen und Layout/PS referenzieren koennen). -->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>SCRUM531_MarketingConsent_Read</members>
+        <members>SCRUM531_MarketingConsent_Write</members>
+        <members>SCRUM531_MarketingConsent_System</members>
+        <name>PermissionSet</name>
+    </types>
+    <types>
+        <members>Contact-Contact Layout</members>
+        <name>Layout</name>
+    </types>
+    <types>
+        <members>Marketing/Marketing_Konsent_Ablauf_30_Tage</members>
+        <name>Report</name>
+    </types>
+    <types>
+        <members>Marketing</members>
+        <name>ReportFolder</name>
+    </types>
+    <types>
+        <!-- SCRUM-532: Custom ReportType (Contact-Primary, kein Join) — wird in Phase 1
+             allein deployed (manifest/scr532-phase-reporttype.xml), damit der Report ihn
+             in Phase 2 referenzieren kann. Member ohne __c (Hausmuster scr396-phase2a). -->
+        <members>Marketing_Kontakte</members>
+        <name>ReportType</name>
+    </types>
+    <version>68.0</version>
+</Package>

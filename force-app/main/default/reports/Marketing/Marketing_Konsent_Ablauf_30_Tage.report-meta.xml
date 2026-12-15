@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-531 AC7 / SCRUM-532: Marketing-Liste der Kontakte, deren Einwilligung in den
+     naechsten 30 Tagen ablaeuft, gruppiert nach Contact-Owner.
+     SCRUM-532: reportType gewechselt von ContactList (Standard "Accounts & Contacts",
+     hasOuterJoin=False -> Kontakte ohne AccountId wurden strukturell ausgeschlossen,
+     Tester-Messung 517/696 in Test-Org) auf den Custom ReportType Marketing_Kontakte__c
+     (Contact als Primary Object, KEIN Join; Architect-Entscheid 24641). scope
+     organization bedeutet fuer einen Contact-Primary-Typ dann tatsaechlich alle Kontakte.
+     Keys: Haus-Mapping <BaseObject>$<TypField> (Beleg SCRUM483_Meine_Uebergabes.report);
+     Owner-Gruppierungs-Key per Analytics-Describe bestaetigt (detailColumnInfo:
+     Contact.Owner.Name__lookup; im XML-Namespace tragen Relationship-.Name-Spalten kein
+     __lookup - SCRUM483-Prezedenz $From_User__c.Name).
+     467/520-Hausregeln bleiben: Boolean-Gate-Feld MarketingConsent_Expiring_30D__c
+     equals True statt relatives Datumsfilter; Gruppierungsfeld NICHT in <columns>
+     wiederholt (Deploy rejectet - 467-Befund); timeFrameFilter Contact$CreatedDate
+     INTERVAL_CUSTOM 2000-01-01..2099-12-31 (engeres Frame verschluckt Zeilen still;
+     CREATED_DATE ist im CRT-Namespace UNGUELTIG - Phase-2-Oracle-Befund, deshalb ist
+     CreatedDate eine Spalte des Typs; Haus-Prezedenz SCRUM483: dateColumn = Typ-Spalte).
+     Report-/Ordner-Sharing ist KEIN Source-Artefakt (394-Befund) -> Org-Step @devops-agent. -->
+<Report xmlns="http://soap.sforce.com/2006/04/metadata">
+    <columns>
+        <field>Contact$FirstName</field>
+    </columns>
+    <columns>
+        <field>Contact$LastName</field>
+    </columns>
+    <columns>
+        <field>Contact$MarketingConsentStatus__c</field>
+    </columns>
+    <columns>
+        <field>Contact$MarketingConsentDate__c</field>
+    </columns>
+    <columns>
+        <field>Contact$MarketingConsentSource__c</field>
+ </columns>
+    <columns>
+        <field>Contact$MarketingConsentExpiresOn__c</field>
+    </columns>
+    <description>SCRUM-531 AC7 / SCRUM-532: Kontakte mit ablaufender Marketing-Einwilligung in den naechsten 30 Tagen (Gate MarketingConsent_Expiring_30D__c), Status Einwilligung_erteilt, auch ohne Account-Bezug, aufsteigend gruppiert nach Contact-Owner.</description>
+    <filter>
+        <criteriaItems>
+            <column>Contact$MarketingConsent_Expiring_30D__c</column>
+            <columnToColumn>false</columnToColumn>
+            <isUnlocked>false</isUnlocked>
+            <operator>equals</operator>
+            <value>True</value>
+        </criteriaItems>
+        <criteriaItems>
+            <column>Contact$MarketingConsentStatus__c</column>
+            <columnToColumn>false</columnToColumn>
+            <isUnlocked>false</isUnlocked>
+            <operator>equals</operator>
+            <value>Einwilligung_erteilt</value>
+        </criteriaItems>
+        <language>en_US</language>
+    </filter>
+    <format>Summary</format>
+    <groupingsDown>
+        <field>Contact$Owner.Name</field>
+        <sortOrder>Asc</sortOrder>
+    </groupingsDown>
+    <name>Marketing_Konsent_Ablauf_30_Tage</name>
+    <reportType>Marketing_Kontakte__c</reportType>
+    <scope>organization</scope>
+    <showDetails>true</showDetails>
+    <showGrandTotal>true</showGrandTotal>
+    <showSubTotals>true</showSubTotals>
+    <timeFrameFilter>
+        <dateColumn>Contact$CreatedDate</dateColumn>
+        <endDate>2099-12-31</endDate>
+        <interval>INTERVAL_CUSTOM</interval>
+        <startDate>2000-01-01</startDate>
+    </timeFrameFilter>
+</Report>

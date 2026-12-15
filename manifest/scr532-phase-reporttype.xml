@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-532 Phase 1: ReportType allein — der Report
+     Marketing_Konsent_Ablauf_30_Tage kann ihn erst referenzieren, nachdem er deployed
+     ist (Hausregel aus manifest/scr396-phase2a-reporttype.xml). Phase 2 = scr531-ui.xml. -->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>Marketing_Kontakte</members>
+        <name>ReportType</name>
+    </types>
+    <version>68.0</version>
+</Package>

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Change_Type__c</fullName>
+    <label>Wechsel-Art</label>
+    <description>SCRUM-531: Manuell = Aenderung durch einen Nutzer; Automatisch = System-Expiry durch MarketingConsentExpiryBatch (AC6 &quot;user or system&quot;). Der Batch setzt den Marker MarketingConsentLogHandler.SYSTEM_CHANGE vor seinem DML.</description>
+    <trackTrending>false</trackTrending>
+    <type>Picklist</type>
+    <valueSet>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>Manuell</fullName>
+                <default>true</default>
+                <label>Manuell</label>
+            </value>
+            <value>
+                <fullName>Automatisch</fullName>
+                <default>false</default>
+                <label>Automatisch</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

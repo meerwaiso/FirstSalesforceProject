@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>New_Status__c</fullName>
+    <label>Neuer Status</label>
+    <description>SCRUM-531: Marketing-Einwilligungsstatus nach dem Wechsel (API-Wert des Picklists).</description>
+    <type>Text</type>
+    <length>40</length>
+    <required>false</required>
+</CustomField>

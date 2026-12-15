@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>MarketingConsentExpiresOn__c</fullName>
+    <label>Einwilligung gültig bis</label>
+    <description>SCRUM-531: Einwilligungsdatum + 24 Monate, systemberechnet (leer ohne Datum). Macht das 30-Tage-Reportfenster (AC7) ueberhaupt moeglich und haelt Batch- und Report-Semantik identisch (ADR-3). ADDMONTHS ist die offizielle Formula-Funktion (help.salesforce.com customize_functions); Blank-Guard analog Opportunity.Offer_Expires_On__c (SCRUM-467).</description>
+    <formula>IF(ISBLANK(MarketingConsentDate__c), null, ADDMONTHS(MarketingConsentDate__c, 24))</formula>
+    <formulaTreatBlanksAs>BlankAsZero</formulaTreatBlanksAs>
+    <type>Date</type>
+    <unique>false</unique>
+</CustomField>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>MarketingConsent_DatumKeineZukunft</fullName>
+    <active>true</active>
+    <description>SCRUM-531: Carry-over der SCRUM-359-Zukunftsregel (per Tickettext) auf den neuen Status. Greift nur bei &quot;Einwilligung erteilt&quot;.</description>
+    <errorConditionFormula>AND(ISPICKVAL(MarketingConsentStatus__c, 'Einwilligung_erteilt'), NOT(ISBLANK(MarketingConsentDate__c)), MarketingConsentDate__c &gt; TODAY())</errorConditionFormula>
+    <errorMessage>Das Einwilligungsdatum darf nicht in der Zukunft liegen. Eine Einwilligung, die noch nicht erteilt wurde, gibt es nicht. Bitte ein heutiges oder früheres Datum wählen.</errorMessage>
+</ValidationRule>

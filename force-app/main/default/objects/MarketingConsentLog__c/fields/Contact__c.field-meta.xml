@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Contact__c</fullName>
+    <label>Kontakt</label>
+    <description>SCRUM-531: der Contact, dessen Marketing-Einwilligungsstatus sich geaendert hat. Lookup, optional + SetNull (Hausmuster 483 From_User__c): required=true ware von der Plattform nur mit Cascade/Restrict allowable — Restrict wuerde Contact-Loeschungen blockieren (GDPR), Cascade loeschte den Audit. Optional laesst den Log die Loeschung ueberleben. Der Trigger setzt das Feld immer; Write/System-PS tragen die FLS-Eintraege (Trigger-DML laeuft im FLS-Mode des agierenden Users, SCRUM-505).</description>
+    <referenceTo>Contact</referenceTo>
+    <relationshipLabel>Marketing_Consent_Logs</relationshipLabel>
+    <relationshipName>MarketingConsentLogs</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

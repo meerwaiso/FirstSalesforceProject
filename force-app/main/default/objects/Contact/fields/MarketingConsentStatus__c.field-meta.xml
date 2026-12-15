@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>MarketingConsentStatus__c</fullName>
+    <label>Marketing-Einwilligung (Status)</label>
+    <description>SCRUM-531 (DSGVO): 4-stufiger Marketing-Einwilligungsstatus. Default &quot;Keine Einwilligung&quot;; Auto-Expiry nach 24 Monaten per MarketingConsentExpiryBatch; Widerrufsschutz und Audit-Trail per MarketingConsentTrigger (Log: MarketingConsentLog__c).</description>
+    <trackTrending>false</trackTrending>
+    <type>Picklist</type>
+    <valueSet>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>Keine_Einwilligung</fullName>
+                <default>true</default>
+                <label>Keine Einwilligung</label>
+            </value>
+            <value>
+                <fullName>Einwilligung_erteilt</fullName>
+                <default>false</default>
+                <label>Einwilligung erteilt</label>
+            </value>
+            <value>
+                <fullName>Einwilligung_widerrufen</fullName>
+                <default>false</default>
+                <label>Einwilligung widerrufen</label>
+            </value>
+            <value>
+                <fullName>Einwilligung_abgelaufen</fullName>
+                <default>false</default>
+                <label>Einwilligung abgelaufen</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>
