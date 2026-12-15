@@ -36,6 +36,30 @@ Was in der Prod-Org angekommen ist — neueste Auslieferung oben.
 
 <!-- Neue Eintraege hier oben einfuegen, direkt unter dieser Zeile. -->
 
+## 15.12.2026 — Fix: Account-Freigabe wird nicht mehr vom Scoring verschluckt (SCRUM-530)
+
+**What changes for you**
+- Wird ein Account im selben Vorgang angelegt und wieder freigegeben — etwa bei einem Import oder einer Integration — geht die Freigabe nicht mehr still verloren. Der Account-Sperr-Guard (SCRUM-384) gibt jetzt pro Account frei statt einmal pro Transaktion; dadurch beißt sich das am 14.12. ausgelieferte Data-Quality-Scoring (SCRUM-529) nicht mehr mit ihm.
+- Fuer den normalen Arbeitsalltag (Pflege, Score, Luecken-Liste, Report) ändert sich nichts sichtbar — der Fix betrifft nur die Kombination aus Anlage und sofortiger Freigabe in einem einzigen Vorgang.
+
+**Where you see it**
+- Nirgends direkt — das ist ein Correctness-Fix fuer die Account-Sperre (SCRUM-384) im Zusammenspiel mit dem Datenqualitaets-Score (SCRUM-529).
+
+**Measured in the production org on 15.12.2026 (own read-backs after the deploy)**
+- Deploy 0Afg500000Hpe4rCAB: Succeeded, beide Komponenten changed:true, 0 Fehler. Eigener Prod-Readback (Tooling-Abfrage, PO): AccountLockClearHandler und SCRUM384AccountLockTest tragen LastModifiedDate 2026-12-15T15:52:52Z.
+- Validierung vor dem Deploy, zwei unabhaengige Belege (DevOps, Kommentar 24624): Drift-Gate-Vollsuite auf Head 4a43b1d (Run 49566738655, success — force-app-Baum per git diff identisch zu master 9778801) und RunRelevantTests-Validierung 0Afg500000HpZrZCAV; in beiden bestand SCRUM384AccountLockTest inklusive test_AC4, fielen nur die zwei dokumentierten Fremd-Tests (SCRUM-441 Known-Red, SCRUM-449 transient).
+- Test-Org gemaeß Test-Verdikt (Jira 24621): 384-Suite 11/11 inkl. Regressionstest, der mit altem Code scheitert; 529-Suites 13/13 plus 5/5.
+- Release-Tag release/2026-12-15-SCRUM-530 zeigt auf 9778801 (remote gemessen via git ls-remote).
+
+**What is consciously not in it**
+- Der behaviorale Endnutzer-Nachweis in Prod (Anlage plus Freigabe in derselben Transaktion ueber eine echte Session) steht aus — keine Endnutzer-Zugangsdaten verfuegbar; der Apex-Regressionstest ist der Beleg.
+- Der Test-Org-Speicher (STORAGE_LIMIT_EXCEEDED) blockiert die 384-E2E-Fixture-Seeds; die 384-Logik ist ueber die Apex-Suite abgedeckt. Org-Infrastruktur, wartet auf den User.
+
+**Deploy-ID**
+Prod-Deploy 0Afg500000Hpe4rCAB (Validierungen: 0Afg500000HpZrZCAV, Drift-Gate-Run 49566738655), Tag release/2026-12-15-SCRUM-530 auf 9778801. Details in DevOps-Kommentar 24624.
+
+---
+
 ## 14.12.2026 — Account Data Quality Score 0 bis 100: Vollstaendigkeits-Bewertung, sichtbare Luecken-Liste, Bereinigungs-Report pro Owner (SCRUM-529)
 
 **What changes for you**
