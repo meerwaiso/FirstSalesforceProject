@@ -147,10 +147,16 @@
 - Der finale Gruppierungs-Key wird per Analytics-Describe (detailColumnInfo) nach dem
   Typ-Deploy bestaetigt, nicht geraten (Architect 24641).
 ### Status
-- [ ] Phase 1: CRT deployed (Shape-Oracle vorher)
-- [ ] Describe: Owner-/Spalten-Keys bestaetigt
-- [ ] Phase 2: Report umgestellt (reportType + $-Keys) + deployed
-- [ ] Verifikation: Fixture ohne AccountId im Report-Run; Sweep danach
+- [x] Phase 1: CRT deployed (Oracle 0AfWU00000dyKi90AE; Commit 0468e1f)
+- [x] Describe: Keys bestaetigt — detailColumnInfo ist das Analytics-Namespace (Dot-Form
+      mit __lookup-Suffix); das Report-XML nutzt das $-Namespace (Contact$Owner.Name)
+- [x] Phase 2: Report umgestellt + deployed (Commit 77b3f28; Oracles 0AfWU00000dyKv30AE
+      + 0AfWU00000dyKyH0AU; dazwischen CREATED_DATE -> Contact$CreatedDate-Fix)
+- [x] Verifikation: Fixture 003WU00001xBjfFYAS (KEINE AccountId, Gate true, ExpiresOn
+      2027-01-10) im echten Report-Run (GET /analytics/reports/<id> liefert factMap):
+      0!T rows=1, Zellen [-, TEST-SCRUM532-VERIF, Einwilligung erteilt, 10.01.2025,
+      Web-Formular, 10.01.2027], Owner-Gruppe label "devops-agent". Sweep gelaufen,
+      Reststand gemessen: Contact 0, Log-Zeile zur Fixture 0.
 
 ### Befund Phase-2-Oracle (15.12.)
 - `CREATED_DATE` ist in CRT-Reports UNGUELTIG als timeFrameFilter-dateColumn
