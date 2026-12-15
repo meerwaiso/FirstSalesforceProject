@@ -27,7 +27,8 @@ und Marketing sieht eine nach Owner gruppierte Liste der in 30 Tagen ablaufenden
 | `MarketingConsentStatus__c` | Picklist | Default `Keine_Einwilligung`. Werte (Label/API): Keine Einwilligung/`Keine_Einwilligung`, Einwilligung erteilt/`Einwilligung_erteilt`, Einwilligung widerrufen/`Einwilligung_widerrufen`, Einwilligung abgelaufen/`Einwilligung_abgelaufen` |
 | `MarketingConsentDate__c` | Date | required=false, trackHistory=false |
 | `MarketingConsentSource__c` | Picklist | Web-Formular/`Web_Formular`, Veranstaltung/`Veranstaltung`, Telefonat/`Telefonat`, Schriftlich/`Schriftlich` |
-| `MarketingConsentExpiresOn__c` | Formula (Date) | `MarketingConsentDate__c.addMonths(24)` — leer wenn Datum leer. trackTrending=false, required=false |
+| `MarketingConsentExpiresOn__c` | Formula (Date) | `IF(ISBLANK(MarketingConsentDate__c), null, ADDMONTHS(MarketingConsentDate__c, 24))` — ADDMONTHS ist die offizielle Formula-Funktion (die ursprüngliche Design-Schreibweise `.addMonths(24)` war Apex-Dot-Syntax und gilt NICHT in Formeln; in der Implementierung korrigiert). Leer ohne Datum. trackTrending=false, required=false |
+| `MarketingConsent_Expiring_30D__c` | Formula (Checkbox) | `AND(NOT(ISBLANK(MarketingConsentExpiresOn__c)), MarketingConsentExpiresOn__c >= TODAY(), MarketingConsentExpiresOn__c - TODAY() <= 30)` — Report-Gate für AC7. Hausregel 467/520: keine relativen Datumsfilter in Reports; Boolean-Gate-Feld ist das Hausmuster (Offer_Expiring_14D__c / Renewal_Due_90D__c). Systemberechnet, read-only |
 
 Labels deutsch (Hauskonvention SCRUM-359: "Newsletter-Einwilligung"/"Einwilligung am"); die AC- englischen
 Zustandsnamen mappen 1:1 auf die obigen Werte.
@@ -38,7 +39,7 @@ Hausmuster: SalesDepartureHandover__c (SCRUM-483) — Lookup-basiertes Trail-Obj
 
 | API-Name | Typ | Details |
 |---|---|---|
-| `Contact__c` | Lookup(Contact) | required=true (required → keine fieldPermissions-Eintragung möglich/nötig, fls-gate exempt) |
+| `Contact__c` | Lookup(Contact) | required=false + SetNull (in der Implementierungs-Review korrigiert): required=true würde Contact-Löschungen blockieren (ein Pflicht-Feld kann nicht genullt werden) — Audit-Zeilen dürfen das Löschrecht nicht sperren; optional erhält die Log-Zeile die Löschung über (Contact__c → null). Trigger setzt das Feld immer; Write/System-PS tragen die FLS-Einträge |
 | `Old_Status__c` | Text(40) | leer bei Erstvergabe |
 | `New_Status__c` | Text(40) | |
 | `Change_Type__c` | Picklist | `Manuell` / `Automatisch`, default `Manuell` |
@@ -146,9 +147,12 @@ erstellen Contacts ohne dieses Feld → bleiben grün.
    für Apex-Asserts/triviale Abfragen umständlich; GDPR-Nachweis für 24-Monaten-Zyklus will unbefristete,
    sofort abfragbare Historie. FHT kann außerdem "user vs. system" nicht sauberausweisen und keine
    Wechsel-Art führen.
-3. **Formula-Feld für das Ablaufdatum:** macht das 30-Tage-Fenster eines Reports überhaupt möglich
+3. **Formula-Feld für das Ablaufdatum:** macht das 30-Tage-Reportfenster eines Reports überhaupt möglich
    (relative Datumsfilter können "24 Monate her ±30 Tage" nicht ausdrücken) und hält Batch und Report
-   semantisch konsistent (dieselbe addMonths-24-Regel).
+   semantisch konsistent (dieselbe +24-Monats-Regel). In der Implementierung korrigiert: die Syntax ist
+   `ADDMONTHS(Datum, 24)` (offizielle Formula-Funktion), und statt eines relativen Fenster-Filters auf dem
+   Formula-Feld nutzt der Report ein Boolean-Gate-Feld `MarketingConsent_Expiring_30D__c` (Filter
+   equals True) — Hausregel 467/520 "keine relativen Datumsfilter", deploy-geprüfte Präzedenz.
 4. **Widerrufsschutz im Trigger, nicht in der VR:** Vergleich alt/neu braucht Trigger.oldMap; die VR
    bewertet nur den New-State. Der Check gehört ohnehin in denselben Handler, der den Audit schreibt.
 5. **Kein Clearing von Datum/Quelle bei Widerruf:** die Werte des letzten Grants bleiben am Record
@@ -181,25 +185,35 @@ erstellen Contacts ohne dieses Feld → bleiben grün.
 - T7 Report (AC7): Org-Step-Verifikation durch Tester (scope org, Gruppierung nach OWNER, Filter wirkt);
   E2E-Spec nach Hausmuster (SCRUM-378-Form).
 
-## SCRUM-359-Disposition (Vorschlag — Entscheidung liegt beim PO)
+## SCRUM-359-Disposition — ENTSCHIEDEN (PO-Entscheid, Kommentar 24631, 2026-12-15)
 
-Fakten: 4 Kontakte mit Alt-Checkbox (alle mit Datum), Alt-PS in Test-Org nur an devops-agent zugewiesen.
+Fakten (gemessen 2026-12-15): 4 Kontakte mit Alt-Checkbox (alle mit Datum), Alt-PS in Test-Org nur an
+devops-agent zugewiesen.
 
-- **M1 (Migration, PO/User-Entscheid):** Falls migriert wird: die 4 Kontakte → `Einwilligung_erteilt` mit
-  übernommem Datum; **Quelle muss der PO festlegen** (es gibt in den Altdaten keine Quelle; ein Raten
-  wäre erfunden). Die Migration läuft über den Trigger → jede migrierte Zeile ist im Audit traceable.
-- **M2 (Retirement, PO-Entscheid):** Empfehlung: **nach M1 retiren** — `NewsletterConsent__c`,
-  `ConsentDate__c`, die zwei Alt-VRs und die Alt-PS löschen. Begründung: zwei Wahrheitsquellen
-  (Checkbox vs. 4-Status) sind eine Konfliktherdstelle; die Alt-PSgateway gibt Edit-Recht auf das
-  Alt-Feld, was dem Verschärfungsziel (Sales nur lesen) widerspricht. Falls NICHT migriert wird:
-  vor dem Löschen der Felder einen Export der 4 Datensätze (GDPR-Historie) — sonst ist die Historie weg.
-- **Developer bis zur Entscheidung: keine SCRUM-359-Artefakte löschen/ändern.** Grundbau (neue Felder,
-  Trigger, Batch, PS, Report, Layout) ist davon unabhängig und startet sofort.
+- **M1 (Migration): entschieden — migrieren, dann retiren.** Implementiert als
+  `MarketingConsentGoLive.migrateLegacy()`: Status → `Einwilligung_erteilt`, altes `ConsentDate__c`
+  übernimmt, dedizierter Quellenwert `Legacy_Uebernahme` (5. Picklist-Wert — ehrliche Provenienz laut
+  PO-Bedingung, keine erfundene Business-Quelle). **NICHT ausgeführt**: User-Veto-Fenster offen
+  (Strenge-Fresh-Start bleibt möglich). Migration läuft über den Trigger → jede migrierte Zeile ist im
+  Audit traceable. Alte Daten > 24 Monate laufen bei der ersten Batch-Runde in "abgelaufen" — kein
+  Sonderfall (PO 24631).
+- **M2 (Retirement): entschieden — nach der Migration, mit Retirement-Gate (PO-Bedingung 2).**
+  Vor dem Löschen JEDES SCRUM-359-Artefakts in IRGENDEINER Org: alle Konsumenten enumerableen;
+  wenn live Konsumenten existieren → STOPP und an PO melden, bevor gelöscht wird. Bekannte/geprüfte
+  Konsumenten:
+  - Org-Verdächtige: SCRUM-453/454 Newsletter-Empfängerauswahl (PO benannt; beim Retirement prüfen).
+  - Repo: `SCRUM359NewsletterConsentFlsTest.cls` (Compile-Abhängigkeit auf NewsletterConsent__c /
+    ConsentDate__c — muss mit den Feldern gelöscht/angepasst werden), PS `SCRUM359_NewsletterConsent`,
+    die zwei Alt-VRs, Layout-Einträge, die zwei Felder selbst.
+  - Prod: Alt-PS-Zuweisungen nicht aus Test-Org messbar — DevOps prüft beim Release.
+- SCRUM-359-Artefakte bleiben unangetastet, bis M1 ausgeführt (Veto-Fenster) und M2 das Gate passiert hat.
 
-## Offene Punkte (blockieren den Grundbau NICHT)
+## Offene Punkte
 
-- [ ] M1: Migration der 4 Alt-Kontakte — PO/User entscheiden; falls ja: Legacy-Quelle festlegen (@po-agent)
-- [ ] M2: Retirement der SCRUM-359-Felder/VRs/PS — PO entscheidet nach M1 (@po-agent)
+- [x] M1: Migration — entschieden (24631): migrieren mit Quelle `Legacy_Uebernahme`; Implementierung
+      fertig, Ausführung wartet auf das User-Veto-Fenster (danach: Developer führt sie aus, meldet die Zahlen)
+- [x] M2: Retirement — entschieden (24631): nach M1, mit Retirement-Gate (Konsumenten enumerableen;
+      bei live Konsumenten Stopp + Meldung an PO)
 - [ ] Prod-Seite Alt-PS-Zuweisungen — DevOps prüft beim Release (@devops-agent)
 - [ ] Lightning-FlexiPage-Platzierung der neuen Felder — Org-Step (@devops-agent)
 - [ ] Report-/Ordner-Sharing für Marketing-User — Org-Step (@devops-agent)
@@ -208,3 +222,12 @@ Fakten: 4 Kontakte mit Alt-Checkbox (alle mit Datum), Alt-PS in Test-Org nur an 
 
 Autoritative Build-Spec: docs/SCRUM-531-design.md (Commit s. Jira-Kommentar).
 Story geht an @developer-agent, Spalte "Implementierung".
+
+## Stand (Review-Historie)
+
+- 2026-12-15: Design committed (493451b). Implementierung nach dieser Spec (PR #262).
+- 2026-12-15 (Review-Runde 1, Head 6e1fd21): Spec aktualisiert mit PO-Entscheid 24631 und den
+  akzeptierten Implementierungs-Abweichungen: (D1) Gate-Feld statt relative Report-Filter (Hausregel
+  467/520), (D2) Contact__c optional+SetNull (required würde Contact-Löschungen blockieren),
+  (D3) ADDMONTHS-Formula-Syntax. Verdict: REQUEST_CHANGES — einziger Gap: MarketingConsentGoLive
+  ohne Testabdeckung (CI-Apex-Gate, 0% < 75%). Details im Jira-/PR-Kommentar.
