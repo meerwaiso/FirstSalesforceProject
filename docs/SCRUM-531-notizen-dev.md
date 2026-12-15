@@ -151,3 +151,12 @@
 - [ ] Describe: Owner-/Spalten-Keys bestaetigt
 - [ ] Phase 2: Report umgestellt (reportType + $-Keys) + deployed
 - [ ] Verifikation: Fixture ohne AccountId im Report-Run; Sweep danach
+
+### Befund Phase-2-Oracle (15.12.)
+- `CREATED_DATE` ist in CRT-Reports UNGUELTIG als timeFrameFilter-dateColumn
+  ("Invalid field name: CREATED_DATE", Validate 0AfWU00000dyKqD0AU) — anders als im
+  Standardtyp ContactList. Die dateColumn muss eine Spalte des Typs sein (Haus-Prezedenz
+  SCRUM483: object-eigenes Datumsfeld). Fix: Spalte `CreatedDate` in den Typ aufnehmen,
+  dateColumn = `Contact$CreatedDate`.
+- Alle uebrigen $-Keys hat der Oracle akzeptiert (Spalten, Filter, Gruppierung
+  `Contact$Owner.Name`) — der eine Fehler war die Formatfrage los, nicht die $-Notation.

@@ -57,6 +57,11 @@
             <field>MarketingConsent_Expiring_30D__c</field>
             <table>Contact</table>
         </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>CreatedDate</field>
+            <table>Contact</table>
+        </columns>
         <masterLabel>Marketing-Kontakte</masterLabel>
     </sections>
 </ReportType>
