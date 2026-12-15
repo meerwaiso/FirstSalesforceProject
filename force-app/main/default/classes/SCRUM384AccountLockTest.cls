@@ -20,6 +20,9 @@
  *                      Deckt auch die update-Call-Linien des Opportunity-
  *                      OverdueReset-Trigger ab (Org-Gate: >=75% auf betroffene
  *                      Triggers).
+ *  11. Regression SCRUM-530 — ein Firing ohne Transition (verschachtelter
+ *                      529-Scoring-Write) konsumiert den Auto-Clear fuer ein
+ *                      spaeteres Unlock derselben Transaktion nicht mehr.
  *
  * Stil 1:1 uebernommen aus SCRUM381LostReasonTest / SCRUM378LeadNachfassungFlsTest.
  */
@@ -295,5 +298,36 @@ private class SCRUM384AccountLockTest {
             'Auf Update einer vorhandenen Opportunity muss der SCRUM-384-Block nicht greifen');
         System.assertEquals(a.Id, r.AccountId,
             'AccountId auf Update unveraendert (bestehende Opportunity unangetastet)');
+    }
+
+    // 11. Regression SCRUM-530 — ein Firing OHNE Transition (z. B. der
+    //     verschachtelte SCRUM-529-Scoring-Write nach dem Insert) darf den
+    //     Auto-Clear fuer ein spaeteres Unlock in derselben Transaktion nicht
+    //     konsumieren. Mit dem alten Boolean hasFired uebersprang der zweite
+    //     Direkt-Call das Leeren und test_AC4 fiel in der Prod-Voll-
+    //     Validierung. Nicht-vakuum: alter Code laesst die letzteAssertion
+    //     scheitern (Grund bleibt stehen).
+    @isTest
+    static void test_Handler_NestedFiringOhneTransition_KonsumiertKeinClear() {
+        Account a = newLockedAccount('Nested-Firing-Account', 'offene Forderung');
+        insert a; // Der 529-Scoring-Write feuert ein Nested-Update ohne Lock-Wechsel.
+
+        // Direkt-Call #1: keine Transition (Is_Locked bleibt true) -> Grund bleibt.
+        Account fresh = [SELECT Id, Is_Locked__c, Lock_Reason__c FROM Account WHERE Id = :a.Id];
+        AccountLockClearHandler.handleBeforeUpdate(
+            new List<Account>{ fresh }, new Map<Id, Account>{ fresh.Id => fresh });
+        System.assertEquals('offene Forderung', fresh.Lock_Reason__c,
+            'Ohne Transition darf Lock_Reason nicht geaendert werden');
+
+        // Direkt-Call #2: echte Unlock-Transition -> MUSS leeren, obwohl #1
+        // (und der Insert-Trigger-Pfad) vorher gefeuert haben.
+        Account oldRec = new Account(Id = a.Id, Is_Locked__c = true,
+                                     Lock_Reason__c = 'offene Forderung');
+        Account newRec = new Account(Id = a.Id, Is_Locked__c = false,
+                                     Lock_Reason__c = 'offene Forderung');
+        AccountLockClearHandler.handleBeforeUpdate(
+            new List<Account>{ newRec }, new Map<Id, Account>{ a.Id => oldRec });
+        System.assertEquals(null, newRec.Lock_Reason__c,
+            'SCRUM-530: Unlock nach transition-losem Firing muss den Grund leeren');
     }
 }
