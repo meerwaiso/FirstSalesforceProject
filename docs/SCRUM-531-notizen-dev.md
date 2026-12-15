@@ -87,6 +87,18 @@
   (Veto-Fenster); MarketingConsentLog__c = 0 Zeilen (Exemption wirkt). 692+4=696.
 - migrateLegacy() NICHT ausgefuehrt — wartet auf PO/User-Veto-Fenster (Kommentar 24631).
 
+## Befund 15.12. ~18:50 — CI-Smoke-Gate (FLS-Gate) rot; Fix: ExpiryTest auf runAs
+- CI 'Metadata, Apex & Session Smoke' auf PR #262 (Run 49605822339) FAILED in 7s — nicht die
+  Tests, sondern fls-gate.py: SCRUM531MarketingConsentExpiryTest.cls referenziert neue Felder
+  OHNE System.runAs( (Hausregel SCRUM-442: geschaeftliches DML/SOQL in Testklassen, die neue/
+  geaenderte Felder anfassen, inside runAs(PS-User); Setup-DML strikt zuerst).
+- Die Feld-Checks selbst: alle 9 Felder 'ok' — PS-Eintraege UND die Zuweisungen an devops-agent
+  + Meerwais werden vom Gate anerkannt (Readback bestaetigt).
+- Fix: ExpiryTest umgebaut — userWithWritePS()-Helper (Standard User + Write PS), Fixture-Insert,
+  Batch-Execute und Feld-SOQL inside runAs; Marker-Asserts ausserhalb. Lokal 13/13, 100%
+  (Run 707WU00001aikvG). Lesson: runAs( gehoert in JEDE Testklasse, die neue Felder anfasst —
+  der Gate-Zwang ist statisch; lokale RunSpecifiedTests-Laeufe zeigen ihn nicht.
+
 ## Status-Log
 - [x] Design + Ticket gelesen, Worktree steht, alle Haus-Shapes verifiziert
 - [x] Core-Files geschrieben (16fbb94) + Dry-Run-Fixes (a4d310a, 1845a9e)
