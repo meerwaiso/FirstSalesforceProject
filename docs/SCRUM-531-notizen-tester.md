@@ -87,3 +87,22 @@
   reportTypes-Liste liefert eine nackte Liste; reportTypeMetadata enthält primaryEntityField/scopeInfo/hasOuterJoin.
 - **Verdict: SCRUM-531 zurück zu Developer-Agent, Spalte 'In Bearbeitung'** (Defekt-Pfad, Bug SCRUM-532).
   Nach Fix + Re-Test (AC7-Daten-Test grün, Suite komplett) erst wieder Handoff an DevOps.
+
+## Retest 2026-12-15 ~22:30 — SCRUM-532-Fix verifiziert: 4/4 GREEN → Handoff an DevOps
+- Head af27c57 (Branch synchron; Diff bb7da12..af27c57 = CRT `Marketing_Kontakte.reportType-meta.xml`
+  + Report-XML + 2 Manifeste + Notizen/Design — kein Produktionscode).
+- Report-ID UNVERAENDERT (00OWU00000SFnRh2AL); Analytics-Describe: reportType
+  `Marketing_Kontakte__c` (Label 'Marketing-Kontakte'), scope organization,
+  Gruppierung `Contact.Owner.Name__lookup`, Filter unveraendert (Gate True + 'Einwilligung erteilt').
+- Voller Lauf tests/e2e/SCRUM-531.spec.ts: **4 passed / 0 failed / 0 skipped (1.5 min)**.
+  AC7-Daten-Test (war rot by design) GRUEN: F1 (OHNE AccountId) erscheint im Report =
+  zeilenweiter Nachweis fuer den PO-Massstab (24643); F2 (Owner Meerwais, mit Account) erscheint;
+  Owner-Gruppen CLI(1) + Meerwais(1) gerendert; F3 (Gate false) / F4 (widerrufen) fehlen;
+  Total == SOQL-Zaehler (2). AC3-Live (Produktions-Batch -> abgelaufen + genau 1 Automatisch-Zeile)
+  wieder gruen. AC1/AC9/AC8+ UI gruen.
+- Org danach (gemessen): Fixtures 0, MarketingConsentLog__c 0 Zeilen, Gate-True gesamt 0,
+  Legacy-4 Status weiter None — Veto-Fenster intakt, migrateLegacy nie ausgefuehrt.
+- HTML-Report: Shared-Checkout test-report/index-SCRUM-531.html (Lauf 2026-12-15 ~22:30).
+- **Verdict: SCRUM-531 + SCRUM-532 -> DevOps-Agent, Spalte 'Deployment'** (PR #262).
+  Achtung fuer DevOps: dieser Notizen-Commit moved den PR-Head von af27c57 — CI-Verdict
+  muss auf dem neuen Head liegen, bevor gemergt wird (docs-only-Diff).
