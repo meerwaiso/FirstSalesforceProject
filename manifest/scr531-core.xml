@@ -21,8 +21,8 @@
         <name>CustomField</name>
     </types>
     <types>
-        <members>MarketingConsent_DatumUndQuellePflicht</members>
-        <members>MarketingConsent_DatumKeineZukunft</members>
+        <members>Contact.MarketingConsent_DatumUndQuellePflicht</members>
+        <members>Contact.MarketingConsent_DatumKeineZukunft</members>
         <name>ValidationRule</name>
     </types>
     <types>

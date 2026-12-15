@@ -39,8 +39,8 @@ public without sharing class MarketingConsentExpiryBatch implements Schedulable 
             Integer total = expired.size();
             for (Integer start = 0; start < total; start += 200) {
                 List<Contact> chunk = new List<Contact>();
-                Integer end = Math.min(start + 200, total);
-                for (Integer i = start; i < end; i++) {
+                Integer endIdx = Math.min(start + 200, total);
+                for (Integer i = start; i < endIdx; i++) {
                     chunk.add(new Contact(
                         Id = expired[i].Id,
                         MarketingConsentStatus__c = MarketingConsentLogHandler.ST_EXPIRED));

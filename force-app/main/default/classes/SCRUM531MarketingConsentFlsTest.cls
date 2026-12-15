@@ -10,18 +10,15 @@
  * Describe flags, not try/catch SELECTs (design T1). Everything created here
  * rolls back with the test transaction.
  *
+ * Field access goes through DIRECT field tokens (Contact.X.getDescribe()),
+ * never through a fields-map lookup — the 359 house pattern, no dynamic API.
+ *
  * Note (house finding SCRUM-505): the trigger's log DML runs in the acting
- * user's FLS mode — that is why the Write PS must carry create/edit on the
- * log object and its three fields; the positive asserts below prove it.
+ * user's FLS mode — that is why the Write/System PS carry create/edit on the
+ * log object incl. Contact__c; the positive asserts below prove it.
  */
 @isTest
 private class SCRUM531MarketingConsentFlsTest {
-
-    private static final List<String> CONSENT_FIELDS = new List<String>{
-        'MarketingConsentStatus__c', 'MarketingConsentDate__c',
-        'MarketingConsentSource__c', 'MarketingConsentExpiresOn__c',
-        'MarketingConsent_Expiring_30D__c'
-    };
 
     private static User standardUser(String last, String aliasPrefix) {
         Profile p = [SELECT Id FROM Profile WHERE Name = 'Standard User' LIMIT 1];
@@ -45,10 +42,6 @@ private class SCRUM531MarketingConsentFlsTest {
         insert new PermissionSetAssignment(AssigneeId = userId, PermissionSetId = ps.Id);
     }
 
-    private static SObjectField field(String apiName) {
-        return Contact.SObjectType.fields.getMap().get(apiName);
-    }
-
     /** NEGATIVE: without any PS the five fields are invisible and the log
      *  object is not accessible. */
     @isTest
@@ -58,12 +51,22 @@ private class SCRUM531MarketingConsentFlsTest {
             System.assertEquals(true, Contact.SObjectType.getDescribe().isAccessible(),
                 'Precondition: Standard User has Contact object access — otherwise the '
                 + 'FLS assertions below would pass for the wrong reason');
-            for (String f : CONSENT_FIELDS) {
-                System.assertEquals(false, field(f).getDescribe().isAccessible(),
-                    f + ' must NOT be readable without a PS');
-                System.assertEquals(false, field(f).getDescribe().isUpdateable(),
-                    f + ' must NOT be writable without a PS');
-            }
+            System.assertEquals(false, Contact.MarketingConsentStatus__c.getDescribe().isAccessible(),
+                'MarketingConsentStatus__c must NOT be readable without a PS');
+            System.assertEquals(false, Contact.MarketingConsentStatus__c.getDescribe().isUpdateable(),
+                'MarketingConsentStatus__c must NOT be writable without a PS');
+            System.assertEquals(false, Contact.MarketingConsentDate__c.getDescribe().isAccessible(),
+                'MarketingConsentDate__c must NOT be readable without a PS');
+            System.assertEquals(false, Contact.MarketingConsentDate__c.getDescribe().isUpdateable(),
+                'MarketingConsentDate__c must NOT be writable without a PS');
+            System.assertEquals(false, Contact.MarketingConsentSource__c.getDescribe().isAccessible(),
+                'MarketingConsentSource__c must NOT be readable without a PS');
+            System.assertEquals(false, Contact.MarketingConsentSource__c.getDescribe().isUpdateable(),
+                'MarketingConsentSource__c must NOT be writable without a PS');
+            System.assertEquals(false, Contact.MarketingConsentExpiresOn__c.getDescribe().isAccessible(),
+                'MarketingConsentExpiresOn__c must NOT be readable without a PS');
+            System.assertEquals(false, Contact.MarketingConsent_Expiring_30D__c.getDescribe().isAccessible(),
+                'MarketingConsent_Expiring_30D__c must NOT be readable without a PS');
             System.assertEquals(false, MarketingConsentLog__c.SObjectType.getDescribe().isAccessible(),
                 'MarketingConsentLog__c must NOT be accessible without a PS');
         }
@@ -76,44 +79,61 @@ private class SCRUM531MarketingConsentFlsTest {
         User u = standardUser('Fls531Read', 'fr51');
         grantPS('SCRUM531_MarketingConsent_Read', u.Id);
         System.runAs(u) {
-            for (String f : CONSENT_FIELDS) {
-                System.assertEquals(true, field(f).getDescribe().isAccessible(),
-                    f + ' must be readable with the Read PS');
-                System.assertEquals(false, field(f).getDescribe().isUpdateable(),
-                    f + ' must NOT be updatable with the Read PS (AC8: sales view only)');
-            }
+            System.assertEquals(true, Contact.MarketingConsentStatus__c.getDescribe().isAccessible(),
+                'status must be readable with the Read PS');
+            System.assertEquals(false, Contact.MarketingConsentStatus__c.getDescribe().isUpdateable(),
+                'status must NOT be updatable with the Read PS (AC8: sales view only)');
+            System.assertEquals(true, Contact.MarketingConsentDate__c.getDescribe().isAccessible(),
+                'date must be readable with the Read PS');
+            System.assertEquals(false, Contact.MarketingConsentDate__c.getDescribe().isUpdateable(),
+                'date must NOT be updatable with the Read PS');
+            System.assertEquals(true, Contact.MarketingConsentSource__c.getDescribe().isAccessible(),
+                'source must be readable with the Read PS');
+            System.assertEquals(false, Contact.MarketingConsentSource__c.getDescribe().isUpdateable(),
+                'source must NOT be updatable with the Read PS');
+            System.assertEquals(true, Contact.MarketingConsentExpiresOn__c.getDescribe().isAccessible(),
+                'expiry formula must be readable with the Read PS');
+            System.assertEquals(false, Contact.MarketingConsentExpiresOn__c.getDescribe().isUpdateable(),
+                'expiry formula must NOT be updatable');
+            System.assertEquals(true, Contact.MarketingConsent_Expiring_30D__c.getDescribe().isAccessible(),
+                'gate formula must be readable with the Read PS');
+            System.assertEquals(false, Contact.MarketingConsent_Expiring_30D__c.getDescribe().isUpdateable(),
+                'gate formula must NOT be updatable');
         }
     }
 
     /** POSITIVE Write (marketing, AC8): status/date/source updatable; both
      *  formula fields read-only; log object accessible + createable and its
-     *  three fields updatable (trigger DML runs in this user's FLS mode). */
+     *  fields incl. Contact__c updatable (trigger DML, SCRUM-505). */
     @isTest
     static void writePS_statusDateSourceUpdatable_logWritable() {
         User u = standardUser('Fls531Write', 'fw51');
         grantPS('SCRUM531_MarketingConsent_Write', u.Id);
         System.runAs(u) {
-            System.assertEquals(true, field('MarketingConsentStatus__c').getDescribe().isUpdateable(),
+            System.assertEquals(true, Contact.MarketingConsentStatus__c.getDescribe().isUpdateable(),
                 'status must be updatable with the Write PS');
-            System.assertEquals(true, field('MarketingConsentDate__c').getDescribe().isUpdateable(),
+            System.assertEquals(true, Contact.MarketingConsentDate__c.getDescribe().isUpdateable(),
                 'date must be updatable with the Write PS');
-            System.assertEquals(true, field('MarketingConsentSource__c').getDescribe().isUpdateable(),
+            System.assertEquals(true, Contact.MarketingConsentSource__c.getDescribe().isUpdateable(),
                 'source must be updatable with the Write PS');
-            System.assertEquals(true, field('MarketingConsentExpiresOn__c').getDescribe().isAccessible(),
+            System.assertEquals(true, Contact.MarketingConsentExpiresOn__c.getDescribe().isAccessible(),
                 'expiry formula must be readable with the Write PS');
-            System.assertEquals(false, field('MarketingConsentExpiresOn__c').getDescribe().isUpdateable(),
+            System.assertEquals(false, Contact.MarketingConsentExpiresOn__c.getDescribe().isUpdateable(),
                 'formula field is never updatable');
-            System.assertEquals(false, field('MarketingConsent_Expiring_30D__c').getDescribe().isUpdateable(),
+            System.assertEquals(false, Contact.MarketingConsent_Expiring_30D__c.getDescribe().isUpdateable(),
                 'gate formula is never updatable');
             System.assertEquals(true, MarketingConsentLog__c.SObjectType.getDescribe().isAccessible(),
                 'log object must be accessible with the Write PS');
             System.assertEquals(true, MarketingConsentLog__c.SObjectType.getDescribe().isCreateable(),
                 'log object must be createable with the Write PS (trigger DML)');
-            for (String f : new List<String>{'Old_Status__c', 'New_Status__c', 'Change_Type__c'}) {
-                System.assertEquals(true,
-                    MarketingConsentLog__c.SObjectType.fields.getMap().get(f).getDescribe().isUpdateable(),
-                    'log field ' + f + ' must be updatable with the Write PS');
-            }
+            System.assertEquals(true, MarketingConsentLog__c.Contact__c.getDescribe().isUpdateable(),
+                'Contact__c must be updatable with the Write PS (trigger sets it)');
+            System.assertEquals(true, MarketingConsentLog__c.Old_Status__c.getDescribe().isUpdateable(),
+                'Old_Status__c must be updatable with the Write PS');
+            System.assertEquals(true, MarketingConsentLog__c.New_Status__c.getDescribe().isUpdateable(),
+                'New_Status__c must be updatable with the Write PS');
+            System.assertEquals(true, MarketingConsentLog__c.Change_Type__c.getDescribe().isUpdateable(),
+                'Change_Type__c must be updatable with the Write PS');
         }
     }
 
@@ -125,16 +145,19 @@ private class SCRUM531MarketingConsentFlsTest {
         User u = standardUser('Fls531Sys', 'fs51');
         grantPS('SCRUM531_MarketingConsent_System', u.Id);
         System.runAs(u) {
-            System.assertEquals(true, field('MarketingConsentStatus__c').getDescribe().isUpdateable(),
+            System.assertEquals(true, Contact.MarketingConsentStatus__c.getDescribe().isUpdateable(),
                 'status must be updatable with the System PS (batch DML)');
             System.assertEquals(true, MarketingConsentLog__c.SObjectType.getDescribe().isCreateable(),
                 'log object must be createable with the System PS');
-            for (String f : new List<String>{'Old_Status__c', 'New_Status__c', 'Change_Type__c'}) {
-                System.assertEquals(true,
-                    MarketingConsentLog__c.SObjectType.fields.getMap().get(f).getDescribe().isUpdateable(),
-                    'log field ' + f + ' must be updatable with the System PS');
-            }
-            System.assertEquals(false, field('MarketingConsentDate__c').getDescribe().isUpdateable(),
+            System.assertEquals(true, MarketingConsentLog__c.Contact__c.getDescribe().isUpdateable(),
+                'Contact__c must be updatable with the System PS (trigger sets it)');
+            System.assertEquals(true, MarketingConsentLog__c.Old_Status__c.getDescribe().isUpdateable(),
+                'Old_Status__c must be updatable with the System PS');
+            System.assertEquals(true, MarketingConsentLog__c.New_Status__c.getDescribe().isUpdateable(),
+                'New_Status__c must be updatable with the System PS');
+            System.assertEquals(true, MarketingConsentLog__c.Change_Type__c.getDescribe().isUpdateable(),
+                'Change_Type__c must be updatable with the System PS');
+            System.assertEquals(false, Contact.MarketingConsentDate__c.getDescribe().isUpdateable(),
                 'date is NOT in the System PS — batch never writes it');
         }
     }
