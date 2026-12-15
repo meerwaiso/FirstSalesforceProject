@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <label>Marketing-Einwilligungs-Log</label>
+    <pluralLabel>Marketing-Einwilligungs-Logs</pluralLabel>
+    <sharingModel>PublicReadOnly</sharingModel>
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>SCRUM-531: Audit-Spur (DSGVO) jedes Wechsels des Marketing-Einwilligungsstatus auf einem Contact — wer (CreatedById), wann (CreatedDate), von welchem auf welchen Status, plus Wechsel-Art Manuell/Automatisch (System-Expiry). OWD Public Read Only: interner Audit-Traffic lesbar, schreiben nur MarketingConsentTrigger und MarketingConsentExpiryBatch. Lookup statt Master-Detail, damit Audit-Zeilen Contact-Loeschungen ueberleben (ADR).</description>
+    <nameField>
+        <displayFormat>CONSENTLOG-{0000}</displayFormat>
+        <label>Log-Nr.</label>
+        <type>AutoNumber</type>
+    </nameField>
+</CustomObject>

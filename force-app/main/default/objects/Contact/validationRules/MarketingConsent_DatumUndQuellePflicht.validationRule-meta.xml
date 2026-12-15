@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>MarketingConsent_DatumUndQuellePflicht</fullName>
+    <active>true</active>
+    <description>SCRUM-531 AC2 (und AC5-Basis): Bei Status &quot;Einwilligung erteilt&quot; sind Einwilligungsdatum und -Quelle Pflicht. Ersetzt die zwei SCRUM-359-Regeln (deren Retirement folgt der Migration, PO-Entscheid Kommentar 24631). Feuert nur im Zustand erteilt — bestehende Datensatz-/Test-Daten bleiben gruen (Drift-Gate).</description>
+    <errorConditionFormula>AND(ISPICKVAL(MarketingConsentStatus__c, 'Einwilligung_erteilt'), OR(ISBLANK(MarketingConsentDate__c), ISBLANK(MarketingConsentSource__c)))</errorConditionFormula>
+    <errorMessage>Marketing-Einwilligung erteilt: Bitte Einwilligungsdatum und Einwilligungsquelle angeben. Beide Felder sind bei erteilter Einwilligung Pflicht.</errorMessage>
+</ValidationRule>

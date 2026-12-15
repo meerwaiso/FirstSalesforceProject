@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Contact__c</fullName>
+    <label>Kontakt</label>
+    <description>SCRUM-531: der Contact, dessen Marketing-Einwilligungsstatus sich geaendert hat. Required (=> FLS-exempt, scripts/fls-gate.py). Lookup statt Master-Detail, damit der Audit-Eintrag Contact-Loeschungen ueberlebt.</description>
+    <referenceTo>Contact</referenceTo>
+    <relationshipLabel>Marketing_Consent_Logs</relationshipLabel>
+    <relationshipName>MarketingConsentLogs</relationshipName>
+    <required>true</required>
+    <type>Lookup</type>
+</CustomField>

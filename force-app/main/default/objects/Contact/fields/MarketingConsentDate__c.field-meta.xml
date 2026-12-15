@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>MarketingConsentDate__c</fullName>
+    <label>Einwilligungsdatum</label>
+    <description>SCRUM-531: Datum der erteilten oder erneuerten Marketing-Einwilligung (DSGVO-Nachweis). Pflicht bei Status &quot;Einwilligung erteilt&quot; (VR MarketingConsent_DatumUndQuellePflicht); kein Zukunftsdatum (VR MarketingConsent_DatumKeineZukunft). Bei Widerruf bleiben die Werte aus dem letzten Grant stehen (ADR-5).</description>
+    <type>Date</type>
+    <required>false</required>
+    <trackHistory>false</trackHistory>
+    <trackTrending>false</trackTrending>
+</CustomField>
