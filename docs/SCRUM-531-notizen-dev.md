@@ -68,13 +68,31 @@
 - Lesson: PS-Tripel ins ERSTE Deploy-Manifest (core) legen — nie in ein spateres UI-Manifest;
   sonst ist jede Feld-Verifikation vor der Zuweisung todesmoeglich.
 
+## Befund 15.12. Test-Laeufe + Go-Live (alle Zahlen selbst gemessen)
+- Erstlauf 707WU00001aigAG: 9/13. Fixes in 10ec5ee: (1) Default-Picklist traegt den Alt-Status
+  'Keine_Einwilligung' (ein Insert ist nie blank), (2) Insert-mit-Status loggt Old_Status NULL
+  (Test hatte '' erwartet), (3) Fixture-Insert MUSS inside runAs stehen — Contact-DML ausserhalb
+  nach Setup-DML (User/PSA) loft MIXED_DML_OPERATION, (4) System-PS hat objectPermissions
+  create only (Design) -> Log-Feld-Asserts auf isCreateable, nicht isUpdateable.
+- Zweillauf 707WU00001aiZjx: 13/13 Pass, 100%.
+- Report live: Marketing/Marketing_Konsent_Ablauf_30_Tage, Id 00OWU00000SFnRh2AL (Readback via
+  Report-Query). Spalten-Keys im ReportType AREST-API: object-qualifiziert
+  ('Contact.MarketingConsentStatus__c'), Kategorie 'Contact: Custom Info'; CONTACT_OWNER =
+  Contact.Owner.Name in reportTypeMetadata.categories.
+- SOQL-Parser-Befund: blosses COUNT() wird abgelehnt ('unexpected token: COUNT()') bzw. liefert
+  leere records — IMMER COUNT(Id)/COUNT(Feld) verwenden.
+- Go-Live (anon Apex, scratch/golive531.apex): CronTrigger 08eWU00000wyjiW
+  'MarketingConsentExpiryDaily' WAITING, 0 0 2 * * ?; backfillNoConsent() = 692 Contacts auf
+  Keine_Einwilligung; die 4 Legacy-Records (NewsletterConsent__c=true) bleiben status-null
+  (Veto-Fenster); MarketingConsentLog__c = 0 Zeilen (Exemption wirkt). 692+4=696.
+- migrateLegacy() NICHT ausgefuehrt — wartet auf PO/User-Veto-Fenster (Kommentar 24631).
+
 ## Status-Log
 - [x] Design + Ticket gelesen, Worktree steht, alle Haus-Shapes verifiziert
 - [x] Core-Files geschrieben (16fbb94) + Dry-Run-Fixes (a4d310a, 1845a9e)
 - [x] Core deployed (0AfWU00000dy2gP0AQ, 20 Komp, NoTestRun)
 - [x] PS deployed + zugewiesen + Readback (s. Befund oben)
-- [ ] reportTypes/ContactList Column-Keys pruefen, Report schreiben
-- [ ] UI-Manifest deployed (Layout/Report; PS schon live)
-- [ ] Tests gruen (sf apex run test, 3 Klassen)
-- [ ] Batch geschedult, Backfill gelaufen (backfillNoConsent; migrateLegacy WARTET auf Veto-Fenster)
-- [ ] PR + Handoff
+- [x] Report geschrieben + deployed (613021b; Id 00OWU00000SFnRh2AL)
+- [x] Tests gruen: 13/13, 100% (Fixes 10ec5ee; Lauf 707WU00001aiZjx)
+- [x] Batch geschedult (08eWU00000wyjiW), Backfill gelaufen (692/4/0)
+- [ ] PR + Handoff (PR-Link + Ticket-Kommentar folgen in diesem Zug)
