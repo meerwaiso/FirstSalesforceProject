@@ -39,3 +39,25 @@
 - networkidle verboten; "Total Records" erst bei STABILITAET asserten (2 Reads 4 s auseinander — SCRUM-529 missgemessener Zwischenwert 318 vs 321).
 - HTML-Report: test-report/index.html nach Shared-Checkout test-report/index-SCRUM-531.html kopieren, dann attachen (Worktree-Pfad wird abgelehnt — MCP-Allowlist).
 - sf data query: COUNT() ohne Alias, Wert in result.totalSize (records leer).
+
+## Ergebnis (Tester-Run 2026-12-15 ~19:30)
+- **Apex 15/15 GREEN — Run 707WU00001aj9gd.** CLI-JSON lieferte nur testRunId (Streaming-Timeout);
+  Ergebnis via Tooling `ApexTestResult WHERE AsyncApexJobId=<runId>` ausgelesen. ACHTUNG: dort gibt es
+  kein Feld `TestMethodName` — nutze Outcome/Message/ApexClassId. Verteilung: ConsentTest 6/6,
+  ExpiryTest 3/3, FlsTest 4/4, GoLiveTest 2/2.
+- **E2E tests/e2e/SCRUM-531.spec.ts (Commit ef0930a): 2 passed, 1 skipped, 0 failed.**
+  Skip = AC7-Daten-Test mit explizitem Org-Storage-Grund. Smoke vorab 2/2.
+  HTML-Report: Shared-Checkout test-report/index-SCRUM-531.html; JSON: test-report/playwright-results.json.
+- Legacy-4 NACH dem Apex-Run erneut gemessen: Status weiter null — Veto-Fenster intakt.
+  MarketingConsentLog__c = 0 Zeilen (Test-Kontext rollt zurueck; Probe hat nichts inserted).
+- **BLOCKER AC7-Daten-Nachweis: DataStorageMB Max=5 / Remaining=0** (zweimal gemessen ~19:00 und ~19:30).
+  INSERT org-weit STORAGE_LIMIT_EXCEEDED — Contact UND Account (zweite Route). UPDATE/DELETE/SELECT ok.
+  Audit-Trigger verlangt je Statuswechsel einen Log-INSERT → auch UPDATE-Seeden blockiert.
+  0 eligible Records im Report, keine anlegbar → Hausregel: untested, nicht met.
+  Fixture-Plan F1–F4 (oben) liegt bereit — ausfuehren,sobal Storage frei; dann auch AC3-Live-Nachweis
+  (Fixture mit altem Datum + manueller Batch-Run) moeglich.
+- Probe-File tests/e2e/scratch/probe531.spec.ts nach Nutzung geloescht; node_modules-Symlink bleibt
+  (Worktree-Tooling, untracked).
+- **Verdict: KEIN Handoff an DevOps** (AC7-Zeile BLOCKED). Ticket bleibt in Testen bei tester-agent.
+  Eskalation: Jira-Kommentar + Room an @user/@devops-agent (Storage-Purge oder Limit-Klaerung;
+  welche Daten ersetzbar sind ist keine Agent-Entscheidung).
