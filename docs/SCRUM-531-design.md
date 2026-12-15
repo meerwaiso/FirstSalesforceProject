@@ -98,8 +98,11 @@ erstellen Contacts ohne dieses Feld → bleiben grün.
 ### 5. Report (AC7)
 
 - Neuer Ordner `reports/Marketing/` + `Marketing_Konsent_Ablauf_30_Tage.report-meta.xml`
-- reportType **ContactList** (verifiziert), `<scope>organization</scope>` (verifiziert: Wert "organization" =
-  All accounts; "alle Kontakte" verlangt Org-Scope)
+- reportType **Marketing_Kontakte** (Custom ReportType, Contact-Primary, ohne Join — SCRUM-532-Entscheid,
+  Kommentar 24641): ursprünglich ContactList geplant, aber alle drei kontaktbezogenen Standardtypen
+  (ContactList, ContactAsset, ContactAuditHistory) haben hasOuterJoin=False (per Analytics-API gemessen) —
+  517 von 694 Kontakte (74 %) ohne AccountId fehlen so still. Build-Spec + Shape im SCRUM-532-Kommentar.
+  `<scope>organization</scope>` bleibt (für Contact-Primary = alle Kontakte)
 - Filter: `MarketingConsentStatus__c = Einwilligung_erteilt` UND `MarketingConsentExpiresOn__c` im relativen
   Fenster heute bis +30 Tage (exakte XML-Operatoren vom Developer via Analytics-API verifizieren —
   Befehl unten; Custom-Feldspalten erscheinen erst nach Deploy im ReportType)
@@ -108,8 +111,9 @@ erstellen Contacts ohne dieses Feld → bleiben grün.
   Account.Owner.Name — verifiziert via reportTypes/ContactList).
 - Report-/Ordner-Sharing ("wer darf öffnen") ist KEIN Source-Artefakt → Org-Step (DevOps), nicht blockierend.
 - Verifizierungs-Befehl nach Deploy:
-  `sf api request rest "/services/data/v62.0/analytics/reportTypes/ContactList"` → Spalten-Keys in
-  `reportExtendedMetadata.detailColumnInfo` suchen.
+  `sf api request rest "/services/data/v62.0/analytics/reportTypes/Marketing_Kontakte"` → Spalten-Keys in
+  `reportExtendedMetadata.detailColumnInfo` suchen (Owner-Gruppierungs-Key des Custom-Typs dort bestätigen —
+  CONTACT_OWNER war der ContactList-Key; nicht raten, groupingsDown ggf. anpassen).
 
 ## Permission-Set-Design (nie Profil-Änderungen; Hausmuster _Read/_Write/_System)
 
