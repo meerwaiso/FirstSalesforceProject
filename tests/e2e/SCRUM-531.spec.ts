@@ -106,6 +106,26 @@ async function reportFrame(page: Page, reportId: string): Promise<Frame> {
   }
 }
 
+/**
+ * Das Report-iframe kann WHREND des polling neu erstellt werden; ein alter
+ * Frame-Handle liefert dann document.body === null (Run 2026-12-15: AC7-Daten
+ * rot mit 'Cannot read properties of null (reading innerText)'). Darum bei
+ * jedem Zugriff den Frame neu aufloesen und body-null als leeren Text behandeln
+ * — die Pollschleifen warten einfach eine Runde weiter.
+ */
+function freshFrame(page: Page, fallback: Frame): Frame {
+  return page.frames().find((fr) => fr.url().includes('lightningReportApp')) ?? fallback;
+}
+async function frameText(page: Page, fallback: Frame): Promise<string> {
+  try {
+    return await freshFrame(page, fallback).evaluate(() =>
+      (document.body ? document.body.innerText : '')
+    );
+  } catch {
+    return '';
+  }
+}
+
 // ---------------------------------------------------------------- Fixtures
 let fixtureIds: string[] = [];
 
@@ -182,7 +202,7 @@ test.describe('SCRUM-531 Marketing Consent', () => {
     let stable = -1;
     let reported = -1;
     for (;;) {
-      text = await frame.evaluate(() => document.body.innerText);
+      text = await frameText(page, frame);
       const m = text.match(/Total Records\s+(\d[\d.]*)/);
       if (m) {
         const v = parseInt(m[1].replace(/[^\d]/g, ''), 10);
@@ -238,7 +258,7 @@ test.describe('SCRUM-531 Marketing Consent', () => {
     let stable = -1;
     let reported = -1;
     for (;;) {
-      text = await frame.evaluate(() => document.body.innerText);
+      text = await frameText(page, frame);
       const m = text.match(/Total Records\s+(\d[\d.]*)/);
       if (m) {
         const v = parseInt(m[1].replace(/[^\d]/g, ''), 10);
@@ -254,7 +274,7 @@ test.describe('SCRUM-531 Marketing Consent', () => {
 
     const deadline2 = Date.now() + 120000;
     for (;;) {
-      text = await frame.evaluate(() => document.body.innerText);
+      text = await frameText(page, frame);
       if (text.includes(`${PREFIX}-F1`) && text.includes(`${PREFIX}-F2`)) break;
       if (Date.now() > deadline2) {
         throw new Error(`Fixture-Zeilen F1/F2 nicht im Report-Grid (Total ${reported}, SOQL ${soql})`);
@@ -266,14 +286,26 @@ test.describe('SCRUM-531 Marketing Consent', () => {
     expect(text, 'F3 (Gate-false) darf NICHT im Report stehen').not.toContain(`${PREFIX}-F3`);
     expect(text, 'F4 (widerrufen) darf NICHT im Report stehen').not.toContain(`${PREFIX}-F4`);
 
-    // Owner-Gruppierung (CONTACT_OWNER): Gruppenzeilen mit Owner-Name + (1) — Haus 477
-    const rows = frame.locator('table tbody tr');
-    const n = await rows.count();
-    expect(n, 'Grid-Zeilen gerendert').toBeGreaterThan(0);
+    // Owner-Gruppierung (CONTACT_OWNER): Gruppenzeilen mit Owner-Name + (1) — Haus 477.
+    // Frame bei jeder Runde neu aufloesen und bis beide Owner-Namen in den Zeilen
+    // stehen pollen (Transienten eines neu erstellten iframes nicht falsifizieren).
     let rowText = '';
-    for (let i = 0; i < n; i++) {
-      rowText += (await rows.nth(i).ariaSnapshot()).replace(/\s+/g, ' ') + '\n';
+    let n = 0;
+    const rowDeadline = Date.now() + 60000;
+    for (;;) {
+      rowText = '';
+      const fr = freshFrame(page, frame);
+      const rows = fr.locator('table tbody tr');
+      n = await rows.count();
+      for (let i = 0; i < n; i++) {
+        try {
+          rowText += (await rows.nth(i).ariaSnapshot()).replace(/\s+/g, ' ') + '\n';
+        } catch { /* transienter Frame-Zustand — naechste Pollrunde */ }
+      }
+      if ((rowText.includes(cliName) && rowText.includes(mwName)) || Date.now() > rowDeadline) break;
+      await page.waitForTimeout(3000);
     }
+    expect(n, 'Grid-Zeilen gerendert').toBeGreaterThan(0);
     const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     expect(rowText, `Gruppe fuer CLI-Owner ${cliName}`).toContain(cliName);
     expect(rowText, `Gruppe fuer Owner ${mwName} (Org-Scope)`).toContain(mwName);
