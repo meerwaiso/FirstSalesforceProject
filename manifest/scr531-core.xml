@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-531 core deploy: data model + mechanismen + tests.
+     NoTestRun-Deploy (Stale-PS-Lehre: Tests, die die neuen PS abfragen,
+     rotieren beim Deploy mit Tests); Tests laufen danach separat via
+     sf apex run test. -->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>MarketingConsentLog__c</members>
+        <name>CustomObject</name>
+    </types>
+    <types>
+        <members>Contact.MarketingConsentStatus__c</members>
+        <members>Contact.MarketingConsentDate__c</members>
+        <members>Contact.MarketingConsentSource__c</members>
+        <members>Contact.MarketingConsentExpiresOn__c</members>
+        <members>Contact.MarketingConsent_Expiring_30D__c</members>
+        <members>MarketingConsentLog__c.Contact__c</members>
+        <members>MarketingConsentLog__c.Old_Status__c</members>
+        <members>MarketingConsentLog__c.New_Status__c</members>
+        <members>MarketingConsentLog__c.Change_Type__c</members>
+        <name>CustomField</name>
+    </types>
+    <types>
+        <members>MarketingConsent_DatumUndQuellePflicht</members>
+        <members>MarketingConsent_DatumKeineZukunft</members>
+        <name>ValidationRule</name>
+    </types>
+    <types>
+        <members>MarketingConsentTrigger</members>
+        <name>ApexTrigger</name>
+    </types>
+    <types>
+        <members>MarketingConsentLogHandler</members>
+        <members>MarketingConsentExpiryBatch</members>
+        <members>MarketingConsentGoLive</members>
+        <members>SCRUM531MarketingConsentTest</members>
+        <members>SCRUM531MarketingConsentExpiryTest</members>
+        <members>SCRUM531MarketingConsentFlsTest</members>
+        <name>ApexClass</name>
+    </types>
+    <version>68.0</version>
+</Package>
