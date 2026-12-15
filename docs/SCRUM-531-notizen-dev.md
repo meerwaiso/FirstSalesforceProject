@@ -99,6 +99,25 @@
   (Run 707WU00001aikvG). Lesson: runAs( gehoert in JEDE Testklasse, die neue Felder anfasst —
   der Gate-Zwang ist statisch; lokale RunSpecifiedTests-Laeufe zeigen ihn nicht.
 
+## Befund 15.12. ~19:10 — Coverage-Fix (Review-Runde 1, Architect 24634): GoLive-Tests
+- CI-Apex-Gate auf 6e1fd21: MarketingConsentGoLive 0% Coverage -> neue Klasse
+  SCRUM531MarketingConsentGoLiveTest (2 Methoden), Asserts gem. GitHub-Review.
+- Befund A: Picklist-Default => ein Insert traegt NIE blanken Status; blank (null) gibt es
+  nur per Update. Dieser Uebergang selbst loggt 1 Manuell-Zeile (Keine->null, nicht exempt)
+  -> '0 Log-Zeilen' als Absolutwert waer False; korrekt: Log-Count vor = nach Backfill
+  (Scaffolding-Zeilen bleiben). Im Testkommentar dokumentiert.
+- Befund B: runAs(Write-PS)-User kann SCRUM-359-Felder (NewsletterConsent__c, ConsentDate__c)
+  nicht anfassen ('fields being inaccessible', Zeile 58/96 im Erstversuch) -> Test-User
+  bekommt ZWEI PS: SCRUM531_MarketingConsent_Write + SCRUM359_NewsletterConsent (nie eine
+  released PS weitern; ehrliches Analogon: devops-agent haelt beide fuer den Live-Backfill).
+- Befund C: SCRUM-359-VR verlangt ConsentDate__c bei NewsletterConsent__c=true
+  (FIELD_CUSTOM_VALIDATION_EXCEPTION beim Fixture-Insert) -> Fixture bekommt Datum
+  (wie alle 4 echten Legacy-Records).
+- Lokal 15/15, 100% (Run 707WU00001aiHFS). migrateLegacy() inside @isTest rollt zurueck —
+  Veto-Fenster unbeeinflusst (im Testkommentar vermerkt, gem. Review-Hinweis).
+- migrateLegacy-Asserts: Status erteilt, Datum uebernommen, Quelle Legacy_Uebernahme,
+  1 Manuell-Log-Zeile mit blankem Alt-Status pro migriertem Contact.
+
 ## Status-Log
 - [x] Design + Ticket gelesen, Worktree steht, alle Haus-Shapes verifiziert
 - [x] Core-Files geschrieben (16fbb94) + Dry-Run-Fixes (a4d310a, 1845a9e)
