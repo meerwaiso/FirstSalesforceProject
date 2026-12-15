@@ -21,5 +21,12 @@
         <members>Marketing</members>
         <name>ReportFolder</name>
     </types>
+    <types>
+        <!-- SCRUM-532: Custom ReportType (Contact-Primary, kein Join) — wird in Phase 1
+             allein deployed (manifest/scr532-phase-reporttype.xml), damit der Report ihn
+             in Phase 2 referenzieren kann. Member ohne __c (Hausmuster scr396-phase2a). -->
+        <members>Marketing_Kontakte</members>
+        <name>ReportType</name>
+    </types>
     <version>68.0</version>
 </Package>

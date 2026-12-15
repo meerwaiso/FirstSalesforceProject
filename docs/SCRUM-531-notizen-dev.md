@@ -127,3 +127,27 @@
 - [x] Tests gruen: 13/13, 100% (Fixes 10ec5ee; Lauf 707WU00001aiZjx)
 - [x] Batch geschedult (08eWU00000wyjiW), Backfill gelaufen (692/4/0)
 - [ ] PR + Handoff (PR-Link + Ticket-Kommentar folgen in diesem Zug)
+
+## SCRUM-532 — AC7-Reporttyp-Fix (Custom ReportType Marketing_Kontakte)
+### Haus-Konventionen (verifiziert am Repo, 15.12.)
+- CRT-Datei: reportTypes/<DeveloperName>.reportType-meta.xml; Shape = baseObject /
+  category=other / deployed / description / label + sections>columns
+  (checkedByDefault, field, table) + masterLabel innerhalb sections; KEIN join
+  (Belege: SCRUM483_Meine_Uebergabes, SCRUM521_Schluesselkunden_Gruppen).
+- Report referenziert den Typ MIT __c-Suffix: <reportType>Marketing_Kontakte__c</reportType>;
+  Manifest-Member OHNE __c (Hausmuster scr396-phase2a-reporttype.xml).
+- Spalten-/Filter-/Gruppierungs-Keys in CRT-Reports: Format <BaseObject>$<TypField>
+  (Haus-Beleg SCRUM483.report: SalesDepartureHandover__c$Status__c; Relationship-Pfade
+  wie $From_User__c.Name) — NICHT die ContactList-Dot-Form (Contact.Field) und auch
+  nicht die Standard-Keys (FIRST_NAME/CONTACT_OWNER).
+- Deploy-Reihenfolge: Typ zuerst, Report danach (scr396: "Report cannot reference it
+  until deployed"). Member scr531-ui.xml + Phase-Manifest scr532-phase-reporttype.xml.
+- Contact.Owner.Name-Relationship per SOQL verifiziert (SELECT Owner.Name FROM Contact
+  -> liefert Owner-Namen) -> Owner-Spalte im Typ: field Owner.Name, table Contact.
+- Der finale Gruppierungs-Key wird per Analytics-Describe (detailColumnInfo) nach dem
+  Typ-Deploy bestaetigt, nicht geraten (Architect 24641).
+### Status
+- [ ] Phase 1: CRT deployed (Shape-Oracle vorher)
+- [ ] Describe: Owner-/Spalten-Keys bestaetigt
+- [ ] Phase 2: Report umgestellt (reportType + $-Keys) + deployed
+- [ ] Verifikation: Fixture ohne AccountId im Report-Run; Sweep danach
