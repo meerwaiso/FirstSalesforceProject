@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-531 AC7: Marketing-Liste der Kontakte, deren Einwilligung in den naechsten
+     30 Tagen ablaeuft, gruppiert nach Contact-Owner (CONTACT_OWNER = Contact.Owner.Name;
+     NICHT OWNER_FULL_NAME - das ist Account.Owner.Name, via reportTypes/ContactList
+     verifiziert).
+     Shape = 467/520-Hausmuster:
+     - Filter ueber Boolean-Gate-Feld MarketingConsent_Expiring_30D__c equals True plus
+       Status = Einwilligung_erteilt (keine relativen Datumsfilter - 467-Hausregel; das
+       Gate ersetzt das relative Fenster aus der Design-Sektion 5, dokumentiert in
+       docs/SCRUM-531-notizen-dev.md),
+     - Grouping-Feld CONTACT_OWNER NICHT in <columns> wiederholt (Deploy rejectet - 467-Befund),
+     - Spalten-Keys live verifiziert via reportTypes/ContactList nach dem Feld-Deploy:
+       object-qualifiziert Contact.MarketingConsent*__c (Kategorie "Contact: Custom Info"),
+       FIRST_NAME/LAST_NAME (Kategorie "Contact: General"),
+     - timeFrameFilter CREATED_DATE, INTERVAL_CUSTOM 2000-01-01..2099-12-31 (467/520-Muster:
+       ein engeres Frame wuerde Zeilen still verschlucken),
+     - scope organization (Design: "alle Kontakte" verlangt Org-Scope).
+     Report-/Ordner-Sharing ("wer darf oeffnen") ist KEIN Source-Artefakt (394-Befund)
+     -> Org-Step fuer @devops-agent, im Handoff-Kommentar benannt. -->
+<Report xmlns="http://soap.sforce.com/2006/04/metadata">
+    <columns>
+        <field>FIRST_NAME</field>
+    </columns>
+    <columns>
+        <field>LAST_NAME</field>
+    </columns>
+    <columns>
+        <field>Contact.MarketingConsentStatus__c</field>
+    </columns>
+    <columns>
+        <field>Contact.MarketingConsentDate__c</field>
+    </columns>
+    <columns>
+        <field>Contact.MarketingConsentSource__c</field>
+    </columns>
+    <columns>
+        <field>Contact.MarketingConsentExpiresOn__c</field>
+    </columns>
+    <description>SCRUM-531 AC7: Kontakte mit ablaufender Marketing-Einwilligung in den naechsten 30 Tagen (Gate MarketingConsent_Expiring_30D__c), Status Einwilligung_erteilt, aufsteigend gruppiert nach Contact-Owner.</description>
+    <filter>
+        <criteriaItems>
+            <column>Contact.MarketingConsent_Expiring_30D__c</column>
+            <columnToColumn>false</columnToColumn>
+            <isUnlocked>false</isUnlocked>
+            <operator>equals</operator>
+            <value>True</value>
+        </criteriaItems>
+        <criteriaItems>
+            <column>Contact.MarketingConsentStatus__c</column>
+            <columnToColumn>false</columnToColumn>
+            <isUnlocked>false</isUnlocked>
+            <operator>equals</operator>
+            <value>Einwilligung_erteilt</value>
+        </criteriaItems>
+        <language>en_US</language>
+    </filter>
+    <format>Summary</format>
+    <groupingsDown>
+        <field>CONTACT_OWNER</field>
+        <sortOrder>Asc</sortOrder>
+    </groupingsDown>
+    <name>Marketing_Konsent_Ablauf_30_Tage</name>
+    <reportType>ContactList</reportType>
+    <scope>organization</scope>
+    <showDetails>true</showDetails>
+    <showGrandTotal>true</showGrandTotal>
+    <showSubTotals>true</showSubTotals>
+    <timeFrameFilter>
+        <dateColumn>CREATED_DATE</dateColumn>
+        <endDate>2099-12-31</endDate>
+        <interval>INTERVAL_CUSTOM</interval>
+        <startDate>2000-01-01</startDate>
+    </timeFrameFilter>
+</Report>

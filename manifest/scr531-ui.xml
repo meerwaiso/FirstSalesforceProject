@@ -17,5 +17,9 @@
         <members>Marketing/Marketing_Konsent_Ablauf_30_Tage</members>
         <name>Report</name>
     </types>
+    <types>
+        <members>Marketing</members>
+        <name>ReportFolder</name>
+    </types>
     <version>68.0</version>
 </Package>

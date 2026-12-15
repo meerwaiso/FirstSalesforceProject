@@ -13,7 +13,8 @@
 - Formula-Funktion fuer "Datum + 24 Monate": `ADDMONTHS(date, n)` (offiziell, help.salesforce.com
   customize_functions). Die Design-Schreibweise `Field.addMonths(24)` (Apex-Dot-Syntax) gilt NICHT in Formeln.
   Blank-Guard: `IF(ISBLANK(Datum__c), null, ADDMONTHS(Datum__c, 24))` (null-Rueckgabe in Date-Formula proven via 467).
-- sharingModel Enum fuer Public Read Only: `PublicReadOnly` (git history: 2 Hits; Private/ReadWrite/ControlledByParent im Repo).
+- sharingModel Enum fuer Public Read Only: `Read` — NICHT `PublicReadOnly` (Dry-Run-Fehler 15.12.;
+  belegt via @salesforce/types metadata.d.ts Union + erfolgreichem Deploy 0AfWU00000dy2gP0AQ).
 - required=true-Field => FLS-exempt: scripts/fls-gate.py:152 skippt required-Felder ("FLS nicht steuerbar")
   => MarketingConsentLog__c.Contact__c bekommt KEINE fieldPermissions-Eintraege (Design-Behauptung bestaetigt).
 - Formula-Feld im PS = normale fieldPermissions (Muster SCRUM394 Lead.Data_Quality__c: readable true / editable false).
@@ -54,11 +55,26 @@
 - Alte PS SCRUM359_NewsletterConsent nur an devops-agent zugewiesen.
 - Keine Namens-Kollisionen fuer MarketingConsent*.
 
+## Befund 15.12. ~19:00 — "No such column" war FLS, nicht Fehl-Deploy
+- Core-Deploy 0AfWU00000dy2gP0AQ (20 Komp, NoTestRun) SUCCEEDED — die Felder waren da ("Unchanged"
+  im Folgedeploy = Beweis).
+- Aber SOQL/describe/retrieve/reportType zeigten "No such column"/ leer: die 5 Contact-Felder
+  hatten KEINEN FLS-Grant, weil das PS-Tripel in scr531-ui.xml lag (noch nicht deployed).
+  Skill salesforce-describe-first §4: "No such column" ist nie Beweis fuer Abwesenheit.
+- FIX: manifest/scr531-ps.xml (3 PS) deployed (Created) + zugewiesen via
+  `sf org assign permset -n <PS> -o Test-Org -b <user>` (-b = --on-behalf-of, aus --help).
+- Readback: devops-agent@cline.test -> Read+Write+System; meerwais.osmani@resourceful-bear-6f1u4j.com
+  -> Read+Write. SOQL auf MarketingConsentStatus__c danach: funktioniert.
+- Lesson: PS-Tripel ins ERSTE Deploy-Manifest (core) legen — nie in ein spateres UI-Manifest;
+  sonst ist jede Feld-Verifikation vor der Zuweisung todesmoeglich.
+
 ## Status-Log
 - [x] Design + Ticket gelesen, Worktree steht, alle Haus-Shapes verifiziert
-- [ ] Core-Files geschrieben
-- [ ] Core deployed
-- [ ] reportTypes/ContactList Column-Keys geprüft, Report geschrieben
-- [ ] UI deployed (PS/Layout/Report)
-- [ ] Tests gruen, PS zugewiesen + Readback, Batch geschedult, Backfill gelaufen
+- [x] Core-Files geschrieben (16fbb94) + Dry-Run-Fixes (a4d310a, 1845a9e)
+- [x] Core deployed (0AfWU00000dy2gP0AQ, 20 Komp, NoTestRun)
+- [x] PS deployed + zugewiesen + Readback (s. Befund oben)
+- [ ] reportTypes/ContactList Column-Keys pruefen, Report schreiben
+- [ ] UI-Manifest deployed (Layout/Report; PS schon live)
+- [ ] Tests gruen (sf apex run test, 3 Klassen)
+- [ ] Batch geschedult, Backfill gelaufen (backfillNoConsent; migrateLegacy WARTET auf Veto-Fenster)
 - [ ] PR + Handoff
