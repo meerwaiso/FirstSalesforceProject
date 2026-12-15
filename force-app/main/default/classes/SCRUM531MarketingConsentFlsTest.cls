@@ -14,8 +14,9 @@
  * never through a fields-map lookup — the 359 house pattern, no dynamic API.
  *
  * Note (house finding SCRUM-505): the trigger's log DML runs in the acting
- * user's FLS mode — that is why the Write/System PS carry create/edit on the
- * log object incl. Contact__c; the positive asserts below prove it.
+ * user's FLS mode — that is why the Write PS carry create/edit and the System
+ * PS create-only on the log object, both with field FLS incl. Contact__c;
+ * the positive asserts below prove it.
  */
 @isTest
 private class SCRUM531MarketingConsentFlsTest {
@@ -137,9 +138,11 @@ private class SCRUM531MarketingConsentFlsTest {
         }
     }
 
-    /** POSITIVE System (batch runner): status updatable, log object
-     *  createable, log fields updatable; date/source stay non-updatable
-     *  (a PS can only grant, never widen beyond what it names). */
+    /** POSITIVE System (batch runner): status updatable, log object and its
+     *  fields CREATEABLE — the design gives the System PS objectPermissions
+     *  create only (the trigger INSERTs the log rows, nothing updates them),
+     *  so the field asserts target isCreateable, not isUpdateable; date/source
+     *  stay non-updatable (a PS can only grant, never widen beyond what it names). */
     @isTest
     static void systemPS_statusAndLogWritable_dateSourceNot() {
         User u = standardUser('Fls531Sys', 'fs51');
@@ -149,14 +152,14 @@ private class SCRUM531MarketingConsentFlsTest {
                 'status must be updatable with the System PS (batch DML)');
             System.assertEquals(true, MarketingConsentLog__c.SObjectType.getDescribe().isCreateable(),
                 'log object must be createable with the System PS');
-            System.assertEquals(true, MarketingConsentLog__c.Contact__c.getDescribe().isUpdateable(),
-                'Contact__c must be updatable with the System PS (trigger sets it)');
-            System.assertEquals(true, MarketingConsentLog__c.Old_Status__c.getDescribe().isUpdateable(),
-                'Old_Status__c must be updatable with the System PS');
-            System.assertEquals(true, MarketingConsentLog__c.New_Status__c.getDescribe().isUpdateable(),
-                'New_Status__c must be updatable with the System PS');
-            System.assertEquals(true, MarketingConsentLog__c.Change_Type__c.getDescribe().isUpdateable(),
-                'Change_Type__c must be updatable with the System PS');
+            System.assertEquals(true, MarketingConsentLog__c.Contact__c.getDescribe().isCreateable(),
+                'Contact__c must be settable on create with the System PS (trigger INSERTs the log row)');
+            System.assertEquals(true, MarketingConsentLog__c.Old_Status__c.getDescribe().isCreateable(),
+                'Old_Status__c must be settable on create with the System PS');
+            System.assertEquals(true, MarketingConsentLog__c.New_Status__c.getDescribe().isCreateable(),
+                'New_Status__c must be settable on create with the System PS');
+            System.assertEquals(true, MarketingConsentLog__c.Change_Type__c.getDescribe().isCreateable(),
+                'Change_Type__c must be settable on create with the System PS');
             System.assertEquals(false, Contact.MarketingConsentDate__c.getDescribe().isUpdateable(),
                 'date is NOT in the System PS — batch never writes it');
         }

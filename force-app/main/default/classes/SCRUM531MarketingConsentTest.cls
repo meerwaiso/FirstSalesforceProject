@@ -50,7 +50,7 @@ private class SCRUM531MarketingConsentTest {
             System.assertEquals(true, Contact.SObjectType.getDescribe().isCreateable(),
                 'Precondition: Standard User needs Contact create access');
             c = new Contact(LastName = 'Audit531');
-            insert c; // blank status: no log row on insert
+            insert c; // picklist default (Keine_Einwilligung) applies; the exemption keeps this insert log-free
             c.MarketingConsentStatus__c = 'Einwilligung_erteilt';
             c.MarketingConsentDate__c = Date.today();
             c.MarketingConsentSource__c = 'Web_Formular';
@@ -59,7 +59,8 @@ private class SCRUM531MarketingConsentTest {
                 [SELECT Old_Status__c, New_Status__c, Change_Type__c, CreatedById
                  FROM MarketingConsentLog__c];
             System.assertEquals(1, afterFirst.size(), 'blank->erteilt: exactly one log row');
-            System.assertEquals('', afterFirst[0].Old_Status__c, 'first grant: old status blank');
+            System.assertEquals('Keine_Einwilligung', afterFirst[0].Old_Status__c,
+                'first grant: old = the default status the insert carried (never blank after insert)');
             System.assertEquals('Einwilligung_erteilt', afterFirst[0].New_Status__c);
             System.assertEquals('Manuell', afterFirst[0].Change_Type__c);
             System.assertEquals(w.Id, afterFirst[0].CreatedById,
@@ -103,7 +104,7 @@ private class SCRUM531MarketingConsentTest {
             'backfill must not write log rows (AC1)');
     }
 
-    /** T2: insert with a non-blank status logs with an empty old value —
+    /** T2: insert with a non-blank status logs with a NULL old value —
      *  this is the shape the SCRUM-359 migration runs through. */
     @isTest
     static void auditLog_insertWithGiven_writesRowWithBlankOld() {
@@ -120,7 +121,8 @@ private class SCRUM531MarketingConsentTest {
             [SELECT Old_Status__c, New_Status__c, Change_Type__c
              FROM MarketingConsentLog__c];
         System.assertEquals(1, logs.size());
-        System.assertEquals('', logs[0].Old_Status__c);
+        System.assertEquals(null, logs[0].Old_Status__c,
+            'insert with an explicit status has no old value (null)');
         System.assertEquals('Einwilligung_erteilt', logs[0].New_Status__c);
         System.assertEquals('Manuell', logs[0].Change_Type__c);
     }
@@ -189,13 +191,17 @@ private class SCRUM531MarketingConsentTest {
     @isTest
     static void renewal_whileGiven_allowsNewDateAndSource() {
         User w = userWithPS('SCRUM531_MarketingConsent_Write');
-        Contact c = new Contact(LastName = 'Renew531',
-            MarketingConsentStatus__c = 'Einwilligung_erteilt',
-            MarketingConsentDate__c = Date.today().addMonths(-3),
-            MarketingConsentSource__c = 'Web_Formular');
-        insert c; // fixture outside the timed block
+        Contact c;
         Test.startTest();
         System.runAs(w) {
+            // Fixture INSIDE runAs: a Contact insert outside the runAs block after the
+            // setup DML (User/PSA) trips MIXED_DML_OPERATION (measured 15.12. in the
+            // first run); inside runAs this matches the passing audit tests.
+            c = new Contact(LastName = 'Renew531',
+                MarketingConsentStatus__c = 'Einwilligung_erteilt',
+                MarketingConsentDate__c = Date.today().addMonths(-3),
+                MarketingConsentSource__c = 'Web_Formular');
+            insert c;
             c.MarketingConsentDate__c = Date.today().addMonths(-1);
             c.MarketingConsentSource__c = 'Veranstaltung';
             update c;
