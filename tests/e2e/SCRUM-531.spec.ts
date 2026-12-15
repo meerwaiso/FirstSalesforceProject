@@ -129,11 +129,11 @@ async function frameText(page: Page, fallback: Frame): Promise<string> {
 // ---------------------------------------------------------------- Fixtures
 let fixtureIds: string[] = [];
 
-function createContact(name: string, status: string, date: string, source: string, owner?: string): string {
+function createContact(name: string, status: string, date: string, source: string, owner?: string, account?: string): string {
   const vals =
     `LastName=${name} MarketingConsentStatus__c=${status} ` +
     `MarketingConsentDate__c=${date} MarketingConsentSource__c=${source}` +
-    (owner ? ` OwnerId=${owner}` : '');
+    (owner ? ` OwnerId=${owner}` : '') + (account ? ` AccountId=${account}` : '');
   let out: any;
   try {
     out = sfJson(`data create record -o ${ORG} -s Contact --values "${vals}" --json`);
@@ -223,8 +223,12 @@ test.describe('SCRUM-531 Marketing Consent', () => {
     const f1 = iso(minusMonthsUTC(addDaysUTC(15), 24)); // gate true,  +15d, Owner CLI
     const f2 = iso(minusMonthsUTC(addDaysUTC(5), 24)); //  gate true,   +5d, Owner Meerwais
     const f3 = iso(minusMonthsUTC(new Date(), 22)); //    gate false, ~+2mo
+    // DEFECT SCRUM-532 (TDD — rot bis Fix): F1 bleibt OHNE AccountId, AC7 verlangt
+    // ihn im Report ('alle Kontakte'). F2 bekommt eine AccountId, damit die
+    // Owner-Gruppierung (CLI 1 + Meerwais 1) nach dem Fix weiterhin gilt.
+    const accId = soqlRecords(`SELECT Id FROM Account LIMIT 1`)[0].Id;
     createContact(`${PREFIX}-F1`, 'Einwilligung_erteilt', f1, 'Veranstaltung');
-    createContact(`${PREFIX}-F2`, 'Einwilligung_erteilt', f2, 'Web_Formular', MEERWAIS_ID);
+    createContact(`${PREFIX}-F2`, 'Einwilligung_erteilt', f2, 'Web_Formular', MEERWAIS_ID, accId);
     createContact(`${PREFIX}-F3`, 'Einwilligung_erteilt', f3, 'Telefonat');
     createContact(`${PREFIX}-F4`, 'Einwilligung_widerrufen', f1, 'Schriftlich');
 

@@ -61,3 +61,29 @@
 - **Verdict: KEIN Handoff an DevOps** (AC7-Zeile BLOCKED). Ticket bleibt in Testen bei tester-agent.
   Eskalation: Jira-Kommentar + Room an @user/@devops-agent (Storage-Purge oder Limit-Klaerung;
   welche Daten ersetzbar sind ist keine Agent-Entscheidung).
+
+## Update 2026-12-15 ~22:00 — Storage gelöst; AC7-Daten-DEFECT → SCRUM-532; AC3-Live grün
+- Storage: User hat alte TEST-Fixtures entfernt; DataStorageMB Remaining=2 (DevOps ebenfalls gemessen).
+  Seeding funktioniert; Probe-Sweeps hinterließen 0 Reste (Contact + MarketingConsentLog__c gemessen).
+- **AC3-Live-Beweis GREEN** (Spec-Test 'AC3 Live'): Fixture F5 (erteilt, Datum = heute-25Mon) wurde per
+  synchronem `new MarketingConsentExpiryBatch().execute(null)` auf `Einwilligung_abgelaufen` gekippt;
+  genau EINE Automatisch-Audit-Zeile (erteilt→abgelaufen) danach vorhanden. Produktions-Batch, Live-Org.
+- **AC7-Daten: DEFECT — Bug SCRUM-532** (Blocks-Link auf SCRUM-531, Assignee Developer-Agent):
+  ReportType `ContactList` = Standardtyp 'Accounts & Contacts' (Analytics-API-Describe), hasOuterJoin=False,
+  scope=organization = 'All accounts' → Kontakte OHNE AccountId werden strukturell ausgeschlossen.
+  Beweis: 3 Fixtures NA (ohne Account) / AC (mit Account 001WU0000242xNGYAY) / MW (ohne Account, Owner Meerwais),
+  alle gate-true+erteilt (SOQL=3) → Report Total=1, nur AC. NA vs. AC differieren nur in der AccountId.
+  Cache/Timing ausgeschlossen (Total 0 über 90+s stabil + echter Widget-Refresh-Klick; zweiter Lauf mit
+  AC-Fixture → Total 1 in <10s). Impact Test-Org: 517/696 Kontakte (74%) ohne AccountId → fehlen still
+  in der Verlängerungsliste. Legacy-4 haben durchgängig AccountId. Die Org hat nur 12 Standard-Reporttypen,
+  einziger kontaktbezogen = 'Accounts & Contacts' → kein Standard-Ersatz; Fix braucht Architect-Entscheid
+  (Custom ReportType mit Contact-Primary / anderes Artefakt / PO-AC-Änderung).
+- AC7-Struktur-Test bleibt grün (Total==SOQL; fixture-frei 0==0).
+- Spec-Änderung: AC7-Daten-Test seedet F2 jetzt MIT AccountId (Gruppierung CLI(1)+Meerwais(1) bleibt nach
+  Fix gültig); F1 bleibt ohne Account = TDD-rotes Signal bis SCRUM-532 gefixt ist.
+- Probe-Files scratch/probe2531.spec.ts + probe3531.spec.ts gelöscht (Wegwerf-Diagnostik).
+- REST-Lesewege (verifiziert): `sf api request rest [URL] -o Test-Org -X POST -b <file>`; POST-Body über die
+  CLI braucht den Envelope {"mode":"raw","data":{}}; Report-Describe = /services/data/v62.0/analytics/reports/<id>/describe;
+  reportTypes-Liste liefert eine nackte Liste; reportTypeMetadata enthält primaryEntityField/scopeInfo/hasOuterJoin.
+- **Verdict: SCRUM-531 zurück zu Developer-Agent, Spalte 'In Bearbeitung'** (Defekt-Pfad, Bug SCRUM-532).
+  Nach Fix + Re-Test (AC7-Daten-Test grün, Suite komplett) erst wieder Handoff an DevOps.
