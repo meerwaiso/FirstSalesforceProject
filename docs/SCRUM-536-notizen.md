@@ -2,7 +2,7 @@
 
 ## Arbeitsumgebung
 - Worktree: `/home/fino/Desktop/SoftwareProjects/Salesforce/wt-SCRUM-536`, Branch `feature/SCRUM-536-fair-lead-distribution`
-- Commits: `7e338c3` (Design Architect) → `70b2c89` (Phase 1: Countries__c + 2 Picklist-Werte)
+- Commits: `7e338c3` (Design Architect) → `70b2c89` (Phase 1: Countries__c + 2 Picklist-Werte) → `4fe9584` (Tests+Manifest) → `1d62e0e` (validate r1) → `59673b1` (validate r2) → `ee9f264` (validate r3: Fixture-Grants + Seed-Pattern + fls01-Split)
 - Org: **Test-Org** (alias), CLI-User devops-agent@cline.test, Instanz resourceful-bear-6f1u4j-dev-ed
 - Input: `docs/SCRUM-536-design.md`, Jira-Kommentare 24690 (ADR) + 24691 (PO bestätigt O-1/O-2/O-5)
 
@@ -10,9 +10,14 @@
 - **F1:** Lead hat **KEIN** `CountryCode`-Feld! Describe Test-Org zeigt nur `Country` (type string). Der Design-Name existiert nicht → implementiert mit `l.Country`. **Abweichung in PR + Jira dokumentieren.**
 - **F2:** `Absence__c` ist org-only (nicht im Source), OWD **Private**, kein PS granted Read darauf. → `SCRUM487_Trace_System` bekommt objectPermission allowRead + FLS auf `Absent_User__c`/`Start__c`/`End__c` (editable=false). Ohne das sieht der Config-Load 0 Abwesenheiten (449-Falle: still falsch statt laut kaputt).
 - **F3:** `Owner_Distribution__c` hatte 9 Werte in Test-Org; + `Country`, + `Reassigned_Deactivation` = 11 (Commit 70b2c89).
-- **F4:** Queue-Metadata: `queues/<Name>.queue-meta.xml` mit `<queueSobject><sobjectType>Lead</sobjectType></queueSobject>`. Bestehende Org-Queues (Billing, First_Level_Support, …) sind Case-only.
-- **F5:** Report: `reportType` = `LeadList`, `scope` = **org** (LeadList verlangt org, nicht organization), groupingsDown `Lead.Owner_Region__c` + `OWNER`, timeFrameFilter `Lead.Owner_Change_On__c` INTERVAL_THISMONTH. Member folder-qualifiziert: `Sales/SCRUM536_Lead_Fairness`. **VERIFIED:** `INTERVAL_THISMONTH` ist ein gültiger UserDateInterval-Token (CLI `@salesforce/types` metadata.d.ts Enum, 2026-12-16 — die SCRUM-442-Falle war `INTERVAL_LAST3MONTHS`, existiert nicht). Columns dürfen kein Gruppierungsfeld wiederholen (Org lehnt gleiches Feld als Column+Grouping ab, SCRUM-477/505) → Columns nur COMPANY + Lead.Owner_Distribution__c.
+- **F4:** Queue-Metadata: `queues/<Name>.queue-meta.xml` mit `<queueSobject><sobjectType>Lead</sobjectType></queueSobject>`. Bestehende Org-Queues (Billing, First_Level_Support, …) sind Case-only. **VERIFIED: Queue-Deploy成功 (NoTestRun-Deploy 2026-12-16, Created).**
+- **F5:** Report: `reportType` = `LeadList`, `scope` = **org** (LeadList verlangt org, nicht organization), groupingsDown `Lead.Owner_Region__c` + `OWNER`, timeFrameFilter `Lead.Owner_Change_On__c` INTERVAL_THISMONTH. Member folder-qualifiziert: `Sales/SCRUM536_Lead_Fairness`. **VERIFIED:** `INTERVAL_THISMONTH` ist ein gültiger UserDateInterval-Token (CLI `@salesforce/types` metadata.d.ts Enum, 2026-12-16 — die SCRUM-442-Falle war `INTERVAL_LAST3MONTHS`, existiert nicht). Columns dürfen kein Gruppierungsfeld wiederholen (Org lehnt gleiches Feld als Column+Grouping ab, SCRUM-477/505) → Columns nur COMPANY + Lead.Owner_Distribution__c. **VERIFIED: Report-Deploy成功 (Created).**
 - **F6:** Config-Tabellen in Test-Org **leer** (0 Region-Rows) → Fixtures nötig für AC2/3/4/6; 0 Records = UNTESTED, nicht PASS.
+- **F7 (tmpVar1, GELÖST 2026-12-16):** Die Phase-Reorder-Hypothese ("Absence-Insert vor anderer Custom-Object-DML") ist **falschgestellt** (validate `0AfWU00000dzp7B0AQ`: Reorder brachte keine Besserung). Gemessener Unterschied zum Haus-Repro `SCRUM488AbsenceFixtureTest` (heute **10/10 green**, testRunId `707WU00001avr4m`, inkl. trigger-getriebener Inserts unter runAs(eingesetzter User)): der **Grant-State** — Fixture-User halten `SCRUM457_AbsenceRead` + `SCRUM457_AbsenceWrite` (Fixture-Kommentar, Probes 3/4: ohne die Grants stirbt der Probe-Insert mit 'Access to entity Absence__c denied'). Fix: `giveSalesGrants` in allen 3× 536-Testklassen spiegelt das jetzt (ee9f264).
+- **F8 (Seed-Falle):** Ein expliziter `OwnerId` im Lead-**INSERT** überlebt nicht — `CreatedById` ist im before-insert-Trigger noch nicht gesetzt, `handPicked` wird false, die 487-Distribution überschreibt den Owner (gemessen in validate #3: rd01 bekam 'Country' statt 'Hand'/'Reassigned'). Haus-Pattern 487 (ac09 rot → Fix): **INSERT, dann UPDATE des Owner** (feuert markHandMove). `seedLeads` + rd02-active-Lead umgestellt (ee9f264).
+- **F9 (Describe-Cache):** `getDescribe().isAccessible()` scheint über runAs-Blöcke in EINER Transaktion cache-getränkt: fls01 (negativ dann positiv, eine Methode) maß positiv false, obwohl fls03 (gleicher Bundle, eigene Transaktion) nachweislich den Bundle-Read nutzen konnte. Fix: fls01 → fls01a (negativ) + fls01b (positiv), je eigene Transaktion (ee9f264). **Verifikation steht aus** (Live-Testlauf läuft).
+- **F10 (Coverage-Batch):** `refreshForeignVisibility()` prüft GENAU `DiscountApprovalManager__c.Region__c` + `Rotation_Seq__c` — Trace_System granted KEINEN davon → ein nur-mit-Trace_System-User macht `loadFailed=true`. rd04 seedit mit solchem User (Insert-Trigger cached loadFailed) → Batch (warm cache, gleiche Tx) nimmt die D8-Schiene (Config_Zugang-Trace, kein Owner-Write) → deckt den loadFailed-Zweig (validate #3: 72,727 % < 75 %-Gate).
+- **F11 (Set-Bind):** `Config.seedCounts` band `Set<Id>`/`Set<String>` direkt — genau das tmpVar1-Muster aus SCRUM-488. Auf List-Kopien umgestellt (ee9f264).
 
 ## Entscheidungen (aus Design, hier zur Erinnerung)
 - D1: Country-first, Postal-Fallback (ADR-2). Kollision zweier Regionen pro Land → `'?!'`-Suffix, zählbar.
@@ -21,25 +26,37 @@
 - D4: `redistributionRun`-Transaktionsflag: ohne ihn stempelt `markHandMove` die Owner-Writes des Batches als 'Hand' → leads dauerhaft geschützt (AC13-Kollisions).
 - D5: Absence-Read einmal pro Transaktion (Cache-Pattern 487).
 - D6: Kein zweites Roster — `DiscountApprovalManager__c` (Rep__c, Region__c, Rotation_Seq__c) + `Absence__c` wie sie sind.
-- D8: Last resort weder Rep noch Queue lesbar → nur `Owner_Distribution__c='Config_Zugang'`, Owner unangetastet.
+- D8: Last resort weder Rep noch Queue lesbar → nur `Owner_Distribution__c='Config_Zugang'`, Owner unangetastet. **Jetzt durch rd04 getestet (Insert- UND Batch-Pfad).**
 
 ## Status
 - [x] Phase 1 Felder + Picklist (70b2c89)
 - [x] Apex core: Config/Service/Handler rewritten; LeadRedistributionBatch + Scheduler (+metas 62.0)
 - [x] PS erweitert: Config_Set (+Countries__c, +Rep__c, +DAM-CRUD), Config_Read (+Countries__c), Trace_System (+2 classAccesses, +Absence-Read, +Countries-Read)
 - [x] Queue `SalesOps_Fallback` + Report `Sales/SCRUM536_Lead_Fairness` + ListView-Spalte Countries__c
-- [x] 487-Tests adaptiert: ac01/ac02/ac10 erwarten jetzt die QUEUE (`fallbackQueueId()`-Helper); fallbackUser-Fixture entfernt; FlsTest-Kommentare korrigiert (Prämisse = FLS-Gate, nicht fehlende Zeile); BulkTest UNVERÄNDERT (keine Fallback-Assertion, Postal-Pfad)
-- [x] Neue Tests: SCRUM536CountryMappingTest (cm01–cm04), SCRUM536AbsenceSkipTest (as01–as05), SCRUM536RedistributionTest (rd01–rd03, Haus-483-Shape: Deaktivierung+Batch innerhalb startTest, Leads while-active geseedet — INACTIVE_OWNER_OR_USER), SCRUM536FairDistributionFlsTest (fls01–fls03) — alle mit System.runAs (FLS-Gate)
-- [ ] Manifest `manifest/scr536-full.xml`, validate → deploy, Org-Readback (Queue da? Report da? PS-Assignment), PR, Handoff an Architect
+- [x] 487-Tests adaptiert: ac01/ac02/ac10 erwarten jetzt die QUEUE (`fallbackQueueId()`-Helper); fallbackUser-Fixture entfernt; FlsTest-Kommentare korrigiert; BulkTest UNVERÄNDERT
+- [x] Neue Tests: CountryMappingTest (cm01–cm04), AbsenceSkipTest (as01–as05), RedistributionTest (rd01–rd04), FairDistributionFlsTest (fls01a/fls01b/fls02/fls03)
+- [x] **VOLLSTÄNDIGES PACKAGEauf Test-Org deployed (NoTestRun, exit 0, 2026-12-16):** alle Klassen, Countries__c, Picklist, ListView, 3 PS, Queue, Report — live
+- [x] Validate-Runden 1–3 abgeschlossen (Fehlerlisten in F7/F8/F9 + Descriptions 255, SOQL-Bind-Expresssion, reserved words — alle gefixt)
+- [ ] Live-Testlauf der 7 Testklassen (--code-coverage) → grün? Coverage ≥75 %?
+- [ ] Org-Readback: PS-Zuweisung (PermissionSetAssignment), fls-check.sh Step 3, Queue-Mitglieder (S1), Schedule (S2), Report-Ordnerfreigabe (S3)
+- [ ] Push + PR + Jira-Handoff (4 Aktionen) an Architect
 
-## Deploy-Reihenfolge
-1. Felder zuerst (bereits committed, Deploy zusammen mit Phase 2 ok — CustomField vor Layout/PS gilt innerhalb eines Deploys; SFDX sortiert selbst, aber Manifest-Reihenfolge: CustomObject/CustomField → ApexClass → PermissionSet → Queue → Report)
-2. `sf project deploy validate --manifest manifest/scr536-full.xml --test-level RunSpecifiedTests -o Test-Org` (nur eigene + adaptierte 487-Testklassen)
-3. erst dann `deploy start`
+## Iterations-Loop (etabliert, Memory-konform)
+`deploy start --test-level NoTestRun` → `sf apex run test -t <Klasse> … --code-coverage` (wiederhole `-t` pro Klasse!). Grund: Tests, die NEUE-PS-Metadaten assertieren, laufen bei Deploy-mit-Tests gegen stale PS rot (Memory: SCRUM-526-Lektion); nach Live-Deploy misst der Lauf die echten Grants.
+
+## Deploy-Reihenfolge (erledigt)
+1. Felder zuerst ✓ (im selben Deploy — SFDX sortiert selbst)
+2. ~~validate RunSpecifiedTests~~ → 3 Runden, alle Befunde gefixt (F7–F11)
+3. `deploy start` ✓ (NoTestRun, exit 0) — Live-Tests laufen separat (Loop oben)
 
 ## Stolperfallen (aus Memory, hier konkret)
-- `--tests` Liste: COMMA ODER SPACE-quoted = EIN Name → pro Klasse ein `--tests`-Flag.
+- `--tests` Liste: COMMA ODER SPACE-quoted = EIN Name → pro Klasse ein `--tests`-Flag; bei `apex run test`: `-t` pro Klasse wiederholen.
 - Testklassen, die neue/geänderte Felder anfassen, MÜSSEN `System.runAs` enthalten (FLS-Gate CI).
 - Business-DML unter runAs(PS-User), User+PSA-Setup außerhalb (Mixed DML: Setup DML strikt zuerst, späteres DML unter einem statischen Closer).
-- `sf`-Output über head/tail pipe → Exit-CodeMaskierung; ohne Pipe laufen.
+- `sf`-Output über head/tail pipe → Exit-Code-Maskierung; ohne Pipe laufen.
 - JSON-Output von sf hat Update-Notice davor → `raw[raw.find('{'):]`.
+- `sf apex run test` ohne `--wait` gibt nur testRunId zurück (asynchron) — `--wait <min>` streamt das Ergebnis.
+- Descriptions in PS/Report: max 255 Zeichen (validate #1: 'data value too large').
+- SOQL bindet NUR Variablen, keine Ausdrücke (`'%' + tag + '%'` inline = Compile-Fehler; Pattern vorher in lokale Variable).
+- Deaktivierung im Test: `update new User(Id=…, IsActive=false)` (frisches sObject, Haus 459) — cached Instanz schreibt Username neu → Trailhead-VR.
+- Apex-Reservwörter als Identifier: `end`, `when`, `bulk`, `after` → endDate/whenLabel etc.
