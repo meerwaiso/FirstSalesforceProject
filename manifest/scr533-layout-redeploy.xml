@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-533 Phase 1 — Haupt-Deploy-Manifest für das Layout-Redeploy.
+     Die Layout-Datei Contact-Contact Layout enthält nach Phase 1 keine Einträge
+     mehr für die zwei retired SCRUM-359-Felder (NewsletterConsent__c, ConsentDate__c);
+     alle vier neuen MarketingConsent-Felder bleiben enthalten.
+     Member-Name nach Präzedenz manifest/scr531-ui.xml (SCRUM-531 hat dasselbe
+     Layout deployed).
+     Normaler Deploy (nicht destruktiv) — damit ist er agenten-ausführbar.
+     Empfohlene Phase-2-Ausführung (EIN Befehl, korrekte Reihenfolge: Layout wird
+     aktualisiert, solange die Felder noch existieren, danach löscht das
+     Post-Destructive-Stück):
+     sf project deploy start --target-org Test-Org --test-level NoTestRun \
+        --manifest manifest/scr533-layout-redeploy.xml \
+        --post-destructive-changes manifest/scr533-drop-legacy.xml
+     Alternative, falls die Ausführung geteilt wird: erst die Löschung (User,
+     scr533-drop-legacy.xml), dann dieses Manifest als normalen Deploy. -->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>Contact-Contact Layout</members>
+        <name>Layout</name>
+    </types>
+    <version>68.0</version>
+</Package>
