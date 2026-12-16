@@ -440,14 +440,17 @@ public class SCRUM536RedistributionTest {
     static void rd05_queue_to_user_handmove_and_convert() {
         setupUsers();
         // An unmapped country resolves to no region -> the fallback queue.
-        // Self-contained: no region row claims 'TestUnmapped536', so the lead
-        // is queue-owned regardless of what the org config holds.
+        // 'Italy' is a REAL country value, so it passes Prod's Lead.Country
+        // validation (the synthetic 'TestUnmapped536' tripped a Prod
+        // FIELD_INTEGRITY_EXCEPTION at insert - see the F14 drift-gate run),
+        // and no 536 region row claims Italy, so the lead is queue-owned
+        // regardless of what the org config holds.
         Lead qm;
         System.runAs(reps[0]) {
             qm = new Lead(
                 Company = tag + ' rd-qhm',
                 LastName = 'TEST-SCRUM-536',
-                Country = 'TestUnmapped536',
+                Country = 'Italy',
                 Status = 'Open - Not Contacted'
             );
             insert qm;
@@ -481,7 +484,7 @@ public class SCRUM536RedistributionTest {
             qc = new Lead(
                 Company = tag + ' rd-qconv',
                 LastName = 'TEST-SCRUM-536',
-                Country = 'TestUnmapped536',
+                Country = 'Italy',
                 Status = 'Open - Not Contacted'
             );
             insert qc;
