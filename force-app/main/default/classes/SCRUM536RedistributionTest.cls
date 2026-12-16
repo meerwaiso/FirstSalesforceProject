@@ -468,8 +468,8 @@ public class SCRUM536RedistributionTest {
             FROM Lead WHERE Id = :qm.Id
         ];
         System.assertEquals(reps[1].Id, moved.OwnerId,
-            'ADR-3: the queue->user hand move saves (it used to die with '
-            + "'id value of incorrect type' on the Previous owner field)");
+            'ADR-3: the queue->user hand move saves - a Group predecessor '
+            + 'no longer breaks the Previous owner User lookup');
         System.assertEquals('Hand', moved.Owner_Distribution__c,
             'AC13: the hand move is stamped like any user->user move');
         System.assertEquals(null, moved.Owner_Prev__c,
