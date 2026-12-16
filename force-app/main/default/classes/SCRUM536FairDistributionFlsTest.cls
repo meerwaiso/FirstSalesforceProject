@@ -94,11 +94,15 @@ public class SCRUM536FairDistributionFlsTest {
     }
 
     private static Lead readBack(String companyPart) {
+        // SOQL binds a variable, never an expression (measured: "Missing ']'
+        // at '+'") - the pattern is concatenated BEFORE the query, house
+        // pattern from the 487 readBack.
+        String likePattern = '%' + tag + ' ' + companyPart + '%';
         List<Lead> got = [
             SELECT Id, OwnerId, Owner_Distribution__c, Owner_Region__c,
                    Owner_Distributed__c
             FROM Lead
-            WHERE Company LIKE '%' + tag + ' ' + companyPart + '%'
+            WHERE Company LIKE :likePattern
         ];
         System.assertEquals(1, got.size(), 'fixture: exactly one lead');
         return got[0];

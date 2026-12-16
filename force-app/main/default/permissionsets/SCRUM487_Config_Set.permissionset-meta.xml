@@ -2,7 +2,7 @@
 <!-- No User objectPermissions entry: measured 2026-11-29, Test-Org drops such an entry (house SCRUM-483). -->
 <PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>SCRUM487_Config_Set</fullName>
-    <description>SCRUM-487 config write for sales management: maintain region table, fallback person and holiday list. SCRUM-536 adds the country mapping (Countries__c) and roster CRUD on DiscountApprovalManager__c so sales ops maintains country-to-region and rep-to-region without IT (AC7).</description>
+    <description>SCRUM-487 config write: region table, fallback person, holiday list. SCRUM-536 adds Countries__c and roster CRUD on DiscountApprovalManager__c - sales ops maintains country/rep-to-region without IT (AC7).</description>
     <fieldPermissions>
         <editable>true</editable>
         <field>SalesRegionAssignment__c.Region_Name__c</field>

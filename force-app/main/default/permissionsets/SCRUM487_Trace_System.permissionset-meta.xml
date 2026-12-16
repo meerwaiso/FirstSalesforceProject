@@ -2,7 +2,7 @@
 <!-- No User objectPermissions entry: measured 2026-11-29, Test-Org drops such an entry (house SCRUM-483). -->
 <PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>SCRUM487_Trace_System</fullName>
-    <description>SCRUM-487 system PS: class access plus writable trace fields for the trigger user. SCRUM-536 adds class access for the redistribution scheduler/batch, read on the country mapping, and read on Absence__c (object read + fields: Absence__c is OWD Private, field FLS alone would silently return 0 absence windows - the 449 trap).</description>
+    <description>SCRUM-487 system PS: class access + writable trace fields. SCRUM-536 adds redistribution batch/scheduler access, Countries__c read, Absence__c read (object + 3 fields; OWD Private - FLS alone silently returns 0 windows, the 449 trap).</description>
     <classAccesses>
         <apexClass>LeadOwnerDistributionConfig</apexClass>
         <enabled>true</enabled>

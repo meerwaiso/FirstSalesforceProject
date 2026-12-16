@@ -123,12 +123,12 @@ public class SCRUM536AbsenceSkipTest {
     // The absence windows are business DML (custom object) and join the
     // fixture savepoint - created BEFORE the leads, so the once-per-
     // transaction config cache reads them (ADR-5).
-    private static void mkAbsence(User u, Date start, Date end) {
+    private static void mkAbsence(User u, Date start, Date endDate) {
         System.runAs(reps[0]) {
             insert new Absence__c(
                 Absent_User__c = u.Id,
                 Start__c = start,
-                End__c = end
+                End__c = endDate
             );
         }
     }

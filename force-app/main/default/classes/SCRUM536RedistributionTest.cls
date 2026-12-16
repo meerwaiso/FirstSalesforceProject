@@ -167,11 +167,15 @@ public class SCRUM536RedistributionTest {
     }
 
     private static List<Lead> readBack(String companyPart) {
+        // SOQL binds a variable, never an expression (measured: "Missing ']'
+        // at '+'") - the pattern is concatenated BEFORE the query, house
+        // pattern from the 487 readBack.
+        String likePattern = '%' + tag + ' ' + companyPart + '%';
         return [
             SELECT Id, OwnerId, Owner_Distribution__c, Owner_Region__c,
                    Owner_Distributed__c, Owner_Prev__c, Status
             FROM Lead
-            WHERE Company LIKE '%' + tag + ' ' + companyPart + '%'
+            WHERE Company LIKE :likePattern
         ];
     }
 

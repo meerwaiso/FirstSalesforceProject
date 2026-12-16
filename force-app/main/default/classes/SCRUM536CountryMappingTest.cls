@@ -318,22 +318,23 @@ public class SCRUM536CountryMappingTest {
         }
     }
 
-    private static void assertThreeEach(Map<Id, Integer> perRep, String when) {
+    private static void assertThreeEach(Map<Id, Integer> perRep,
+                                        String whenLabel) {
         System.assertEquals(3, perRep.size(),
-            'AC2 ' + when + ': all three colleagues hold leads');
+            'AC2 ' + whenLabel + ': all three colleagues hold leads');
         for (Id uid : perRep.keySet()) {
             System.assertEquals(3, perRep.get(uid),
-                'AC2 ' + when + ': exactly three each (3 reps / 9 leads)');
+                'AC2 ' + whenLabel + ': exactly three each (3 reps / 9 leads)');
         }
     }
 
     private static void assertThreeEachDelta(Map<Id, Integer> run1,
                                              Map<Id, Integer> both,
-                                             String when) {
+                                             String whenLabel) {
         // Over both runs every colleague must hold 6 (9+9 over 3), so the
         // difference inside the region is 0 - the AC2 bound is <= 1.
         System.assertEquals(3, both.size(),
-            'AC2 ' + when + ': all three colleagues hold leads');
+            'AC2 ' + whenLabel + ': all three colleagues hold leads');
         Integer min = null;
         Integer max = null;
         for (Id uid : both.keySet()) {
@@ -342,8 +343,9 @@ public class SCRUM536CountryMappingTest {
             if (max == null || c > max) { max = c; }
         }
         System.assertEquals(6, min,
-            'AC2 ' + when + ': 18 leads over 3 colleagues = 6 each');
+            'AC2 ' + whenLabel + ': 18 leads over 3 colleagues = 6 each');
         System.assertEquals(true, max - min <= 1,
-            'AC2 ' + when + ': the difference inside the region never exceeds 1');
+            'AC2 ' + whenLabel
+                + ': the difference inside the region never exceeds 1');
     }
 }
