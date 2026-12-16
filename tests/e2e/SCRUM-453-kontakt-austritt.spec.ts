@@ -9,7 +9,7 @@ import { openRecordPage, openRecordDetails, expectFieldVisible } from './record-
  * AC-1 mark + date visible, record still there
  * AC-3 history (Cases / Opportunities) of a marked contact still reachable
  * AC-4 the mark stands out on the record page AND in the Contact list views
- * AC-5 mark visible where recipients are picked; consent fields untouched
+ * AC-5 — retired with SCRUM-533 (the legacy consent fields are deleted; nothing left to verify)
  * AC-7 the Case shows the mark without opening the Contact
  * AC-8 overview „customer without a contact person“ — exactly the right rows
  * AC-9 nothing automatic (no FeedItem / Task side effect)
@@ -102,9 +102,9 @@ async function openReportFrame(page: Page): Promise<Frame> {
   return frame!;
 }
 
-/* ===================== AC-1 / AC-5 — the marked Contact page ===================== */
+/* ===================== AC-1 — the marked Contact page ===================== */
 
-test.describe('[SCRUM-453] Contact Austritt — mark, date, consent, history', () => {
+test.describe('[SCRUM-453] Contact Austritt — mark, date, history', () => {
   test('AC-1: marked contact shows mark + leaving date, record still exists', async ({ page }) => {
     const id = fixtureId('Contact', 'V453 Fixture B2');
     const org = soql(
@@ -125,28 +125,6 @@ test.describe('[SCRUM-453] Contact Austritt — mark, date, consent, history', (
     expect(parseUiDate(date, 'Austritt am'), `rendered "${date}" ≠ org 2026-10-01`).toBe(org.Left_Company_Date__c);
     expect(snapValue(snap, 'Austritt', 'Has_Left_Company__c'), `mark renders "${snapValue(snap, "Austritt", "x")}" ≠ org true`).toBe('True');
     test.info().annotations.push({ type: 'observed', description: `AC-1 B2: UI "${status}" / ${date}, org mark=true date=${org.Left_Company_Date__c}` });
-  });
-
-  test('AC-5: newsletter consent and consent date survive the mark', async ({ page }) => {
-    const marked = soql(
-      `SELECT Id, NewsletterConsent__c, ConsentDate__c FROM Contact WHERE Has_Left_Company__c = true`
-    );
-    expect(marked.length, 'zero marked contacts → criterion untested').toBeGreaterThanOrEqual(1);
-    for (const m of marked) {
-      expect(m.NewsletterConsent__c, `consent flag must stay true on ${m.Id}`).toBe(true);
-      expect(m.ConsentDate__c, `consent date must stay 2026-06-30 on ${m.Id}`).toBe('2026-06-30');
-    }
-
-    const id = fixtureId('Contact', 'V453 Fixture B2');
-    await openRecordDetails(page, `/lightning/r/Contact/${id}/view`);
-    await expectFieldVisible(page, 'Newsletter-Einwilligung');
-    await expectFieldVisible(page, 'Einwilligung am');
-    const snap = await snapshot(page);
-    const consent = snapValue(snap, 'Newsletter-Einwilligung', 'NewsletterConsent__c');
-    expect(consent, `UI consent flag renders "${consent}" — must stay True after marking`).toBe('True');
-    const consentDate = snapValue(snap, 'Einwilligung am', 'ConsentDate__c');
-    expect(parseUiDate(consentDate, 'Einwilligung am'), 'consent date must be unchanged after marking').toBe('2026-06-30');
-    test.info().annotations.push({ type: 'observed', description: `AC-5: ${marked.length} marked contacts keep consent=true @2026-06-30; UI consent date ${consentDate}` });
   });
 
   test('AC-3: cases and opportunities of a marked contact stay reachable', async ({ page }) => {

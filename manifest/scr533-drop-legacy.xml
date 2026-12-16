@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-533 Phase 1 — Drop-Manifest für die Retirement der SCRUM-359-Legacy-Artefakte.
+     Ausführung: USER (Deny-Regel '*destructiveChanges*' — Agenten bereiten nur vor),
+     Test-Org zuerst (Phase 2), Prod später nach demselben Plan.
+     Hard Gates (alle erfüllt, Stand Phase 1):
+       (1) Konsumenten-Enumeration je Org complete — Kommentar 24659, keine live Consumer;
+       (2) DSGVO-Export der 4 Test-Org-Legacy-Records erfolgt
+           (/home/fino/exports/SCRUM-533-legacy-consent-export-2026-12-16.csv, SHA256 abacf0b9…665);
+       (3) keine Migration irgendwo — migrateLegacy() eingefroren und obsolet.
+     Lösch-Reihenfolge (UI): ValidationRules → Felder → Permission Set → Apex-Klassen.
+     Die Typen stehen im Manifest in dieser Reihenfolge; in einem Deploy löst die
+     Plattform die Abhängigkeiten auf (VRs hängen an den Feldern, PS-FLS an den Feldern,
+     die 4 Klassen an den Feldern bzw. aneinander).
+     Prod-Hinweis: SCRUM359_NewsletterConsent ist dort noch 2 Usern zugewiesen —
+     das Löschen der PS entfernt die Zuweisungen mit (gewollt, PO-Entscheid M2 / 24660).
+     Prod-Legacy-Datensätze: 0 (zweimal gemessen 16.12.2026, Kommentare 24654/24655).
+     Ausführung (UI, bevorzugt): Setup > Object Manager > Contact > Validation Rules /
+     Fields > Delete; Setup > Permission Sets > SCRUM359_NewsletterConsent > Delete;
+     die 4 Apex-Klassen über Setup > Apex Test Classes bzw. Developer Console löschen.
+     Ausführung (CLI, vom User selbst — empfohlen EINE Kombination mit dem
+     Layout-Hauptdeploy, damit die Reihenfolge korrekt ist und die offene Frage
+     "post-destructive ohne Hauptmanifest" gar nicht erst aufkommt; SCRUM-529-Lehre:
+     pre-destructive ohne --manifest wurde abgelehnt, für post ist es nie verifiziert):
+     sf project deploy start --target-org Test-Org --test-level NoTestRun \
+        --manifest manifest/scr533-layout-redeploy.xml \
+        --post-destructive-changes manifest/scr533-drop-legacy.xml
+     (Flag-Semantik vor Ausführung einmal mit --help gegen die installierte CLI prüfen —
+      Präzedenz SCRUM-517 P5; der Agent darf den Befehl nicht ausführen.) -->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>Contact.NewsletterConsent_DatumPflicht</members>
+        <members>Contact.NewsletterConsent_DatumKeineZukunft</members>
+        <name>ValidationRule</name>
+    </types>
+    <types>
+        <members>Contact.NewsletterConsent__c</members>
+        <members>Contact.ConsentDate__c</members>
+        <name>CustomField</name>
+    </types>
+    <types>
+        <members>SCRUM359_NewsletterConsent</members>
+        <name>PermissionSet</name>
+    </types>
+    <types>
+        <members>MarketingConsentGoLive</members>
+        <members>SCRUM531MarketingConsentGoLiveTest</members>
+        <members>SCRUM359NewsletterConsentTest</members>
+        <members>SCRUM359NewsletterConsentFlsTest</members>
+        <name>ApexClass</name>
+    </types>
+    <version>68.0</version>
+</Package>

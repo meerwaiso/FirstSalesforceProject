@@ -32,11 +32,9 @@
     <types>
         <members>MarketingConsentLogHandler</members>
         <members>MarketingConsentExpiryBatch</members>
-        <members>MarketingConsentGoLive</members>
         <members>SCRUM531MarketingConsentTest</members>
         <members>SCRUM531MarketingConsentExpiryTest</members>
         <members>SCRUM531MarketingConsentFlsTest</members>
-        <members>SCRUM531MarketingConsentGoLiveTest</members>
         <name>ApexClass</name>
     </types>
     <version>68.0</version>

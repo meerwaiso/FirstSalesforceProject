@@ -1,6 +1,11 @@
 /**
- * [SCRUM-453] Functional tests of the Austritt mark (AC-1, AC-2, AC-3, AC-5,
+ * [SCRUM-453] Functional tests of the Austritt mark (AC-1, AC-2, AC-3,
  * AC-7, AC-8, AC-9).
+ *
+ * SCRUM-533 retirement: AC-5 (legacy newsletter consent untouched by the
+ * mark) is gone with the SCRUM-359 fields. The fixtures no longer carry the
+ * legacy consent fields and the runAs users no longer need the old
+ * SCRUM-359 permission set for the Contact inserts.
  *
  * House shape (model SCRUM442SatisfactionTest / SCRUM424FirstResponseFlsTest,
  * enforced by scripts/fls-gate.py): every read and write of a new field happens
@@ -20,7 +25,6 @@
  *   AC-1  mark + record intact ................ mark_setsDateDefault_consentUntouched
  *   AC-2  date defaults to the day, correctable mark_setsDateDefault + dateCorrectableLater
  *   AC-3  history stays reachable ............. historyStaysReachable_afterMarking
- *   AC-5  consent untouched by the mark ....... asserted in AC-1/AC-3/AC-9 methods
  *   AC-4  derived display ..................... asserted in AC-1
  *   AC-7  visible on the Case (functional) .... historyStaysReachable_afterMarking
  *   AC-8  aggregates for the overview ......... partialMark / allMarked / bulk / reParenting
@@ -35,7 +39,6 @@
 private class SCRUM453ContactLeftTest {
 
     private static final String MARKED = 'Austritt - not there any more';
-    private static final Date PAST_CONSENT = Date.today().addMonths(-6);
     private static final Date LEFT_WHEN = Date.today().addMonths(-3);
 
     private static final String PS_READ = 'SCRUM453_ContactLeft_Read';
@@ -57,13 +60,11 @@ private class SCRUM453ContactLeftTest {
             TimeZoneSidKey    = 'Europe/Berlin'
         );
         insert u;
-        // SCRUM359_NewsletterConsent is not part of this story: the fixture
-        // Contact carries newsletter consent, and those two fields are custom
-        // fields of SCRUM-359 — without their PS the runAs user cannot even
-        // insert the Contact ("fields being inaccessible on Sobject Contact").
-        // House precedent: SCRUM442SatisfactionTest grants SCRUM434_Ursache.
-        for (String psName : new List<String>{ PS_READ, PS_SET, PS_SYSTEM,
-                                               'SCRUM359_NewsletterConsent' }) {
+        // SCRUM-533: the old SCRUM-359 permission set is no longer part of
+        // this list — the legacy consent fields it granted are retired and the
+        // fixture Contact no longer carries them. House precedent for the
+        // grant-before-DML order: SCRUM442SatisfactionTest grants SCRUM434_Ursache.
+        for (String psName : new List<String>{ PS_READ, PS_SET, PS_SYSTEM }) {
             PermissionSet ps = [SELECT Id FROM PermissionSet WHERE Name = :psName LIMIT 1];
             insert new PermissionSetAssignment(AssigneeId = u.Id, PermissionSetId = ps.Id);
         }
@@ -76,18 +77,16 @@ private class SCRUM453ContactLeftTest {
         return a.Id;
     }
 
-    /** A Contact that once gave newsletter consent — AC-5 must never touch that. */
     private static Id newContact(String tag, Id accId) {
         Contact c = new Contact(LastName = tag,
-                                AccountId = accId,
-                                NewsletterConsent__c = true, ConsentDate__c = PAST_CONSENT);
+                                AccountId = accId);
         insert c;
         return c.Id;
     }
 
     private static Contact contact(Id id) {
         List<Contact> l = [SELECT Id, Has_Left_Company__c, Left_Company_Date__c,
-                                  Contact_Status_Anzeige__c, NewsletterConsent__c, ConsentDate__c
+                                  Contact_Status_Anzeige__c
                            FROM Contact WHERE Id = :id LIMIT 1];
         return l.isEmpty() ? null : l[0];
     }
@@ -104,8 +103,7 @@ private class SCRUM453ContactLeftTest {
     static void seedHistory() {
         Account a = new Account(Name = 'V453 history');
         insert a;
-        Contact c = new Contact(LastName = 'AC3 seed', AccountId = a.Id,
-                                NewsletterConsent__c = true, ConsentDate__c = PAST_CONSENT);
+        Contact c = new Contact(LastName = 'AC3 seed', AccountId = a.Id);
         insert c;
         Case cs = new Case(Status = 'Open', Subject = 'V453 old case',
                            AccountId = a.Id, ContactId = c.Id);
@@ -174,8 +172,6 @@ private class SCRUM453ContactLeftTest {
             Id cId = newContact('AC1', accId);
 
             Contact rec = contact(cId);
-            System.assertEquals(true, rec.NewsletterConsent__c, 'fixture: consent set');
-            System.assertEquals(PAST_CONSENT, rec.ConsentDate__c, 'fixture: consent date set');
             System.assertEquals('Active', rec.Contact_Status_Anzeige__c, 'AC-4: unmarked reads Active');
 
             rec.Has_Left_Company__c = true;
@@ -187,10 +183,6 @@ private class SCRUM453ContactLeftTest {
             System.assertEquals(Date.today(), after.Left_Company_Date__c,
                 'AC-2: no date given -> the day of marking is used');
             System.assertEquals(MARKED, after.Contact_Status_Anzeige__c, 'AC-4: the display follows the mark');
-            System.assertEquals(true, after.NewsletterConsent__c,
-                'AC-5: the consent itself was NOT changed');
-            System.assertEquals(PAST_CONSENT, after.ConsentDate__c,
-                'AC-5: the consent date was NOT cleared or changed');
 
             Account acc = aggregates(accId);
             System.assertEquals(Decimal.valueOf(1), acc.Contacts_Left_Count__c, 'AC-8: one marked');
@@ -325,8 +317,6 @@ private class SCRUM453ContactLeftTest {
                 'AC-9: marking created no Task, no reminder, no email');
             Contact after = contact(cId);
             System.assertEquals(true, after.Has_Left_Company__c, 'AC-9 sanity: the mark itself applied');
-            System.assertEquals(PAST_CONSENT, after.ConsentDate__c,
-                'AC-9: not even the consent date was touched');
         }
     }
 
