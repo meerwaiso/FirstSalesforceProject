@@ -61,6 +61,7 @@
 - `--tests` Liste: COMMA ODER SPACE-quoted = EIN Name → pro Klasse ein `--tests`-Flag; bei `apex run test`: `-t` pro Klasse wiederholen.
 - Testklassen, die neue/geänderte Felder anfassen, MÜSSEN `System.runAs` enthalten (FLS-Gate CI).
 - Business-DML unter runAs(PS-User), User+PSA-Setup außerhalb (Mixed DML: Setup DML strikt zuerst, späteres DML unter einem statischen Closer).
+- `Database.convertLead` ist BUSINESS-DML → muss INNERHALB eines `System.runAs` laufen. Konvertierung im Admin-Kontext nach runAs-Lead-DML → `MIXED_DML_OPERATION` gegen das frühere PSA-Setup (Haus 476: PSA strikt zuerst, gesamte Business-DML inkl. Konvertierung unter einem runAs; Konvertierer = neuer Owner via `setOwnerId`).
 - `sf`-Output über head/tail pipe → Exit-Code-Maskierung; ohne Pipe laufen.
 - JSON-Output von sf hat Update-Notice davor → `raw[raw.find('{'):]`.
 - `sf apex run test` ohne `--wait` gibt nur testRunId zurück (asynchron) — `--wait <min>` streamt das Ergebnis.
@@ -75,4 +76,5 @@
 - **ConvertLead-Fixes (Item 3):** 386/453/476 je `lc.setOwnerId(UserInfo.getUserId())`. **516 NICHT betroffen**: Lead unter runAs(u) mit nur psRead → Config_Zugang-Tier → kein Owner-Write → user-eigen; Konvertierung unter runAs(admin()) sauber. ✓
 - **Kleinbefunde (Item 4):** Countries__c-Desc + Design L57 + CountryMappingTest-Header L19 = „Taiwan"; AbsenceSkipTest L221 Country='Germany'; Config L140 „country names". ✓
 - **ADR-Addenda (Item 5):** Design-Doku ADR-2 (keine Varianten-Toleranz) + ADR-3 (Typ-Guard + verworfene Alternativen). ✓
-- **Item 6 (offen):** Manifest `manifest/scr536-f14-round.xml` (nur geänderte Komponenten) → validate → deploy NoTestRun → Live-Run → push → CI/Drift-Gate grün → Handoff.
+- **Item 6 (erledigt):** `manifest/scr536-f14-round.xml` → validate #1 FAILED (Compile: rd05-Assertion Doppel-Quotes → Single-Quote, `9699ba3`) → validate #2/#3 SUCCEEDED (65 Tests, 0 Fail) → deploy NoTestRun SUCCEEDED (`0AfWU00000e0CGf0AM`, 9 comps, live) → **Live-Run FAILED: rd05 `MIXED_DML_OPERATION`** (convertLead im Admin-Kontext nach runAs-Lead-DML vs. setup PSA) → **FIX `4ab991e`: convertLead inside `System.runAs(reps[1])`** (Haus 476) → RedistributionTest live 5/5 → **full Live-Run 66/66 Passed (`707WU00001az7nR`)** → pushed `4ab991e` → CI pending.
+- **Coverage (Live-Run, geänderte 536-Klassen):** Handler 79/97 = **81 %** (ADR-3-Guard L175-185 ist covered; ungedeckt = vorbestehende Error-/Edge-Zweige), Config 91 %, Service 88 %, Batch 88 %, Scheduler 100 %, Trigger 100 %. Org-weit 35 %, Test-Run 53 %.
