@@ -2,7 +2,7 @@
 
 ## Arbeitsumgebung
 - Worktree: `/home/fino/Desktop/SoftwareProjects/Salesforce/wt-SCRUM-536`, Branch `feature/SCRUM-536-fair-lead-distribution`
-- Commits: `7e338c3` (Design Architect) → `70b2c89` (Phase 1: Countries__c + 2 Picklist-Werte) → `4fe9584` (Tests+Manifest) → `1d62e0e` (validate r1) → `59673b1` (validate r2) → `ee9f264` (validate r3: Fixture-Grants + Seed-Pattern + fls01-Split) → `e312453` (R-1-Fix: Namens-Form + cm05)
+- Commits: `7e338c3` (Design Architect) → `70b2c89` (Phase 1: Countries__c + 2 Picklist-Werte) → `4fe9584` (Tests+Manifest) → `1d62e0e` (validate r1) → `59673b1` (validate r2) → `ee9f264` (validate r3: Fixture-Grants + Seed-Pattern + fls01-Split) → `e312453` (R-1-Fix: Namens-Form + cm05) → `cca655f` (O-6-Sweep: Prod-Form Fixtures + Guidance)
 - Org: **Test-Org** (alias), CLI-User devops-agent@cline.test, Instanz resourceful-bear-6f1u4j-dev-ed
 - Input: `docs/SCRUM-536-design.md`, Jira-Kommentare 24690 (ADR) + 24691 (PO bestätigt O-1/O-2/O-5)
 
@@ -44,7 +44,7 @@
 - [x] Org-Readback: 3 PS zugewiesen (fls-check.sh: devops-agent@cline.test + meerwais.osmani@resourceful-bear-6f1u4j.com), Queue `SalesOps_Fallback` live (SobjectType Lead, Id 00GWU00000PS1pB2AT), Report live (Id 00OWU00000SGxSD2A1). **Offen für DevOps (Design S1–S3):** Queue-Mitglieder, `System.schedule` Cron `0 35 * * * ?`, Report-Ordnerfreigabe
 - [x] Push + PR #269 + Jira-Handoff an Architect (2026-12-16, Head b951157)
 - [x] R-1-Fix (Review 24694): Feld-Relabel Namens-Form + cm05 + Design-Doku ADR-2 + Notizen F12 — Commit `e312453`; validate `0AfWU00000dzqDp0AI` (6 Tests, 0 Failures); Deploy `0AfWU00000dzt9B0AQ` Succeeded; Live-Run `707WU00001awExI` **6/6 green** (cm05 Name-Shape Pass)
-- [ ] O-6-Nachschärfung (PO 24696): Feld-Description auf Prod-Form + Fixture-Sweep (Prod-Form: Germany/Netherlands/United States/Tai…-Namen) in allen 4× 536-Testklassen — Validate/Deploy/Live-Run/Push/Handoff in diesem Zug
+- [x] O-6-Nachschärfung (PO 24696): Feld-Description auf Prod-Form + Fixture-Sweep (Germany/Netherlands/United States-Namen) in allen 4× 536-Testklassen — Commit `cca655f`; validate `0AfWU00000dzu5F0AQ` (19 Tests, 0 Failures); Deploy `0AfWU00000dzuEv0AI` Succeeded; Live-Run `707WU00001awMcC` **19/19 green**
 
 ## Iterations-Loop (etabliert, Memory-konform)
 `deploy start --test-level NoTestRun` → `sf apex run test -t <Klasse> … --code-coverage` (wiederhole `-t` pro Klasse!). Grund: Tests, die NEUE-PS-Metadaten assertieren, laufen bei Deploy-mit-Tests gegen stale PS rot (Memory: SCRUM-526-Lektion); nach Live-Deploy misst der Lauf die echten Grants.
