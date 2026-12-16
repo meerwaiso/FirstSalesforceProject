@@ -123,7 +123,7 @@ public class SCRUM536AbsenceSkipTest {
             SalesRegionAssignment__c r = new SalesRegionAssignment__c(
                 Region_Name__c = REGION_ABS,
                 Postal_Areas__c = PREFIX_ABS,
-                Countries__c = 'DE'
+                Countries__c = 'Germany'
             );
             insert r;
             for (Integer i = 0; i < 3; i++) {
@@ -164,7 +164,7 @@ public class SCRUM536AbsenceSkipTest {
                 leads.add(new Lead(
                     Company = tag + ' AB ' + i,
                     LastName = 'TEST-SCRUM-536',
-                    Country = 'DE',
+                    Country = 'Germany',
                     PostalCode = PREFIX_ABS + '100',
                     Status = 'Open - Not Contacted'
                 ));
@@ -219,7 +219,7 @@ public class SCRUM536AbsenceSkipTest {
             System.assertEquals(REGION_ABS, l.Owner_Region__c,
                 'AC3: the region is unchanged by the skip');
             // 'Country', not 'Region': the fixture lead carries Country='DE'
-            // and the region claims DE in Countries__c, so the country rule
+            // and the region claims Germany in Countries__c, so the country rule
             // resolves FIRST (ADR-2). The point of this assertion is the
             // ABSENCE: no Skipped_Absent trace write (ADR-5) - the reason is
             // the plain resolution reason (measured 2026-12-16, test run

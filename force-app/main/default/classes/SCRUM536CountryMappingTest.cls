@@ -13,10 +13,13 @@
  *
  * MEASURED FIELD NAME: the design doc says "Lead.CountryCode" - that field
  * does NOT exist. The org's Lead country field is `Country` (type string,
- * describe Test-Org 2026-12-16). MEASURED DATA SHAPE (review R-1, GROUP BY
- * 2026-12-16: USA x19, France x1, Japan x1, null x49): Lead.Country holds
- * country NAMES, not ISO-2 codes - the mapping and the sales-ops guidance
- * follow the name shape (Countries__c 'France' matches Country 'France').
+ * describe Test-Org 2026-12-16). MEASURED DATA SHAPE (O-6 resolved by the PO
+ * 2026-12-16, read-only GROUP BY on BOTH orgs): Lead.Country holds country
+ * NAMES, not ISO-2 codes. Prod (system of record): United States x19, France
+ * x1, Japan x1, Tai... x1, null 0. Test-Org holds the legacy 'USA' for the
+ * same 19 leads - the fixtures use the PROD shape, not the Test-Org legacy
+ * rows (Countries__c 'France' matches Country 'France'; 'United States' is
+ * the unmapped fall-through in cm02).
  *
  * TRANSACTION ORDERING (house, measured in SCRUM-483/487): setup DML (Users,
  * PermissionSetAssignment) strictly first in System context, ALL business DML
@@ -125,20 +128,20 @@ public class SCRUM536CountryMappingTest {
             SalesRegionAssignment__c dach = new SalesRegionAssignment__c(
                 Region_Name__c = REGION_DACH,
                 Postal_Areas__c = PREFIX_DACH,
-                Countries__c = 'DE,AT,CH'
+                Countries__c = 'Germany, Austria, Switzerland'
             );
             insert dach;
             regionDachId = dach.Id;
             SalesRegionAssignment__c bel = new SalesRegionAssignment__c(
                 Region_Name__c = REGION_BENELUX,
                 Postal_Areas__c = PREFIX_BENELUX,
-                Countries__c = 'NL,BE'
+                Countries__c = 'Netherlands, Belgium'
             );
             insert bel;
             if (withCollision) {
                 SalesRegionAssignment__c coll = new SalesRegionAssignment__c(
                     Region_Name__c = REGION_COLL,
-                    Countries__c = 'DE'
+                    Countries__c = 'Germany'
                 );
                 insert coll;
             }
@@ -191,14 +194,14 @@ public class SCRUM536CountryMappingTest {
     }
 
     // ======================================================================
-    // AC1 · the country match wins over the postal code: a lead from DE with
+    // AC1 · the country match wins over the postal code: a lead from Germany with
     //       a Benelux postal code lands in DACH, reason 'Country'.
     // ======================================================================
     @isTest
     static void cm01_country_wins_over_postal() {
         setupConfig(3, false);
         List<Lead> leads = new List<Lead>();
-        Lead l = mkLead('DE', PREFIX_BENELUX + '100');
+        Lead l = mkLead('Germany', PREFIX_BENELUX + '100');
         l.Company = tag + ' cm01';
         leads.add(l);
         insertLeads(leads);
@@ -224,7 +227,7 @@ public class SCRUM536CountryMappingTest {
     static void cm02_unknown_country_falls_back_to_postal() {
         setupConfig(3, false);
         List<Lead> leads = new List<Lead>();
-        Lead l = mkLead('US', PREFIX_DACH + '100');
+        Lead l = mkLead('United States', PREFIX_DACH + '100');
         l.Company = tag + ' cm02';
         leads.add(l);
         insertLeads(leads);
@@ -236,14 +239,14 @@ public class SCRUM536CountryMappingTest {
     }
 
     // ======================================================================
-    // AC1 · the Benelux country map sends an NL lead to the Benelux rep even
+    // AC1 · the Benelux country map sends a Netherlands lead to the Benelux rep even
     //       though its postal code belongs to DACH.
     // ======================================================================
     @isTest
     static void cm02b_benelux_country() {
         setupConfig(3, false);
         List<Lead> leads = new List<Lead>();
-        Lead l = mkLead('NL', PREFIX_DACH + '100');
+        Lead l = mkLead('Netherlands', PREFIX_DACH + '100');
         l.Company = tag + ' cm02b';
         leads.add(l);
         insertLeads(leads);
@@ -263,7 +266,7 @@ public class SCRUM536CountryMappingTest {
     static void cm03_country_collision_is_countable() {
         setupConfig(3, true);
         List<Lead> leads = new List<Lead>();
-        Lead l = mkLead('DE', null);
+        Lead l = mkLead('Germany', null);
         l.Company = tag + ' cm03';
         leads.add(l);
         insertLeads(leads);
@@ -328,7 +331,7 @@ public class SCRUM536CountryMappingTest {
         Map<Id, Integer> perRepRun1 = new Map<Id, Integer>();
         List<Lead> run1 = new List<Lead>();
         for (Integer i = 0; i < 9; i++) {
-            Lead l = mkLead('DE', null);
+            Lead l = mkLead('Germany', null);
             l.Company = tag + ' cm04-r1-' + i;
             run1.add(l);
         }
@@ -341,7 +344,7 @@ public class SCRUM536CountryMappingTest {
         // difference inside the region stays 0 (bound: never > 1).
         List<Lead> run2 = new List<Lead>();
         for (Integer i = 0; i < 9; i++) {
-            Lead l = mkLead('DE', null);
+            Lead l = mkLead('Germany', null);
             l.Company = tag + ' cm04-r2-' + i;
             run2.add(l);
         }

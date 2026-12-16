@@ -135,7 +135,7 @@ public class SCRUM536RedistributionTest {
             SalesRegionAssignment__c r = new SalesRegionAssignment__c(
                 Region_Name__c = REGION_RD,
                 Postal_Areas__c = PREFIX_RD,
-                Countries__c = 'DE'
+                Countries__c = 'Germany'
             );
             insert r;
             for (Integer i = 0; i < 3; i++) {
@@ -164,7 +164,7 @@ public class SCRUM536RedistributionTest {
                 leads.add(new Lead(
                     Company = tag + ' rd-open-' + i,
                     LastName = 'TEST-SCRUM-536',
-                    Country = 'DE',
+                    Country = 'Germany',
                     PostalCode = PREFIX_RD + '100',
                     Status = 'Open - Not Contacted'
                 ));
@@ -173,7 +173,7 @@ public class SCRUM536RedistributionTest {
                 leads.add(new Lead(
                     Company = tag + ' rd-closed-' + i,
                     LastName = 'TEST-SCRUM-536',
-                    Country = 'DE',
+                    Country = 'Germany',
                     PostalCode = PREFIX_RD + '100',
                     // MEASURED Lead status picklist (Test-Org 2026-12-16):
                     // Open - Not Contacted / Working - Contacted /
@@ -298,7 +298,7 @@ public class SCRUM536RedistributionTest {
             Lead activeLead = new Lead(
                 Company = tag + ' rd-active',
                 LastName = 'TEST-SCRUM-536',
-                Country = 'DE',
+                Country = 'Germany',
                 PostalCode = PREFIX_RD + '100',
                 Status = 'Open - Not Contacted'
             );
@@ -399,7 +399,7 @@ public class SCRUM536RedistributionTest {
             insert new Lead(
                 Company = tag + ' rd-na',
                 LastName = 'TEST-SCRUM-536',
-                Country = 'DE',
+                Country = 'Germany',
                 PostalCode = PREFIX_RD + '100',
                 Status = 'Open - Not Contacted'
             );

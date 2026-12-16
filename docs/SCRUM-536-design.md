@@ -51,11 +51,15 @@ offenen Leads neu verteilt, und Sales Management sieht ein Monthly-Fairness-Repo
 1. **`SalesRegionAssignment__c.Countries__c`** (neu) —
    `objects/SalesRegionAssignment__c/fields/Countries__c.field-meta.xml`
    Text(255), Label „Länder (Name wie im Lead, kommagetrennt)“, `required=false`,
-   `trackTrending=false`, `unique=false`. Werte z. B. `France, Germany, USA` —
-   **LänderNAMENT** wie im Lead-Feld `Country` gespeichert (R-1-Korrektur:
-   gemessen Test-Org 2026-12-16 GROUP BY: USA×19, France×1, Japan×1, null×49 —
-   KEINE ISO-2-Codes; die Website-Form ist offen als O-6 für den PO).
-   Matching trim+upper exakt.
+   `trackTrending=false`, `unique=false`. Werte z. B. `United States, France, Japan` —
+   **LänderNAMENT** wie im Lead-Feld `Country` gespeichert (R-1-Korrektur; O-6 vom
+   PO 2026-12-16 per Read-only-GROUP BY auf BEIDEN Orgs beantwortet: Prod führt
+   United States×19, France×1, Japan×1, Tai…×1, null 0; Test-Org hält legacy
+   „USA“ für dieselben 19 Leads — Guidance und Fixtures folgen der PROD-Form;
+   exakter Speicherstring: „Taiwan“, nicht „Tai“. Der Config-Parser trimt+uppered
+   jeden Komma-Eintrag, Leerzeichen nach Kommas sind unkritisch).
+   Matching trim+upper exakt. Varianten-Toleranz („USA“ vs „United States“) ist
+   eine offene Architect-Design-Entscheidung — nicht Teil von R-1.
    Pattern = 1:1 `Postal_Areas__c` (gleicher Typ, gleiche Pflege, selbe Liste View).
 2. **`LeadOwnerDistributionConfig.cls`** (erweitern) —
    - Cache-Erweiterungen in `loadOnce()`: `countryByCode` (Ländername → Region-Name,

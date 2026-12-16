@@ -89,7 +89,7 @@ public class SCRUM536FairDistributionFlsTest {
             SalesRegionAssignment__c r = new SalesRegionAssignment__c(
                 Region_Name__c = REGION_F,
                 Postal_Areas__c = '94',
-                Countries__c = 'DE,AT'
+                Countries__c = 'Germany, Austria'
             );
             insert r;
             DiscountApprovalManager__c row = new DiscountApprovalManager__c();
@@ -185,7 +185,7 @@ public class SCRUM536FairDistributionFlsTest {
             insert new Lead(
                 Company = tag + ' fls-neg',
                 LastName = 'TEST-SCRUM-536',
-                Country = 'DE',
+                Country = 'Germany',
                 PostalCode = '94100',
                 Status = 'Open - Not Contacted'
             );
@@ -211,7 +211,7 @@ public class SCRUM536FairDistributionFlsTest {
             insert new Lead(
                 Company = tag + ' fls-pos',
                 LastName = 'TEST-SCRUM-536',
-                Country = 'DE',
+                Country = 'Germany',
                 PostalCode = '94100',
                 Status = 'Open - Not Contacted'
             );
