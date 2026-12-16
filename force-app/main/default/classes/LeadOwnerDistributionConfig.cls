@@ -249,10 +249,15 @@ public without sharing class LeadOwnerDistributionConfig {
         for (Id uid : rosterRowByUser.keySet()) {
             rosterIds.add(uid);
         }
-        // SOQL binds a Set<Id> directly (no List conversion needed).
+        // SCRUM-488 house pattern: a bound Set is rewritten by the compiler to
+        // a tmpVarN bind slot that a test-context transaction never emits -
+        // measured as "System.QueryException: Variable does not exist:
+        // tmpVar1" (docs/SCRUM-487-notizen.md, gate 8). Bind List copies.
+        List<Id> rosterList = new List<Id>(rosterIds);
+        List<String> statusList = new List<String>(OPEN_STATUSES);
         for (Lead row : [SELECT Id, OwnerId FROM Lead
-                         WHERE Status IN :OPEN_STATUSES
-                           AND OwnerId IN :rosterIds]) {
+                         WHERE Status IN :statusList
+                           AND OwnerId IN :rosterList]) {
             if (row.OwnerId != null) {
                 if (!openCounts.containsKey(row.OwnerId)) {
                     openCounts.put(row.OwnerId, 0);

@@ -70,6 +70,11 @@ public class SCRUM536FairDistributionFlsTest {
         Id configRead = lookupPsId('SCRUM487_Config_Read');
         Id traceRead = lookupPsId('SCRUM487_Lead_Trace_Read');
         Id traceSystem = lookupPsId('SCRUM487_Trace_System');
+        // The house absence grants (SCRUM-488 fixture pattern): the bundle
+        // holder must be able to read the absence windows, and the fixture
+        // proves 457 Read/Write is the measured-working grant state.
+        Id absenceRead = lookupPsId('SCRUM457_AbsenceRead');
+        Id absenceWrite = lookupPsId('SCRUM457_AbsenceWrite');
 
         restricted = mkTestUser(tag + '-X'); // holds NOTHING
         rep = mkTestUser(tag + '-R');        // holds the sales bundle
@@ -77,6 +82,8 @@ public class SCRUM536FairDistributionFlsTest {
         assignPs(configRead, rep.Id);
         assignPs(traceRead, rep.Id);
         assignPs(traceSystem, rep.Id);
+        assignPs(absenceRead, rep.Id);
+        assignPs(absenceWrite, rep.Id);
 
         System.runAs(rep) {
             SalesRegionAssignment__c r = new SalesRegionAssignment__c(
@@ -110,12 +117,18 @@ public class SCRUM536FairDistributionFlsTest {
 
     // ======================================================================
     // Negative half 1 · the describe level: without the grants NONE of the
-    // new fields is accessible; with the bundle they all are. Falsifiable in
-    // both directions (house trap: System.assert(false) in a try/catch
-    // proves nothing, SCRUM-430/470).
+    // new fields is accessible. Falsifiable (house trap: System.assert(false)
+    // in a try/catch proves nothing, SCRUM-430/470).
+    // SPLIT from the positive half into its own transaction: the combined
+    // method measured false on the POSITIVE side in validate
+    // 0AfWU00000dznjh0AA and 0AfWU00000dzp7B0AQ even though fls03 (same
+    // bundle, separate transaction) distributed by the country rule - the
+    // describe results of the negative runAs block were served to the
+    // positive block (describe cache across runAs in one transaction), and
+    // one scenario per method is house hygiene regardless.
     // ======================================================================
     @isTest
-    static void fls01_describe_without_and_with_grants() {
+    static void fls01a_describe_without_grants() {
         setup();
         Test.startTest();
         System.runAs(restricted) {
@@ -132,6 +145,17 @@ public class SCRUM536FairDistributionFlsTest {
                 Absence__c.End__c.getDescribe().isAccessible(),
                 'AC7 negative: the absence end is invisible without the PS');
         }
+        Test.stopTest();
+    }
+
+    // ======================================================================
+    // Positive half · with the bundle every field is accessible - measured
+    // in its own transaction (see fls01a for why).
+    // ======================================================================
+    @isTest
+    static void fls01b_describe_with_bundle() {
+        setup();
+        Test.startTest();
         System.runAs(rep) {
             System.assertEquals(true,
                 SalesRegionAssignment__c.Countries__c.getDescribe().isAccessible(),

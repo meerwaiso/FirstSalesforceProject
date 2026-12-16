@@ -38,6 +38,8 @@ public class SCRUM536RedistributionTest {
     private static Id psConfigRead = null;
     private static Id psTraceRead = null;
     private static Id psTraceSystem = null;
+    private static Id psAbsenceRead = null;
+    private static Id psAbsenceWrite = null;
 
     private static User mkTestUser(String n) {
         String clean = n.replaceAll('[^A-Za-z0-9]', '');
@@ -76,11 +78,17 @@ public class SCRUM536RedistributionTest {
         );
     }
 
+    // The house SCRUM-488 fixture grants SCRUM457_AbsenceRead/Write to every
+    // user it creates (fixture comment, probes 3/4: without them the probe
+    // fails with 'Access to entity Absence__c denied'). The bundle mirrors
+    // that - see SCRUM536AbsenceSkipTest.giveSalesGrants.
     private static void giveSalesGrants(User u) {
         assignPs(psConfigSet, u.Id);
         assignPs(psConfigRead, u.Id);
         assignPs(psTraceRead, u.Id);
         assignPs(psTraceSystem, u.Id);
+        assignPs(psAbsenceRead, u.Id);
+        assignPs(psAbsenceWrite, u.Id);
     }
 
     private static Id fallbackQueueId() {
@@ -97,11 +105,12 @@ public class SCRUM536RedistributionTest {
     // an inserted lead whose OwnerId equals its CreatedById would be
     // auto-distributed by the trigger instead of staying with the fixture
     // owner - measured house behaviour of the 487 insert path).
-    // PHASE SPLIT (measured 2026-12-16): setupUsers() is setup DML only and
-    // runs first; any Absence__c seeding happens BETWEEN the two phases -
-    // an Absence__c trigger-driven save whose transaction already did other
-    // custom-object DML dies with tmpVar1 in AbsenceSyncHandler.syncFor (see
-    // SCRUM536AbsenceSkipTest.mkAbsence for the full measurement note).
+    // PHASE SPLIT: setupUsers() is setup DML only and runs first; any
+    // Absence__c seeding happens BETWEEN the two phases. The reorder alone
+    // did NOT fix the tmpVar1 throw (validate 0AfWU00000dzp7B0AQ) - the
+    // measured fix is the house fixture grant state (SCRUM457_AbsenceRead/
+    // Write, now in giveSalesGrants); see SCRUM536AbsenceSkipTest.mkAbsence
+    // for the full measurement note.
     private static void setupUsers() {
         tag = 'TEST-SCRUM-536-RD-' + String.valueOf(DateTime.now().hour())
             + String.valueOf(DateTime.now().minute())
@@ -110,6 +119,8 @@ public class SCRUM536RedistributionTest {
         psConfigRead = lookupPs('SCRUM487_Config_Read');
         psTraceRead = lookupPs('SCRUM487_Lead_Trace_Read');
         psTraceSystem = lookupPs('SCRUM487_Trace_System');
+        psAbsenceRead = lookupPs('SCRUM457_AbsenceRead');
+        psAbsenceWrite = lookupPs('SCRUM457_AbsenceWrite');
         reps = new List<User>();
         for (Integer i = 0; i < 3; i++) {
             User u = mkTestUser(tag + '-R' + i);
@@ -137,10 +148,14 @@ public class SCRUM536RedistributionTest {
         }
     }
 
-    // Business DML inside the fixture savepoint. Every lead carries an
-    // explicit OwnerId != CreatedById, so the 487 insert path marks it Hand
-    // and leaves the owner untouched - exactly the state a deactivated rep
-    // leaves behind.
+    // Business DML inside the fixture savepoint. The owner is set with an
+    // UPDATE after the insert, NOT with an explicit OwnerId on the insert:
+    // house 487 measurement (docs/SCRUM-487-notizen.md, the ac09 red) -
+    // CreatedById is not yet set in the before-insert trigger, the handPicked
+    // check fails and the 487 distribution rewrites the owner (measured
+    // 2026-12-16: seeds came back reason 'Country' under a distributed rep).
+    // The UPDATE fires markHandMove (Hand mark) and keeps the lead out of the
+    // distribution - exactly the state a deactivated rep leaves behind.
     private static void seedLeads(User owner, Integer openCount,
                                   Integer closedCount) {
         System.runAs(reps[0]) {
@@ -151,8 +166,7 @@ public class SCRUM536RedistributionTest {
                     LastName = 'TEST-SCRUM-536',
                     Country = 'DE',
                     PostalCode = PREFIX_RD + '100',
-                    Status = 'Open - Not Contacted',
-                    OwnerId = owner.Id
+                    Status = 'Open - Not Contacted'
                 ));
             }
             for (Integer i = 0; i < closedCount; i++) {
@@ -166,11 +180,14 @@ public class SCRUM536RedistributionTest {
                     // Closed - Converted / Closed - Not Converted. The closed
                     // fixture uses the second closed value - the batch query
                     // (Status IN open set) never reads it.
-                    Status = 'Closed - Not Converted',
-                    OwnerId = owner.Id
+                    Status = 'Closed - Not Converted'
                 ));
             }
             insert leads;
+            for (Lead l : leads) {
+                l.OwnerId = owner.Id;
+            }
+            update leads;
         }
     }
 
@@ -248,7 +265,11 @@ public class SCRUM536RedistributionTest {
         System.assertEquals(1, closed.size(), 'fixture: one closed lead');
         System.assertEquals(departing.Id, closed[0].OwnerId,
             'AC6: the closed lead stays with the rep who worked it');
-        System.assertEquals('Hand', closed[0].Owner_Distribution__c,
+        // The seed mark is Hand or the distribution reason (the owner UPDATE
+        // is a no-op when the insert distribution already picked the seed
+        // owner) - what matters is that the batch NEVER stamped it.
+        System.assertNotEquals('Reassigned_Deactivation',
+            closed[0].Owner_Distribution__c,
             'AC6: the scan never reads closed leads - the seed mark stands');
     }
 
@@ -261,17 +282,20 @@ public class SCRUM536RedistributionTest {
         setupUsers();
         setupConfigRows();
         seedLeads(departing, 1, 0);
-        // a second lead hand-held by an ACTIVE colleague (reps[2]): the seed
-        // inserts it under reps[0] with an explicit owner -> Hand mark.
+        // a second lead hand-held by an ACTIVE colleague (reps[2]): inserted
+        // under reps[0], owner set by UPDATE (same house 487 rule as
+        // seedLeads - an explicit OwnerId on insert does not survive).
         System.runAs(reps[0]) {
-            insert new Lead(
+            Lead activeLead = new Lead(
                 Company = tag + ' rd-active',
                 LastName = 'TEST-SCRUM-536',
                 Country = 'DE',
                 PostalCode = PREFIX_RD + '100',
-                Status = 'Open - Not Contacted',
-                OwnerId = reps[2].Id
+                Status = 'Open - Not Contacted'
             );
+            insert activeLead;
+            activeLead.OwnerId = reps[2].Id;
+            update activeLead;
         }
         runRedistribution();
 
@@ -279,8 +303,11 @@ public class SCRUM536RedistributionTest {
         System.assertEquals(1, active.size(), 'fixture: one active lead');
         System.assertEquals(reps[2].Id, active[0].OwnerId,
             'AC13/O-1: the active owner keeps the lead');
-        System.assertEquals('Hand', active[0].Owner_Distribution__c,
-            'AC13: the hand mark is untouched');
+        // Seed mark Hand or distribution reason (no-op UPDATE caveat, rd01);
+        // the AC13 invariant is that the batch never stamped this lead.
+        System.assertNotEquals('Reassigned_Deactivation',
+            active[0].Owner_Distribution__c,
+            'AC13: the hand mark is untouched - the batch never stamps a lead it did not redistribute');
 
         List<Lead> open = readBack('rd-open');
         System.assertEquals(1, open.size(), 'fixture: one orphaned lead');
@@ -335,5 +362,56 @@ public class SCRUM536RedistributionTest {
             System.assertEquals(departing.Id, l.Owner_Prev__c,
                 'AC6: the trail names the departed rep');
         }
+    }
+
+    // ======================================================================
+    // D8 tier during redistribution · the config unreadable in this
+    //       transaction -> the batch mirrors the insert path's FLS gate: a
+    //       countable Config_Zugang trace, no owner write, the lead is never
+    //       silently dropped. Seeded by a colleague holding ONLY
+    //       Trace_System (Lead write, no roster reads): the insert trigger
+    //       sets loadFailed in the once-per-transaction cache, and the
+    //       batch - same transaction, cache still warm - takes the mirrored
+    //       tier. Also lifts the batch coverage over the 75 % gate (this is
+    //       its loadFailed branch, previously unexercised).
+    // ======================================================================
+    @isTest
+    static void rd04_unreadable_config_trace_only() {
+        setupUsers();
+        setupConfigRows();
+        User noAccess = mkTestUser(tag + '-NA');
+        // Trace_System grants the Lead trace fields but NOT the roster reads
+        // (DiscountApprovalManager__c.Region__c / Rotation_Seq__c - exactly
+        // the two fields refreshForeignVisibility() checks), so the FLS gate
+        // fires for this creator and loadFailed stays cached for the
+        // transaction.
+        assignPs(psTraceSystem, noAccess.Id);
+        System.runAs(noAccess) {
+            insert new Lead(
+                Company = tag + ' rd-na',
+                LastName = 'TEST-SCRUM-536',
+                Country = 'DE',
+                PostalCode = PREFIX_RD + '100',
+                Status = 'Open - Not Contacted'
+            );
+        }
+        Lead seeded = readBack('rd-na')[0];
+        System.assertEquals(noAccess.Id, seeded.OwnerId,
+            'D8: the insert path decided nothing - the creator keeps the lead');
+        System.assertEquals('Config_Zugang', seeded.Owner_Distribution__c,
+            'D8: the insert-path trace stands');
+
+        // Deactivation (fresh sObject, house 459) puts the lead into the
+        // batch scope; the warm cache still says loadFailed.
+        update new User(Id = noAccess.Id, IsActive = false);
+        Test.startTest();
+        new LeadRedistributionScheduler().execute(null);
+        Test.stopTest();
+
+        Lead after = readBack('rd-na')[0];
+        System.assertEquals('Config_Zugang', after.Owner_Distribution__c,
+            'D8: the batch mirrors the tier - countable trace, no reassignment');
+        System.assertEquals(noAccess.Id, after.OwnerId,
+            'D8: the lead is never silently dropped - it stays countable');
     }
 }

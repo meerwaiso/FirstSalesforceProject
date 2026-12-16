@@ -34,6 +34,8 @@ public class SCRUM536AbsenceSkipTest {
     private static Id psConfigRead = null;
     private static Id psTraceRead = null;
     private static Id psTraceSystem = null;
+    private static Id psAbsenceRead = null;
+    private static Id psAbsenceWrite = null;
 
     private static User mkTestUser(String n) {
         String clean = n.replaceAll('[^A-Za-z0-9]', '');
@@ -72,11 +74,19 @@ public class SCRUM536AbsenceSkipTest {
         );
     }
 
+    // The house SCRUM-488 fixture grants SCRUM457_AbsenceRead/Write to every
+    // user it creates ("The created Users need what a standing user has on
+    // Absence__c, or the probe fails with 'Access to entity Absence__c
+    // denied'" - fixture comment, probes 3/4). The bundle mirrors that: the
+    // reps must hold the absence grants, or the fixture's trigger-driven
+    // Absence__c saves die before the behaviour under test runs.
     private static void giveSalesGrants(User u) {
         assignPs(psConfigSet, u.Id);
         assignPs(psConfigRead, u.Id);
         assignPs(psTraceRead, u.Id);
         assignPs(psTraceSystem, u.Id);
+        assignPs(psAbsenceRead, u.Id);
+        assignPs(psAbsenceWrite, u.Id);
     }
 
     private static Id fallbackQueueId() {
@@ -97,6 +107,8 @@ public class SCRUM536AbsenceSkipTest {
         psConfigRead = lookupPs('SCRUM487_Config_Read');
         psTraceRead = lookupPs('SCRUM487_Lead_Trace_Read');
         psTraceSystem = lookupPs('SCRUM487_Trace_System');
+        psAbsenceRead = lookupPs('SCRUM457_AbsenceRead');
+        psAbsenceWrite = lookupPs('SCRUM457_AbsenceWrite');
         reps = new List<User>();
         for (Integer i = 0; i < 3; i++) {
             User u = mkTestUser(tag + '-R' + i);
@@ -125,16 +137,16 @@ public class SCRUM536AbsenceSkipTest {
     }
 
     // ---- phase 2: the absence windows (custom-object DML) ----------------
-    // ORDERING IS LOAD-BEARING (measured 2026-12-16, validate run
-    // 0AfWU00000dznjh0AA): an Absence__c trigger-driven save whose
-    // transaction ALREADY did other custom-object DML dies in
-    // AbsenceSyncHandler.syncFor with 'System.QueryException: Variable does
-    // not exist: tmpVar1' - the SCRUM-488 List-bind fix does not cover this
-    // shape (the house repro SCRUM488AbsenceFixtureTest proves the
-    // setup-only shape saves and deliberately avoids custom DML; 487 gate 8
-    // saw the same throw). The windows are therefore seeded BEFORE the
-    // config rows; the once-per-transaction config cache reads them at the
-    // first lead (ADR-5).
+    // The tmpVar1 throw seen in validate 0AfWU00000dznjh0AA and
+    // 0AfWU00000dzp7B0AQ SURVIVED the phase reorder - that hypothesis is
+    // falsified (0AfWU00000dzp7B0AQ ran the reordered shape and still
+    // threw). The measured difference to the house repro
+    // SCRUM488AbsenceFixtureTest - 10/10 green on 2026-12-16, including
+    // trigger-driven inserts under runAs of a created user - is the GRANT
+    // STATE: the fixture users hold SCRUM457_AbsenceRead/Write, the reps
+    // here did not (giveSalesGrants now mirrors the fixture). The windows
+    // are still seeded before the config rows: harmless, and it keeps the
+    // trigger save away from other custom-object DML.
     private static void mkAbsence(User u, Date start, Date endDate) {
         System.runAs(reps[0]) {
             insert new Absence__c(
