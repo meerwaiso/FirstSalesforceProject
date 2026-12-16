@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Countries__c</fullName>
+    <label>Länder (ISO-2, kommagetrennt)</label>
+    <description>SCRUM-536: comma-separated ISO-2 country codes, e.g. DE,AT,CH. A lead whose CountryCode matches belongs to this region - country-first resolution, the postal-code rule stays as fallback (design ADR-2). Two regions claiming the same country is a config error, marked '?!' like postal collisions.</description>
+    <unique>false</unique>
+    <length>255</length>
+    <required>false</required>
+    <type>Text</type>
+</CustomField>
