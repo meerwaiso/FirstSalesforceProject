@@ -493,7 +493,16 @@ public class SCRUM536RedistributionTest {
         lc.setLeadId(qc.Id);
         lc.setConvertedStatus('Closed - Converted');
         lc.setOwnerId(reps[1].Id);
-        Database.LeadConvertResult res = Database.convertLead(lc);
+        // SCRUM-536 / MIXED_DML: the conversion is business DML and runs INSIDE a
+        // runAs block (house 476 pattern: PSA setup strictly first, all business
+        // DML - conversion included - under one runAs savepoint). Converting in the
+        // admin context after the runAs lead DML tripped MIXED_DML_OPERATION
+        // (setup PermissionSetAssignment vs non-setup Lead). The converting user is
+        // the new owner, exactly as 476 does it.
+        Database.LeadConvertResult res;
+        System.runAs(reps[1]) {
+            res = Database.convertLead(lc);
+        }
         System.assert(res.isSuccess(),
             'ADR-3: a queue-owned lead converts once an explicit user owner '
             + 'is named: ' + res.getErrors());
