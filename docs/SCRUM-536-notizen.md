@@ -37,9 +37,9 @@
 - [x] Neue Tests: CountryMappingTest (cm01–cm04), AbsenceSkipTest (as01–as05), RedistributionTest (rd01–rd04), FairDistributionFlsTest (fls01a/fls01b/fls02/fls03)
 - [x] **VOLLSTÄNDIGES PACKAGEauf Test-Org deployed (NoTestRun, exit 0, 2026-12-16):** alle Klassen, Countries__c, Picklist, ListView, 3 PS, Queue, Report — live
 - [x] Validate-Runden 1–3 abgeschlossen (Fehlerlisten in F7/F8/F9 + Descriptions 255, SOQL-Bind-Expresssion, reserved words — alle gefixt)
-- [ ] Live-Testlauf der 7 Testklassen (--code-coverage) → grün? Coverage ≥75 %?
-- [ ] Org-Readback: PS-Zuweisung (PermissionSetAssignment), fls-check.sh Step 3, Queue-Mitglieder (S1), Schedule (S2), Report-Ordnerfreigabe (S3)
-- [ ] Push + PR + Jira-Handoff (4 Aktionen) an Architect
+- [x] Live-Testlauf: **34/34 grün** (run `707WU00001avuxk`: 32/34 → Fixes as01 (ADR-2: 'Country' nicht 'Region') + rd02 (Cache-Reset vor Batch — Production = eigene Transaktion) → Re-Run 9/9). Coverage: Trigger 100 %, Config 86 %, Service 88 %, Handler 81 %, Batch 88 %, Scheduler 100 % (Gate ≥ 75 % ✓)
+- [x] Org-Readback: 3 PS zugewiesen (fls-check.sh: devops-agent@cline.test + meerwais.osmani@resourceful-bear-6f1u4j.com), Queue `SalesOps_Fallback` live (SobjectType Lead, Id 00GWU00000PS1pB2AT), Report live (Id 00OWU00000SGxSD2A1). **Offen für DevOps (Design S1–S3):** Queue-Mitglieder, `System.schedule` Cron `0 35 * * * ?`, Report-Ordnerfreigabe
+- [ ] Push + PR + Jira-Handoff (4 Aktionen) an Architect ← in diesem Zug
 
 ## Iterations-Loop (etabliert, Memory-konform)
 `deploy start --test-level NoTestRun` → `sf apex run test -t <Klasse> … --code-coverage` (wiederhole `-t` pro Klasse!). Grund: Tests, die NEUE-PS-Metadaten assertieren, laufen bei Deploy-mit-Tests gegen stale PS rot (Memory: SCRUM-526-Lektion); nach Live-Deploy misst der Lauf die echten Grants.
