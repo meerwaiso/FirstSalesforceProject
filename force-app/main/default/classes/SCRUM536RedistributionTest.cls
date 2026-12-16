@@ -97,7 +97,12 @@ public class SCRUM536RedistributionTest {
     // an inserted lead whose OwnerId equals its CreatedById would be
     // auto-distributed by the trigger instead of staying with the fixture
     // owner - measured house behaviour of the 487 insert path).
-    private static void setupConfig() {
+    // PHASE SPLIT (measured 2026-12-16): setupUsers() is setup DML only and
+    // runs first; any Absence__c seeding happens BETWEEN the two phases -
+    // an Absence__c trigger-driven save whose transaction already did other
+    // custom-object DML dies with tmpVar1 in AbsenceSyncHandler.syncFor (see
+    // SCRUM536AbsenceSkipTest.mkAbsence for the full measurement note).
+    private static void setupUsers() {
         tag = 'TEST-SCRUM-536-RD-' + String.valueOf(DateTime.now().hour())
             + String.valueOf(DateTime.now().minute())
             + String.valueOf(DateTime.now().second());
@@ -112,6 +117,9 @@ public class SCRUM536RedistributionTest {
             giveSalesGrants(u);
         }
         departing = reps[1];
+    }
+
+    private static void setupConfigRows() {
         System.runAs(reps[0]) {
             SalesRegionAssignment__c r = new SalesRegionAssignment__c(
                 Region_Name__c = REGION_RD,
@@ -182,8 +190,13 @@ public class SCRUM536RedistributionTest {
     // ---- the run itself: deactivation + scan, house 483 shape -------------
     private static void runRedistribution() {
         Test.startTest();
-        departing.IsActive = false;
-        update departing;
+        // A FRESH sObject, not the cached fixture instance (house SCRUM-459:
+        // update rewrites every cached field): the instance still carries
+        // Username, and the Trailhead Playground validation rule rejects
+        // updates touching it - measured 2026-12-16, validate run
+        // 0AfWU00000dznjh0AA: FIELD_CUSTOM_VALIDATION_EXCEPTION "Please do
+        // not change usernames in the Trailhead Playground".
+        update new User(Id = departing.Id, IsActive = false);
         new LeadRedistributionScheduler().execute(null);
         Test.stopTest();
     }
@@ -197,7 +210,8 @@ public class SCRUM536RedistributionTest {
     // ======================================================================
     @isTest
     static void rd01_open_redistributed_closed_stay() {
-        setupConfig();
+        setupUsers();
+        setupConfigRows();
         seedLeads(departing, 4, 1);
         runRedistribution();
 
@@ -244,7 +258,8 @@ public class SCRUM536RedistributionTest {
     // ======================================================================
     @isTest
     static void rd02_active_hand_owner_untouched() {
-        setupConfig();
+        setupUsers();
+        setupConfigRows();
         seedLeads(departing, 1, 0);
         // a second lead hand-held by an ACTIVE colleague (reps[2]): the seed
         // inserts it under reps[0] with an explicit owner -> Hand mark.
@@ -286,8 +301,11 @@ public class SCRUM536RedistributionTest {
     // ======================================================================
     @isTest
     static void rd03_no_eligible_goes_to_queue() {
-        setupConfig();
+        setupUsers();
         Date today = Date.today();
+        // The absence rows go in BEFORE the config rows (phase order, see
+        // setupUsers): a trigger-driven Absence__c save after other
+        // custom-object DML dies with tmpVar1 in AbsenceSyncHandler.
         System.runAs(reps[0]) {
             // the two present colleagues are on holiday as well: the region
             // has nobody to take over today.
@@ -302,6 +320,7 @@ public class SCRUM536RedistributionTest {
                 End__c = null
             );
         }
+        setupConfigRows();
         seedLeads(departing, 2, 0);
         runRedistribution();
 

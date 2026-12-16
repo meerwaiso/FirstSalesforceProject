@@ -88,8 +88,8 @@ public class SCRUM536AbsenceSkipTest {
         return q[0].Id;
     }
 
-    // ---- config-setup phase: users + grants first, then the fixture -------
-    private static void setupConfig() {
+    // ---- phase 1: setup DML only (Users + PSA), System context, first ----
+    private static void setupUsers() {
         tag = 'TEST-SCRUM-536-AB-' + String.valueOf(DateTime.now().hour())
             + String.valueOf(DateTime.now().minute())
             + String.valueOf(DateTime.now().second());
@@ -103,6 +103,10 @@ public class SCRUM536AbsenceSkipTest {
             reps.add(u);
             giveSalesGrants(u);
         }
+    }
+
+    // ---- phase 3: the fixture config rows (custom-object DML) ------------
+    private static void setupConfigRows() {
         System.runAs(reps[0]) {
             SalesRegionAssignment__c r = new SalesRegionAssignment__c(
                 Region_Name__c = REGION_ABS,
@@ -120,9 +124,17 @@ public class SCRUM536AbsenceSkipTest {
         }
     }
 
-    // The absence windows are business DML (custom object) and join the
-    // fixture savepoint - created BEFORE the leads, so the once-per-
-    // transaction config cache reads them (ADR-5).
+    // ---- phase 2: the absence windows (custom-object DML) ----------------
+    // ORDERING IS LOAD-BEARING (measured 2026-12-16, validate run
+    // 0AfWU00000dznjh0AA): an Absence__c trigger-driven save whose
+    // transaction ALREADY did other custom-object DML dies in
+    // AbsenceSyncHandler.syncFor with 'System.QueryException: Variable does
+    // not exist: tmpVar1' - the SCRUM-488 List-bind fix does not cover this
+    // shape (the house repro SCRUM488AbsenceFixtureTest proves the
+    // setup-only shape saves and deliberately avoids custom DML; 487 gate 8
+    // saw the same throw). The windows are therefore seeded BEFORE the
+    // config rows; the once-per-transaction config cache reads them at the
+    // first lead (ADR-5).
     private static void mkAbsence(User u, Date start, Date endDate) {
         System.runAs(reps[0]) {
             insert new Absence__c(
@@ -175,9 +187,10 @@ public class SCRUM536AbsenceSkipTest {
     // ======================================================================
     @isTest
     static void as01_absent_rep_gets_zero() {
-        setupConfig();
+        setupUsers();
         Date today = Date.today();
         mkAbsence(reps[1], today.addDays(-1), today.addDays(1));
+        setupConfigRows();
         insertLeads(6);
         List<Lead> got = readBack();
         System.assertEquals(6, got.size(), 'fixture: six leads');
@@ -204,8 +217,9 @@ public class SCRUM536AbsenceSkipTest {
     // ======================================================================
     @isTest
     static void as02_open_window_means_absent() {
-        setupConfig();
+        setupUsers();
         mkAbsence(reps[1], Date.today().addDays(-1), null);
+        setupConfigRows();
         insertLeads(3);
         List<Lead> got = readBack();
         System.assertEquals(3, got.size(), 'fixture: three leads');
@@ -221,8 +235,9 @@ public class SCRUM536AbsenceSkipTest {
     // ======================================================================
     @isTest
     static void as03_future_window_not_absent() {
-        setupConfig();
+        setupUsers();
         mkAbsence(reps[1], Date.today().addDays(1), Date.today().addDays(5));
+        setupConfigRows();
         insertLeads(3);
         List<Lead> got = readBack();
         Map<Id, Integer> perRep = tally(got);
@@ -239,8 +254,9 @@ public class SCRUM536AbsenceSkipTest {
     // ======================================================================
     @isTest
     static void as04_past_window_not_absent() {
-        setupConfig();
+        setupUsers();
         mkAbsence(reps[1], Date.today().addDays(-5), Date.today().addDays(-1));
+        setupConfigRows();
         insertLeads(3);
         List<Lead> got = readBack();
         Map<Id, Integer> perRep = tally(got);
@@ -258,11 +274,12 @@ public class SCRUM536AbsenceSkipTest {
     // ======================================================================
     @isTest
     static void as05_all_absent_goes_to_queue() {
-        setupConfig();
+        setupUsers();
         Date today = Date.today();
         for (User u : reps) {
             mkAbsence(u, today.addDays(-1), null);
         }
+        setupConfigRows();
         insertLeads(2);
         List<Lead> got = readBack();
         System.assertEquals(2, got.size(), 'fixture: two leads');
