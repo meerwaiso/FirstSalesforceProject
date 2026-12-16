@@ -207,6 +207,15 @@ public class SCRUM536RedistributionTest {
     // ---- the run itself: deactivation + scan, house 483 shape -------------
     private static void runRedistribution() {
         Test.startTest();
+        // The batch runs in its OWN transaction in production, where
+        // loadOnce/seedCounts start cold and count from the database. This
+        // test runs it inside the seed transaction, whose cache still carries
+        // the insert path's tally - measured 2026-12-16 (test run
+        // 707WU00001avuxk, rd02): the stale tally made the batch pick the
+        // wrong "least loaded" rep. Reset the per-transaction cache so
+        // seedCounts() measures the database truth.
+        LeadOwnerDistributionConfig.loaded = false;
+        LeadOwnerDistributionConfig.openCounts = null;
         // A FRESH sObject, not the cached fixture instance (house SCRUM-459:
         // update rewrites every cached field): the instance still carries
         // Username, and the Trailhead Playground validation rule rejects

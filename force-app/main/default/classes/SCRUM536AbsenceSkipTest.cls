@@ -218,9 +218,15 @@ public class SCRUM536AbsenceSkipTest {
         for (Lead l : got) {
             System.assertEquals(REGION_ABS, l.Owner_Region__c,
                 'AC3: the region is unchanged by the skip');
-            System.assertEquals('Region', l.Owner_Distribution__c,
+            // 'Country', not 'Region': the fixture lead carries Country='DE'
+            // and the region claims DE in Countries__c, so the country rule
+            // resolves FIRST (ADR-2). The point of this assertion is the
+            // ABSENCE: no Skipped_Absent trace write (ADR-5) - the reason is
+            // the plain resolution reason (measured 2026-12-16, test run
+            // 707WU00001avuxk: 'Region' was the pre-country-first expectation).
+            System.assertEquals('Country', l.Owner_Distribution__c,
                 'AC3: no Skipped_Absent trace write (ADR-5) - the reason '
-                + 'stays the region rule');
+                + 'stays the resolution rule');
         }
     }
 
