@@ -36,6 +36,31 @@ Was in der Prod-Org angekommen ist — neueste Auslieferung oben.
 
 <!-- Neue Eintraege hier oben einfuegen, direkt unter dieser Zeile. -->
 
+## 16.12.2026 — Abloesung der alten Newsletter-Consent: Legacy-Checkbox und Alt-Artefakte entfernt, die neue Marketing-Einwilligung ist jetzt die einzige Quelle (SCRUM-533)
+
+**Was sich aendert**
+- Die alte Newsletter-Consent-Funktion aus SCRUM-359 ist aus den Orgs entfernt: die Legacy-Checkbox "Newsletter Consent" auf dem Kontakt, ihr Datumsfeld, zwei alte Validierungsregeln und das alte Permission Set. Sie war ein zweites, paralleles Ja/Nein-Zeichen fuer dieselbe Geschaeftsfrage — damit eine zweite Quelle der Wahrheit.
+- Die neue Marketing-Einwilligung (SCRUM-531, am 16.12. ausgeliefert) ist jetzt die einzige Quelle: Status, Datum, Quelle, 24-Monats-Ablauf, Widerrufsschutz und Audit-Trail liegen an einer Stelle.
+- Es gehen keine Einwilligungsdaten verloren: In Prod gab es keine Legacy-Datensaetze (die Alt-Checkbox war dort leer), alle relevanten Daten haengen bereits am neuen System. Die vier Alt-Datensaetze in der Test-Org wurden zuvor gesichert (DSGVO-Export) und nicht migriert.
+
+**Wo man es sieht**
+- Kontakt-Detail- und Bearbeiten-Seite: die alte "Newsletter Consent"-Checkbox ist nicht mehr sichtbar — nur noch die vier neuen Einwilligung-Felder (Status, Datum, Quelle, laeuft ab am) aus SCRUM-531.
+- Ueberall sonst aendert sich nichts: 30-Tage-Verlaengerungsliste, Auto-Ablauf und Audit-Trail kommen unveraendert vom neuen System.
+
+**Gemessen in der Prod-Org am 16.12.2026 (eigene Readbacks nach der Loeschung)**
+- Prod-Loesch-Deploy 0Afg500000Hr5cTCAR (vom Auftraggeber ausgefuehrt): Succeeded, 11/11 Komponenten, 13/13 Tests, 0 Fehler, completed 13:48:24 UTC.
+- Eigener Prod-Readback (PO): Legacy-Feld NewsletterConsent__c -> "No such column" (weg); altes Permission Set SCRUM359_NewsletterConsent -> 0; die vier Alt-Apex-Klassen -> 0 (Tooling-Zaehlung); Neusystem intakt — 20 von 20 Kontakten mit Status, 0 Null-Status, MarketingConsentLog__c 0 Zeilen.
+- Test-Org vorab verifiziert (Phase 2, Kommentare 24677/24679): Loeschung dort 0AfWU00000dzGiv0AE (10/10), 694/694 Kontakte mit Status, Neusystem intakt.
+
+**Was bewusst nicht darin ist**
+- Keine Daten-Migration: Prod hatte 0 Legacy-Datensaetze (Fresh-Start-Regel des Auftraggebers); die Test-Org-Alt-Datensaetze wurden exportiert statt uebertragen.
+- Der eigentliche Newsletter-/Event-Versand und jede Marketing-Cloud-Integration — weiterhin nicht Teil dieser Story.
+
+**Deploy-ID**
+Prod-Loesch-Deploy 0Afg500000Hr5cTCAR (11/11, 13/13 Tests), Test-Org-Loesch-Deploy 0AfWU00000dzGiv0AE (10/10). Details in den Kommentaren 24685 (Prod) und 24677 (Test-Org).
+
+---
+
 ## 16.12.2026 — Marketing-Einwilligung auf Kontakten: Status mit Datum und Quelle, Auto-Ablauf nach 24 Monaten, Widerrufsschutz, Audit-Trail, 30-Tage-Verlaengerungsliste (SCRUM-531, SCRUM-532)
 
 **Was sich aendert**
