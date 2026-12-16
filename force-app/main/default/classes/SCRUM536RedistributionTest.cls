@@ -423,4 +423,79 @@ public class SCRUM536RedistributionTest {
         System.assertEquals(noAccess.Id, after.OwnerId,
             'D8: the lead is never silently dropped - it stays countable');
     }
+
+    // ======================================================================
+    // ADR-3 round trip (SCRUM-536, closes the test gap the F14 defect hid
+    // behind) · a lead that fell into the fallback QUEUE can be moved back
+    // out to a person. Owner_Prev__c is a Lookup(User); the queue predecessor
+    // is a Group Id and must NOT be written into it (save-time rejection the
+    // handler try/catch cannot catch). Two halves:
+    //   (1) hand reassignment queue -> user: the UPDATE succeeds, is stamped
+    //       'Hand' (AC13 applies to queue->user like user->user) and
+    //       Owner_Prev__c stays null;
+    //   (2) a queue-owned lead converts via LeadConvert.setOwnerId(user)
+    //       (the probe form A that was red before the guard).
+    // ======================================================================
+    @isTest
+    static void rd05_queue_to_user_handmove_and_convert() {
+        setupUsers();
+        // An unmapped country resolves to no region -> the fallback queue.
+        // Self-contained: no region row claims 'TestUnmapped536', so the lead
+        // is queue-owned regardless of what the org config holds.
+        Lead qm;
+        System.runAs(reps[0]) {
+            qm = new Lead(
+                Company = tag + ' rd-qhm',
+                LastName = 'TEST-SCRUM-536',
+                Country = 'TestUnmapped536',
+                Status = 'Open - Not Contacted'
+            );
+            insert qm;
+        }
+        Lead seeded = [
+            SELECT OwnerId, Owner_Distribution__c, Owner_Prev__c
+            FROM Lead WHERE Id = :qm.Id
+        ];
+        System.assertEquals(fallbackQueueId(), seeded.OwnerId,
+            'precondition: the unmapped lead fell into the fallback queue');
+
+        // (1) hand reassignment queue -> user. Fresh sObject (house 459).
+        System.runAs(reps[0]) {
+            update new Lead(Id = qm.Id, OwnerId = reps[1].Id);
+        }
+        Lead moved = [
+            SELECT OwnerId, Owner_Distribution__c, Owner_Prev__c
+            FROM Lead WHERE Id = :qm.Id
+        ];
+        System.assertEquals(reps[1].Id, moved.OwnerId,
+            'ADR-3: the queue->user hand move saves (it used to die with '
+            + "'id value of incorrect type' on the Previous owner field)");
+        System.assertEquals('Hand', moved.Owner_Distribution__c,
+            'AC13: the hand move is stamped like any user->user move');
+        System.assertEquals(null, moved.Owner_Prev__c,
+            'ADR-3: a Group predecessor is NOT written into the User lookup');
+
+        // (2) a queue-owned lead converts with an explicit user owner.
+        Lead qc;
+        System.runAs(reps[0]) {
+            qc = new Lead(
+                Company = tag + ' rd-qconv',
+                LastName = 'TEST-SCRUM-536',
+                Country = 'TestUnmapped536',
+                Status = 'Open - Not Contacted'
+            );
+            insert qc;
+        }
+        Lead qcSeeded = [SELECT OwnerId FROM Lead WHERE Id = :qc.Id];
+        System.assertEquals(fallbackQueueId(), qcSeeded.OwnerId,
+            'precondition: the second lead is queue-owned too');
+        Database.LeadConvert lc = new Database.LeadConvert();
+        lc.setLeadId(qc.Id);
+        lc.setConvertedStatus('Closed - Converted');
+        lc.setOwnerId(reps[1].Id);
+        Database.LeadConvertResult res = Database.convertLead(lc);
+        System.assert(res.isSuccess(),
+            'ADR-3: a queue-owned lead converts once an explicit user owner '
+            + 'is named: ' + res.getErrors());
+    }
 }

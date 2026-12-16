@@ -16,7 +16,7 @@
  * describe Test-Org 2026-12-16). MEASURED DATA SHAPE (O-6 resolved by the PO
  * 2026-12-16, read-only GROUP BY on BOTH orgs): Lead.Country holds country
  * NAMES, not ISO-2 codes. Prod (system of record): United States x19, France
- * x1, Japan x1, Tai... x1, null 0. Test-Org holds the legacy 'USA' for the
+ * x1, Japan x1, Taiwan x1, null 0. Test-Org holds the legacy 'USA' for the
  * same 19 leads - the fixtures use the PROD shape, not the Test-Org legacy
  * rows (Countries__c 'France' matches Country 'France'; 'United States' is
  * the unmapped fall-through in cm02).

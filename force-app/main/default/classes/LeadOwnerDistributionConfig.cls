@@ -137,8 +137,8 @@ public without sharing class LeadOwnerDistributionConfig {
                 }
                 regionNameById.put(r.Id, r.Region_Name__c);
                 regionByIdByName.put(r.Region_Name__c, r.Id);
-                // SCRUM-536: country codes, same collision-tolerant shape as
-                // the postal prefixes - a List per code, '?!' on a clash.
+                // SCRUM-536: country names, same collision-tolerant shape as
+                // the postal prefixes - a List per name, '?!' on a clash.
                 if (r.Countries__c != null) {
                     for (String raw : r.Countries__c.split(',')) {
                         String c = raw == null ? '' : raw.trim().toUpperCase();

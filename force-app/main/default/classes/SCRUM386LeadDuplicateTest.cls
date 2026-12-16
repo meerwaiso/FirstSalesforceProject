@@ -63,6 +63,9 @@ private class SCRUM386LeadDuplicateTest {
         Database.LeadConvert lc = new Database.LeadConvert();
         lc.setLeadId(conv.Id);
         lc.setConvertedStatus('Closed - Converted');
+        // SCRUM-536: the lead is queue-owned by the 536 fallback; conversion
+        // requires a user owner. Name the running user explicitly.
+        lc.setOwnerId(UserInfo.getUserId());
         Database.LeadConvertResult res = Database.convertLead(lc);
         System.assert(res.isSuccess(), 'Lead conversion must succeed');
         Lead probe = mkLead('Fresh Guy', 'conv@EXAMPLE.pde');

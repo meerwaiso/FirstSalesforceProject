@@ -173,7 +173,18 @@ public without sharing class LeadOwnerDistributionHandler {
                     // AC14: the PO decision - de-owning is not a hand move.
                     continue;
                 }
-                nu.Owner_Prev__c = before;
+                // ADR-3 (SCRUM-536): Owner_Prev__c is a Lookup(User), but the
+                // 536 handler can assign the fallback QUEUE (a Group) as
+                // OwnerId - so `before` may be a Group Id. Writing a Group Id
+                // into the User lookup is a save-time rejection that the
+                // try/catch below cannot catch (it is not an Apex exception).
+                // Guard: record the previous owner only when it is a User.
+                // Every other stamp runs unconditionally - AC13 hand-move
+                // protection applies to queue->user just like user->user.
+                if (before == null
+                    || before.getSObjectType() == Schema.User.SObjectType) {
+                    nu.Owner_Prev__c = before;
+                }
                 nu.Owner_Change_On__c = Datetime.now();
                 nu.Owner_Distribution__c =
                     LeadOwnerDistributionConfig.REASON_HAND;
