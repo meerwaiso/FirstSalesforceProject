@@ -2,7 +2,7 @@
 <!-- No User objectPermissions entry: measured 2026-11-29, Test-Org drops such an entry (house SCRUM-483). -->
 <PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>SCRUM487_Config_Set</fullName>
-    <description>SCRUM-487 config write for sales management: maintain region table, fallback person and holiday list.</description>
+    <description>SCRUM-487 config write for sales management: maintain region table, fallback person and holiday list. SCRUM-536 adds the country mapping (Countries__c) and roster CRUD on DiscountApprovalManager__c so sales ops maintains country-to-region and rep-to-region without IT (AC7).</description>
     <fieldPermissions>
         <editable>true</editable>
         <field>SalesRegionAssignment__c.Region_Name__c</field>
@@ -11,6 +11,11 @@
     <fieldPermissions>
         <editable>true</editable>
         <field>SalesRegionAssignment__c.Postal_Areas__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>SalesRegionAssignment__c.Countries__c</field>
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
@@ -26,6 +31,11 @@
     <fieldPermissions>
         <editable>true</editable>
         <field>DiscountApprovalManager__c.Rotation_Seq__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>DiscountApprovalManager__c.Rep__c</field>
         <readable>true</readable>
     </fieldPermissions>
     <objectPermissions>
@@ -44,6 +54,15 @@
         <allowRead>true</allowRead>
         <modifyAllRecords>false</modifyAllRecords>
         <object>SalesLeadFallback__c</object>
+        <viewAllRecords>false</viewAllRecords>
+    </objectPermissions>
+    <objectPermissions>
+        <allowCreate>true</allowCreate>
+        <allowDelete>false</allowDelete>
+        <allowEdit>true</allowEdit>
+        <allowRead>true</allowRead>
+        <modifyAllRecords>false</modifyAllRecords>
+        <object>DiscountApprovalManager__c</object>
         <viewAllRecords>false</viewAllRecords>
     </objectPermissions>
     <hasActivationRequired>false</hasActivationRequired>

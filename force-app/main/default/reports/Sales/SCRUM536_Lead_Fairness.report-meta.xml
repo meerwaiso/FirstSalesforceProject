@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Report xmlns="http://soap.sforce.com/2006/04/metadata">
+    <columns><field>OWNER</field></columns>
+    <columns><field>Lead.Owner_Region__c</field></columns>
+    <columns><field>Lead.Owner_Distribution__c</field></columns>
+    <description>SCRUM-536 AC8: monthly fairness - the automatically distributed leads per rep and region for the CURRENT month (filter Owner_Distributed__c = 1, time frame INTERVAL_THISMONTH on Owner_Change_On__c). Hand moves and Config_Zugang leads are excluded by the filter; redistributions after deactivation count (design ADR-6). Scope org = all leads, folder sharing for sales management is an org step (S3).</description>
+    <filter>
+        <criteriaItems>
+            <column>Lead.Owner_Distributed__c</column>
+            <operator>equals</operator>
+            <value>1</value>
+        </criteriaItems>
+    </filter>
+    <format>Summary</format>
+    <groupingsDown>
+        <field>Lead.Owner_Region__c</field>
+        <sortOrder>Asc</sortOrder>
+    </groupingsDown>
+    <groupingsDown>
+        <field>OWNER</field>
+        <sortOrder>Asc</sortOrder>
+    </groupingsDown>
+    <name>SCRUM536_Lead_Fairness</name>
+    <reportType>LeadList</reportType>
+    <scope>org</scope>
+    <showDetails>true</showDetails>
+    <showGrandTotal>true</showGrandTotal>
+    <showSubTotals>true</showSubTotals>
+    <timeFrameFilter>
+        <dateColumn>Lead.Owner_Change_On__c</dateColumn>
+        <interval>INTERVAL_THISMONTH</interval>
+    </timeFrameFilter>
+</Report>
