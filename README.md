@@ -36,6 +36,36 @@ Was in der Prod-Org angekommen ist — neueste Auslieferung oben.
 
 <!-- Neue Eintraege hier oben einfuegen, direkt unter dieser Zeile. -->
 
+## 16.12.2026 — Marketing-Einwilligung auf Kontakten: Status mit Datum und Quelle, Auto-Ablauf nach 24 Monaten, Widerrufsschutz, Audit-Trail, 30-Tage-Verlaengerungsliste (SCRUM-531, SCRUM-532)
+
+**Was sich aendert**
+- Jeder Kontakt traegt jetzt einen Marketing-Einwilligungsstatus: "Keine Einwilligung", "Einwilligung erteilt", "Widerrufen" oder "Abgelaufen". Wird eine Einwilligung erteilt, muessen Datum und Quelle (Web-Formular, Event, Telefon, Schriftlich) erfasst werden — Speichern ohne beides wird abgelehnt, Zukunftsdaten ebenfalls.
+- Die Einwilligung laeuft 24 Monate nach dem erfassten Datum automatisch ab: ein taeglicher Job (02:00) stellt sie ohne menschliches Eingreifen auf "Abgelaufen". Eine Erneuerung (neues Datum plus neue Quelle) startet die Uhr neu. Nur aktive Einwilligungen laufen ab — Widerrufene bleiben widerrufen.
+- Widerrufsschutz: Eine widerrufene Einwilligung laesst sich nicht casually zurueckdrehen — fuer "Einwilligung erteilt" sind neues Datum und neue Quelle Pflicht.
+- Jede Statusaenderung ist nachvollziehbar: wer, wann, von welchem Wert auf welchen — auch die automatische Ablaeufe, die das System selbst vollzieht.
+- Das Marketing bekommt die Verlengerungsliste "Marketing_Konsent_Ablauf_30_Tage": alle Kontakte, deren Einwilligung in den naechsten 30 Tagen ablaeuft, gruppiert nach Kontakt-Owner. Der dabei gefundene Bug (SCRUM-532) ist behoben: Kontakte ohne Kontobezug fehlten in dieser Liste still — im Test-Org waren das 517 von 696 Kontakten (74 %); in Prod war der Bug bisher unsichtbar (0 Kontakte ohne AccountId, eigene Zaehlung).
+- Bestandskontakte starteten bei Go-Live mit "Keine Einwilligung" — die urspruengliche Go-Live-Regel des Auftraggebers, woertlich angelegt (in Prod 20 von 20 Kontakten, eigene Zaehlung).
+
+**Wo man es sieht**
+- Kontakt-Detailseite, oberer Bereich: die vier Einwilligung-Felder (Status, Datum, Quelle, laeuft ab am).
+- Report "Marketing_Konsent_Ablauf_30_Tage" im Ordner "Marketing" — die 30-Tage-Liste, gruppiert nach Owner; der Ordner ist fuer den Marketing-Account freigegeben (View).
+- Bearbeitungsrechte: Marketing-Nutzer sehen und aendern, Sales-Reps lesen nur (sie erkennen, ob eine Einladung zulaessig ist). Durchgesetzt ueber Permission Sets, gegen eine echte Session geprueft.
+
+**Gemessen in der Prod-Org am 16.12.2026**
+- Eigene Prod-Readbacks (PO, nach dem DevOps-Report): 20 von 20 Kontakten mit Status "Keine_Einwilligung" (Go-Live-Backfill vollstaendig); Legacy-Checkbox auf 0 Kontakten; MarketingConsentLog__c 0 Zeilen; 30-Tage-Gate 0. Der Release-Tag release/2026-12-16-SCRUM-531 zeigt per git ls-remote auf 8332918 — der gemergte Squash-Commit ist der getestete.
+- DevOps (Kommentare 24654/24655): Core-Deploy 20/20 (0Afg500000Hq8cPCAR), CRT 1/1, UI 7/7; Test-Nachweis 0Afg500000Hq8nhCAB mit 15/15 gegen Prod-Schema. Batch-CronTrigger 08eg500000RVwJkAAL im Status WAITING (taeglich 02:00); Permission-Set-Zuweisungen zurueckgelesen (5 Zeilen: devops-agent Read/Write/System, Meerwais Read/Write) plus Feld-Readback durch eine echte Session; Ordner-Share 0AFg5000002g14zGAA (View fuer Meerwais, POST und GET identisch); Report 00Og5000009XlpNEAS laeuft sauber, 0 Zeilen — die korrekte Tages-1-Baseline. Transparenzhinweis von DevOps: die rohen CRT/UI-Deploy-IDs gingen through Kompression verloren; der Phasenerfolg ist unabhaengig bewiesen.
+- Test-Org (Re-Test 24648): 4/4 E2E gruen, Deckung 9/9 PASS — inklusive des zeilenweiten Nachweises, dass ein Kontakt ohne AccountId in einem echten Report-Lauf der 30-Tage-Liste erscheint.
+
+**Was bewusst nicht darin ist**
+- Die alten SCRUM-359-Artefakte (Legacy-Checkbox, altes Datumsfeld, zwei alte Validierungsregeln, alte Permission Set) sind noch in den Orgs. Die Abloesung laeuft als eigene Story mit Verbraucher-Zahlung und GDPR-Export als harten Gates; in Prod sind die Alt-Artefakte inert (0 Legacy-Datensaetze), die vier Test-Org-Altdatensaetze bleiben bis dahin unangetastet.
+- Der eigentliche Newsletter-/Event-Versand und jede Marketing-Cloud-Integration — nicht angefordert, nicht Teil dieser Story.
+- Ein UI-Negativtest war im Test-Org nicht moeglich (2 von 2 Lizenzen belegt); der Apex-runAs-Test ist der Haus-Negativbeleg (24648).
+
+**Deploy-ID**
+Prod-Deploy 0Afg500000Hq8cPCAR (Core), Test-Nachweis 0Afg500000Hq8nhCAB (15/15), Tag release/2026-12-16-SCRUM-531 auf 8332918. Details in den DevOps-Kommentaren 24654/24655.
+
+---
+
 ## 15.12.2026 — Fix: Account-Freigabe wird nicht mehr vom Scoring verschluckt (SCRUM-530)
 
 **What changes for you**
