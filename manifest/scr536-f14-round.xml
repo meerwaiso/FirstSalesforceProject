@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-536 F14 fix round (Architect review 2026-12-16, ADR-3). Only the
+     components this round changes: the Owner_Prev__c type guard (Handler),
+     the queue->user round-trip test (RedistributionTest rd05), the ConvertLead
+     setOwnerId fixes (386/453/476), the comment/description clean-ups
+     (Config, AbsenceSkipTest, CountryMappingTest, Countries__c). The rest of
+     the 536 feature is already live in the org from earlier rounds. -->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <version>67.0</version>
+    <types>
+        <members>SalesRegionAssignment__c.Countries__c</members>
+        <name>CustomField</name>
+    </types>
+    <types>
+        <members>LeadOwnerDistributionConfig</members>
+        <members>LeadOwnerDistributionHandler</members>
+        <members>SCRUM536CountryMappingTest</members>
+        <members>SCRUM536AbsenceSkipTest</members>
+        <members>SCRUM536RedistributionTest</members>
+        <members>SCRUM386LeadDuplicateTest</members>
+        <members>SCRUM453ContactLeftTest</members>
+        <members>SCRUM476CompanySizeTest</members>
+        <name>ApexClass</name>
+    </types>
+</Package>

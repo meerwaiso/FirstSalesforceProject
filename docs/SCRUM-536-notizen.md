@@ -68,3 +68,11 @@
 - SOQL bindet NUR Variablen, keine Ausdrücke (`'%' + tag + '%'` inline = Compile-Fehler; Pattern vorher in lokale Variable).
 - Deaktivierung im Test: `update new User(Id=…, IsActive=false)` (frisches sObject, Haus 459) — cached Instanz schreibt Username neu → Trailhead-VR.
 - Apex-Reservwörter als Identifier: `end`, `when`, `bulk`, `after` → endDate/whenLabel etc.
+
+## F14-Fix-Runde (Architect-Review 2026-12-16, ADR-3) — Status
+- **Guard (Item 1):** Handler `markHandMove` — `if (before == null || before.getSObjectType() == Schema.User.SObjectType) { nu.Owner_Prev__c = before; }`. Andere Stempel (Change_On/Hand/Distributed=false) laufen vorbehaltlos. ✓
+- **Round-Trip rd05 (Item 2):** `SCRUM536RedistributionTest.rd05_queue_to_user_handmove_and_convert` — (1) queue→user Hand-Move: Update erfolgreich, Stempel 'Hand', Owner_Prev bleibt null; (2) queue-eigener Lead konvertiert per `setOwnerId(reps[1])`. ✓
+- **ConvertLead-Fixes (Item 3):** 386/453/476 je `lc.setOwnerId(UserInfo.getUserId())`. **516 NICHT betroffen**: Lead unter runAs(u) mit nur psRead → Config_Zugang-Tier → kein Owner-Write → user-eigen; Konvertierung unter runAs(admin()) sauber. ✓
+- **Kleinbefunde (Item 4):** Countries__c-Desc + Design L57 + CountryMappingTest-Header L19 = „Taiwan"; AbsenceSkipTest L221 Country='Germany'; Config L140 „country names". ✓
+- **ADR-Addenda (Item 5):** Design-Doku ADR-2 (keine Varianten-Toleranz) + ADR-3 (Typ-Guard + verworfene Alternativen). ✓
+- **Item 6 (offen):** Manifest `manifest/scr536-f14-round.xml` (nur geänderte Komponenten) → validate → deploy NoTestRun → Live-Run → push → CI/Drift-Gate grün → Handoff.

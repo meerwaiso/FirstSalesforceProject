@@ -54,7 +54,7 @@ offenen Leads neu verteilt, und Sales Management sieht ein Monthly-Fairness-Repo
    `trackTrending=false`, `unique=false`. Werte z. B. `United States, France, Japan` —
    **LänderNAMENT** wie im Lead-Feld `Country` gespeichert (R-1-Korrektur; O-6 vom
    PO 2026-12-16 per Read-only-GROUP BY auf BEIDEN Orgs beantwortet: Prod führt
-   United States×19, France×1, Japan×1, Tai…×1, null 0; Test-Org hält legacy
+   United States×19, France×1, Japan×1, Taiwan×1, null 0; Test-Org hält legacy
    „USA“ für dieselben 19 Leads — Guidance und Fixtures folgen der PROD-Form;
    exakter Speicherstring: „Taiwan“, nicht „Tai“. Der Config-Parser trimt+uppered
    jeden Komma-Eintrag, Leerzeichen nach Kommas sind unkritisch).
@@ -186,10 +186,50 @@ offenen Leads neu verteilt, und Sales Management sieht ein Monthly-Fairness-Repo
    `?!`-Kollisionsmarker erzwungen (Cross-Record-Uniquenz ist weder
    Validierungsregel noch unique-Index ausdrückbar; der Marker ist sichtbar
    und im Report zählbar — House-Pattern).
+   **Addendum (F14-Runde, 2026-12-16) — keine Varianten-Toleranz, exakter String-Match.**
+   Der Country-Match ist exakt (trim+upper): „USA“ matcht NICHT auf eine Region, die
+   „United States“ pflegt. Bewusst entschieden (war offene Architect-Option,
+   Komponenten-Abschnitt): eine Variantennormalisierung bräuchte eine Alias-Pflege-
+   tabelle (USA→United States, …) — eine weitere Config-Oberfläche mit eigenem
+   Drift-Risiko. Leads mit Abweichungs-Schreibweise (z. B. Test-Org-Legacy „USA“)
+   matchen daher nicht und laufen über den PLZ-Fallback bzw. die Queue — sichtbar
+   und zählbar, nie still-falsch zugeordnet. Guidance bleibt: exakten Speicherstring
+   pflegen (Feld-Beschreibung, PO 24696).
 3. **Fallback = Queue ersetzt die Fallback-Person.** `Fallback_User__c`-Feld
    bleibt unangetastet (kein Deploy-Löschen — Drift Gate), wird aber nicht
    mehr gelesen. Queue-Auflösung über DeveloperName-Konstante (kein Id-Storage
    im Source — Ids unterscheiden sich pro Org).
+
+   **Addendum (F14-Runde, 2026-12-16) — Typ-Guard für Owner_Prev__c (ADR-3-Entscheidung).**
+   `Owner_Prev__c` ist ein `Lookup(User)` (referenceTo=User). Da dieser Handler die
+   Rückfall-Queue (eine Group) als OwnerId setzen kann, ist `before` in `markHandMove`
+   gelegentlich eine Group-Id — und eine Group-Id in ein User-Lookup ist ein
+   Save-Time-Reject, den der umgebende try/catch NICHT fängt (keine Apex-Exception).
+   Guard an EINER Stelle (Handler, `markHandMove`):
+   `if (before == null || before.getSObjectType() == Schema.User.SObjectType) { nu.Owner_Prev__c = before; }`
+   - `getSObjectType()` ist die plattformsaubere Typ-Prüfung (00G→Group, 005→User,
+     wirft nie); ein `'005'`-Prefix-Check funktioniert, ist aber weniger prinzipiell.
+   - Null'erhaltend: `before == null` schreibt weiter null (kein Drift am Owner-de-own-Rand).
+   - Alle übrigen Stempel (Owner_Change_On__c, Owner_Distribution__c='Hand',
+     Owner_Distributed__c=false) laufen WEITER vorbehaltlos — AC13 gilt für
+     queue→user wie für user→user.
+   - `Owner_Prev__c` wird bei Queue-Vorgänger nicht geleert: das Feld heißt dann
+     konsistent „zuletzt gespeicherter USER-Besitzer vor diesem Move“.
+
+   **Verworfene Alternativen:**
+   - (a) Polymorpher Lookup (User+Group): ändert ein AUSGELIEFERTES 487-Feld
+     (referenceTo, relationshipName `Lead_Owner_Prev`, ausgelieferte Layout-/Report-/
+     Test-Abhängigkeiten) und ist semantisch falsch — das Feld dokumentiert eine PERSON
+     für die Übergabe-Historie; Queue-Mitgliedschaft ist ein Actor, keine Person.
+     Deploy-/Ripple-Risiko deutlich größer als die Traceability-Lücke.
+   - (b) Queue-Fallback neu denken: AC4 ist PO-bestätigt (Queue, nicht Person —
+     PO 24696 §4). Die Falle ist ein Ein-Stellen-Bug, kein Design-Mangel. Neu-Design
+     wäre eine PO-Entscheidung, nicht nötig.
+
+   **Traceability:** Solange der Lead queue-eigen ist, IST `OwnerId` die Queue
+   (abfragbar/filterbar — AC4 „visible and countable“ hält). Nach einem Hand-Stempel
+   überschreibt 'Hand' den ursprünglichen Rückfall-Grund — dasselbe Verhalten wie 487
+   bei JEDEM Hand-Move, kein neuer Verlust. Kein neues Feld dafür.
 4. **Redistribution über Scheduler-Scan + statisches Transaktions-Flag.**
    Kein User-Trigger (Befund 483). Das Flag `Config.redistributionRun` ist die
    minimal-chirurgische Antwort auf B4/SCRUM-459: `markHandMove` überspringt
