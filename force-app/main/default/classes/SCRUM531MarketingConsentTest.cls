@@ -191,6 +191,12 @@ private class SCRUM531MarketingConsentTest {
     @isTest
     static void renewal_whileGiven_allowsNewDateAndSource() {
         User w = userWithPS('SCRUM531_MarketingConsent_Write');
+        // SCRUM-535: the expected date is computed ONCE, outside the runAs block,
+        // and bound as a literal: set inside, asserted outside. Set and assert then
+        // compare the SAME value — no Date.today() is evaluated twice across the
+        // user-context boundary (inside UTC 00:00-08:00 the runner and the test
+        // user can sit on different calendar days — the latent defect).
+        Date expected = Date.today().addMonths(-1);
         Contact c;
         Test.startTest();
         System.runAs(w) {
@@ -202,7 +208,7 @@ private class SCRUM531MarketingConsentTest {
                 MarketingConsentDate__c = Date.today().addMonths(-3),
                 MarketingConsentSource__c = 'Web_Formular');
             insert c;
-            c.MarketingConsentDate__c = Date.today().addMonths(-1);
+            c.MarketingConsentDate__c = expected;
             c.MarketingConsentSource__c = 'Veranstaltung';
             update c;
         }
@@ -211,7 +217,7 @@ private class SCRUM531MarketingConsentTest {
                                 MarketingConsentSource__c
                          FROM Contact WHERE Id = :c.Id];
         System.assertEquals('Einwilligung_erteilt', check.MarketingConsentStatus__c);
-        System.assertEquals(Date.today().addMonths(-1), check.MarketingConsentDate__c);
+        System.assertEquals(expected, check.MarketingConsentDate__c);
         System.assertEquals('Veranstaltung', check.MarketingConsentSource__c);
         System.assertEquals(1, [SELECT COUNT() FROM MarketingConsentLog__c],
             'the grant logged once; the renewal (no status change) logged nothing');

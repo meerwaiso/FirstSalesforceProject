@@ -53,31 +53,37 @@ private class SCRUM531MarketingConsentExpiryTest {
     @isTest
     static void batch_expiresOnlyOldGiven_asAutomatisch() {
         User w = userWithWritePS(); // SETUP DML first (house MIXED_DML order)
-        Date cutoff = Date.today().addMonths(-24);
-        List<Contact> fixtures = new List<Contact>{
-            new Contact(LastName = 'Exp531Old',
-                MarketingConsentStatus__c = 'Einwilligung_erteilt',
-                MarketingConsentDate__c = cutoff.addDays(-1),
-                MarketingConsentSource__c = 'Web_Formular'),
-            new Contact(LastName = 'Exp531Boundary',
-                MarketingConsentStatus__c = 'Einwilligung_erteilt',
-                MarketingConsentDate__c = cutoff,
-                MarketingConsentSource__c = 'Web_Formular'),
-            new Contact(LastName = 'Exp531Recent',
-                MarketingConsentStatus__c = 'Einwilligung_erteilt',
-                MarketingConsentDate__c = cutoff.addDays(1),
-                MarketingConsentSource__c = 'Web_Formular'),
-            new Contact(LastName = 'Exp531Withdrawn',
-                MarketingConsentStatus__c = 'Einwilligung_widerrufen',
-                MarketingConsentDate__c = cutoff.addDays(-10),
-                MarketingConsentSource__c = 'Web_Formular'),
-            new Contact(LastName = 'Exp531None',
-                MarketingConsentStatus__c = 'Keine_Einwilligung',
-                MarketingConsentDate__c = cutoff.addDays(-10),
-                MarketingConsentSource__c = 'Web_Formular')
-        };
         Test.startTest();
         System.runAs(w) {
+            // SCRUM-535: cutoff AND fixtures are built INSIDE the runAs block —
+            // the batch computes its own cutoff inside execute() under the runAs
+            // user's timezone, so fixtures and batch must share ONE "today"
+            // context. Built outside (runner TZ), the two zones can sit on
+            // different calendar days (UTC 00:00-08:00) and the boundary record
+            // flips by exactly one day — the latent defect this ticket fixes.
+            Date cutoff = Date.today().addMonths(-24);
+            List<Contact> fixtures = new List<Contact>{
+                new Contact(LastName = 'Exp531Old',
+                    MarketingConsentStatus__c = 'Einwilligung_erteilt',
+                    MarketingConsentDate__c = cutoff.addDays(-1),
+                    MarketingConsentSource__c = 'Web_Formular'),
+                new Contact(LastName = 'Exp531Boundary',
+                    MarketingConsentStatus__c = 'Einwilligung_erteilt',
+                    MarketingConsentDate__c = cutoff,
+                    MarketingConsentSource__c = 'Web_Formular'),
+                new Contact(LastName = 'Exp531Recent',
+                    MarketingConsentStatus__c = 'Einwilligung_erteilt',
+                    MarketingConsentDate__c = cutoff.addDays(1),
+                    MarketingConsentSource__c = 'Web_Formular'),
+                new Contact(LastName = 'Exp531Withdrawn',
+                    MarketingConsentStatus__c = 'Einwilligung_widerrufen',
+                    MarketingConsentDate__c = cutoff.addDays(-10),
+                    MarketingConsentSource__c = 'Web_Formular'),
+                new Contact(LastName = 'Exp531None',
+                    MarketingConsentStatus__c = 'Keine_Einwilligung',
+                    MarketingConsentDate__c = cutoff.addDays(-10),
+                    MarketingConsentSource__c = 'Web_Formular')
+            };
             insert fixtures; // ONE bulk insert = ONE trigger pass
             new MarketingConsentExpiryBatch().execute(null);
 
@@ -117,16 +123,18 @@ private class SCRUM531MarketingConsentExpiryTest {
     @isTest
     static void batch_handlesMoreThanOneChunk() {
         User w = userWithWritePS(); // SETUP DML first (house MIXED_DML order)
-        Date cutoff = Date.today().addMonths(-24);
-        List<Contact> fixtures = new List<Contact>();
-        for (Integer i = 0; i < 250; i++) {
-            fixtures.add(new Contact(LastName = 'Exp531Chunk',
-                MarketingConsentStatus__c = 'Einwilligung_erteilt',
-                MarketingConsentDate__c = cutoff.addDays(-1),
-                MarketingConsentSource__c = 'Web_Formular'));
-        }
         Test.startTest();
         System.runAs(w) {
+            // SCRUM-535: cutoff + fixtures INSIDE the runAs block — one "today"
+            // context shared with the batch (see batch_expiresOnlyOldGiven above).
+            Date cutoff = Date.today().addMonths(-24);
+            List<Contact> fixtures = new List<Contact>();
+            for (Integer i = 0; i < 250; i++) {
+                fixtures.add(new Contact(LastName = 'Exp531Chunk',
+                    MarketingConsentStatus__c = 'Einwilligung_erteilt',
+                    MarketingConsentDate__c = cutoff.addDays(-1),
+                    MarketingConsentSource__c = 'Web_Formular'));
+            }
             insert fixtures; // ONE bulk insert
             new MarketingConsentExpiryBatch().execute(null);
 
