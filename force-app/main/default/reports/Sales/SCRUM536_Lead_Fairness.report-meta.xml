@@ -1,9 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Report xmlns="http://soap.sforce.com/2006/04/metadata">
-    <columns><field>OWNER</field></columns>
-    <columns><field>Lead.Owner_Region__c</field></columns>
+    <columns><field>COMPANY</field></columns>
     <columns><field>Lead.Owner_Distribution__c</field></columns>
-    <description>SCRUM-536 AC8: monthly fairness - the automatically distributed leads per rep and region for the CURRENT month (filter Owner_Distributed__c = 1, time frame INTERVAL_THISMONTH on Owner_Change_On__c). Hand moves and Config_Zugang leads are excluded by the filter; redistributions after deactivation count (design ADR-6). Scope org = all leads, folder sharing for sales management is an org step (S3).</description>
+    <description>SCRUM-536 AC8: monthly fairness - the automatically distributed leads per rep and region for the CURRENT month (filter Owner_Distributed__c = 1, time frame INTERVAL_THISMONTH on Owner_Change_On__c - token verified against the CLI's UserDateInterval enum, @salesforce/types metadata.d.ts, 2026-12-16). Hand moves and Config_Zugang leads are excluded by the filter; redistributions after deactivation count (design ADR-6). Columns carry NO field that is also a grouping (org rejects the same field as column AND grouping - measured SCRUM-477/505); rep and region come from the two groupingsDown headers. Scope org = all leads; folder sharing for sales management is an org step (S3).</description>
     <filter>
         <criteriaItems>
             <column>Lead.Owner_Distributed__c</column>

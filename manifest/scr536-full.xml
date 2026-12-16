@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-536 full story deploy: fields (phase 1, commit 70b2c89) + Apex core
+     + tests + permission sets + queue + fairness report. House manifest shape
+     (scr487-phase1-fields.xml): fields first, version 67.0 (sfdx-project
+     sourceApiVersion). NO CustomObject members on purpose: Lead and
+     SalesRegionAssignment__c already exist in the org and their source
+     definitions may have drifted - a CustomField member deploys the single
+     field without touching the object definition. -->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <version>67.0</version>
+    <types>
+        <members>Lead.Owner_Distribution__c</members>
+        <members>SalesRegionAssignment__c.Countries__c</members>
+        <name>CustomField</name>
+    </types>
+    <types>
+        <members>SalesRegionAssignment__c.Regions</members>
+        <name>ListView</name>
+    </types>
+    <types>
+        <members>LeadOwnerDistributionConfig</members>
+        <members>LeadOwnerDistributionService</members>
+        <members>LeadOwnerDistributionHandler</members>
+        <members>LeadRedistributionBatch</members>
+        <members>LeadRedistributionScheduler</members>
+        <members>SCRUM536CountryMappingTest</members>
+        <members>SCRUM536AbsenceSkipTest</members>
+        <members>SCRUM536RedistributionTest</members>
+        <members>SCRUM536FairDistributionFlsTest</members>
+        <members>SCRUM487OwnerDistributionTest</members>
+        <members>SCRUM487OwnerDistributionFlsTest</members>
+        <name>ApexClass</name>
+    </types>
+    <types>
+        <members>SCRUM487_Config_Set</members>
+        <members>SCRUM487_Config_Read</members>
+        <members>SCRUM487_Trace_System</members>
+        <name>PermissionSet</name>
+    </types>
+    <types>
+        <members>SalesOps_Fallback</members>
+        <name>Queue</name>
+    </types>
+    <types>
+        <members>Sales/SCRUM536_Lead_Fairness</members>
+        <name>Report</name>
+    </types>
+</Package>

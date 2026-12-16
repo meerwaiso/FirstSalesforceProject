@@ -11,7 +11,7 @@
 - **F2:** `Absence__c` ist org-only (nicht im Source), OWD **Private**, kein PS granted Read darauf. → `SCRUM487_Trace_System` bekommt objectPermission allowRead + FLS auf `Absent_User__c`/`Start__c`/`End__c` (editable=false). Ohne das sieht der Config-Load 0 Abwesenheiten (449-Falle: still falsch statt laut kaputt).
 - **F3:** `Owner_Distribution__c` hatte 9 Werte in Test-Org; + `Country`, + `Reassigned_Deactivation` = 11 (Commit 70b2c89).
 - **F4:** Queue-Metadata: `queues/<Name>.queue-meta.xml` mit `<queueSobject><sobjectType>Lead</sobjectType></queueSobject>`. Bestehende Org-Queues (Billing, First_Level_Support, …) sind Case-only.
-- **F5:** Report: `reportType` = `LeadList`, `scope` = **org** (LeadList verlangt org, nicht organization), groupingsDown `Lead.Owner_Region__c` + `OWNER`, timeFrameFilter `Lead.Owner_Change_On__c` INTERVAL_THISMONTH. Member folder-qualifiziert: `Sales/SCRUM536_Lead_Fairness`.
+- **F5:** Report: `reportType` = `LeadList`, `scope` = **org** (LeadList verlangt org, nicht organization), groupingsDown `Lead.Owner_Region__c` + `OWNER`, timeFrameFilter `Lead.Owner_Change_On__c` INTERVAL_THISMONTH. Member folder-qualifiziert: `Sales/SCRUM536_Lead_Fairness`. **VERIFIED:** `INTERVAL_THISMONTH` ist ein gültiger UserDateInterval-Token (CLI `@salesforce/types` metadata.d.ts Enum, 2026-12-16 — die SCRUM-442-Falle war `INTERVAL_LAST3MONTHS`, existiert nicht). Columns dürfen kein Gruppierungsfeld wiederholen (Org lehnt gleiches Feld als Column+Grouping ab, SCRUM-477/505) → Columns nur COMPANY + Lead.Owner_Distribution__c.
 - **F6:** Config-Tabellen in Test-Org **leer** (0 Region-Rows) → Fixtures nötig für AC2/3/4/6; 0 Records = UNTESTED, nicht PASS.
 
 ## Entscheidungen (aus Design, hier zur Erinnerung)
@@ -28,9 +28,9 @@
 - [x] Apex core: Config/Service/Handler rewritten; LeadRedistributionBatch + Scheduler (+metas 62.0)
 - [x] PS erweitert: Config_Set (+Countries__c, +Rep__c, +DAM-CRUD), Config_Read (+Countries__c), Trace_System (+2 classAccesses, +Absence-Read, +Countries-Read)
 - [x] Queue `SalesOps_Fallback` + Report `Sales/SCRUM536_Lead_Fairness` + ListView-Spalte Countries__c
-- [ ] 487-Tests adaptieren: `ac11_fallbackPerson` (487OwnerDistributionTest) erwartet jetzt QUEUE statt Person; FLS-/Bulk-Tests prüfen
-- [ ] Neue Tests: SCRUM536CountryMappingTest, SCRUM536AbsenceSkipTest, SCRUM536RedistributionTest, SCRUM536FairDistributionFlsTest (alle mit System.runAs je neuem/geändertem Feld — FLS-Gate)
-- [ ] Manifest `manifest/scr536-*.xml`, validate → deploy, Org-Readback (Queue da? Report da? PS-Assignment), PR, Handoff an Architect
+- [x] 487-Tests adaptiert: ac01/ac02/ac10 erwarten jetzt die QUEUE (`fallbackQueueId()`-Helper); fallbackUser-Fixture entfernt; FlsTest-Kommentare korrigiert (Prämisse = FLS-Gate, nicht fehlende Zeile); BulkTest UNVERÄNDERT (keine Fallback-Assertion, Postal-Pfad)
+- [x] Neue Tests: SCRUM536CountryMappingTest (cm01–cm04), SCRUM536AbsenceSkipTest (as01–as05), SCRUM536RedistributionTest (rd01–rd03, Haus-483-Shape: Deaktivierung+Batch innerhalb startTest, Leads while-active geseedet — INACTIVE_OWNER_OR_USER), SCRUM536FairDistributionFlsTest (fls01–fls03) — alle mit System.runAs (FLS-Gate)
+- [ ] Manifest `manifest/scr536-full.xml`, validate → deploy, Org-Readback (Queue da? Report da? PS-Assignment), PR, Handoff an Architect
 
 ## Deploy-Reihenfolge
 1. Felder zuerst (bereits committed, Deploy zusammen mit Phase 2 ok — CustomField vor Layout/PS gilt innerhalb eines Deploys; SFDX sortiert selbst, aber Manifest-Reihenfolge: CustomObject/CustomField → ApexClass → PermissionSet → Queue → Report)

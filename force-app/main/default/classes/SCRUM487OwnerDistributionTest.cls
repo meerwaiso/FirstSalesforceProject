@@ -1,12 +1,14 @@
 /**
- * [SCRUM-487] Behaviour fixtures: the region rule, fairness, absences,
- * capacity, the fallback person and a hand move (AC1-AC10, AC13).
+ * [SCRUM-487] Behaviour fixtures: the region rule, fairness, the fallback
+ * queue and a hand move (AC1-AC10, AC13). SCRUM-536 (ADR-3) replaced the
+ * 487 fallback PERSON with the sales-ops queue - the assertions below now
+ * expect the queue.
  *
  * WHY FIXTURES AND NOT THE LIVE ROSTER: the region table (SCRUM-486) has 0
  * rows in the released org and the live roster belongs to other tickets. The
  * fixtures are TEST rows with TEST-records in TEST-Org, never a Prod touch
  * (design §6). They create their own config records (SalesRegionAssignment__c,
- * roster rows, SalesLeadFallback__c) so the rule is measurable independently of
+ * roster rows) so the rule is measurable independently of
  * SCRUM-486 being filled — the open item in the handoff names that gap, the
  * fixtures do not hide it.
  *
@@ -33,7 +35,6 @@ public class SCRUM487OwnerDistributionTest {
 
     // ---- fixture users / config records -----------------------------------
     private static List<User> reps = null;
-    private static User fallbackUser = null;
     private static Id regionNId = null;
     private static Id regionSId = null;
 
@@ -114,19 +115,27 @@ public class SCRUM487OwnerDistributionTest {
         insert row;
     }
 
-    private static void mkFallback(User u) {
-        SalesLeadFallback__c fb = new SalesLeadFallback__c(
-            Fallback_User__c = u.Id
-        );
-        insert fb;
+    // SCRUM-536 ADR-3: the fallback is the sales-ops QUEUE (Group, resolved
+    // by DeveloperName). The 487 fallback-person fixture row is gone - the
+    // code no longer reads SalesLeadFallback__c (the field stays in the org:
+    // drift gate, no destructive delete).
+    private static Id fallbackQueueId() {
+        List<Group> q = [SELECT Id FROM Group
+                         WHERE DeveloperName = 'SalesOps_Fallback'
+                           AND Type = 'Queue' LIMIT 1];
+        System.assert(!q.isEmpty(),
+            'precondition: queue SalesOps_Fallback is deployed (SCRUM-536)');
+        return q[0].Id;
     }
 
     // ---- config-setup phase -------------------------------------------------
     // All config writes first (mixed DML), for every fixture test: the region
-    // table, the roster and the fallback person in ONE savepoint.
+    // table and the roster in ONE savepoint. SCRUM-536: the fallback-person
+    // row is gone - the fallback is the queue (ADR-3), resolved by
+    // DeveloperName, no fixture row needed.
     // LEER_REGION is a region the roster has nobody in: AC10's "region nobody
-    // can take". The absence skip and the capacity limit (the other ways a
-    // region can run out) belong to the follow-up story, not to this PR.
+    // can take". The capacity limit belongs to a later story; the absence
+    // skip now lives in SCRUM536AbsenceSkipTest (SCRUM-536 AC3).
     private static void setupConfig(Integer repCount) {
         tag = 'TEST-SCRUM-487 ' + String.valueOf(DateTime.now().hour())
             + String.valueOf(DateTime.now().minute())
@@ -141,9 +150,6 @@ public class SCRUM487OwnerDistributionTest {
             reps.add(u);
             giveSalesGrants(u);
         }
-        fallbackUser = mkTestUser(tag + '-F');
-        giveSalesGrants(fallbackUser);
-
         // Non-setup DML inside a savepoint (house ordering, see above).
         System.runAs(reps[0]) {
             mkRegion(REGION_NAME, PREFIX_N);
@@ -152,7 +158,6 @@ public class SCRUM487OwnerDistributionTest {
             for (Integer i = 0; i < repCount; i++) {
                 mkRosterRow(reps[i], regionNId, i + 1);
             }
-            mkFallback(fallbackUser);
         }
     }
 
@@ -211,7 +216,8 @@ public class SCRUM487OwnerDistributionTest {
     }
 
     // ======================================================================
-    // AC1 · a lead without a postal code gets the fallback person
+    // AC1 · a lead without a postal code gets the fallback QUEUE
+    //       (SCRUM-536 ADR-3: the queue replaces the 487 fallback person)
     // ======================================================================
         @isTest
     static void ac01_ohne_postalcode_zum_fallback() {
@@ -220,8 +226,8 @@ public class SCRUM487OwnerDistributionTest {
         List<Lead> got = readBack(1, null);
         System.assertEquals(1, got.size(), 'fixture: one lead');
         Lead l = got[0];
-        System.assertEquals(fallbackUser.Id, l.OwnerId,
-            'AC1: the fallback person holds the lead');
+        System.assertEquals(fallbackQueueId(), l.OwnerId,
+            'AC1: the sales-ops queue holds the lead');
         System.assertEquals('Ohne_Postalcode', l.Owner_Distribution__c,
             'AC1: the reason says why');
         System.assertEquals(null, l.Owner_Region__c,
@@ -233,20 +239,20 @@ public class SCRUM487OwnerDistributionTest {
     }
 
     // ======================================================================
-    // AC2 · postal code that belongs to no region -> fallback person
+    // AC2 · postal code that belongs to no region -> fallback queue
     // ======================================================================
         @isTest
     static void ac02_unknown_postalcode() {
         setupConfig(3);
         insertLeads(1, '00000');
         Lead l = readBack(1, '00000')[0];
-        System.assertEquals(fallbackUser.Id, l.OwnerId,
-            'AC2: fallback for an unknown postal code');
+        System.assertEquals(fallbackQueueId(), l.OwnerId,
+            'AC2: the queue takes an unknown postal code');
         // MEASURED: PO AC2 is 'postal code that belongs to no region' -> the
         // reason is Ohne_Postalcode; Region_Ohne_Eligible is PO AC5/AC10
         // (region known, but nobody there can take the lead).
         System.assertEquals('Ohne_Postalcode', l.Owner_Distribution__c,
-            'AC2: visible why the fallback person took it');
+            'AC2: visible why the queue took it');
     }
 
     // ======================================================================
@@ -329,7 +335,7 @@ public class SCRUM487OwnerDistributionTest {
     }
 
     // ======================================================================
-    // AC10 · nobody in the region can take a lead -> fallback person,
+    // AC10 · nobody in the region can take a lead -> fallback QUEUE,
     //         and the situation is visible in the reason
     // ======================================================================
         @isTest
@@ -341,8 +347,8 @@ public class SCRUM487OwnerDistributionTest {
         List<Lead> got = readBack(2, LEER_PREFIX + '100');
         System.assertEquals(2, got.size(), 'fixture: two leads');
         for (Lead l : got) {
-            System.assertEquals(fallbackUser.Id, l.OwnerId,
-                'AC10: the fallback person takes over');
+            System.assertEquals(fallbackQueueId(), l.OwnerId,
+                'AC10: the sales-ops queue takes over');
             System.assertEquals('Region_Ohne_Eligible',
                 l.Owner_Distribution__c,
                 'AC10: sales management can react on the report');
