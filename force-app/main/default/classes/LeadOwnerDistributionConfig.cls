@@ -72,7 +72,8 @@ public without sharing class LeadOwnerDistributionConfig {
     public static Map<String, List<String>> namesByPrefix;
     public static List<String> allPrefixes;
 
-    // SCRUM-536: ISO-2 country code -> the region names claiming it (a List,
+    // SCRUM-536: country name (the shape Lead.Country actually holds - R-1:
+    // measured names, not ISO-2) -> the region names claiming it (a List,
     // so a country claimed by two regions is countable via the '?!' marker,
     // ADR-2 - same collision shape as the postal prefixes).
     public static Map<String, List<String>> namesByCountry;

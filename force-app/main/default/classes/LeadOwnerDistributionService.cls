@@ -57,7 +57,9 @@ public without sharing class LeadOwnerDistributionService {
 
     /**
      * [SCRUM-536 ADR-2] · the region a lead's country belongs to: exact match
-     * on the ISO-2 code (trim + upper case). Blank / unknown -> null. Two
+     * on the country name as stored in Lead.Country (trim + upper case;
+     * R-1: measured data shape is NAMES - USA, France, Japan - not ISO-2).
+     * Blank / unknown -> null. Two
      * regions claiming the same country is a config error: the name comes
      * back with a '?!' suffix (house pattern, same as the postal collision) -
      * countable in the report, never silently wrong.

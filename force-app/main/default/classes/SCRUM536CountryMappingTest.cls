@@ -13,7 +13,10 @@
  *
  * MEASURED FIELD NAME: the design doc says "Lead.CountryCode" - that field
  * does NOT exist. The org's Lead country field is `Country` (type string,
- * describe Test-Org 2026-12-16). The mapping matches ISO-2 codes against it.
+ * describe Test-Org 2026-12-16). MEASURED DATA SHAPE (review R-1, GROUP BY
+ * 2026-12-16: USA x19, France x1, Japan x1, null x49): Lead.Country holds
+ * country NAMES, not ISO-2 codes - the mapping and the sales-ops guidance
+ * follow the name shape (Countries__c 'France' matches Country 'France').
  *
  * TRANSACTION ORDERING (house, measured in SCRUM-483/487): setup DML (Users,
  * PermissionSetAssignment) strictly first in System context, ALL business DML
@@ -30,8 +33,10 @@ public class SCRUM536CountryMappingTest {
     private static final String REGION_DACH = 'TEST-SCRUM-536-DACH';
     private static final String REGION_BENELUX = 'TEST-SCRUM-536-BENELUX';
     private static final String REGION_COLL = 'TEST-SCRUM-536-COLL';
+    private static final String REGION_FR = 'TEST-SCRUM-536-FR';
     private static final String PREFIX_DACH = '94';
     private static final String PREFIX_BENELUX = '95';
+    private static final String PREFIX_FR = '96';
 
     // ---- fixture users / config records -----------------------------------
     private static List<User> reps = null;
@@ -271,6 +276,45 @@ public class SCRUM536CountryMappingTest {
             'AC1: the queue holds the lead - never lost, never guessed');
         System.assertEquals('Region_Ohne_Eligible', got.Owner_Distribution__c,
             'AC1: the reason makes the state countable in the report');
+    }
+
+    // ======================================================================
+    // AC1 / R-1 · the NAME-shaped country map: Lead.Country holds country
+    //       NAMES in the measured data (Test-Org GROUP BY 2026-12-16:
+    //       USA, France, Japan, ...) - not ISO-2 codes. This fixture uses
+    //       the shape sales ops will actually maintain: Countries__c
+    //       'France' against a lead with Country='France', and proves the
+    //       country rule beats a DACH postal prefix on that shape.
+    // ======================================================================
+    @isTest
+    static void cm05_name_shaped_country_match() {
+        setupConfig(3, false);
+        // Name-shaped claim in its own region (business DML inside runAs).
+        System.runAs(reps[0]) {
+            SalesRegionAssignment__c fr = new SalesRegionAssignment__c(
+                Region_Name__c = REGION_FR,
+                Postal_Areas__c = PREFIX_FR,
+                Countries__c = 'France'
+            );
+            insert fr;
+            DiscountApprovalManager__c frRow = new DiscountApprovalManager__c();
+            frRow.Rep__c = reps[1].Id;
+            frRow.Region__c = fr.Id;
+            frRow.Rotation_Seq__c = 1;
+            insert frRow;
+        }
+        List<Lead> leads = new List<Lead>();
+        Lead l = mkLead('France', PREFIX_DACH + '100');
+        l.Company = tag + ' cm05';
+        leads.add(l);
+        insertLeads(leads);
+        Lead got = readBack()[0];
+        System.assertEquals(REGION_FR, got.Owner_Region__c,
+            'R-1: the name-shaped country map resolved the lead');
+        System.assertEquals('Country', got.Owner_Distribution__c,
+            'R-1: the country rule fired on the measured data shape');
+        System.assertEquals(reps[1].Id, got.OwnerId,
+            'R-1: the FR region colleague holds the lead');
     }
 
     // ======================================================================

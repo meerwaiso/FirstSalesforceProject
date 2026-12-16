@@ -50,11 +50,15 @@ offenen Leads neu verteilt, und Sales Management sieht ein Monthly-Fairness-Repo
 
 1. **`SalesRegionAssignment__c.Countries__c`** (neu) —
    `objects/SalesRegionAssignment__c/fields/Countries__c.field-meta.xml`
-   Text(255), Label „Länder (ISO-2, kommagetrennt)“, `required=false`,
-   `trackTrending=false`, `unique=false`. Werte z. B. `DE,AT,CH`.
+   Text(255), Label „Länder (Name wie im Lead, kommagetrennt)“, `required=false`,
+   `trackTrending=false`, `unique=false`. Werte z. B. `France, Germany, USA` —
+   **LänderNAMENT** wie im Lead-Feld `Country` gespeichert (R-1-Korrektur:
+   gemessen Test-Org 2026-12-16 GROUP BY: USA×19, France×1, Japan×1, null×49 —
+   KEINE ISO-2-Codes; die Website-Form ist offen als O-6 für den PO).
+   Matching trim+upper exakt.
    Pattern = 1:1 `Postal_Areas__c` (gleicher Typ, gleiche Pflege, selbe Liste View).
 2. **`LeadOwnerDistributionConfig.cls`** (erweitern) —
-   - Cache-Erweiterungen in `loadOnce()`: `countryByCode` (ISO-2 → Region-Name,
+   - Cache-Erweiterungen in `loadOnce()`: `countryByCode` (Ländername → Region-Name,
      Kollisionsmarker `?!` wie bei PLZ), `absentUserIds` (aktive Fenster),
      `fallbackQueueId` (Group-SOQL, s. ADR-3), statisches Flag
      `redistributionRun` (s. ADR-4).
@@ -69,10 +73,12 @@ offenen Leads neu verteilt, und Sales Management sieht ein Monthly-Fairness-Repo
      greifen, auch ohne Endtermin — PO kann vetoen, siehe Offene Punkte).
 3. **`LeadOwnerDistributionService.cls`** (erweitern) —
    - `resolveRegionByCountry(String countryCode)`: exakter Match auf
-     `lead.CountryCode` (trim+toUpperCase), Kollision → `?!`-Suffix (House-Pattern).
+     `lead.Country` (trim+toUpperCase) — Feld heißt `Country`, `CountryCode`
+     existiert nicht auf der Plattform (Befund F1); Werte sind LänderNAMEN
+     (R-1), Kollision → `?!`-Suffix (House-Pattern).
    - Kombi-Resolver in `resolveRegion`-Aufruf-Stelle des Handlers:
      **Country-Match → PLZ-Präfix → Fallback-Queue** (Komplement, kein Ersatz —
-     Leads ohne CountryCode laufen weiter über PLZ wie in 487).
+     Leads ohne Country-Match laufen weiter über PLZ wie in 487).
    - Eligibility: `membersOfRegion(region)` minus `absentUserIds` minus
      (bei Redistributed-Job: der deaktivierte User).
 4. **`LeadOwnerDistributionHandler.cls`** (erweitern) —
@@ -169,9 +175,9 @@ offenen Leads neu verteilt, und Sales Management sieht ein Monthly-Fairness-Repo
    User-Trigger im Repo). Flow würde nur Drift-Risiko (apiVersion, strict XML)
    ohne Nutzen. apiVersion: entfällt (kein Flow-Artefakt).
 2. **Country-Mapping ist KOMPLEMENT mit Country-Vorrang**, kein Ersatz der
-   PLZ-Logik: `CountryCode`-Match → PLZ-Präfix → Queue. Begründung: 487 ist
-   live in Prod (Release-Note #223); ein Replace würde Leads ohne CountryCode
-   region-los machen — die Business-Rule „no lead left region-less“ verlangt
+   PLZ-Logik: Country-Name-Match (`lead.Country`, R-1: gemessene Namens-Form)
+   → PLZ-Präfix → Queue. Begründung: 487 ist live in Prod (Release-Note #223);
+   ein Replace würde Leads ohne Country-Match region-los machen — die Business-Rule „no lead left region-less“ verlangt
    den PLZ-Fallback. „Exactly one region per country“ wird wie bei PLZ über den
    `?!`-Kollisionsmarker erzwungen (Cross-Record-Uniquenz ist weder
    Validierungsregel noch unique-Index ausdrückbar; der Marker ist sichtbar
@@ -206,7 +212,7 @@ Boolean            redistributionRun;  // statisches Flag, Batch setzt/reset
 
 // Service (erweitert)
 resolveRegionForLead(Lead l):          // Country -> PLZ -> null
-    r = resolveRegionByCountry(l.CountryCode);  if r != null return r;
+    r = resolveRegionByCountry(l.Country);  if r != null return r;
     return resolveRegion(l.PostalCode);          // unverändert 487
 eligibleReps(region): membersOfRegion(region) minus absentUserIds
 

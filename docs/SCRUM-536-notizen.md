@@ -18,6 +18,7 @@
 - **F9 (Describe-Cache):** `getDescribe().isAccessible()` scheint über runAs-Blöcke in EINER Transaktion cache-getränkt: fls01 (negativ dann positiv, eine Methode) maß positiv false, obwohl fls03 (gleicher Bundle, eigene Transaktion) nachweislich den Bundle-Read nutzen konnte. Fix: fls01 → fls01a (negativ) + fls01b (positiv), je eigene Transaktion (ee9f264). **Verifikation steht aus** (Live-Testlauf läuft).
 - **F10 (Coverage-Batch):** `refreshForeignVisibility()` prüft GENAU `DiscountApprovalManager__c.Region__c` + `Rotation_Seq__c` — Trace_System granted KEINEN davon → ein nur-mit-Trace_System-User macht `loadFailed=true`. rd04 seedit mit solchem User (Insert-Trigger cached loadFailed) → Batch (warm cache, gleiche Tx) nimmt die D8-Schiene (Config_Zugang-Trace, kein Owner-Write) → deckt den loadFailed-Zweig (validate #3: 72,727 % < 75 %-Gate).
 - **F11 (Set-Bind):** `Config.seedCounts` band `Set<Id>`/`Set<String>` direkt — genau das tmpVar1-Muster aus SCRUM-488. Auf List-Kopien umgestellt (ee9f264).
+- **F12 (R-1, Review 24694, 2026-12-16):** `Lead.Country` hält in Test-Org **LänderNAMEN** (GROUP BY über 71 Leads: USA×19, France×1, Japan×1, Tai×1, null×49) — keine ISO-2-Codes. Das Feld-Label „e.g. DE,AT,CH" hätte Sales Ops ins falsche Format geleitet → AC1 wäre in Prod ein stiller No-Op (449-Muster in Metadaten-Form; Tests waren nur selbst-konsistent grün auf 'DE'). Fix (Metadaten + Doku, KEINE Logikänderung — Resolver matcht trim+upper exakt): Label/Description auf Namens-Form relabelt, `cm05_name_shaped_country_match` (Country='France' + Countries__c='France' schlägt das DACH-PLZ-Präfix), Design-Doku ADR-2 nachgezogen. **O-6 offen für PO:** falls die Website tatsächlich ISO-2 in Lead.Country schreibt, muss die Guidance umgestellt werden (Prod für Architect/Dev nicht lesbar; gemessen ist nur die Namens-Form).
 
 ## Entscheidungen (aus Design, hier zur Erinnerung)
 - D1: Country-first, Postal-Fallback (ADR-2). Kollision zweier Regionen pro Land → `'?!'`-Suffix, zählbar.
@@ -39,7 +40,8 @@
 - [x] Validate-Runden 1–3 abgeschlossen (Fehlerlisten in F7/F8/F9 + Descriptions 255, SOQL-Bind-Expresssion, reserved words — alle gefixt)
 - [x] Live-Testlauf: **34/34 grün** (run `707WU00001avuxk`: 32/34 → Fixes as01 (ADR-2: 'Country' nicht 'Region') + rd02 (Cache-Reset vor Batch — Production = eigene Transaktion) → Re-Run 9/9). Coverage: Trigger 100 %, Config 86 %, Service 88 %, Handler 81 %, Batch 88 %, Scheduler 100 % (Gate ≥ 75 % ✓)
 - [x] Org-Readback: 3 PS zugewiesen (fls-check.sh: devops-agent@cline.test + meerwais.osmani@resourceful-bear-6f1u4j.com), Queue `SalesOps_Fallback` live (SobjectType Lead, Id 00GWU00000PS1pB2AT), Report live (Id 00OWU00000SGxSD2A1). **Offen für DevOps (Design S1–S3):** Queue-Mitglieder, `System.schedule` Cron `0 35 * * * ?`, Report-Ordnerfreigabe
-- [ ] Push + PR + Jira-Handoff (4 Aktionen) an Architect ← in diesem Zug
+- [x] Push + PR #269 + Jira-Handoff an Architect (2026-12-16, Head b951157)
+- [x] R-1-Fix (Review 24694): Feld-Relabel Namens-Form + cm05 + Design-Doku ADR-2 + Notizen F12 — Deploy/Tests/Push in diesem Zug
 
 ## Iterations-Loop (etabliert, Memory-konform)
 `deploy start --test-level NoTestRun` → `sf apex run test -t <Klasse> … --code-coverage` (wiederhole `-t` pro Klasse!). Grund: Tests, die NEUE-PS-Metadaten assertieren, laufen bei Deploy-mit-Tests gegen stale PS rot (Memory: SCRUM-526-Lektion); nach Live-Deploy misst der Lauf die echten Grants.
