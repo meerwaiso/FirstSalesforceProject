@@ -35,7 +35,15 @@ private class SCRUM537_FlsTest {
             EmailEncodingKey = 'UTF-8',
             LanguageLocaleKey = 'en_US', // de_DE rejected in this org (416)
             LocaleSidKey = 'en_US',
-            TimeZoneSidKey = 'Europe/Berlin' // UTC rejected here (416)
+            TimeZoneSidKey = 'Europe/Berlin', // UTC rejected here (416)
+            // User-Anweisung 2026-12-17 Item 3 + gemessen (Diag-Probe
+            // Runden 1-4, 17.12.): OHNE Marketing-User-Flag bleibt
+            // Campaign-Object-Edit und Campaign-Feld-FLS isUpdateable()
+            // = false — AUCH wenn die PS-Metadaten edit=true granten
+            // (ObjectPermissions/FieldPermissions direkt queryen
+            // edit=true; frische identische PS-Kopie ebenfalls). Das
+            // Flag ist die Laufzeit-Gate fuer Kampagnen-CRUD/FLS.
+            UserPermissionsMarketingUser = true
         );
         insert u; // setup DML — first (MIXED_DML house rule)
         return u;

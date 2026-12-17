@@ -280,3 +280,42 @@ CREATED_DATE/LAST_UPDATE/LAST_ACTIVITY) → Haus-Mantel 529
 (DUE_DATE/INTERVAL_CUSTOM) nicht übertragbar. `FiscalYear`-Object existiert
 in der Org NICHT (Query-Fehler) → Fiscal-Year-Vergleich nicht möglich;
 Kandidat 1 (`within`/`THIS_YEAR`) wird am Deploy-Oracle verifiziert.
+
+### Messprotokoll-Runde 3 (2026-12-17, FlsTest-Rootcause via Diag-Probe)
+
+**FlsTest T1c-Rootcause (gemessen, Diag-Probe Runden 1–4):**
+`UserPermissionsMarketingUser` ist in dieser Org die **Laufzeit-Gate** für
+Campaign-Object-Edit und Campaign-Feld-FLS. Die PS-Metadaten waren von
+Anfang an korrekt (ObjectPermissions: Campaign edit=true/create=true;
+FieldPermissions: edit=true — beides direkt gqueryt); **selbst eine frisch
+deployte identische PS-Kopie** (`SCRUM537_MktCopy_Diag`) wirkte ohne Flag
+nicht: `campObjEdit=false`, `budUpd=false`, `leadCampUpd=true` (Lead
+unbetroffen — Profil-Default). MIT Flag: alle edits `true`. Das erklärt
+auch den Original-Blocker: SysAdmin-Profil OHNE Flag → Campaign
+createable=false.
+→ Fix: `newUser()` in SCRUM537_FlsTest setzt jetzt
+`UserPermissionsMarketingUser = true`. mkSalesUser/mkRollupUser hatten das
+Flag seit ce7106e; NotifyTest/BackfillTest laufen mit runAs(admin()) =
+CLI-User (hat das Flag).
+
+**X00e-Kuriosum:** Jeder neu angelegte Test-User bekommt automatisch eine
+zweite PSA (`X00ex00000018ozq_128_09_04_12_10`) — Org-Automation beim
+User-Insert; additiv, harmlos, KEINE Ursache (Runde 3 bewies: beide 537-PS
++ Kopie ohne Flag → edits false).
+
+**LICENSE_LIMIT_EXCEEDED:** Org ist am Salesforce-Lizenzlimit →
+**Anon-User-Anlage blockiert** (und User-Löschung im Anon-Kontext nicht
+erlaubt). Test-Kontext-User-Anlage unberührt (T2a/T2d grün).
+Diag-Alternative: Testklasse + `sf apex run test -y` (synchron).
+
+**`sf apex run test` ohne `-y`:** Asynchrone Runs ließen KEINE
+ApexTestResult-Zeilenbacken (zweimal beobachtet, Runs 707WU…A4o/…XX0,
+jeweils >10 min leer) → für Einzelklassen-Diagnose immer `-y`.
+
+**Diag-Artefakte in der Org (Löschung AUSSTEHEND):**
+`SCRUM537_FlsDiagProbeTest` (auf passierenden Platzhalter neutralisiert —
+RunLocalTests/CI bleibt grün) + `SCRUM537_MktCopy_Diag` (inerte PS,
+niemandem zugewiesen). Destructive-Deploy ist fuer diesen Agenten per
+Deny-Rule gesperrt → User/DevOps müssen die Entfernung aus der Org
+übernehmen. Lokale Spiegel-Dateien bleiben untracked, solange die
+Org-Artefakte existieren.
