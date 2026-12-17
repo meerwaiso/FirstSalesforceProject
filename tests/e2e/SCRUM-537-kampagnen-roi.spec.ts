@@ -277,6 +277,68 @@ test.describe('[SCRUM-537] AC1/AC5 — Kampagnen-Record: 7 Felder sichtbar, Uebe
   });
 });
 
+/* ========================= AC4 / AC8a (UI) ========================= */
+
+test.describe('[SCRUM-537] AC4/AC8a — Kosten-Edit im UI aktualisiert ROI (Formel) live', () => {
+  test.beforeAll(() => {
+    sweepTestFixtures();
+    seedSortFixture();
+  });
+
+  test.afterAll(() => {
+    sweepTestFixtures();
+    const left = soql(`SELECT Id FROM Campaign WHERE Name LIKE 'TEST-537%'`);
+    expect(left.length, `Leak: ${left.length} TEST-537-Fixture(s) verblieben`).toBe(0);
+  });
+
+  test('AC4/AC8a: Marketing-User editiert IST-Kosten (4000→4500); ROI rechnet auf -55,6; Reload haelt den Wert', async ({ page }) => {
+    test.setTimeout(150000); // Lazy-Grid + 6 s Control-Paint (SCRUM-506-Lektion)
+    const cid = soql(
+      `SELECT Id FROM Campaign WHERE Name='${TEST_FIXTURE}' ORDER BY CreatedDate DESC LIMIT 1`
+    )[0].Id;
+    expect(cid, `Fixture ${TEST_FIXTURE} fehlt`).toBeTruthy();
+
+    // Locators verifiziert per Probe 17.12.2026 (_probe537e, Test-Org):
+    // "Edit IST-Kosten" oeffnet die ganze Sektion im Edit-Modus;
+    // input[name="Actual_Costs__c"] (role=spinbutton, Wert "4000") sichtbar;
+    // Footer-Buttons Save + Cancel (NIEMALS "Save & New" in dieser Org).
+    const editBtn = page.getByRole('button', { name: 'Edit IST-Kosten' });
+    await expect(editBtn, 'Edit-Button IST-Kosten nicht sichtbar — Marketing-PS/FLS fehlt?').toBeVisible({ timeout: 15000 });
+    await editBtn.click();
+    const input = page.locator('input[name="Actual_Costs__c"]:visible').first();
+    await expect(input, 'Eingabefeld Actual_Costs__c im Edit-Modus nicht sichtbar').toBeVisible({ timeout: 15000 });
+    await input.fill('4500');
+    const save = page.getByRole('button', { name: /^Save$/ });
+    await expect(save, 'Save-Button nicht sichtbar').toBeVisible({ timeout: 15000 }); // Polling — isVisible() pollt nicht (506)
+    await save.click();
+    await page.waitForTimeout(3000);
+
+    // Reload = Persistenz nach Reload (Definition of Done) + Formel-Neuberechnung AC4.
+    const text = await openCampaignDetails(page, cid);
+    expect(text, 'IST-Kosten nach Save+Reload nicht 4.500 €').toMatch(/IST-Kosten\s*\|?\s*4\.500\s*€/);
+    // ROI = (2000 − 4500) / 4500 × 100 = −55,6 (Formel-Feld, Plattform-recalc)
+    expect(text, 'ROI (%) nicht auf -55,6 neu berechnet').toMatch(/ROI \(%\)\s*\|?\s*-55,6/);
+    // 4500 < Budget 5000: keine Over-Budget-Markierung (kein Uebergang, kein Task)
+    expect(text).toMatch(/Über Budget\s*\|?\s*False/);
+
+    test.info().annotations.push({
+      type: 'observed',
+      description: 'AC4/AC8a: UI-Kosten-Edit 4000→4500, ROI=-55,6 nach Save+Reload, Ueber-Budget=False (unter Budget)',
+    });
+
+    // Zuruecksetzen (Sweep loescht die Fixture trotzdem — Org sauber halten)
+    await page.goto(`/lightning/r/Campaign/${cid}/view`, { waitUntil: 'domcontentloaded', timeout: 60000 });
+    await page.waitForTimeout(6000);
+    await page.getByRole('tab', { name: /Details|Einzelheiten/ }).first().click();
+    await page.waitForTimeout(2000);
+    await page.getByRole('button', { name: 'Edit IST-Kosten' }).click();
+    await page.waitForTimeout(1500);
+    await page.locator('input[name="Actual_Costs__c"]:visible').first().fill('4000');
+    await page.getByRole('button', { name: /^Save$/ }).click();
+    await page.waitForTimeout(2000);
+  });
+});
+
 /* ====================== Carry-over: Ordner-Sichtbarkeit ==================== */
 
 test.describe('[SCRUM-537] Carry-over — Reports-Ordner-Sichtbarkeit (Beobachtung, kein AC)', () => {
