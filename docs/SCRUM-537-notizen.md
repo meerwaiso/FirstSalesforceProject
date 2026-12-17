@@ -461,3 +461,46 @@ Ordner-Sichtbarkeit mit seinem E2E-User, oder wird ein manueller UI-
 Schritt (Mensch/DevOps) noetig? Report-Ordner-Sharing ist in Design S2/S3
 als Org-Schritt assigned — die Org-Schritt-Ausfuehrung ist platformseitig
 verweigert, daher hier die Eskalation statt eines stillen Ignore.
+
+## Messprotokoll-Runde 7 (2026-12-17, P2/P3 — CI-Re-Run + Drift-Gate)
+
+**CI-Run 50108210112 (Head 893c0c4):** FLS-Gate ✓ (P1-Fix wirkt in CI),
+Apex-Gate ROT — Coverage: CampaignRollupHandler 68,421 %,
+OpportunityCampaignRollupTrigger 50 %, LeadCampaignRollupTrigger 50 %
+(Gate ≥ 75 % pro Delta-Komponente; der Vormlauf war am FLS-Gate abgebrochen,
+daher hatte das Coverage-Gate diesen Head nie real getestet).
+
+**T8-Fix:** `CampaignRollupServiceTest.deleteUndelete_leadAndDeal_recalculateBoth`
+— delete+undelete fuer Lead UND Deal: genau die vier fehlenden Trigger-Contexts
+plus Handler on*Delete/on*Undelete. Erster Lauf rot: „System.ListException:
+Invalid id at index 0: null" (Zeile 408) — Ursache: `insert won` fehlte vor
+`delete won`; gefixt, dann 9/9 gruen (Run 707WU00001bA3is). Lokale Coverage
+im 4-Klassen-Scope (= CI-Scope, Run 707WU00001bA6aP): Handler 96,5 %,
+beide Trigger 100 %, alle übrigen Komponenten ≥ 87,5 % — Gate erfüllt.
+Wichtig: Test-Klasse VOR jedem lokalen Lauf deployen — `sf apex run test`
+uebt Org-Code; ohne Deploy laeuft die alte Klasse (erster Lauf zeigte 8/9
+ohne T8, Test-Ran-Zahl als Diagnose).
+
+**CI-Run 50112136103 (Head 7b7cf43):** Smoke ✓ (FLS-Gate + Apex-Gate +
+Playwright-Smoke), Drift-Gate **ROT**: 18 Tests, alle mit derselben
+Exception „System.TypeException: DML operation INSERT not allowed on Campaign"
+(CampaignOverBudgetNotifyTest 6 + CampaignRollupBackfillTest 5 +
+CampaignRollupServiceTest 7 Methoden inkl. T8). Nicht gegated: 1 bekannt
+(SCRUM441RueckrufwunschInsert2000Test.ac3 / SCRUM-500, listed) + 3
+„new fields not yet visible" (No such column 'Leads_Sourced__c' — vor
+Release erwartet).
+
+**P3-Urteil = S4-Fall (Architect-Kommentar 24718):** rot bei Campaign-DML
+des RunLocalTests-/Prod-Validate-Users → Prod-Validate-User ohne Marketing-
+User-Haken bzw. Campaign-Object-CRUD — identisches Muster wie Test-Org
+2026-12-17 (devops-agent: Flag false → „Campaign nicht anlegbar"; Nachweis:
+User-Anweisung Item 2/3 + Runde 1-4-Diagnose). Weisungsgemäss KEIN
+Code-Change und KEIN Eintrag in ci/prod-known-test-failures.txt (die Liste
+faengt dauerhaft rote Tests — dieser Fall wird durch einen Org-Schritt
+gefixt, danach laeuft der Drift-Gate von selbst gruen).
+**Eskalation (User/DevOps):** Prod-Org-Schritt S4 — „Marketing User"-Flag
+fuer den Prod-Validate-User setzen (User-Anweisung Item 5, 2026-12-17:
+„Für das Prod-Release den Haken 'Marketing User' als Org-Schritt aufnehmen").
+Solange offen: Drift-Gate bleibt rot → Merge nach AGENTS.md blockiert
+(alle drei Checks gruen). Developer hat keinen Prod-Zugang — Schritt ist
+nicht hier ansiedelbar.
