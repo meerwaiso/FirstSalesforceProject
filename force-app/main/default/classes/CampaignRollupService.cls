@@ -2,9 +2,15 @@
  * [SCRUM-537] Vollrecompute der Campaign-ROI-Rollup-Felder
  * (Leads_Sourced__c, Converted_Leads__c, Won_Revenue__c).
  *
- * without sharing / System-Kontext (ADR-4): der async Job schreibt Felder,
- * die Sales-Reps nicht sehen duerfen — synchroner Trigger-DML liesse im
- * FLS-Kontext des acting Users laufen (Haus 459/505), der async Job nicht.
+ * without sharing (ADR-4) + EXPLIZITES SYSTEM_MODE: ab API 67.0 laufen
+ * async Database-Operationen im USER MODE des enqueueenden Users, FLS wird
+ * erzwungen — "without sharing" umgeht FLS NICHT (Korrektur in
+ * docs/SCRUM-521-design.md ADR-3, User-Anweisung 2026-12-10). Darum: alle
+ * Queries hier MIT "WITH SYSTEM_MODE"-Klausel (hinter der WHERE-Clause —
+ * der Compiler rejectet andere Positionen), alle Writes ueber
+ * Database.update(..., AccessLevel.SYSTEM_MODE). Sonst wuerde der Job, den
+ * ein Sales-User (ohne FLS auf die Rollup-Felder) ausgelöst hat, die
+ * Kampagnen-Zahlen nicht schreiben koennen.
  *
  * Mechanik folgt OpenOpportunityRollupHandler (SCRUM-416): GROUP-BY-Voll-
  * recompute, 1 SELECT + 2 GROUP-BY-SOQL + 1 update pro Aufruf, unabhaengig
@@ -35,7 +41,7 @@ public without sharing class CampaignRollupService {
 
         Map<Id, Campaign> current = new Map<Id, Campaign>(
             [SELECT Id, Leads_Sourced__c, Converted_Leads__c, Won_Revenue__c
-             FROM Campaign WHERE Id IN :campaignIds]);
+             FROM Campaign WHERE Id IN :campaignIds WITH SYSTEM_MODE]);
 
         // Leads: Gesamt und konvertiert in EINER GROUP-BY-Query.
         Map<Id, Integer> leadsById = new Map<Id, Integer>();
@@ -43,7 +49,7 @@ public without sharing class CampaignRollupService {
         for (AggregateResult r : [
                 SELECT Campaign__c cid, IsConverted conv, COUNT(Id) cnt
                 FROM Lead
-                WHERE Campaign__c IN :campaignIds
+                WHERE Campaign__c IN :campaignIds WITH SYSTEM_MODE
                 GROUP BY Campaign__c, IsConverted]) {
             Id campId = (Id) r.get('cid');
             Integer cnt = (Integer) r.get('cnt');
@@ -62,7 +68,7 @@ public without sharing class CampaignRollupService {
         for (AggregateResult r : [
                 SELECT CampaignId cid, IsWon won, SUM(Amount) amt
                 FROM Opportunity
-                WHERE CampaignId IN :campaignIds
+                WHERE CampaignId IN :campaignIds WITH SYSTEM_MODE
                 GROUP BY CampaignId, IsWon]) {
             if (!(Boolean) r.get('won')) {
                 continue;
@@ -102,7 +108,11 @@ public without sharing class CampaignRollupService {
             }
         }
         if (!toUpdate.isEmpty()) {
-            update toUpdate;
+            // SYSTEM_MODE (SCRUM-521 ADR-3): der ausloesende Sales-User hat
+            // keine Edit-FLS auf die Rollup-Felder — user-mode-Write ware
+            // ein FLS-Fehler. Enum ist AccessLevel.SYSTEM_MODE (SYSTEM
+            // compilet nicht, Probe 2026-12-10).
+            Database.update(toUpdate, false, AccessLevel.SYSTEM_MODE);
         }
     }
 }

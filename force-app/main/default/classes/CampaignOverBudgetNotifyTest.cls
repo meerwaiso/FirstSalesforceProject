@@ -98,38 +98,44 @@ private class CampaignOverBudgetNotifyTest {
     }
 
     /** T3d: Bleiben im Ueber-Budget (11400 -> 12000) erzeugt keinen ZWEITEN
-     * Task — benachrichtigt wird nur der Uebergang. */
+     * Task — benachrichtigt wird nur der Uebergang. Der Seed laeuft UNTER
+     * Budget ein (der neue after-insert-Pfad wuerde einen ueber-Budget-Seed
+     * sonst selbst benachrichtigen — das ist T3g). */
     @isTest
     static void stayOverBudget_noSecondTask() {
         Id campId;
         System.runAs(admin()) {
-            Campaign c = mkCampaign('stayOver', 10000, 11400);
-            insert c; // insert feuert den after-update-Trigger nicht
+            Campaign c = mkCampaign('stayOver', 10000, 5000);
+            insert c; // unter Budget -> kein Insert-Task
             campId = c.Id;
-            System.assertEquals(0, tasksFor(campId).size(),
-                'Seed-Insert erzeugt keinen Task');
             Test.startTest();
-            update new Campaign(Id = campId, Actual_Costs__c = 12000);
+            update new Campaign(Id = campId, Actual_Costs__c = 11400); // Uebergang
+            update new Campaign(Id = campId, Actual_Costs__c = 12000); // Bleiben
             Test.stopTest();
         }
-        System.assertEquals(0, tasksFor(campId).size(),
-            'true->true ist kein Uebergang -> keine zweite Benachrichtigung');
+        System.assertEquals(1, tasksFor(campId).size(),
+            'Uebergang erzeugt genau einen Task; true->true (11400->12000) '
+                + 'keinen zweiten');
     }
 
-    /** T3e: Zurueckkommen unter Budget (11400 -> 5000) erzeugt keinen Task. */
+    /** T3e: Zurueckkommen unter Budget (11400 -> 5000) erzeugt keinen
+     * zusaetzlichen Task. Der Seed ist hier ueber-Budget — der neue
+     * after-insert-Pfad erzeugt beim Anlegen bereits einen Task (T3g);
+     * gemessen wird, dass der Wechsel nach UNTEN keinen zweiten erzeugt. */
     @isTest
     static void backUnderBudget_noTask() {
         Id campId;
         System.runAs(admin()) {
             Campaign c = mkCampaign('backUnder', 10000, 11400);
-            insert c;
+            insert c; // ueber Budget beim Insert -> 1 Task (T3g-Pfad)
             campId = c.Id;
             Test.startTest();
             update new Campaign(Id = campId, Actual_Costs__c = 5000);
             Test.stopTest();
         }
-        System.assertEquals(0, tasksFor(campId).size(),
-            'Uebergang nach UNten benachrichtigt nicht');
+        System.assertEquals(1, tasksFor(campId).size(),
+            'nur der Insert-Task bleibt — Uebergang nach UNten benachrichtigt '
+                + 'nicht zusaetzlich');
     }
 
     /** T3f: Budget-Aenderung kann den Uebergang ausloesen (Kosten bleiben):
@@ -147,5 +153,28 @@ private class CampaignOverBudgetNotifyTest {
         }
         System.assertEquals(1, tasksFor(campId).size(),
             'Budget-Senkung in den Ueber-Budget-Zustand benachrichtigt');
+    }
+
+    /** T3g (User-Anweisung 2026-12-17): wird eine Kampagne schon UEBER
+     * Budget angelegt (after insert), bekommt der Owner die
+     * Benachrichtigung; ein unter-Budget-Insert erzeugt keine. */
+    @isTest
+    static void insertAlreadyOverBudget_notifiesOwner() {
+        Id overId, underId;
+        System.runAs(admin()) {
+            Test.startTest();
+            Campaign over = mkCampaign('insertOver', 10000, 11400);
+            Campaign under = mkCampaign('insertUnder', 10000, 5000);
+            insert new List<Campaign>{ over, under };
+            Test.stopTest();
+            overId = over.Id;
+            underId = under.Id;
+        }
+        List<Task> overTasks = tasksFor(overId);
+        System.assertEquals(1, overTasks.size(),
+            'Insert ueber Budget -> genau ein Owner-Task');
+        System.assertEquals('High', overTasks[0].Priority);
+        System.assertEquals(0, tasksFor(underId).size(),
+            'Insert unter Budget -> keine Benachrichtigung');
     }
 }

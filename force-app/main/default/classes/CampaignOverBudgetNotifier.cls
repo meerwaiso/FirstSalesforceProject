@@ -1,10 +1,15 @@
 /**
  * [SCRUM-537] Over-Budget-Benachrichtigung (ADR-6): Task auf der Kampagne
- * fuer den Owner + E-Mail an den Owner, nur beim Uebergang IN den
- * Over-Budget-Zustand. Der Task ist das sichtbare, in Apex testbare
- * Artefakt (E-Mails sind es in Test-Org nicht — EmailMessage 0 Zeilen,
- * Deliverability); die E-Mail ist der woertliche "told"-Channel (SPU-
- * Profil: EmailSingle=true, gemessen).
+ * fuer den Owner + E-Mail an den Owner, beim Uebergang IN den Over-Budget-
+ * Zustand (after update) UND wenn eine Kampagne schon ueber Budget angelegt
+ * wird (after insert, User-Anweisung 2026-12-17). Der Task ist das sichtbare,
+ * in Apex testbare Artefakt (E-Mails sind es in Test-Org nicht —
+ * EmailMessage 0 Zeilen, Deliverability); die E-Mail ist der woertliche
+ * "told"-Channel (SPU-Profil: EmailSingle=true, gemessen).
+ *
+ * Query + Task-Insert laufen explizit im SYSTEM_MODE (SCRUM-521 ADR-3: ab
+ * API 67.0 User Mode — der ausloesende User braucht weder FLS auf die
+ * Kosten-Felder noch Task-CRUD-Garantien fuer den async Pfad).
  *
  * buildMessage ist SOQL-frei und rein (Empfaenger/Name/Zahlen als Parameter
  * — Haus-Pattern SCRUM428CaseConfirmation) und damit unit-testbar; sendAll
@@ -23,7 +28,7 @@ public without sharing class CampaignOverBudgetNotifier {
         List<Campaign> camps = [
             SELECT Id, Name, OwnerId, Owner.Email, Owner.Name,
                    Planned_Budget__c, Actual_Costs__c, ROI__c
-            FROM Campaign WHERE Id IN :campaignIds];
+            FROM Campaign WHERE Id IN :campaignIds WITH SYSTEM_MODE];
 
         List<Task> tasks = new List<Task>();
         List<Messaging.SingleEmailMessage> mails =
@@ -56,7 +61,9 @@ public without sharing class CampaignOverBudgetNotifier {
             }
         }
         if (!tasks.isEmpty()) {
-            insert tasks;
+            // SYSTEM_MODE (SCRUM-521 ADR-3): Task-Insert im async Pfad
+            // unabhaengig vom FLS/Object-Recht des ausloesenden Users.
+            Database.insert(tasks, false, AccessLevel.SYSTEM_MODE);
         }
         sendAll(mails);
     }

@@ -44,6 +44,38 @@ private class CampaignRollupServiceTest {
                 FROM Campaign WHERE Id = :campId LIMIT 1];
     }
 
+    /** Sales-Proxy fuer den T2g-Probe: NUR das Sales-PS (Campaign-Read +
+     * Name — KEINE FLS auf die Rollup-/Kosten-Felder). UserPermissions-
+     * MarketingUser=true gemäss User-Anweisung 2026-12-17 Item 3: Test-User,
+     * die (mittelbar ueber den async Job) Kampagnen schreiben, brauchen das
+     * Object-Flag — es aendert nichts an der FLS-Denial-Lage des Probes. */
+    private static User mkSalesUser() {
+        Profile p = [SELECT Id FROM Profile WHERE Name = 'Standard User'
+                     LIMIT 1];
+        String stamp = String.valueOf(DateTime.now().getTime());
+        User u = new User(
+            ProfileId = p.Id,
+            LastName = 'SysMode537',
+            Alias = 's537sm' + stamp.substring(stamp.length() - 4),
+            Email = 's537sm_' + stamp + '@example.invalid',
+            Username = 's537sm_' + stamp + '@example.invalid',
+            EmailEncodingKey = 'UTF-8',
+            LanguageLocaleKey = 'en_US', // de_DE rejected in this org (416)
+            LocaleSidKey = 'en_US',
+            TimeZoneSidKey = 'Europe/Berlin', // UTC rejected here (416)
+            UserPermissionsMarketingUser = true
+        );
+        insert u; // Setup-DML zuerst (MIXED_DML-Haus-Regel)
+        List<PermissionSet> ps = [SELECT Id FROM PermissionSet
+                                  WHERE Name = 'SCRUM537_Sales_Campaign_Read'
+                                  LIMIT 1];
+        System.assert(!ps.isEmpty(),
+            'precondition: SCRUM537_Sales_Campaign_Read deployed (phase 3)');
+        insert new PermissionSetAssignment(
+            AssigneeId = u.Id, PermissionSetId = ps[0].Id); // Setup-DML
+        return u;
+    }
+
     /** T2a: nur won zaehlt als Revenue — lost und open contribute nichts. */
     @isTest
     static void wonLostOpen_countOnlyWonRevenue() {
@@ -252,5 +284,38 @@ private class CampaignRollupServiceTest {
         }
         System.assertEquals(100, totalLeads, 'alle Leads gezaehlt (non-zero)');
         System.assertEquals(10000, totalRevenue, 'alle Deals gezaehlt (non-zero)');
+    }
+
+    /** T2g (User-Anweisung 2026-12-17 + SCRUM-521 ADR-3 Verifikations-Probe):
+     * ein User NUR mit Sales-PS aendert einen Deal — der async Rollup laeuft
+     * in SYSTEM_MODE und schreibt die Kampagnenzahlen trotzdem. Ab API 67
+     * wuerde dieser Probe OHNE SYSTEM_MODE an der FLS des acting Users
+     * scheitern (Sales hat keine Edit-FLS auf Won_Revenue__c) — genau der
+     * regressionsfeste Beweis. */
+    @isTest
+    static void salesOnlyUser_dealChange_rollupWritesAnyway() {
+        Id a, dealId;
+        User sales;
+        System.runAs(admin()) {
+            sales = mkSalesUser();
+            Account acc = new Account(Name = 'V537 sysmode acc');
+            insert acc;
+            Campaign c = mkCampaign('SysMode');
+            insert c;
+            a = c.Id;
+            Opportunity won = mkOpp('V537 sysmode', acc.Id, 'Closed Won',
+                                    1000, a);
+            insert won;
+            dealId = won.Id;
+        }
+        // Business-DML unter runAs(sales) — ein Savepoint (MIXED_DML)
+        System.runAs(sales) {
+            Test.startTest();
+            update new Opportunity(Id = dealId, Amount = 2500);
+            Test.stopTest();
+        }
+        System.assertEquals(2500, requery(a).Won_Revenue__c.intValue(),
+            'SYSTEM_MODE-Rollup schreibt die Kampagnenzahlen trotz '
+                + 'Sales-FLS-Denial (Probe SCRUM-521 ADR-3)');
     }
 }

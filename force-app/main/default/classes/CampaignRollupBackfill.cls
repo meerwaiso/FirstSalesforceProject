@@ -27,10 +27,14 @@ public without sharing class CampaignRollupBackfill
     public static final Integer CHUNK_SIZE = 200;
 
     public Database.QueryLocator start(Database.BatchableContext bc) {
+        // SYSTEM_MODE (SCRUM-521 ADR-3): ab API 67.0 laeuft der Batch im
+        // User Mode des Startenden — QueryLocator UND SOQL explizit
+        // system-weit (Haus: DecisionMakerBackfillBatch).
         return Database.getQueryLocator(
             [SELECT Id, Name, BudgetedCost, ActualCost,
                     Planned_Budget__c, Actual_Costs__c
-             FROM Campaign]);
+             FROM Campaign WITH SYSTEM_MODE],
+            AccessLevel.SYSTEM_MODE);
     }
 
     public void execute(Database.BatchableContext bc, List<SObject> scope) {
@@ -68,8 +72,10 @@ public without sharing class CampaignRollupBackfill
             }
         }
         if (!toCopy.isEmpty()) {
-            // feuert CampaignOverBudgetTrigger -> Uebergangs-Benachrichtigung
-            update toCopy;
+            // feuert CampaignOverBudgetTrigger -> Uebergangs-Benachrichtigung.
+            // SYSTEM_MODE: der Startende des Backfills braucht keine
+            // Edit-FLS auf die Kosten-Felder (SCRUM-521 ADR-3).
+            Database.update(toCopy, false, AccessLevel.SYSTEM_MODE);
         }
 
         Set<Id> ids = new Set<Id>();
@@ -86,7 +92,8 @@ public without sharing class CampaignRollupBackfill
      * CommissionStatementRebuilder: public static String runOnce()).
      */
     public static String runOnce() {
-        List<Campaign> existing = [SELECT Id FROM Campaign LIMIT 1];
+        List<Campaign> existing =
+            [SELECT Id FROM Campaign LIMIT 1 WITH SYSTEM_MODE];
         if (existing.isEmpty()) {
             return null;
         }
