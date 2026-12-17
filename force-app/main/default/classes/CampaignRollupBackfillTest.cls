@@ -167,18 +167,19 @@ private class CampaignRollupBackfillTest {
      * Rebuilder. Zwei Aeste: ohne Kampagnen (SeeAllData=false) -> null und
      * KEIN Batch; mit Kampagne -> Batch-Id und der Batch kopiert die Kosten
      * (deckt start/execute/finish ab — Validate 0AfWU00000e1Z4j0AE:
-     * 54,3 % Coverage, runOnce()+Batch-Interface blieben untestet). */
+     * 54,3 % Coverage, runOnce()+Batch-Interface blieben untestet).
+     * Haus-Regel: GEN EINE startTest/stopTest-Pair pro Methode — der erste
+     * Lauf (0AfWU00000e1ayT0AQ) hatte zwei Paele -> FinalException
+     * 'Testing already started' und coverage blieb bei 68,6 %. */
     @isTest
     static void runOnce_andFullBatchPath() {
-        // Ast 1: keine Kampagne im Test-Kontext -> null, kein Batch
-        System.runAs(admin()) {
-            Test.startTest();
-            String idEmpty = CampaignRollupBackfill.runOnce();
-            Test.stopTest();
-            System.assertEquals(null, idEmpty,
-                'keine Kampagnen -> runOnce gibt null zurueck');
-        }
-        // Ast 2: mit Kampagne -> Batch-Id; stopTest laeuft den Batch sync
+        // Ast 1: keine Kampagne im Test-Kontext -> null, kein Batch.
+        // runOnce() kehrt VOR executeBatch zurueck — kein Test-Block noetig.
+        String idEmpty = CampaignRollupBackfill.runOnce();
+        System.assertEquals(null, idEmpty,
+            'keine Kampagnen -> runOnce gibt null zurueck');
+        // Ast 2: mit Kampagne -> Batch-Id; EINE Pair, stopTest laeuft den
+        // Batch synchron.
         Id c1;
         System.runAs(admin()) {
             Campaign seed = new Campaign(Name = 'V537 bf runonce',
