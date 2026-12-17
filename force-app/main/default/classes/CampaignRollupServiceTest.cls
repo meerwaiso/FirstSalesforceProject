@@ -56,7 +56,7 @@ private class CampaignRollupServiceTest {
         User u = new User(
             ProfileId = p.Id,
             LastName = 'SysMode537',
-            Alias = 's537sm' + stamp.substring(stamp.length() - 4),
+            Alias = 's537' + stamp.substring(stamp.length() - 4), // max 8 (gemessen)
             Email = 's537sm_' + stamp + '@example.invalid',
             Username = 's537sm_' + stamp + '@example.invalid',
             EmailEncodingKey = 'UTF-8',
@@ -76,11 +76,50 @@ private class CampaignRollupServiceTest {
         return u;
     }
 
+    /** Test-User fuer T2a/T2d: braucht FLS auf Opportunity.Loss_Reason__c
+     * (SCRUM381_LeadFollowUp — das CLI-/CI-Running-User-Profil hat sie NICHT,
+     * gemessen 17.12.: \"No such column\" im SOQL + Feld fehlt im Describe)
+     * + Campaign-CRUD/FLS (SCRUM537_Marketing_Campaigns) + Marketing-Flag
+     * (User-Anweisung Item 3). Setup-DML zuerst (MIXED_DML), Business-DML
+     * später unter runAs. */
+    private static User mkRollupUser(String tag) {
+        Profile p = [SELECT Id FROM Profile WHERE Name = 'Standard User'
+                     LIMIT 1];
+        String stamp = String.valueOf(DateTime.now().getTime());
+        User u = new User(
+            ProfileId = p.Id,
+            LastName = 'Rollup' + tag,
+            Alias = 'r537' + tag,
+            Email = 's537r' + tag + '_' + stamp + '@example.invalid',
+            Username = 's537r' + tag + '_' + stamp + '@example.invalid',
+            EmailEncodingKey = 'UTF-8',
+            LanguageLocaleKey = 'en_US', // de_DE rejected in this org (416)
+            LocaleSidKey = 'en_US',
+            TimeZoneSidKey = 'Europe/Berlin', // UTC rejected here (416)
+            UserPermissionsMarketingUser = true
+        );
+        insert u; // Setup-DML zuerst (MIXED_DML-Haus-Regel)
+        List<PermissionSet> ps = [SELECT Id FROM PermissionSet
+                                  WHERE Name IN
+                                    ('SCRUM381_LeadFollowUp',
+                                     'SCRUM537_Marketing_Campaigns')];
+        System.assertEquals(2, ps.size(),
+            'precondition: beide PS deployed (381 + 537)');
+        List<PermissionSetAssignment> assigns = new List<PermissionSetAssignment>();
+        for (PermissionSet s : ps) {
+            assigns.add(new PermissionSetAssignment(
+                AssigneeId = u.Id, PermissionSetId = s.Id));
+        }
+        insert assigns; // Setup-DML
+        return u;
+    }
+
     /** T2a: nur won zaehlt als Revenue — lost und open contribute nichts. */
     @isTest
     static void wonLostOpen_countOnlyWonRevenue() {
         Id a, b;
-        System.runAs(admin()) {
+        User ru = mkRollupUser('A'); // Setup-DML VOR dem runAs-Block
+        System.runAs(ru) {
             Account acc = new Account(Name = 'V537 acc');
             insert acc;
             List<Campaign> camps = new List<Campaign>{
@@ -159,7 +198,8 @@ private class CampaignRollupServiceTest {
     @isTest
     static void wonToLost_dropsRevenue() {
         Id a, dealId;
-        System.runAs(admin()) {
+        User ru = mkRollupUser('D'); // Setup-DML VOR dem runAs-Block
+        System.runAs(ru) {
             Account acc = new Account(Name = 'V537 acc');
             insert acc;
             Campaign c = mkCampaign('WonLost');
@@ -201,6 +241,12 @@ private class CampaignRollupServiceTest {
             Database.LeadConvert lc = new Database.LeadConvert();
             lc.setLeadId(leads[0].Id);
             lc.setConvertedStatus('Closed - Converted');
+            // LeadOwnerDistribution (SCRUM-487) taggt frische Leads ggf. einem
+            // QUEUE zu (00G-Prefix) — konvertierte Objekte duerfen aber nur
+            // von USERn owned sein (gemessen 17.12.: Probe-Lead OwnerId=Queue,
+            // ConvertLead -> REQUIRED_FIELD_MISSING [OwnerId]). Expliziter
+            // Owner = Running User heilt das.
+            lc.setOwnerId(UserInfo.getUserId());
             Database.convertLead(lc);
             Test.stopTest();
         }
