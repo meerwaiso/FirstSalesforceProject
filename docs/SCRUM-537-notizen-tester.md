@@ -53,3 +53,15 @@ T1 FlsTest (runAs Negativ/Positiv) · T2 Rollup-Korrektheit inkl. T2g SYSTEM_MOD
 - House-Pattern Report-Spec: tests/e2e/SCRUM-428-ac12-report.spec.ts (Frame lightningReportApp, „Total Records N"-Regex, tbody-zeilen).
 - Probe-Specs benennt das Haus _probe*.spec.ts; Probe-Resultate in Specs einbauen, Probes danach löschen (nicht committen).
 - `sf data create/update record --values`: Werte mit Leerzeichen werden NICHT akzeptiert („Malformed key=value pair") — für Fixture-Metadaten mit Leerzeichen Apex-File-Weg (`sf apex run --file`) verwenden.
+
+## Finales Ergebnis 17.12.2026 — VERDICT: 8/8 AC PASS
+- **Apex-Eigenlauf**: 24/24 Pass (707WU00001bAe1D, 21.8 s). **Smoke 2/2**. **E2E final 5/5 Pass (1.9 min)**.
+- Run-1 rot (AC4/AC8a): Test navigierte nicht zum Record (about:blank) — Fix: openCampaignDetails vor Locator-Suche. Run 2 grün.
+- **AC6 (E2E)**: Total=2 == SOQL-Fenster-Ground-Truth; Reihenfolge [V537 ROI Fixture, TEST-537-ROI-Low] == ORDER BY ROI__c DESC; Caption „Sorted by ROI (%), descending"; Spalten Campaign Name/ROI/Budget/Kosten/Won alle; V537-Zelle 150.0/10.000 €/8.000 €/20.000 €; 2019/2020 excluded.
+- **AC1 (E2E)**: 7 Labels im Details-Body, Werte deckungsgleich SOQL (Won 20000, Budget 10000, Kosten 8000, ROI 150).
+- **AC5 (E2E)**: GC-Record „Über Budget True"; Task 00TWU00000HtD4T2AV (High, Not Started, Owner=Kampagnen-Owner 005WU000017tBhRYAU).
+- **AC4/AC8a (E2E)**: UI-Kosten-Edit 4000→4500 (Edit IST-Kosten → input[name=Actual_Costs__c] → Save) → nach Save+Reload ROI −55,6, Über Budget False.
+- **Ordner-Check (Carry-over)**: Reports-Home (/lightning/o/Report/home) listet SCRUM537-Report (Ordner-Spalte Marketing); All-Folders-Liste: Marketing-Ordner sichtbar=TRUE (für Creator/E2E-User). Freigabe fürs Management-Publikum ohne lizenzierten Zweituser nicht prüfbar → Org-Schritt-Hinweis S2/S3 (bes. Prod).
+- **Leak-Sweep**: TEST-537% = 0 nach Run (afterAll-Assert grün). V537-Fixture intakt (neue Id 701WU00002PYc1pYAD, Won 20000/ROI 150 per Rollup).
+- **Benannte Lücken (bewusst, nicht Defekte)**: T6 Sales-UI-E2E lizenz-blockiert (2/2 Lizenzen bei Admins; Apex-Negativ FlsTest besteht) — je Architect-Carry-over benannt, nicht übersprungen. Merge-Gate für DevOps: Drift Gate rot = S4-Fall (Prod-Validate-User ohne Marketing-User-Haken); kein Merge vor S4 + grünem Drift Gate auf dem Merge-Head.
+- HTML-Report: test-report/index.html (Worktree, gitignored) → nach Shared-Checkout test-report/ kopiert + an Jira angehängt.
