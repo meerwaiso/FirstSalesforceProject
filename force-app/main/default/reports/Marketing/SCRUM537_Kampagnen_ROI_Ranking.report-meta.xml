@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-537: Ranking-Report "Kampagnen nach ROI, laufendes Jahr" (Design §Report).
+     reportType CampaignList — verifiziert via
+     sf api request rest /services/data/v62.0/analytics/report-types/CampaignList
+     (reportTypeMetadata.categories): Tokens CAMPAIGN_NAME (cat0), START_DATE
+     (cat0, Campaign.StartDate, date) und die Custom-Field-Token
+     Campaign.ROI__c / Campaign.Planned_Budget__c / Campaign.Actual_Costs__c /
+     Campaign.Won_Revenue__c (cat2) — NIEMALS aus dem Kommentar kopieren.
+     Filter: Start-Date-Spalten-Token START_DATE, Operator within, Wert
+     THIS_YEAR (Design-Kandidat 1; Kandidat 2 = timeFrameFilter
+     INTERVAL_CURRENT = Fiscal-Year-Fenster, verwerfen wir solange
+     Kandidat 1 am Deploy-Oracle besteht — Org-Fiscal-Year ist hier nicht
+     per FiscalYear-Object ermittelbar, das Object existiert nicht).
+     DUE_DATE existiert im CampaignList-Typ NICHT (gemessen: nur
+     START_DATE/END_DATE/CREATED_DATE/LAST_UPDATE/LAST_ACTIVITY) — der
+     Haus-Mantel (529: DUE_DATE/INTERVAL_CUSTOM) ist hier nicht
+     übertragbar; timeFrameFilter trägt START_DATE/INTERVAL_CUSTOM.
+     sortColumn Campaign.ROI__c Desc (source-persistable, Beleg 529).
+     scope=organization (Deploy-Wert; "org" wird verworfen, Beleg 529).
+     params co=1 wie im Haus (529) — Drift-Gate-Parität.
+     Report-Level-Sharing ("wer darf öffnen") ist nicht in der Quelle ->
+     Org-Schritt (Developer Test-Org S2, DevOps Prod S3). -->
+<Report xmlns="http://soap.sforce.com/2006/04/metadata">
+    <columns>
+        <field>CAMPAIGN_NAME</field>
+    </columns>
+    <columns>
+        <field>Campaign.ROI__c</field>
+    </columns>
+    <columns>
+        <field>Campaign.Planned_Budget__c</field>
+    </columns>
+    <columns>
+        <field>Campaign.Actual_Costs__c</field>
+    </columns>
+    <columns>
+        <field>Campaign.Won_Revenue__c</field>
+    </columns>
+    <description>SCRUM-537: Kampagnen des laufenden Jahres nach ROI sortiert (absteigend) — Budget, Ist-Kosten und Won-Revenue nebeneinander, Grundlage fuer die ROI-Ranking-Besprechung im Marketing.</description>
+    <filter>
+        <criteriaItems>
+            <column>START_DATE</column>
+            <columnToColumn>false</columnToColumn>
+            <isUnlocked>false</isUnlocked>
+            <operator>within</operator>
+            <value>THIS_YEAR</value>
+        </criteriaItems>
+        <language>en_US</language>
+    </filter>
+    <format>Summary</format>
+    <name>SCRUM537_Kampagnen_ROI_Ranking</name>
+    <params>
+        <name>co</name>
+        <value>1</value>
+    </params>
+    <reportType>CampaignList</reportType>
+    <scope>organization</scope>
+    <showDetails>true</showDetails>
+    <showGrandTotal>true</showGrandTotal>
+    <showSubTotals>true</showSubTotals>
+    <sortColumn>Campaign.ROI__c</sortColumn>
+    <sortOrder>Desc</sortOrder>
+    <timeFrameFilter>
+        <dateColumn>START_DATE</dateColumn>
+        <interval>INTERVAL_CUSTOM</interval>
+    </timeFrameFilter>
+</Report>
