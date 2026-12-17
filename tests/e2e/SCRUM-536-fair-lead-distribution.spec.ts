@@ -71,7 +71,7 @@ function sfCreate(obj: string, values: string): string {
 
 function sfDeleteIds(obj: string, ids: string[]): void {
   for (const id of ids) {
-    execSync(`FORCE_COLOR=0 NO_COLOR=1 sf data delete record -o ${ORG} -s ${obj} -i ${id} --no-prompt`, {
+    execSync(`FORCE_COLOR=0 NO_COLOR=1 sf data delete record -o ${ORG} -s ${obj} -i ${id}`, {
       encoding: 'utf-8',
       stdio: ['pipe', 'pipe', 'pipe'],
     });
