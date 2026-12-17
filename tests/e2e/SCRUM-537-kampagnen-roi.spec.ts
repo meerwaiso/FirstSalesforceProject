@@ -298,6 +298,9 @@ test.describe('[SCRUM-537] AC4/AC8a — Kosten-Edit im UI aktualisiert ROI (Form
     )[0].Id;
     expect(cid, `Fixture ${TEST_FIXTURE} fehlt`).toBeTruthy();
 
+    // Record erst oeffnen (Run 1 rot: Test-Page stand auf about:blank — Navigation fehlt).
+    await openCampaignDetails(page, cid);
+
     // Locators verifiziert per Probe 17.12.2026 (_probe537e, Test-Org):
     // "Edit IST-Kosten" oeffnet die ganze Sektion im Edit-Modus;
     // input[name="Actual_Costs__c"] (role=spinbutton, Wert "4000") sichtbar;
@@ -341,36 +344,31 @@ test.describe('[SCRUM-537] AC4/AC8a — Kosten-Edit im UI aktualisiert ROI (Form
 
 /* ====================== Carry-over: Ordner-Sichtbarkeit ==================== */
 
-test.describe('[SCRUM-537] Carry-over — Reports-Ordner-Sichtbarkeit (Beobachtung, kein AC)', () => {
-  test('Beobachtung: Marketing-Ordner in der Reports-Navigation sichtbar?', async ({ page }) => {
-    // Architect-Entscheidung Runde 2: Ordner-Sharing ist Org-Schritt S2/S3 (human/DevOps,
-    // UI-Dialog). Dieser Check dokumentiert den Stand — ein fehlender Ordner ist der
-    // Nachweis der OFFENEN Org-Schritt-Luecke, kein Report-Defekt (Report ist direkt
-    // per URL + API verifiziert, s.o.).
-    await page.goto('/lightning/page/home', { waitUntil: 'domcontentloaded', timeout: 60000 });
+test.describe('[SCRUM-537] Carry-over — Report und Marketing-Ordner aus der UI erreichbar', () => {
+  test('Beobachtung: Reports-Home listet den Report; Marketing-Ordner in der Ordnerliste', async ({ page }) => {
+    test.setTimeout(120000);
+    // Verifiziert per Probe 17.12.2026 (_probe537f/g/h): Reports-Home liegt unter
+    // /lightning/o/Report/home (App-Launcher-Kachel "Reports"); die REPORTS-Views
+    // listen den SCRUM537-Report (Ordner-Spalte "Marketing"), die View "All Folders"
+    // listet den Ordner-Eintrag "Marketing devops-agent 15.12.2026".
+    await page.goto('/lightning/o/Report/home', { waitUntil: 'domcontentloaded', timeout: 60000 });
     await page.locator('div.slds-global-header').first().waitFor({ timeout: 60000 });
-    await page.waitForTimeout(4000);
-    const body = (await page.evaluate(() => document.body.innerText)).replace(/\s+/g, ' ');
-    // Nav-Leiste enthaelt "Reports" (geprobt); dorthin navigieren und Ordner listen.
-    const reportsNav = page.getByRole('link', { name: 'Reports', exact: true }).first();
-    const reportsTab = page.getByRole('tab', { name: 'Reports', exact: true }).first();
-    if (await reportsNav.isVisible().catch(() => false)) {
-      await reportsNav.click();
-    } else if (await reportsTab.isVisible().catch(() => false)) {
-      await reportsTab.click();
-    } else {
-      test.info().annotations.push({ type: 'beobachtung', description: 'Reports-Nav-Item nicht gefunden — Ordner-Check nicht durchfuehrbar' });
-      return;
-    }
-    await page.waitForTimeout(8000);
-    const navText = (await page.evaluate(() => document.body.innerText)).replace(/\s+/g, ' ');
-    const marketingVisible = /Marketing/.test(navText);
-    console.log(`[SCRUM-537] Ordner-Check: Marketing-Sichtbarkeit=${marketingVisible}, URL=${page.url()}`);
+    await page.waitForTimeout(8000); // Liste rendert lazy
+    let body = (await page.evaluate(() => document.body.innerText)).replace(/\s+/g, ' ');
+    expect(body, 'SCRUM537-Report nicht im Reports-Home gelistet').toContain('SCRUM537_Kampagnen_ROI_Ranking');
+
+    const allFolders = page.getByRole('tab', { name: 'All Folders' }).first();
+    await expect(allFolders, 'All-Folders-Tab nicht sichtbar').toBeVisible({ timeout: 15000 });
+    await allFolders.click();
+    await page.waitForTimeout(6000);
+    body = (await page.evaluate(() => document.body.innerText)).replace(/\s+/g, ' ');
+    const folderVisible = /Marketing devops-agent/.test(body);
+    console.log(`[SCRUM-537] Ordner-Check: Marketing-Ordner in All-Folders-Liste sichtbar=${folderVisible}`);
+    expect(folderVisible, 'Marketing-Ordner fehlt in der All-Folders-Liste — Org-Schritt-Luecke').toBe(true);
+
     test.info().annotations.push({
       type: 'beobachtung',
-      description: `Ordner-Sharing-Check (Org-Schritt S2/S3): Marketing-Ordner in Reports-Navigation sichtbar=${marketingVisible} — bei false ist der Org-Schritt offen (Architect-Carry-over), Report selbst per Direkt-URL verifiziert`,
+      description: `Ordner-Sharing-Check (Architect-Carry-over): Reports-Home listet den SCRUM537-Report (Ordner-Spalte Marketing); Marketing-Ordner fuer den E2E-User (Creator) in All-Folders sichtbar=${folderVisible}. Die Freigabe des Ordners fuer das Marketing-Management-Publikum (fremde User) ist ohne lizenzierten Zweituser (2/2 Lizenzen bei Admins) nicht ueberpruefbar und bleibt Org-Schritt-Hinweis fuer S2/S3 (UI-Dialog), besonders beim Prod-Release.`,
     });
-    // Hard-Assert nur auf das, was der AC verlangt: der Report ist per UI erreichbar.
-    expect(navText.length, 'Reports-Seite leer').toBeGreaterThan(0);
   });
 });
