@@ -31,6 +31,7 @@
 import { test, expect, Page, Frame } from '@playwright/test';
 import { execSync } from 'child_process';
 import { requireData } from './preflight';
+import { openRecordPage, openDetailsTab } from './record-page';
 
 const ORG = 'devops-agent@cline.test';
 const REGION_NAME = 'TEST-SCRUM536-DACH';
@@ -85,11 +86,22 @@ function sweep(): void {
   sfDeleteIds('SalesRegionAssignment__c', soql(`SELECT Id FROM SalesRegionAssignment__c WHERE Region_Name__c='${REGION_NAME}'`).map((r) => r.Id));
 }
 
-/** Record-Page oeffnen, Shell abwarten (Haus 4b/529). */
-async function openRecord(page: Page, recordId: string): Promise<void> {
-  await page.goto(`/lightning/r/Lead/${recordId}/view`, { waitUntil: 'domcontentloaded' });
-  await page.locator('.slds-global-header, one-appnav').first()
-    .waitFor({ state: 'visible', timeout: 60000 });
+/**
+ * Das "Try the new … Setup"-Guidance-Dialog deckt Record-Page-Buttons ab
+ * (House 4c). Der TITEL ist nicht fix — gemessen 2026-12-17 (SCRUM-536-Lauf):
+ * "Try the new Field Service Setup". Darum breiter Matcher + Dismiss-Button.
+ */
+async function dismissGuidance(page: Page) {
+  const dlg = page.getByRole('dialog', { name: /Try the new/i });
+  if ((await dlg.count()) > 0) {
+    const dismiss = dlg.getByRole('button', { name: /Dismiss/i }).first();
+    if ((await dismiss.count()) > 0) {
+      await dismiss.click({ timeout: 5000 }).catch(() => {});
+    } else {
+      await dlg.getByRole('button').first().click({ timeout: 5000 }).catch(() => {});
+    }
+    await page.waitForTimeout(500);
+  }
 }
 
 /** Page-Aria-Snapshot pollen bis ein Needle auftaucht (Haus 4b2/529). */
@@ -172,9 +184,15 @@ test.describe('SCRUM-536 Fair Lead Distribution', () => {
     const lead = soqlOne(`SELECT Id, OwnerId, Owner_Distribution__c FROM Lead WHERE LastName='${LEAD_QUEUE}'`, 'Fixture-Queue-Lead');
     expect(lead.OwnerId, 'Vorbedingung: Lead ist queue-eigen').toBe(queueId);
 
-    await openRecord(page, lead.Id);
-    // Kontroll-Assertion: wir sind auf dem RICHTIGEN Record (Name steht auf der Seite),
-    // danach ist das Queue-Display belastbar (House 4e: Zero nur mit Kontrolle).
+    // Gemessen 2026-12-17: die Lead-Record-Page oeffnet auf Activity; das
+    // Highlight-Panel traegt KEIN Owner-Feld (Title/Company/Phone/Email).
+    // Owner steht auf dem Details-Tab -> House-Helper dismiss + Details.
+    await openRecordPage(page, `/lightning/r/Lead/${lead.Id}/view`);
+    await dismissGuidance(page);
+    await openDetailsTab(page);
+    // Kontroll-Assertion: wir sind auf dem RICHTIGEN Record (Name steht im
+    // Highlight-Panel, tabunabhaengig), danach ist das Queue-Display belastbar
+    // (House 4e: Zero nur mit Kontrolle).
     await snapshotUntil(page, new RegExp(LEAD_QUEUE));
     const snap = await snapshotUntil(page, new RegExp(QUEUE_DEVELOPER));
     expect(snap).toContain(QUEUE_DEVELOPER);
