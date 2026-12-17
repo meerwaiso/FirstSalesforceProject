@@ -58,7 +58,11 @@ Alle Werte gegen Test-Org (Alias `Test-Org`) und `origin/master` @ 8528848 gemes
   Description "system-maintained … von Hand nicht änderbar".
 
 ## Offene Klärpunkte (nicht blockierend)
-- OWD(Campaign) ist per CLI nicht auslesbar → Org-Schritt S0 (Setup-Read-back Developer).
+- ~~OWD(Campaign) ist per CLI nicht auslesbar → Org-Schritt S0~~
+  **ERLEDIGT (17.12., gemessen):** OWD Campaign = **FullAccess** —
+  Tooling-Query `SELECT QualifiedApiName, InternalSharingModel FROM
+  EntityDefinition WHERE QualifiedApiName = 'Campaign'` (bestätigt durch
+  User-Anweisung item 4). **Plan B (ADR-8, OWD Public Read Only) entfällt.**
 - Wer taggt Leads mit Kampagne (Prozessfrage) → PO.
 - ROI-Definition (Gewinn/Kosten in %) und Over-Budget bei leerem Budget → ADR-Entwurf,
   PO kann vor Dev-Ende umstimmen.
@@ -111,7 +115,27 @@ Alle Werte gegen Test-Org (Alias `Test-Org`) und `origin/master` @ 8528848 gemes
 - Read-back: PermissionSetAssignment-Query + runAs-Probe (SCRUM537_FlsTest ist der
   Beweis auf Metadaten-Ebene; Org-Zuweisung separat per Query).
 
-### BLOCKER: Test-Org Campaign-Objekt nicht DML-fähig (gemessen 17.12.2026, 4 unabhängige Routen)
+### BLOCKER: Test-Org Campaign-Objekt nicht DML-fähig — **DIAGNOSE KORRIGIERT (17.12.): war KEIN Org-Defekt, sondern fehlendes User-Permission**
+
+> **Korrektur (User-Anweisung 2026-12-17, verifiziert):** Die untersten vier
+> Abschnitte dieses Blockers („Belege", „Innerhalb der Agent-Regeln
+> versucht", „Folgen", „Stand bei Eskalation") ziehen die falsche
+> Schlussfolgerung: „org-weit geblockt / Org-Defekt / Trailhead-Restriktion".
+> **Root Cause war das fehlende User-Permission „Marketing User"
+> (UserPermissionsMarketingUser=false) auf `devops-agent@cline.test`** — dem
+> CLI-Target-User, in dessen Kontext alle vier Routen liefen (REST, Apex
+> anonym, Test-Executor, Batch-Starter). DevOps hat den Haken gesetzt;
+> Read-back gemessen 17.12.: `UserPermissionsMarketingUser=True` +
+> Campaign-Describe `createable/updateable/deletable/queryable=True`.
+> Die PS-CRUD-Grants (Marketing-PS) waren daher auch nie der Fix —
+> object-level DML-Fähigkeit und FLS sind zwei Paare Schrauben.
+> **Prod-Release-Folge (Item 5):** „Marketing User"-Haken für den
+> Backfill-Startenden, die CI-/Prod-Validate-User und alle Marketing-
+> Benutzer ist ein Org-Schritt (Design-Addendum S4).
+> Die Rohevidenz unten bleibt als Messprotokoll stehen — ihre
+> Interpretation („org-weit") war falsch.
+
+<details><summary>Original-Blocker-Eskalation (2026-12-17) — Interpretation überholt, Messwerte bleiben</summary>
 
 **Insert UND Update auf Campaign sind org-weit geblockt — in jedem Kontext, über jede API.**
 READ funktioniert (SOQL, Describe accessible=true); Account/Lead/Opportunity voll beschreibbar.
@@ -170,3 +194,44 @@ Stand bei Eskalation:
 - Eskaliert an User (Org-Admin-Aktion nötig: Campaign-Objekt-Zustand / Trailhead-Restriktion
   / License-Konfiguration prüfen — oder Entscheidung, wie weitergegangen wird).
   Ticket bleibt bei Developer-Agent, Spalte "In Bearbeitung".
+</details>
+
+### BLOCKER BEHOBEN + SYSTEM_MODE-Runde (2026-12-17, User-Anweisung)
+
+**Fix (von DevOps/User, verifiziert):** `UserPermissionsMarketingUser=True`
+für `devops-agent@cline.test` gesetzt. Read-back gemessen:
+`SELECT Username, UserPermissionsMarketingUser FROM User WHERE
+Username='devops-agent@cline.test'` → **True**; Campaign-Describe →
+**createable/updateable/deletable/queryable=True**. Campaign-DML in Test-Org
+funktioniert wieder — die Eskalation war ein User-Permission, kein
+Org-Zustand.
+
+**Umsetzung der User-Anweisungen (items 1–5):**
+1. **SYSTEM_MODE** (SCRUM-521 ADR-3: ab API 67.0 async Database-Ops im
+   User Mode, `without sharing` umgeht FLS nicht): `WITH SYSTEM_MODE`
+   (hinter WHERE) in CampaignRollupService (3 Queries),
+   CampaignOverBudgetNotifier (1 Query), CampaignRollupBackfill
+   (runOnce + QueryLocator mit `AccessLevel.SYSTEM_MODE`); alle DML als
+   `Database.update/insert(..., AccessLevel.SYSTEM_MODE)` (Service-Write,
+   Backfill-Kopie, Task-Insert).
+2. **Over-Budget-Notify bei after insert**: Trigger
+   `CampaignOverBudgetTrigger (after insert, after update)`,
+   `CampaignOverBudgetHandler.onInsert` (Formelwert `Over_Budget__c` im
+   Insert-Kontext). Test T3g; T3d/T3e angepasst (over-budget-Seed beim
+   Insert erzeugt jetzt einen Task).
+3. **Test-User mit Campaign-Writes** bekommen
+   `UserPermissionsMarketingUser=true` (mkSalesUser in T2g).
+4. **OWD Campaign = FullAccess** (gemessen via EntityDefinition.
+   InternalSharingModel) → Plan B entfällt (siehe S0-Korrektur oben).
+5. **Prod-Release-Org-Schritt**: Marketing-User-Haken für Backfill-
+   Startenden + CI-/Prod-Validate-User + Marketing-Benutzer → Design-
+   Addendum S4.
+
+**Neuer Test T2g** (`salesOnlyUser_dealChange_rollupWritesAnyway`):
+User nur mit Sales-PS ändert einen Deal → async Rollup schreibt die
+Kampagnenzahlen (SYSTEM_MODE-Beweis; ohne SYSTEM_MODE würde der Write an
+der FLS des acting Users scheitern — Haus-Probe aus 521 ADR-3).
+
+**Deployment-Stand:** Manifest `scrum537-sysmode-round.xml` (6 Klassen +
+1 Trigger), Deploy NoTestRun, danach `sf apex run test` je Klasse
+(Haus-Memory: Tests gegen neue PS-Metadaten nicht im Deploy).

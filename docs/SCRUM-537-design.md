@@ -280,3 +280,38 @@ Autorenschaft: architect-agent. Build-Artefakte (Feld-XML, Klassen, PS, Report) 
 wahre Quelle — dieser Doc ist die Spec, keine Kopierquelle für Namen (Jira-Markdown
 korrumpiert `__c`; Haus-Regel). Developer: Branch `feature/SCRUM-537-campaign-roi` (dieser Doc liegt darauf) — die
 gesamte Feature-Arbeit entsteht auf diesem Branch.
+
+---
+
+## Developer-Addendum (2026-12-17, nach User-Anweisung — Korrekturen und Org-Schritte)
+
+1. **ADR-4 korrekturbedürftig (Plattform-Faktum ab API 67.0):** „Async Apex
+   läuft im System-Kontext" ist FALSCH — Database-Operationen laufen im
+   User Mode des enqueueenden/ausführenden Users, FLS wird erzwungen;
+   `without sharing` umgeht FLS NICHT (Beleg: `docs/SCRUM-521-design.md`
+   ADR-3, User-Anweisung 2026-12-10/17). Umsetzung in 537: alle Queries in
+   Rollup/Notifier/Backfill mit `WITH SYSTEM_MODE` (hinter der WHERE-
+   Clause), alle Writes mit `Database.update/insert(...,
+   AccessLevel.SYSTEM_MODE)`, QueryLocator mit `AccessLevel.SYSTEM_MODE`.
+   Verifikations-Probe T2g: User nur mit Sales-PS ändert einen Deal →
+   Rollup-Zahlen trotzdem korrekt.
+2. **Komponente 3 (Trigger) erweitert — nach User-Anweisung Item 2:**
+   `CampaignOverBudgetTrigger` läuft jetzt `(after insert, after update)`.
+   Wird eine Kampagne schon über Budget angelegt, wird der Owner
+   benachrichtigt (Test T3g; T3d/T3e angepasst). ADR-6 bleibt sinngemäß:
+   ein Benachrichtigungspfad (async Notifier), kein Spam bei jedem Speichern.
+3. **S0 ERLEDIGT (gemessen):** OWD Campaign = **FullAccess** (Tooling:
+   `EntityDefinition.InternalSharingModel`). **Plan B (ADR-8) entfällt** —
+   die Sales-PS-Grants (Campaign-Read + Name) bleiben wie designed.
+4. **Test-User-Flag (Item 3):** Test-User in `runAs`, die (mittelbar über
+   den async Job) Kampagnen schreiben, brauchen
+   `UserPermissionsMarketingUser=true` — in `mkSalesUser` (T2g) gesetzt.
+5. **Neuer Org-Schritt S4 (Item 5 — Prod-Release, DevOps):** Den
+   „Marketing User"-Haken (`UserPermissionsMarketingUser`) setzen für
+   (a) den User, der den Backfill startet (`CampaignRollupBackfill.runOnce`
+   via `sf apex run`), (b) den CI-/Prod-Validate-User (RunLocalTests fährt
+   Kampagnen-Fixtures ein — ohne Flag rot), (c) alle Marketing-Benutzer,
+   die Kampagnen/Kosten pflegen. **Beleg:** Campaign-DML ist ohne das
+   Flag user-seitig blockiert (537-Blocker 17.12.: CANNOT_INSERT_UPDATE_
+   ACTIVATE_ENTITY / „entity type cannot be inserted" — Fix via User-Flag,
+   Read-back True).
