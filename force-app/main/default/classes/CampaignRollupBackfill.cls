@@ -93,7 +93,7 @@ public without sharing class CampaignRollupBackfill
      */
     public static String runOnce() {
         List<Campaign> existing =
-            [SELECT Id FROM Campaign LIMIT 1 WITH SYSTEM_MODE];
+            [SELECT Id FROM Campaign WITH SYSTEM_MODE LIMIT 1];
         if (existing.isEmpty()) {
             return null;
         }
