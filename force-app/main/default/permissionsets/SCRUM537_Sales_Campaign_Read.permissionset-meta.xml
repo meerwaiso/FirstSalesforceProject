@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-537 (ADR-2/ADR-11): Sales sieht am Deal nur die Kampagne (Name).
+     Kosten-/ROI-/Rollup-Felder und Lead.Campaign__c erhalten BEWUSST KEINE
+     Grants — denied erfolgt ueber fehlende FLS (ein Profil kann per PS nicht
+     widerrufen werden; SPU-Profil hat BudgetedCost/ActualCost read+edit,
+     gemessen — deshalb eigene Custom-Felder, ADR-2). Standard-BudgetedCost/
+     ActualCost bleiben unveraendert (Profil-Entscheidung ausserhalb dieses
+     Tickets). Negativ-AC bewiesen via SCRUM537_FlsTest runAs-Probe. -->
+<!-- Hinweis (gemessen 2026-12-17): "You cannot deploy to a required field:
+     Campaign.Name" — auf required Fields ist kein fieldPermissions-Eintrag
+     deploybar; Name ist ueber den Object-Read-Grant sichtbar. -->
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>SCRUM537_Sales_Campaign_Read</fullName>
+    <label>SCRUM537_Sales_Campaign_Read</label>
+    <description>SCRUM-537: Sales liest Kampagne (Name) als Deal-Quelle; Budget/Kosten/ROI/Rollup ohne Grant = unsichtbar (ADR-2). Name ist required — kein FLS-Eintrag deploybar, sichtbar ueber Object-Read.</description>
+    <objectPermissions>
+        <allowCreate>false</allowCreate>
+        <allowDelete>false</allowDelete>
+        <allowEdit>false</allowEdit>
+        <allowRead>true</allowRead>
+        <modifyAllRecords>false</modifyAllRecords>
+        <object>Campaign</object>
+        <viewAllRecords>false</viewAllRecords>
+    </objectPermissions>
+</PermissionSet>

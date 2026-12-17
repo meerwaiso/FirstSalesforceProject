@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Planned_Budget__c</fullName>
+    <label>Geplantes Budget</label>
+    <description>SCRUM-537: Geplantes Kampagnen-Budget (eigenes FLS-Feld statt Standard BudgetedCost, ADR-2). Spiegelt zum Go-Live den Standardwert BudgetedCost (Backfill); danach System of Record. Marketing-PS: read+edit; Sales: kein Zugriff.</description>
+    <precision>18</precision>
+    <scale>0</scale>
+    <type>Currency</type>
+</CustomField>

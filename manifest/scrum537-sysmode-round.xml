@@ -1,0 +1,25 @@
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <!-- SCRUM-537 SYSTEM_MODE-Runde (2026-12-17, User-Anweisung):
+         ab API 67.0 laufen async Database-Operationen im USER MODE — alle
+         Queries/DML in Rollup, Notifier, Backfill explizit SYSTEM_MODE
+         (SCRUM-521 ADR-3). Ausserdem: Over-Budget-Benachrichtigung auch bei
+         after insert (Kampagne schon ueber Budget angelegt) + Tests
+         (T2g Sales-PS-Probe, T3g Insert-Notify, T3d/T3e angepasst).
+         Deploy: NoTestRun, danach `sf apex run test` fuer die Testklassen. -->
+    <types>
+        <members>CampaignRollupService</members>
+        <members>CampaignOverBudgetNotifier</members>
+        <members>CampaignRollupBackfill</members>
+        <members>CampaignOverBudgetHandler</members>
+        <members>CampaignRollupServiceTest</members>
+        <members>CampaignOverBudgetNotifyTest</members>
+        <members>CampaignRollupBackfillTest</members>
+        <members>SCRUM537_FlsTest</members>
+        <name>ApexClass</name>
+    </types>
+    <types>
+        <members>CampaignOverBudgetTrigger</members>
+        <name>ApexTrigger</name>
+    </types>
+    <version>62.0</version>
+</Package>

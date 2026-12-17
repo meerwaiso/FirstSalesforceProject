@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Actual_Costs__c</fullName>
+    <label>IST-Kosten</label>
+    <description>SCRUM-537: Ist-Kosten der Kampagne (eigenes FLS-Feld statt Standard ActualCost, ADR-2). Spiegelt zum Go-Live den Standardwert ActualCost (Backfill); danach System of Record. Grundlage fuer ROI__c und Over_Budget__c. Marketing-PS: read+edit; Sales: kein Zugriff.</description>
+    <precision>18</precision>
+    <scale>0</scale>
+    <type>Currency</type>
+</CustomField>
