@@ -35,5 +35,21 @@ T1 FlsTest (runAs Negativ/Positiv) · T2 Rollup-Korrektheit inkl. T2g SYSTEM_MOD
 4. Playwright-E2E: (a) Report aus UI öffnen — Zeile/Sortierung/Spalten, (b) Kampagnen-Record — 7 Felder sichtbar mit Werten, (c) Sales-UI-Negativ → erwartet lizenz-blockiert, Lücke dokumentieren
 5. Coverage-Tabelle (5 Spalten, Observed = eigene Messung) → Handoff
 
-## Meine Messwerte
-(wird appendiert)
+## Meine Messwerte (17.12.2026)
+- **Apex-Eigenlauf** (RunSpecifiedTests, 4 Klassen): **24/24 Pass, 21.8 s**, TestRunId 707WU00001bAe1D. Alle benannten Methoden grün (FlsTest 3, ServiceTest 9, NotifyTest 7, BackfillTest 5).
+- **Smoke**: 2/2Pass (23.5 s) — Session frontdoor OK.
+- **SOQL-Read-back**: 5 Kampagnen = Go-Live-Stand (4 Bestand 0/0/0; Kosten 25000/23500, 10000/11400, 50000/–, 100000/–; User Conference Budget **100000** ✓; genau 1 Over_Budget=true = GC Product Webinar). Task: genau 1 „Kampagne über Budget: GC Product Webinar…", Priority High, Not Started, OwnerId 005WU000017tBhRYAU = **Kampagnen-Owner** (meerwais.osmani) ✓. CLI-User: UserPermissionsMarketingUser=**true** ✓. PSA: Marketing→devops-agent+meerwais, Sales→devops-agent ✓.
+- **Report-Exec** (Analytics-API GET /analytics/reports/00OWU00000SHx0L2AT): factMap T!T, **genau 1 Zeile** — V537 ROI Fixture, ROI „150,0", Budget „10.000 €", Kosten „8.000 €", Won „20.000 €"; aggregates 1. 2019/2020-Kampagnen excluded ✓.
+- **Felder-Labels (Repo-Wahrheit)**: Leads_Sourced__c „Leads aus Kampagne", Converted_Leads__c „Davon Kunden", Won_Revenue__c „Won-Revenue", Planned_Budget__c „Geplantes Budget", Actual_Costs__c „IST-Kosten", ROI__c „ROI (%)", Over_Budget__c „Über Budget".
+- **Report-XML**: columns CAMPAIGN_NAME + Campaign.ROI__c/Planned_Budget__c/Actual_Costs__c/Won_Revenue__c; Filter START_DATE >= THIS_YEAR AND < NEXT_YEAR; scope orgAll; sort ROI__c Desc; Summary; showGrandTotal.
+
+## VORFALL + Wiederherstellung (wichtig!)
+- Ich habe die V537-Fixture (701WU00002PY4bHYAT) **irrtümlich gelöscht** — `sf data delete record` als Lösch-Barfähigkeits-Probe; der Erfolg wurde von meiner jq-Pipeline verschluckt, der Delete lief trotzdem. Die Fixture trägt die Go-Live-Garantie „≥1 Report-Zeile".
+- **Wiederhergestellt** per Apex (restore537.apex): Kampagne identische Werte, **neue Id 701WU00002PYc1pYAD** (Ids nicht erhaltenbar), Deal „V537 Fixture Deal" (006WU00000VjRa5YAF, 20000, Closed Won) neu verlinkt. Rollup berechnete Won_Revenue__c=20000, ROI__c=150 asynchron in ~30 s — Live-Nebenachweis AC2/AC3.
+- **Lehre**: keine destruktiven Kommandos als Capability-Probes auf gemeinsam genutzten Org-Daten — nur lesende Probes; fremde Fixtures anfassen? erst rückfragbar machen.
+
+## E2E-Infrastruktur (Worktree)
+- node_modules → Symlink auf ../FirstSalesforceProject/node_modules (getestet: Smoke läuft).
+- House-Pattern Report-Spec: tests/e2e/SCRUM-428-ac12-report.spec.ts (Frame lightningReportApp, „Total Records N"-Regex, tbody-zeilen).
+- Probe-Specs benennt das Haus _probe*.spec.ts; Probe-Resultate in Specs einbauen, Probes danach löschen (nicht committen).
+- `sf data create/update record --values`: Werte mit Leerzeichen werden NICHT akzeptiert („Malformed key=value pair") — für Fixture-Metadaten mit Leerzeichen Apex-File-Weg (`sf apex run --file`) verwenden.
