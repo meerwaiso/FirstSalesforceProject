@@ -12,9 +12,11 @@
      Kandidat 1 am Deploy-Oracle besteht — Org-Fiscal-Year ist hier nicht
      per FiscalYear-Object ermittelbar, das Object existiert nicht).
      DUE_DATE existiert im CampaignList-Typ NICHT (gemessen: nur
-     START_DATE/END_DATE/CREATED_DATE/LAST_UPDATE/LAST_ACTIVITY) — der
-     Haus-Mantel (529: DUE_DATE/INTERVAL_CUSTOM) ist hier nicht
-     übertragbar; timeFrameFilter trägt START_DATE/INTERVAL_CUSTOM.
+     START_DATE/END_DATE/CREATED_DATE/LAST_UPDATE/LAST_ACTIVITY).
+     timeFrameFilter ENTFERNT (Validate 0AfWU00000e1bhd0AA: "report type
+     does not support time frame filter" — der CampaignList-Typ ueberhaupt
+     nicht); "laufendes Jahr" laeuft allein ueber den criteriaItem-Filter
+     START_DATE within THIS_YEAR.
      sortColumn Campaign.ROI__c Desc (source-persistable, Beleg 529).
      scope=organization (Deploy-Wert; "org" wird verworfen, Beleg 529).
      params co=1 wie im Haus (529) — Drift-Gate-Parität.
@@ -60,8 +62,4 @@
     <showSubTotals>true</showSubTotals>
     <sortColumn>Campaign.ROI__c</sortColumn>
     <sortOrder>Desc</sortOrder>
-    <timeFrameFilter>
-        <dateColumn>START_DATE</dateColumn>
-        <interval>INTERVAL_CUSTOM</interval>
-    </timeFrameFilter>
 </Report>
