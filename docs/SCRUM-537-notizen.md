@@ -235,3 +235,48 @@ der FLS des acting Users scheitern — Haus-Probe aus 521 ADR-3).
 **Deployment-Stand:** Manifest `scrum537-sysmode-round.xml` (6 Klassen +
 1 Trigger), Deploy NoTestRun, danach `sf apex run test` je Klasse
 (Haus-Memory: Tests gegen neue PS-Metadaten nicht im Deploy).
+
+### Messprotokoll-Runde 2 (2026-12-17, erste Validate-Läufe nach Blocker-Fix)
+
+**Validate #1 (`0AfWU00000e1YdJ0AU`) — 4 Test-Fails + 1 Coverage-Lücke, alle
+gemessen und behoben (Commit `bbf40a1`):**
+1. `WITH SYSTEM_MODE` muss **vor LIMIT** stehen (Compile-Fehler
+   `0AfWU00000e1Ybh0AE`: `FROM Campaign WITH SYSTEM_MODE LIMIT 1` ✓;
+   nach LIMIT „Expecting ']' but was: 'WITH'").
+2. **CLI-/CI-Running-User hat KEINE FLS auf `Opportunity.Loss_Reason__c`**
+   — Profil ist „System Administrator", aber das Feld fehlt im Describe
+   und SOQL sagt „No such column". **FieldDefinition beweist das Feld
+   EXISTIERT** (`DeveloperName='Loss_Reason'`, EntityDefinition.
+   QualifiedApiName='Opportunity') → „No such column" ≠ Abwesenheit
+   (Haus-Memory bestätigt). Test-Fix: T2a/T2d laufen unter eigenem
+   Test-User (Standard-Profil + `SCRUM381_LeadFollowUp` [grantet
+   Loss_Reason read+edit] + `SCRUM537_Marketing_Campaigns` +
+   Marketing-Flag) statt `runAs(admin())`.
+3. **`LeadOwnerDistribution` (SCRUM-487) taggt frische Leads einem QUEUE zu**
+   (Probe: Lead-OwnerId `00GWU00000PS1pB2AT`, 00G-Prefix = Queue) →
+   `Database.convertLead` ohne expliziten User-Owner scheitert mit
+   `REQUIRED_FIELD_MISSING [OwnerId]` („Converted objects can only be owned
+   by users"). Fix T2e: `lc.setOwnerId(UserInfo.getUserId())`.
+4. User-**Alias max 8 Zeichen** (T2g `STRING_TOO_LONG: s537sm9242`).
+5. Coverage: `RunSpecifiedTests` verlangt 75 % auf JEDE deployte Klasse →
+   `--tests` muss `CampaignRollupBackfillTest`+`SCRUM537_FlsTest` inkludieren
+   (erstes Mal nur 2 von 4 → „Test coverage of selected Apex Class is 0%").
+
+**S1- Messung (Org-Oracle, 17.12.):** Die Test527-Proxy sind **Standard
+Platform User** (SPU-License). PSA-Insert scheitert für BEIDE 537-PS:
+`FIELD_INTEGRITY_EXCEPTION: The user license doesn't allow the permission:
+Read Campaign` (Sales PS) bzw. `Edit Campaign` (Marketing PS). **S1-Proxy-
+Zuweisung ist mit SPU-Usern unmöglich** — der Tester braucht
+Standard-Profil-Testuser (Haus-Präzedenz 536: eigene Testuser im Setup).
+CLI-Target-User (`devops-agent@cline.test`, SysAdmin-Profil) hat bereits
+BEIDE 537-PS zugewiesen (Readback: 2 Zeilen PermissionSetAssignment).
+
+**Report-Token-Verifikation (analytics/reportTypes/CampaignList, 17.12.):**
+`CAMPAIGN_NAME`, `START_DATE` (Campaign.StartDate, date) in cat0;
+Custom-Token-Form `Campaign.<Field>__c` in cat2
+(ROI__c/Planned_Budget__c/Actual_Costs__c/Won_Revenue__c/Over_Budget__c).
+**DUE_DATE existiert im CampaignList-Typ NICHT** (nur START_DATE/END_DATE/
+CREATED_DATE/LAST_UPDATE/LAST_ACTIVITY) → Haus-Mantel 529
+(DUE_DATE/INTERVAL_CUSTOM) nicht übertragbar. `FiscalYear`-Object existiert
+in der Org NICHT (Query-Fehler) → Fiscal-Year-Vergleich nicht möglich;
+Kandidat 1 (`within`/`THIS_YEAR`) wird am Deploy-Oracle verifiziert.
