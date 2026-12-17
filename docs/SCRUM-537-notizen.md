@@ -7,7 +7,8 @@ Alle Werte gegen Test-Org (Alias `Test-Org`) und `origin/master` @ 8528848 gemes
   → **0 Kampagnen mit StartDate im Jahr 2026** → Report-AC ("laufendes Jahr") ist zum
   Go-Live eine 0-Reihen-Zero-Row-Frage: nur mit Fixtures testbar (Zero-Record-Regel).
 - Kosten: 2 Kampagnen mit ActualCost (23500/25000 = unter Budget; **11400/10000 = ÜBER
-  Budget** — "GC Product Webinar - Jan 7, 2002"), 2 mit nur BudgetedCost (50000, 10000).
+  Budget** — "GC Product Webinar - Jan 7, 2002"), 2 mit nur BudgetedCost (50000, 100000 —
+  User Conference = 100000, in Runde 5 falsch als 10000 notiert, s. Korrektur unten).
 - CampaignMember: **0**. Opportunity mit CampaignId: **0**. Won-Revenue aus Kampagnen: null.
   Lead IsConverted=TRUE: 1 (ohne Kampagnenbezug — es gibt kein Kampagnen-Feld am Lead).
 - Standard-Felder an Campaign existieren: BudgetedCost, ActualCost, ExpectedRevenue,
@@ -371,7 +372,7 @@ bestaetigt Idempotenz (weiterhin genau 1 Task).
 **Go-Live-Read-back (Design S2, gemessen 17.12. nach Deploy #3 +
 Backfill `runOnce()`, Batches `707WU00001b9sY3` / `707WU00001b9RHD`):**
 - 4 Bestandskampagnen: leads=0 conv=0 won=0 ✓; Kosten kopiert:
-  25000/23500, 10000/11400, 50000/–, 10000/– ✓ (ActualCost null → bleibt
+  25000/23500, 10000/11400, 50000/–, 100000/– ✓ (ActualCost null → bleibt
   null, Kopie nur wo Quelle nicht-null).
 - Genau **1** over-budget (GC Product Webinar 11400 > 10000, over=true) ✓.
 - Genau **1** Owner-Task („Kampagne über Budget: GC Product Webinar…",
@@ -404,3 +405,59 @@ Backfill `runOnce()`, Batches `707WU00001b9sY3` / `707WU00001b9RHD`):**
   ausfuehrbar.
 - `SCRUM537_MktCopy_Diag` grantet ROI__c read=true, ist aber NIEMANDEM
   zugewiesen (inert, wie gewollt); Loesch-Request bleibt bestehen.
+
+## Messprotokoll-Runde 6 (2026-12-17, Review-Nacharbeit P1/P4 + Erwartungswert-Korrektur)
+
+**Korrektur (Architect-Kommentar 24718):** User-Conference-Plan-Budget
+= **100000** (nicht 10000 wie in Runde 5 notiert — Z. 9-10 und Z. 374
+hier sowie PR-Body berichtigt). GC-Webinar-Budget 10000 bleibt korrekt.
+
+**P1 — FLS-Gate (CI-Smoke Run 50102442223 rot):** Marketing-PS per
+`sf org assign permset -n SCRUM537_Marketing_Campaigns` an
+meerwais.osmani@resourceful-bear-6f1u4j.com zugewiesen. PSA-Read-back:
+Marketing-PS jetzt bei devops-agent + Meerwais Osmani; Sales-PS nur bei
+devops-agent (Das Gate verlangt die beiden REQUIRED_ASSIGNEES nur fuer
+die PS, die geaenderte Felder gewaehrt — Marketing gewaehrt alle 8).
+`python3 scripts/fls-gate.py --base origin/master --org Test-Org` →
+**gruen** (8 Felder, alle ueber SCRUM537_Marketing_Campaigns).
+
+**P4 — Campaign-Layout (Org-Schritt, kein Repo-Commit — Drift-Regel):**
+Org-Layout `Campaign-Campaign Layout` per Retrieve geholt (enthaelt
+KEINE fremden __c-Felder, nur Standard), 7 Felder als layoutItems in
+Section "Campaign Information", 2. Spalte (nach AmountWonOpportunities):
+Leads_Sourced__c / Converted_Leads__c / Won_Revenue__c /
+Planned_Budget__c / Actual_Costs__c = behavior Edit; Over_Budget__c /
+ROI__c = Readonly (Formeln; PS editable=false fuer beide, sonst
+Widerspruch Layout↔FLS). Validate `0AfWU00000e1bBO0AY` gruen
+(RunSpecifiedTests, 4 Klassen), Deploy `0AfWU00000e1e1B0AQ` succeeded
+(Layout + ReportFolder:Marketing, NoTestRun). Temp-Datei danach geloescht
+— Tree sauber, Layout bleibt Org-only (Design: S3 wiederholt den Schritt
+in Prod; Rezept = dieses Retrieve+Einfuegen auf dem Prod-Layout).
+Read-back record-ui `ui-api/record-ui/701WU00002438zjYAA?layoutTypes=Full`:
+alle 7 Felder jetzt im `layouts`-Zweig (vorher nur in `objectInfos`) ✓.
+Lightning-Record-Page: keine eigene FlexiPage fuer Campaign (Query leer)
+→ Standard-Record-Page rendert aus dem Layout, damit abgedeckt.
+
+**P4 — Report-Ausfuehrung (AC5-Zero-Record-Regel):**
+`GET /services/data/v62.0/analytics/reports/00OWU00000SHx0L2AT` →
+factMap `T!T` = **1 Zeile: "V537 ROI Fixture" (701WU00002PY4bHYAT),
+ROI-Wert 150** — die erwartete Zeilenliste (nur die Fixture liegt im
+THIS_YEAR-Fenster; Bestandskampagnen 2019/2020 liegen raus).
+
+**P4 — Report-Ordner-Sharing: PLATTFORM-LIMIERT (Eskalation an Architect):**
+Repo `Marketing.reportFolder-meta.xml` deklariert `<accessType>Public</accessType>`;
+Org-Ordner = AccessType **Hidden** — wie alle 9 Ordner der Org (Sales/Service
+ebenfalls Hidden trotz Repo=Public; der Repo-Wert wurde also noch nie
+angewandt). Gemessen: (a) Metadata-Deploy des Repo-Files (Component
+"Marketing" OK) aendert nichts; (b) Record-Update `sf data update record
+-s Folder` auf Public und auf Shared: meldet Success, LastModifiedDate
+aendert sich (16:58:19→16:58:46→16:59:51), AccessType bleibt Hidden;
+(c) Org-Retrieve des Ordners liefert KEIN accessType-Element. →
+accessType bestehender Report-Ordner ist via Metadata/Record-API nicht
+aenderbar (3 Wege gemessen). Restweg = UI-Dialog (Frontdoor-Auth ist
+Tester-Domaene, hier nicht angefasst). Offene Frage an Architect: reicht
+dass der Report per API laeuft (erlauf) + Tester prueft die
+Ordner-Sichtbarkeit mit seinem E2E-User, oder wird ein manueller UI-
+Schritt (Mensch/DevOps) noetig? Report-Ordner-Sharing ist in Design S2/S3
+als Org-Schritt assigned — die Org-Schritt-Ausfuehrung ist platformseitig
+verweigert, daher hier die Eskalation statt eines stillen Ignore.
