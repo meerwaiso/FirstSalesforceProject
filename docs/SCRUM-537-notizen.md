@@ -504,3 +504,78 @@ fuer den Prod-Validate-User setzen (User-Anweisung Item 5, 2026-12-17:
 Solange offen: Drift-Gate bleibt rot → Merge nach AGENTS.md blockiert
 (alle drei Checks gruen). Developer hat keinen Prod-Zugang — Schritt ist
 nicht hier ansiedelbar.
+## Messprotokoll-Runde 8 (2026-12-17, Prod-Check rot — Run 50139352156/1)
+
+**CI-Befund:** Drift-Gate ROT aus ZWEI Gruenden: (1) Validate 0Afg500000Ht7n3CAB
+nach 45-min-Wait-Budget abgebrochen → „no verdict" (Zeit-Fehler, nicht hier
+ansiedelbar); (2) im Deploy-Report 22 Test-Fehler: 20x Campaign-Klassen
+(NotifyTest 6, BackfillTest 5, ServiceTest 9) + SCRUM441 ac3 (bekannt,
+SCRUM-500) + SCRUM449OpportunityRiskTest.ac7_closedLost_cleared.
+
+**Root-Cause-Beweis (Probe in Test-Org, 17.12., Klasse SCRUM537ProbeSoqlTest,
+danach aus Org+Repo entfernt):** SOQL auf `Campaign.Planned_Budget__c` unter
+`System.runAs(user)` OHNE Permission Set wirft exakt
+`System.QueryException: No such column 'Planned_Budget__c' on entity 'Campaign'`
+— Feld existiert, aber „No such column" = FLS-Denial im User-Kontext (Haus-Regel
+bestaetigt). Gegenprobe SCRUM537ProbeLeadTest: Standard-Profil-User +
+SCRUM381_LeadFollowUp + SCRUM537_Marketing_Campaigns + Marketing-Flag →
+Campaign-Insert + Lead-Insert mit Campaign__c unter runAs: **PASS**.
+→ Fix-Richtung bestaetigt: alle drei Testklassen muessen auf Test-User mit PS
+umstellen (wie mkRollupUser), AUCH die Verifikations-Abfragen (requery/
+tasksFor/freshChunk), die aktuell AUSSERHALB von runAs laufen und damit im
+Prod-Validate-Kontext als Running-User ohne FLS ausgefuehrt werden.
+
+**SCRUM449 ac7_closedLost_cleared (Prod-rot):** Stack: Update Opportunity
+(StageName→Closed Lost) unter runAs(u) mit nur SCRUM381_LeadFollowUp +
+SCRUM449OpportunityRisk → Haus-Trigger-Paar OpportunityFollowupMonitorTrigger
+→ FollowupMonitoringHandler.recalculate (Zeile 115) SOQLt 6 Followup-Felder
+(Followup_Required__c etc.) — Trigger-Apex laeuft in USER_MODE → Prod-Validate-
+User hat keine FLS auf die SCRUM-440/459-Felder → CANNOT_INSERT_UPDATE_ACTIVATE_ENTITY.
+Nicht dieses Ticket; Fix gehoert in SCRUM-449/459-Kontext (Test-User braucht
+zusaetzlich SCRUM467/520_TestObjectAccess-aehnliche Grants). Gemessen:
+SCRUM449OpportunityRisk-PS grantet NUR Risk-Felder, keine Followup-Felder.
+
+## Messprotokoll-Runde 9 (2026-12-17, Prod-Fix implementiert + verifiziert)
+
+### Aenderungsumfang (4 Testklassen, keine Produktivmetadata)
+- `CampaignOverBudgetNotifyTest`: `admin()` -> `mkNotifyUser(tag)` (Standard-Profil,
+  en_US, Europe/Berlin, `UserPermissionsMarketingUser=true`, PS `SCRUM537_Marketing_Campaigns`).
+  GESAMTER Koerper (Seed + `tasksFor`-Verifikation) unter `runAs`.
+- `CampaignRollupBackfillTest`: `admin()` -> `mkRollupUser(tag)` (381+537-PS);
+  `freshChunk`/`requery`/Task-Queries INSERHALB `runAs` gezogen.
+- `CampaignRollupServiceTest`: alle 9 Methoden auf `mkRollupUser`; T2g-Setup
+  (mkSalesUser + mkRollupUser) vor allen `runAs`, Seed unter `runAs(ru)`,
+  Relink unter `runAs(sales)` unveraendert (Probe bleibt Sales-only),
+  Verifikation unter `runAs(ru)` (Sales hat keine Lese-FLS auf Won_Revenue__c).
+- `SCRUM449OpportunityRiskTest.ac7_closedLost_cleared`: Fixture-User zusaetzlich
+  459-Read+Write-PS; Verifikations-SOQL INS `runAs(u)` gezogen.
+
+### Befund ac7_closedLost_cleared (die 2. Prod-Rotmelodie)
+Ursache ist NICHT die 449-FLS des Running-Users, sondern der Fixture-User `u`:
+Der Stage-Wechsel Prospecting -> Closed Lost aendert IsClosed -> Relevance-Filter
+von `OpportunityFollowupMonitorTrigger` feuert -> `FollowupMonitoringHandler.recalculate`
+laeuft im USER-Kontext und SOQLt die 6 Followup-Felder (Zeile 115). `u` hatte nur
+381 (Loss_Reason__c) + 449-Read (Risk-Felder) — KEINE 459-FLS auf
+`Followup_Required__c` -> 'No such column'. Reproduziert ZUSAETZLICHLICH in
+Test-Org (gemessen 17.12.: Fail vor dem Fix, 15/15 Pass danach). Fix = test-lokale
+459-Read+Write-Zuweisung an den Fixture-User (Haus SCRUM-442, keine verbreiterte PS).
+
+### Befund T2b (gleicher Trigger-Pfad in CampaignRollupServiceTest)
+`amountChange_updatesWonRevenue` aendert Amount -> gleicher Relevance-Filter ->
+gleicher 'No such column Followup_Required__c'-Fehler unter `runAs(mkRollupUser)`.
+Fix: 459-Read+Write in `mkRollupUser` (jetzt 4 PS, Assert 4). T2c/T2g (Relink)
+und T2d (Won->Lost laesst IsClosed true) feuern den Filter nicht — bestaetigt
+durch gruene Laeufe ohne den zusaetzlichen Fix in diesen Methoden.
+
+### Testergebnisse Test-Org (nach Fix, 17.12., synchron -y)
+- CampaignOverBudgetNotifyTest: 7/7 Pass
+- CampaignRollupBackfillTest: 5/5 Pass
+- CampaignRollupServiceTest: 9/9 Pass (vorher 8/9, T2b rot ohne 459-PS)
+- SCRUM449OpportunityRiskTest: 15/15 Pass (vorher 14/15, ac7_closedLost rot)
+
+### Offener Punkt (nicht im Code loesbar)
+Der 45-Minuten-Timeout der Prod-Validate (Run 50139352156/1, Operation
+0Afg500000Ht7n3CAB) ist ein Org-/Zeit-Thema, kein Code-Thema: nach dem Fix
+muss die naechste CI-Runde zeigen, ob RunLocalTests gegen Prod unter das
+Budget kommt. `ci/prod-known-test-failures.txt` unveraendert (SCRUM-500-Eintrag
+bleibt; die 20 Campaign-Fehler + ac7 waren nie gelistete Known Failures).

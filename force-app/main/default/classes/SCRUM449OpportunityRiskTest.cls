@@ -263,6 +263,29 @@ private class SCRUM449OpportunityRiskTest {
         PermissionSet readPs = [SELECT Id FROM PermissionSet
                                 WHERE Name = 'SCRUM449OpportunityRisk' LIMIT 1];
         insert new PermissionSetAssignment(AssigneeId = u.Id, PermissionSetId = readPs.Id);
+        // [SCRUM-537 Prod-Fix, 17.12.] Der Stage-Wechsel Prospecting ->
+        // Closed Lost aendert IsClosed und feuert damit den Relevance-Filter
+        // von OpportunityFollowupMonitorTrigger (SCRUM-459). Der Handler laeuft
+        // im USER-Kontext: er SOQLt die sechs Followup-Felder (Read-FLS noetig)
+        // und schreibt sie beim Schliessen zurueck (Write-FLS noetig). Ohne die
+        // 459-PS stirbt der Update mit 'No such column
+        // Followup_Required__c' — genau der Prod-Fehler in
+        // SCRUM449OpportunityRiskTest.ac7_closedLost_cleared (Prod-Run
+        // 50139352156) UND in Test-Org (gemessen 17.12.). Test-lokale
+        // Zuweisung an den Fixture-User (Haus SCRUM-442) — die freigegebenen
+        // 459-PS werden NICHT verbreitert.
+        List<PermissionSet> fuPs = [SELECT Id FROM PermissionSet
+                                    WHERE Name IN
+                                      ('SCRUM459_FollowupMonitoring_Read',
+                                       'SCRUM459_FollowupMonitoring_Write')];
+        System.assertEquals(2, fuPs.size(),
+            'precondition: beide 459-PS deployed (Read + Write)');
+        List<PermissionSetAssignment> fuAssigns = new List<PermissionSetAssignment>();
+        for (PermissionSet s : fuPs) {
+            fuAssigns.add(new PermissionSetAssignment(
+                AssigneeId = u.Id, PermissionSetId = s.Id));
+        }
+        insert fuAssigns; // Setup-DML
 
         System.runAs(u) {
             Opportunity lost = new Opportunity(
@@ -283,13 +306,16 @@ private class SCRUM449OpportunityRiskTest {
                     WHERE Name = 'AC7 lost' LIMIT 1];
             lost.StageName = 'Closed Lost';
             update lost;
+            // [SCRUM-537 Prod-Fix] Verifikation UNTER runAs(u): die
+            // Risk-Felder werden vom Running-User (CI-/Prod-Validate-Konto,
+            // ohne FLS auf die 449-Felder) nicht gelesen duerfen — Haus-
+            // Regel: jede DML/SOQL auf neue Felder unter DEMSELBEN User.
+            Opportunity rLost = [SELECT Id, Risk_Level__c, Risk_Reason__c, IsClosed
+                                 FROM Opportunity WHERE Name = 'AC7 lost' LIMIT 1];
+            System.assertEquals(true, rLost.IsClosed, 'AC7: the record is closed');
+            System.assertEquals(null, rLost.Risk_Level__c, 'AC7: Closed Lost -> no level');
+            System.assertEquals(null, rLost.Risk_Reason__c, 'AC7: Closed Lost -> reason cleared');
         }
-
-        Opportunity rLost = [SELECT Id, Risk_Level__c, Risk_Reason__c, IsClosed
-                             FROM Opportunity WHERE Name = 'AC7 lost' LIMIT 1];
-        System.assertEquals(true, rLost.IsClosed, 'AC7: the record is closed');
-        System.assertEquals(null, rLost.Risk_Level__c, 'AC7: Closed Lost -> no level');
-        System.assertEquals(null, rLost.Risk_Reason__c, 'AC7: Closed Lost -> reason cleared');
     }
 
     // ---- AC8: no condition applies -> cleared --------------------------------
