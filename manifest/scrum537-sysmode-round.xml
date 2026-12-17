@@ -13,6 +13,8 @@
         <members>CampaignOverBudgetHandler</members>
         <members>CampaignRollupServiceTest</members>
         <members>CampaignOverBudgetNotifyTest</members>
+        <members>CampaignRollupBackfillTest</members>
+        <members>SCRUM537_FlsTest</members>
         <name>ApexClass</name>
     </types>
     <types>
