@@ -110,3 +110,63 @@ Alle Werte gegen Test-Org (Alias `Test-Org`) und `origin/master` @ 8528848 gemes
 - Beide → devops-agent@cline.test (CLI-Target-User, Haus-Regel Deploy ≠ Assign)
 - Read-back: PermissionSetAssignment-Query + runAs-Probe (SCRUM537_FlsTest ist der
   Beweis auf Metadaten-Ebene; Org-Zuweisung separat per Query).
+
+### BLOCKER: Test-Org Campaign-Objekt nicht DML-fähig (gemessen 17.12.2026, 4 unabhängige Routen)
+
+**Insert UND Update auf Campaign sind org-weit geblockt — in jedem Kontext, über jede API.**
+READ funktioniert (SOQL, Describe accessible=true); Account/Lead/Opportunity voll beschreibbar.
+
+Belege (alle gegen Test-Org, 17.12.2026):
+1. REST (User-Kontext): POST /sobjects/Campaign → "entity type cannot be inserted: Campaign"
+   (CANNOT_INSERT_UPDATE_ACTIVATE_ENTITY); PATCH auf bestehende Kampagne → "entity type
+   cannot be updated: Campaign". Kontrolle: POST Account → success (Danach gelöscht).
+2. Apex anonym (CLI-User, SysAdmin): typisierter Insert → Compile "Field is not writeable:
+   Campaign.Name"; dynamisches SObject → Runtime "Field Name is not editable" (Insert UND
+   Update). Describe: alle 33 Campaign-Felder createable=false/updateable=false.
+3. Test-Kontext: SPU-Profil-Testuser nicht even anlegbar → "The user license doesn't allow
+   the permission: Read Campaign" (Salesforce-Platform-License kappt Campaign); Testuser mit
+   SysAdmin-Profil (System.runAs) → Campaign-INSERT → "System.TypeException: DML operation
+   INSERT not allowed on Campaign".
+4. Batch/System-Kontext: CampaignRollupBackfill.runOnce() → Job Completed mit "First error:
+   DML operation UPDATE not allowed on Campaign"; alle 4 Kampagnen unverändert (Felder null).
+   → System-Kontext umgeht den Block NICHT.
+
+Innerhalb der Agent-Regeln versucht (alles ohne Wirkung):
+- Marketing-PS (Campaign read/create/edit — Org-Retrieve verifiziert) an CLI-User zugewiesen:
+  Feld-FLS wurde aktiv (neue Felder jetzt querybar — vorher "No such column"), Objekt-CRUD
+  bleibt geblockt. PS-Grants heben den Zustand nicht auf.
+- Phase-1-Felder erneuernd deployed (NoTestRun): Erfolg, Block besteht fort.
+- SetupAuditTrail: keine Profil-/Rechte-Änderung in der Retention → Zustand existiert vor
+  SCRUM-537. Kein House-Test hat je Campaign-DML gemacht (grep: nur meine 3 Klassen) →
+  daher bis jetzt nie auffällig.
+- Bekannte Doku zu diesem Fehler (Marketo-KB u.a.) beschreibt Profil-Rechte als Ursache —
+  HIER nicht zutreffend (SysAdmin + PS-CRUD-Grades heben den Block nicht).
+
+Folgen:
+- Alle SCRUM-537-Runtime-Schreibpfade sind Campaign-Writes (Rollup-Service, Over-Budget-
+  Notify, Backfill) → Feature kann in Test-Org nicht funktionieren und nicht getestet werden.
+- Testsuite nicht ausführbar: Fixtures brauchen Campaign-INSERT (in jedem Test-Kontext
+  geblockt; SeeAllData=false verbietet Bestandskampagnen als Fixtures).
+- S1-Testplan blockiert: RepA1/RepB1/ManagerB (SPU) können Campaign nicht einmal READEN
+  (License kappt es).
+- CI: ein PR würde RunLocalTests die 4 deployten Testklassen ausführen lassen → rot, bis
+  der Org-Zustand behoben ist (Test-Redesign heilt die Runtime nicht).
+- Prod-Risiko: gleicher Objekt-Zustand in Prod möglich → vor Release durch User/DevOps
+  prüfen (ich darf Prod nicht).
+
+Cleanupdone: Kontroll-Account gelöscht; SCRUM537_PermsProbeTest aus Org entfernt
+(Verifikation: 0 Zeilen) und lokal gelöscht (nie committet); Tree sauber.
+CLI-Quirks dabei: `sf api request rest -X DELETE` hat einen Body-Mode-Bug ("No 'mode'
+found in 'body' entry") → Records per Apex `delete [SELECT...]` löschen; Metadata per
+`yes | sf project delete source -m <Type:Name> -o <org>` (Prompt im Non-TTY sonst Abbruch).
+
+Stand bei Eskalation:
+- Deployed in Test-Org: Phase-1 (8 Felder) ✓, Phase-3 (11 Klassen, 3 Trigger, 2 PS) ✓.
+- PS-Zuweisungen erledigt (repa1/mgrb → Marketing; repb1 → Sales; CLI-User → beide);
+  Read-back: CLI-User-FLS aktiv (Felder querybar), PSA-Duplikat-Fehler = Zuweisung existiert.
+- Branch gepusht: 05f2919. Kein PR (Tests nicht ausführbar). CI: keine Runs auf dem Branch.
+- NICHT erledigt (blockiert): Test-Läufe, Phase-2-Report, Campaign-Layout-Org-Schritt,
+  Backfill-Verifikation, OWD-Read-back S0.
+- Eskaliert an User (Org-Admin-Aktion nötig: Campaign-Objekt-Zustand / Trailhead-Restriktion
+  / License-Konfiguration prüfen — oder Entscheidung, wie weitergegangen wird).
+  Ticket bleibt bei Developer-Agent, Spalte "In Bearbeitung".
