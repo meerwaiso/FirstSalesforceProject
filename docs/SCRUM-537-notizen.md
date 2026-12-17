@@ -319,3 +319,88 @@ niemandem zugewiesen). Destructive-Deploy ist fuer diesen Agenten per
 Deny-Rule gesperrt → User/DevOps müssen die Entfernung aus der Org
 übernehmen. Lokale Spiegel-Dateien bleiben untracked, solange die
 Org-Artefakte existieren.
+
+## Messprotokoll-Runde 5 (2026-12-17, Go-Live + Handoff)
+
+**Validierungs-/Deploy-Kette:** Validate #5 `0AfWU00000e1ayT0AQ` rot
+(T4e: zwei startTest/stopTest-Paare → „Testing already started"; Backfill-
+Coverage 68,571 %) → T4e auf EINE Pair umgebaut (`7f0479e`) → Validate #6
+`0AfWU00000e1bWL0AY` rot (QueryLocator-Kollision: `WITH SYSTEM_MODE` im
+SOQL **und** AccessLevel-Parameter → „Cannot use the WITH AccessLevel
+clause in dynamic queries that also specify an access level") → Fix:
+Haus-Form `DecisionMakerBackfillBatch` (SOQL ohne Klausel +
+Zwei-Argument-Overload) → **Validate #7 `0AfWU00000e1bbB0AQ` GRÜN** →
+Deploy sysmode-Runde #1 `0AfWU00000e1bg10AA` (NoTestRun) → Phase-2-
+Validate rot `0AfWU00000e1bhd0AA` (Report) → Fix → grün
+`0AfWU00000e1c4D0AQ` → Deploy Phase-2 #2 `0AfWU00000e1c930AA` →
+Null-Normalisierung im Rollup (`af98488`) → **Validate #8 GRÜN** →
+Re-Deploy #3 `0AfWU00000e1cQn0AI`.
+
+**ROI-Report (CampaignList) — gemessene Typ-Grenzen** (via
+`analytics/report-types/CampaignList`, reportTypeMetadata):
+- `scopeInfo`-Werte: one/user/userAll/org/**orgAll** — „organization" ist
+  fuer diesen Typ UNGUELTIG (23 Repo-Reports nutzen organization — deren
+  Typen erlauben es, CampaignList nicht!). Gewaehlt: orgAll.
+- `dataTypeFilterOperatorMap.date`: nur equals/notEqual/lessThan/
+  greaterThan/lessOrEqual/greaterOrEqual — „within" existiert nicht;
+  „laufendes Jahr" = AND-Fenster two criteriaItems: START_DATE >=
+  THIS_YEAR + < NEXT_YEAR.
+- timeFrameFilter wird vom Typ nicht unterstuetzt („report type does not
+  support time frame filter") — der Haus-Mantel (529/Chancen:
+  DUE_DATE/CREATED_DATE + INTERVAL_CUSTOM) ist hier nicht anwendbar.
+- Marketing-Ordner der Org ist LEER (Retrieve 17.12.) — kein lebendes
+  CampaignList-Beispiel vorhanden.
+
+**Anon-Apex-Regel (neu, org-eigen):** `WITH SYSTEM_MODE` /
+AccessLevel.SYSTEM_MODE ist in **anonymer** Apex-Ausfuehrung verboten —
+Org-Fehler wortwuertlich: „Cannot use SYSTEM_MODE access level in
+anonymous execution of Apex." (Org = API 68.0; Klassen/Batches mit
+SYSTEM_MODE kompilieren und laufen normal — Deploy #1/#3 + Backfill-
+Batches belegt). Anon-Skripte fuer Read-backs/Proben also OHNE
+SYSTEM_MODE-Klausel schreiben (CLI-User hat die noetigen Rechte ohnehin).
+`sf apex run`-Flag ist `-f/--file`, NICHT `--filepath`.
+
+**Rollup-Null-Normalisierung (`af98488`):** Change-Guard in
+`CampaignRollupService.recalculate` coerced null→0 und sah dadurch „keine
+Aenderung" — Kampagnen ohne Leads/Deals blieben dauerhaft null statt
+0/0/0 (Design S2 Read-back-Expectation; erster Readback-Lauf zeigte
+null). Zusaetzliche Guard-Bedingung: ein Rollup-Feld == null → Write
+(einmalig, danach idempotent). Validate #8 gruen; zweiter Backfill-Lauf
+bestaetigt Idempotenz (weiterhin genau 1 Task).
+
+**Go-Live-Read-back (Design S2, gemessen 17.12. nach Deploy #3 +
+Backfill `runOnce()`, Batches `707WU00001b9sY3` / `707WU00001b9RHD`):**
+- 4 Bestandskampagnen: leads=0 conv=0 won=0 ✓; Kosten kopiert:
+  25000/23500, 10000/11400, 50000/–, 10000/– ✓ (ActualCost null → bleibt
+  null, Kopie nur wo Quelle nicht-null).
+- Genau **1** over-budget (GC Product Webinar 11400 > 10000, over=true) ✓.
+- Genau **1** Owner-Task („Kampagne über Budget: GC Product Webinar…",
+  Priority=High, Not Started) ✓ — zweiter Backfill-Lauf = No-op (keine
+  Doppel-Benachrichtigung, T4-AC erfuellt).
+- Fixture `V537 ROI Fixture` (`701WU00002PY4bHYAT`, StartDate 2026-01-15,
+  10000/8000) + Deal `V537 Fixture Deal` (`006WU00000VjRa5YAF`, Closed
+  Won 20000): won=20000, roi=150.0, over=false ✓ — Report hat zum Go-Live
+  mindestens 1 Zeile (Zero-Record-Regel T5 entschaerft) und der Tester
+  hat einen ROI-Testwert.
+
+**S1-Status (PS-Zuweisung) — TEILWEISE BLOCKIERT (User/DevOps noetig):**
+- CLI-Target-User `devops-agent@cline.test` (005WU000017tEKLYA2): BEIDE
+  537-PS zugewiesen (PSA-Query) + Feld-Read-back ueber echte Session
+  (fls-check.sh: ROI__c „Sichtbar fuer devops-agent@cline.test"; Anon-
+  Read-back las alle 537-Felder) ✓.
+- Proxy-User NICHT moeglich: repa1/repb1/mgrb sind alle **Standard
+  Platform User**; PSA-Insert scheitert plattformseitig — Fehler wort-
+  wuertlich: „FIELD_INTEGRITY_EXCEPTION, The user license doesn't allow
+  the permission: Edit Campaign" (repa1 ← Marketing) bzw. „…: Read
+  Campaign" (repb1 ← Sales). Die SPU-Lizenz laesst Campaign-Rechte
+  ueberhaupt nicht zu — auch Read-only-PS.
+- Kein Standard-Profil-User in der Org (Inventur 17.12.: nur 2× SysAdmin,
+  Integration/Chatter/Analytics-Profile); Anon-User-Anlage =
+  LICENSE_LIMIT_EXCEEDED (Org am Lizenzlimit).
+- → Escalation an User/DevOps: fuer Marketing-/Sales-Proxy (Tester-
+  Negativtests, PO-AC) wird ein User mit passender Lizenz + Standard-
+  Profil benoetigt, ODER der Tester prueft mit einem anderen Setup.
+  Design-S1-Vorschlag (RepA1/ManagerB/RepB1) ist in dieser Org nicht
+  ausfuehrbar.
+- `SCRUM537_MktCopy_Diag` grantet ROI__c read=true, ist aber NIEMANDEM
+  zugewiesen (inert, wie gewollt); Loesch-Request bleibt bestehen.
