@@ -6,21 +6,25 @@
      (cat0, Campaign.StartDate, date) und die Custom-Field-Token
      Campaign.ROI__c / Campaign.Planned_Budget__c / Campaign.Actual_Costs__c /
      Campaign.Won_Revenue__c (cat2) — NIEMALS aus dem Kommentar kopieren.
-     Filter: Start-Date-Spalten-Token START_DATE, Operator within, Wert
-     THIS_YEAR (Design-Kandidat 1; Kandidat 2 = timeFrameFilter
-     INTERVAL_CURRENT = Fiscal-Year-Fenster, verwerfen wir solange
-     Kandidat 1 am Deploy-Oracle besteht — Org-Fiscal-Year ist hier nicht
-     per FiscalYear-Object ermittelbar, das Object existiert nicht).
      DUE_DATE existiert im CampaignList-Typ NICHT (gemessen: nur
      START_DATE/END_DATE/CREATED_DATE/LAST_UPDATE/LAST_ACTIVITY).
-     timeFrameFilter ENTFERNT (Validate 0AfWU00000e1bhd0AA: "report type
-     does not support time frame filter" — der CampaignList-Typ ueberhaupt
-     nicht); "laufendes Jahr" laeuft allein ueber den criteriaItem-Filter
-     START_DATE within THIS_YEAR.
+     Gemessene Typ-Grenzen (reportTypeMetadata, 17.12.2026 — Validate
+     0AfWU00000e1bhd0AA hat sie bestaetigt):
+     - timeFrameFilter wird vom Typ NICHT unterstuetzt ("report type does
+       not support time frame filter") -> kein timeFrameFilter-Block.
+     - dataTypeFilterOperatorMap.date laesst nur
+       equals/notEqual/lessThan/greaterThan/lessOrEqual/greaterOrEqual zu;
+       "within" ist fuer Date NICHT erlaubt -> "laufendes Jahr" als AND-
+       Fenster aus zwei criteriaItems: START_DATE >= THIS_YEAR und
+       START_DATE < NEXT_YEAR.
+     - scopeInfo-Werte fuer CampaignList: one/user/userAll/org/orgAll —
+       "organization" ist fuer diesen Typ UNGUELTIG ("org" wird erst recht
+       nicht akzeptiert); gewaehlt: orgAll = "All campaigns" (das Ranking
+       muss auch abgeschlossene Kampagnen sehen — Won-Revenue ist
+      realisiertes Geld).
      sortColumn Campaign.ROI__c Desc (source-persistable, Beleg 529).
-     scope=organization (Deploy-Wert; "org" wird verworfen, Beleg 529).
-     params co=1 wie im Haus (529) — Drift-Gate-Parität.
-     Report-Level-Sharing ("wer darf öffnen") ist nicht in der Quelle ->
+     params co=1 wie im Haus (529) — Drift-Gate-Paritaet.
+     Report-Level-Sharing ("wer darf oeffnen") ist nicht in der Quelle ->
      Org-Schritt (Developer Test-Org S2, DevOps Prod S3). -->
 <Report xmlns="http://soap.sforce.com/2006/04/metadata">
     <columns>
@@ -44,8 +48,15 @@
             <column>START_DATE</column>
             <columnToColumn>false</columnToColumn>
             <isUnlocked>false</isUnlocked>
-            <operator>within</operator>
+            <operator>greaterOrEqual</operator>
             <value>THIS_YEAR</value>
+        </criteriaItems>
+        <criteriaItems>
+            <column>START_DATE</column>
+            <columnToColumn>false</columnToColumn>
+            <isUnlocked>false</isUnlocked>
+            <operator>lessThan</operator>
+            <value>NEXT_YEAR</value>
         </criteriaItems>
         <language>en_US</language>
     </filter>
@@ -56,7 +67,7 @@
         <value>1</value>
     </params>
     <reportType>CampaignList</reportType>
-    <scope>organization</scope>
+    <scope>orgAll</scope>
     <showDetails>true</showDetails>
     <showGrandTotal>true</showGrandTotal>
     <showSubTotals>true</showSubTotals>
