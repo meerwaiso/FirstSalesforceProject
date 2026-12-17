@@ -1,0 +1,16 @@
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <!-- SCRUM-537 Phase 1: die 8 CustomFields (7 Campaign + Lead.Campaign__c).
+         Wird ZUERST deployed — Apex, PS, Layout und Report referenzieren sie. -->
+    <types>
+        <members>Campaign.Planned_Budget__c</members>
+        <members>Campaign.Actual_Costs__c</members>
+        <members>Campaign.Leads_Sourced__c</members>
+        <members>Campaign.Converted_Leads__c</members>
+        <members>Campaign.Won_Revenue__c</members>
+        <members>Campaign.ROI__c</members>
+        <members>Campaign.Over_Budget__c</members>
+        <members>Lead.Campaign__c</members>
+        <name>CustomField</name>
+    </types>
+    <version>62.0</version>
+</Package>

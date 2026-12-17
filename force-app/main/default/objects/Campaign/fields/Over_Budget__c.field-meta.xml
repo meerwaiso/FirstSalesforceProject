@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Over_Budget__c</fullName>
+    <description>SCRUM-537: true wenn IST-Kosten &gt; 0 und IST-Kosten &gt; Geplantes Budget (leeres/0 Budget zählt als 0 — jede Kosten ohne Budget ist über Budget, ADR-5). Formelfeld. Der Übergang auf true löst die Owner-Benachrichtigung aus (Task + E-Mail, nur beim Übergang, ADR-6).</description>
+    <formula>AND(BLANKVALUE(Actual_Costs__c, 0) &gt; 0, BLANKVALUE(Actual_Costs__c, 0) &gt; BLANKVALUE(Planned_Budget__c, 0))</formula>
+    <formulaTreatBlanksAs>BlankAsZero</formulaTreatBlanksAs>
+    <label>Über Budget</label>
+    <type>Checkbox</type>
+</CustomField>

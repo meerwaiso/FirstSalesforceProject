@@ -62,3 +62,51 @@ Alle Werte gegen Test-Org (Alias `Test-Org`) und `origin/master` @ 8528848 gemes
 - Wer taggt Leads mit Kampagne (Prozessfrage) → PO.
 - ROI-Definition (Gewinn/Kosten in %) und Over-Budget bei leerem Budget → ADR-Entwurf,
   PO kann vor Dev-Ende umstimmen.
+
+---
+
+## Developer-Implementierung (17.12.2026, Branch feature/SCRUM-537-campaign-roi)
+
+### Org-Messwerte beim Bauen (alle gegen Test-Org, Alias `Test-Org`)
+- **Task.WhatId acceptiert Campaign** (Task-Describe referenceTo enthält "Campaign") →
+  Owner-Task wird per WhatId auf die Kampagne gelinkt, nicht nur im Text.
+- **Opportunity.Amount = Currency(18,2)**, Won_Revenue__c design-gemäß (18,0) →
+  CampaignRollupService rundet Summen vor Vergleich/Schreib auf Scale 0
+  (sonst würde write-only-on-change bei jedem Recompute erneut schreiben).
+- **Lead-Pflichtfelder** (Describe: nillable=false, kein Default): LastName + Company
+  (Rest Systemfelder/Checkboxes). Haus-mkLead-Form (SCRUM516): Company+LastName+
+  Status='Open - Not Contacted'.
+- **LeadConvert-Haus-Form**: `Database.LeadConvert lc = new Database.LeadConvert();
+  lc.setLeadId(...); lc.setConvertedStatus('Closed - Converted'); Database.convertLead(lc);`
+- **CLI-Target-User**: devops-agent@cline.test. **Testbenutzer für S1**:
+  scr527.mgrb@resourceful-bear-6f1u4j.com (ManagerB), scr527.repa1@… (RepA1),
+  scr527.repb1@… (RepB1) — alle SPU.
+- **Marketing-Report-Ordner** (Repo): accessType=Public → kein Folder-Sharing-
+  Schritt in Test-Org nötig; Prod-Release (DevOps) prüfen.
+- **relationshipName** `Campaign_Leads` für Lead.Campaign__c gewählt — Repo-Collision-
+  Check leer; Plattform-Standard-Related-List "Leads" auf Campaign bleibt unangetastet.
+
+### Umsetzungs-Entscheidungen (Abweichungen/Klarstellungen zum Design)
+- **Won_Revenue__c Scale 0 + Rundung im Service** (siehe oben) — Design sagt 18,0,
+  Amount hat Centuren; Rundung macht write-only-on-change stabil.
+- **Rollup-Felder sind im Marketing-PS editable=true** (Design Komponente 10:
+  "alle 5 editierbaren/rollup-Campaign-felder") — Feld-Descriptions formuliert als
+  "System recomputet, Hand-Edits werden heil überschrieben". Spanne Design↔AC
+  ("von Hand nicht änderbar") im Handoff-Kommentar vermerkt.
+- **Marketing-PS: Lead nur Object-Read** (Design wörtlich) — Lead.Campaign__c ist
+  dort editable, aber ohne Lead-Object-Edit kann die UI den Wert nicht setzen.
+  Offene PO-Frage "wer taggt Leads" bleibt offen; im Handoff vermerkt.
+- **Deploy-Reihenfolge**: Phase 1 Fields → Phase 3 Apex+PS (NoTestRun, Haus-Memory
+  stale-PS) → Phase 2 Layout+Report (Report-Tokens erst nach Phase 1 gegen
+  analytics/report-types/CampaignList verifiziert) → `sf apex run test` für alle
+  4 Testklassen (je eigener --tests-Flag, Haus-Memory CLI 2.150.6).
+- **Kein Campaign-Layout im Repo** (Design §Layouts): Classic-Layout-Platzierung der
+  7 Felder + Lightning-Record-Page = Org-Schritt S2 (Retrieve-Modify-Deploy über
+  Temp-Dateien, NICHT committen — Drift-Gate).
+
+### S1-Zuweisungsplan (nach Deploy)
+- SCRUM537_Marketing_Campaigns → scr527.repa1 + scr527.mgrb (additiv, Design-Vorschlag)
+- SCRUM537_Sales_Campaign_Read → scr527.repb1
+- Beide → devops-agent@cline.test (CLI-Target-User, Haus-Regel Deploy ≠ Assign)
+- Read-back: PermissionSetAssignment-Query + runAs-Probe (SCRUM537_FlsTest ist der
+  Beweis auf Metadaten-Ebene; Org-Zuweisung separat per Query).

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Campaign__c</fullName>
+    <label>Kampagne (Primärquelle)</label>
+    <description>SCRUM-537: Kampagne, deren Leads diese Lead-Zuordnung zählt (Attribution über diesen Lookup, ADR-3 — Lead hat kein Standard-CampaignId-Feld). Spiegelt die Primärquellen-Logik von Opportunity.CampaignId. Pflegeprozess (wer taggt) ist offene PO-Frage; FLS: nur Marketing-PS.</description>
+    <referenceTo>Campaign</referenceTo>
+    <relationshipLabel>Campaign_Leads</relationshipLabel>
+    <relationshipName>Campaign_Leads</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>ROI__c</fullName>
+    <description>SCRUM-537: ROI in Prozent = (Won-Revenue - IST-Kosten) / IST-Kosten * 100, gerundet auf 1 Stelle; bei IST-Kosten leer/0 gilt 0 (ADR-5, Definition zentral hier isoliert änderbar). Formelfeld — nur lesbar, keine Schreib-FLS nötig.</description>
+    <formula>IF(BLANKVALUE(Actual_Costs__c, 0) &gt; 0, ROUND((BLANKVALUE(Won_Revenue__c, 0) - BLANKVALUE(Actual_Costs__c, 0)) / Actual_Costs__c * 100, 1), 0)</formula>
+    <formulaTreatBlanksAs>BlankAsZero</formulaTreatBlanksAs>
+    <label>ROI (%)</label>
+    <precision>10</precision>
+    <required>false</required>
+    <scale>1</scale>
+    <type>Number</type>
+    <unique>false</unique>
+</CustomField>
