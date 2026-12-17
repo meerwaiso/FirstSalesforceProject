@@ -100,7 +100,14 @@ public without sharing class CampaignRollupService {
             Decimal curWon = c.Won_Revenue__c == null ? 0 : c.Won_Revenue__c;
 
             if (curLeads != newLeads || curConverted != newConverted
-                    || curWon != newWon) {
+                    || curWon != newWon
+                    // Null-Rollup-Felder auf 0 normalisieren: der Guard
+                   // oben coerced null->0, sonst "aendert sich nichts"
+                    // und ein Kampagne ohne Leads/Deals bliebe fuer immer
+                    // null statt 0/0/0 (Design S2 Read-back-Expectation).
+                    || c.Leads_Sourced__c == null
+                    || c.Converted_Leads__c == null
+                    || c.Won_Revenue__c == null) {
                 c.Leads_Sourced__c = newLeads;
                 c.Converted_Leads__c = newConverted;
                 c.Won_Revenue__c = newWon;
