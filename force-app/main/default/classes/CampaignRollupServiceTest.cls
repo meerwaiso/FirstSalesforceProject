@@ -381,4 +381,39 @@ private class CampaignRollupServiceTest {
             'SYSTEM_MODE-Rollup schreibt die Kampagnenzahlen trotz '
                 + 'Sales-FLS-Denial (Probe SCRUM-521 ADR-3)');
     }
+
+    /** T8 (CI-Coverage-Gate 2026-12-17, Run 50108210112): delete- und
+     * undelete-Pfade fuer Lead UND Deal. Bis dahin deckten die Tests nur
+     * insert/update — die Trigger blieben bei 50 % (2 von 4 Context-
+     * Aesten) und der Handler bei 68,421 %, das Gate verlangt >= 75 % auf
+     * jedem Deltakomponenten. */
+    @isTest
+    static void deleteUndelete_leadAndDeal_recalculateBoth() {
+        Id campId;
+        System.runAs(admin()) {
+            Account acc = new Account(Name = 'V537 acc-DU');
+            insert acc;
+            Campaign c = mkCampaign('DelUndel');
+            insert c;
+            campId = c.Id;
+            Lead l = new Lead(Company = 'V537', LastName = 'DelUndel',
+                              Status = 'Open - Not Contacted',
+                              Campaign__c = campId);
+            insert l;
+            Opportunity won = mkOpp('V537 du-deal', acc.Id, 'Closed Won',
+                                    900, campId);
+            insert won;
+            Test.startTest();
+            delete l;      // onLeadDelete — sammelt die Kampagne
+            undelete l;    // onLeadUndelete -> Insert-Pfad
+            delete won;    // onOpportunityDelete
+            undelete won;  // onOpportunityUndelete -> Insert-Pfad
+            Test.stopTest();
+        }
+        Campaign c = requery(campId);
+        System.assertEquals(1, c.Leads_Sourced__c.intValue(),
+            'undelete stellt den Lead wieder her — Rollup zaehlt ihn neu');
+        System.assertEquals(900, c.Won_Revenue__c.intValue(),
+            'undelete stellt den won-Deal wieder her — Revenue neu');
+    }
 }
