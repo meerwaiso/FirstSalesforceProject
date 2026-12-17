@@ -487,6 +487,10 @@ private class SCRUM453ContactLeftTest {
             Database.LeadConvert lc = new Database.LeadConvert();
             lc.setLeadId(l.Id);
             lc.setConvertedStatus('Closed - Converted');
+            // SCRUM-536: the lead is queue-owned (seeded in admin context, 536
+            // fallback); conversion requires a user owner. Under runAs(u) this
+            // names the bare user - consistent with what this test proves.
+            lc.setOwnerId(UserInfo.getUserId());
             res = Database.convertLead(lc);
             Test.stopTest();
         }

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Queue xmlns="http://soap.sforce.com/2006/04/metadata">
+    <doesSendEmailToMembers>false</doesSendEmailToMembers>
+    <description>SCRUM-536: Sales-Ops-Fallback-Queue — Leads, deren Region heute niemanden verfügbar hat (leer oder alle abwesend), landen hier statt verloren zu gehen (AC4). Mitglieder pflegt Sales Ops ohne IT über die Queue-UI (Org-Step S1); die Auflösung im Code erfolgt über diesen DeveloperName.</description>
+    <name>SalesOps_Fallback</name>
+    <queueSobject>
+        <sobjectType>Lead</sobjectType>
+    </queueSobject>
+</Queue>

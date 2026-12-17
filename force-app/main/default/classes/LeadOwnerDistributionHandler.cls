@@ -2,11 +2,15 @@
  * [SCRUM-487] The single trigger entry point: owner assignment on insert,
  * hand-move marking on update (ADR-1) - REGION DISTRIBUTION ONLY.
  *
- * CUT 2026-11-29: skipping an absent colleague (AC7), skipping a colleague at
- * their capacity limit (AC9) and the two-working-day takeover (AC11/AC12) are
- * not in this PR; they belong to the follow-up story. What still decides here:
- * the region of a postal code, the colleagues that region has, the fallback
- * person, and the fairness tally inside a run.
+ * SCRUM-536 (2026-12-16) adds here: country-first region resolution (reason
+ * 'Country', the postal rule stays as fallback), the absence skip via
+ * Service.eligibleReps (AC3), and the fallback QUEUE replacing the fallback
+ * PERSON (ADR-3). The capacity limit (AC9) and the two-working-day takeover
+ * (AC11/AC12) stay out of this story. markHandMove additionally leaves the
+ * Reassigned_Deactivation writes of LeadRedistributionBatch alone while that
+ * batch owns the transaction (ADR-4, finding B4). What still decides here:
+ * the region, the colleagues that region has TODAY, the queue, and the
+ * fairness tally inside a run.
  *
  * AC3 HARD RULE: an import of several thousand leads must never fail because
  * of the distribution. Every exception is caught here at the lowest possible
@@ -14,7 +18,7 @@
  * (measured failure mode of SCRUM-449).
  *
  * @author developer-agent
- * @date 2026-11-29
+ * @date 2026-11-29 (SCRUM-536 extension 2026-12-16)
  */
 public without sharing class LeadOwnerDistributionHandler {
 
@@ -46,9 +50,6 @@ public without sharing class LeadOwnerDistributionHandler {
             }
             fresh.add(l);
         }
-        // DIAGNOSTIC (probe): shows how far the insert half gets
-        System.debug('SCRUM-487 HANDLER fresh=' + fresh.size()
-            + ' of ' + newLeads.size());
         if (fresh.isEmpty()) {
             return;
         }
@@ -56,13 +57,6 @@ public without sharing class LeadOwnerDistributionHandler {
             LeadOwnerDistributionConfig.loadOnce();
             LeadOwnerDistributionConfig.seedCounts();
 
-            System.debug('SCRUM-487 HANDLER loaded='
-                + LeadOwnerDistributionConfig.loaded
-                + ' loadFailed=' + LeadOwnerDistributionConfig.loadFailed
-                + ' roster=' + LeadOwnerDistributionConfig.rosterRowByUser.size()
-                + ' regions=' + LeadOwnerDistributionConfig.regionByIdByName.size()
-                + ' fallback=' + LeadOwnerDistributionConfig.fallbackUserId
-                + ' counts=' + LeadOwnerDistributionConfig.openCounts.size());
             if (LeadOwnerDistributionConfig.loadFailed) {
                 markConfigFailure(fresh);
                 return;
@@ -74,32 +68,38 @@ public without sharing class LeadOwnerDistributionHandler {
             Map<Id, Integer> chunkCount = new Map<Id, Integer>();
 
             for (Lead l : fresh) {
+                // SCRUM-536 ADR-2: country FIRST, postal stays as fallback.
+                // The reason records WHICH rule resolved, so the fairness
+                // report can tell a Country from a Region assignment.
                 String region =
-                    LeadOwnerDistributionService.resolveRegion(l.PostalCode);
-
-                List<Id> eligible = new List<Id>();
-                for (DiscountApprovalManager__c row :
-                        LeadOwnerDistributionService.membersOfRegion(region)) {
-                    if (row == null || row.Rep__c == null) {
-                        continue;
+                    LeadOwnerDistributionService.resolveRegionByCountry(l.Country);
+                String reason = (region != null)
+                    ? LeadOwnerDistributionConfig.REASON_COUNTRY
+                    : null;
+                if (region == null) {
+                    region = LeadOwnerDistributionService.resolveRegion(l.PostalCode);
+                    if (region != null) {
+                        reason = LeadOwnerDistributionConfig.REASON_REGION;
                     }
-                    eligible.add(row.Rep__c);
                 }
 
+                // SCRUM-536 AC3: an absent colleague is simply not eligible.
+                List<Id> eligible =
+                    LeadOwnerDistributionService.eligibleReps(region);
+
                 Id chosen = null;
-                String reason = null;
 
                 if (region == null) {
-                    chosen = LeadOwnerDistributionConfig.fallbackUserId;
+                    chosen = LeadOwnerDistributionConfig.fallbackQueueId;
                     reason = (chosen != null)
                         ? LeadOwnerDistributionConfig.REASON_OHNE_POSTALCODE
                         : LeadOwnerDistributionConfig.REASON_CONFIG_ZUGANG;
                 } else if (!eligible.isEmpty()) {
                     chosen = LeadOwnerDistributionService.pickLeastLoaded(eligible);
-                    reason = LeadOwnerDistributionConfig.REASON_REGION;
                 } else {
-                    // AC10: a region the roster table simply has nobody in.
-                    chosen = LeadOwnerDistributionConfig.fallbackUserId;
+                    // AC4/AC10: a region with nobody available TODAY - nobody
+                    // on the roster, or all of them absent - goes to the queue.
+                    chosen = LeadOwnerDistributionConfig.fallbackQueueId;
                     reason = (chosen == null)
                         ? LeadOwnerDistributionConfig.REASON_CONFIG_ZUGANG
                         : LeadOwnerDistributionConfig.REASON_REGION_OHNE_ELIGIBLE;
@@ -153,6 +153,17 @@ public without sharing class LeadOwnerDistributionHandler {
                 if (old == null) {
                     continue;
                 }
+                // SCRUM-536 B4/ADR-4: a redistribution write is NOT a hand
+                // move. While the batch owns the transaction and the record
+                // itself carries the Reassigned_Deactivation reason, the
+                // mechanism values the batch wrote stay untouched. Every
+                // other owner change is still marked Hand exactly as in 487
+                // (AC5/AC13 unchanged).
+                if (LeadOwnerDistributionConfig.redistributionRun
+                    && nu.Owner_Distribution__c
+                        == LeadOwnerDistributionConfig.REASON_REASSIGNED) {
+                    continue;
+                }
                 Id before = old.OwnerId;
                 Id after = nu.OwnerId;
                 if (before == after) {
@@ -162,7 +173,18 @@ public without sharing class LeadOwnerDistributionHandler {
                     // AC14: the PO decision - de-owning is not a hand move.
                     continue;
                 }
-                nu.Owner_Prev__c = before;
+                // ADR-3 (SCRUM-536): Owner_Prev__c is a Lookup(User), but the
+                // 536 handler can assign the fallback QUEUE (a Group) as
+                // OwnerId - so `before` may be a Group Id. Writing a Group Id
+                // into the User lookup is a save-time rejection that the
+                // try/catch below cannot catch (it is not an Apex exception).
+                // Guard: record the previous owner only when it is a User.
+                // Every other stamp runs unconditionally - AC13 hand-move
+                // protection applies to queue->user just like user->user.
+                if (before == null
+                    || before.getSObjectType() == Schema.User.SObjectType) {
+                    nu.Owner_Prev__c = before;
+                }
                 nu.Owner_Change_On__c = Datetime.now();
                 nu.Owner_Distribution__c =
                     LeadOwnerDistributionConfig.REASON_HAND;

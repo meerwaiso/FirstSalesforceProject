@@ -2,7 +2,7 @@
 <!-- No User objectPermissions entry: measured 2026-11-29, Test-Org drops such an entry (house SCRUM-483). -->
 <PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>SCRUM487_Config_Read</fullName>
-    <description>SCRUM-487 config read: region table, fallback person, holiday list and the three roster fields, read-only. Assigned to every user who may create a lead plus the CLI target user.</description>
+    <description>SCRUM-487 config read: region table, fallback person, holiday list and the three roster fields, read-only. SCRUM-536 adds the country mapping (Countries__c) read for sales management. Assigned to every user who may create a lead plus the CLI target user.</description>
     <fieldPermissions>
         <editable>false</editable>
         <field>SalesRegionAssignment__c.Region_Name__c</field>
@@ -11,6 +11,11 @@
     <fieldPermissions>
         <editable>false</editable>
         <field>SalesRegionAssignment__c.Postal_Areas__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>SalesRegionAssignment__c.Countries__c</field>
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>

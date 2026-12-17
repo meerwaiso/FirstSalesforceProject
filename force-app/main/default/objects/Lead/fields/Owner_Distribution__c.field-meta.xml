@@ -2,7 +2,7 @@
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Owner_Distribution__c</fullName>
     <label>Owner Distribution</label>
-    <description>SCRUM-487: how the CURRENT owner came by - region, skipped absent/full, no postal code, blocked region, two-day rule, takeover limit, hand, or unreadable config. System-written, never hand-editable.</description>
+    <description>SCRUM-487: how the CURRENT owner came by - region, country, skipped absent/full, no postal code, blocked region, two-day rule, takeover limit, redistribution after deactivation, hand, or unreadable config. SCRUM-536 adds Country and Reassigned_Deactivation. System-written, never hand-editable.</description>
     <required>false</required>
     <trackFeedHistory>false</trackFeedHistory>
     <trackHistory>false</trackHistory>
@@ -55,6 +55,16 @@
                 <fullName>Config_Zugang</fullName>
                 <default>false</default>
                 <label>Config_Zugang</label>
+            </value>
+            <value>
+                <fullName>Country</fullName>
+                <default>false</default>
+                <label>Country</label>
+            </value>
+            <value>
+                <fullName>Reassigned_Deactivation</fullName>
+                <default>false</default>
+                <label>Reassigned_Deactivation</label>
             </value>
         </valueSetDefinition>
     </valueSet>

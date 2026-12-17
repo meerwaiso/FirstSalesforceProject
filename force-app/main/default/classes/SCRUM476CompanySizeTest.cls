@@ -83,6 +83,10 @@ private class SCRUM476CompanySizeTest {
     Database.LeadConvert lc = new Database.LeadConvert();
     lc.setLeadId(leadId);
     lc.setConvertedStatus('Closed - Converted');
+    // SCRUM-536: the 536 handler makes an unmapped lead queue-owned, and the
+    // platform refuses to convert a lead that is not owned by a user. Name an
+    // explicit user owner so the conversion is robust against that.
+    lc.setOwnerId(UserInfo.getUserId());
     return lc;
   }
 
@@ -98,6 +102,9 @@ private class SCRUM476CompanySizeTest {
     lc.setLeadId(leadId);
     lc.setAccountId(accountId);
     lc.setConvertedStatus('Closed - Converted');
+    // SCRUM-536: see convertLead - an explicit user owner keeps the conversion
+    // robust against the 536 queue fallback.
+    lc.setOwnerId(UserInfo.getUserId());
     return lc;
   }
 

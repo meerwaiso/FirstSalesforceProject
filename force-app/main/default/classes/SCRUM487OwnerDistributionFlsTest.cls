@@ -60,12 +60,13 @@ public class SCRUM487OwnerDistributionFlsTest {
     }
 
     // setup DML strictly first (mixed DML, house CI red otherwise)
-    // withFallback=false leaves the config INCOMPLETE: no SalesLeadFallback__c
-    // row exists, so no person can be chosen at all. That is the failure mode
-    // the org can actually reach — an FLS-only negative is not reachable here,
-    // because the config objects are custom CMOM records every user can see
+    // SCRUM-536 note: the withFallback flag is now IRRELEVANT to the outcome -
+    // the fallback PERSON (SalesLeadFallback__c) was replaced by the queue
+    // (ADR-3), and the ac17 negative is decided by the FLS gate BEFORE any
+    // fallback is reached: a user who cannot read the roster's region fields
+    // decides nothing (Config_Zugang, ADR-8). The trigger runs in system mode
     // (SCRUM-449 lesson: a probe that cannot fail under the hypothesis proves
-    // nothing; the trigger also runs in system mode, not as the runAs user).
+    // nothing).
     private static void setup(Boolean withFallback) {
         tag = 'TEST-SCRUM-487-FLS-'
             + String.valueOf(DateTime.now().hour())
@@ -143,9 +144,11 @@ public class SCRUM487OwnerDistributionFlsTest {
         @isTest
     static void ac17_negative_config_incomplete() {
         setup(false);
-        // a postal code that resolves to no region AND no fallback row: nobody
-        // can be chosen. The lead must keep its creator and say why on the trace
-        // field — never a made-up region reason, never a silent green.
+        // The restricted user holds no PS: the roster's region fields are
+        // invisible, so the mechanism decides NOTHING (ADR-8 gate) - the lead
+        // keeps its creator and says why on the trace field: never a made-up
+        // region reason, never a silent green. (SCRUM-536: the queue exists,
+        // but the gate fires before it is reached.)
         System.runAs(restricted) {
             Lead l = mkLead('00000');
             insert l;
