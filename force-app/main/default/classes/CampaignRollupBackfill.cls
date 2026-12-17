@@ -28,12 +28,16 @@ public without sharing class CampaignRollupBackfill
 
     public Database.QueryLocator start(Database.BatchableContext bc) {
         // SYSTEM_MODE (SCRUM-521 ADR-3): ab API 67.0 laeuft der Batch im
-        // User Mode des Startenden — QueryLocator UND SOQL explizit
-        // system-weit (Haus: DecisionMakerBackfillBatch).
+        // User Mode des Startenden — der QueryLocator muss system-weit
+        // laufen. Haus-Form DecisionMakerBackfillBatch: AccessLevel als
+        // ZWEI-Argument-Overload, SOQL ohne WITH-Klausel — 'WITH SYSTEM_
+        // MODE' IM Query + AccessLevel-Parameter kollidiert zur Laufzeit
+        // ('Cannot use the WITH AccessLevel clause in dynamic queries
+        // that also specify an access level', Validate 0AfWU00000e1bWL0AY).
         return Database.getQueryLocator(
             [SELECT Id, Name, BudgetedCost, ActualCost,
                     Planned_Budget__c, Actual_Costs__c
-             FROM Campaign WITH SYSTEM_MODE],
+             FROM Campaign],
             AccessLevel.SYSTEM_MODE);
     }
 
