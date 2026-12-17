@@ -82,3 +82,30 @@
 - Spec: tests/e2e/SCRUM-536-fair-lead-distribution.spec.ts (neu, Haus-Pattern SCRUM-529): AC8 Report-Total==SOQL-Zähler + Regions-Gruppierung, AC4 Queue-Lead auf Record-Page mit Owner 'SalesOps_Fallback', AC1 org-level SOQL. Eigene Fixture-Familie TEST536E2E-\* (sweep+seed beforeAll, sweep afterAll); Queue-/Report-Id dynamisch per SOQL.
 - CLI-Muster-Falle (gemessen): `sf data create record --values` nimmt NUR EIN Argument mit LEER-getrennten Paaren; Werte mit Leerzeichen single-quoten ('Germany, Austria, Switzerland'). Getrennte --values-Args => exit 2 'Unexpected argument'.
 - `sf data create/update record --json` liefert {status:0, result:{id, success}} — NICHT status:'success' auf top level.
+- `sf data delete record` hat KEIN `--no-prompt` (CLI 2.150.6: 'Nonexistent flag') — ohne Flag, Non-TTY läuft durch.
+- Lead-Record-Page (gemessen 2026-12-17): öffnet auf **Activity**; Highlight-Panel hat KEIN Owner-Feld (Title/Company/Phone/Email) → Owner erst auf **Details-Tab** (openDetailsTab Haus-Helper). Guidance-Dialog-Titel: 'Try the new Field Service Setup' (nicht fix → /Try the new/i).
+- ListView `Regions` auf SalesRegionAssignment**c hat Spalten Region_Name**c + Postal_Areas**c + \*\*Countries**c\*\* (AC7: Pflege ohne IT über Liste).
+
+### FINALE MESSWERTE (2026-12-17)
+
+- **Apex-Run 707WU00001b4mW7: 34/34 Passed, 0 Fail, 0 Skipped** (159 s). Methoden:
+  - CountryMappingTest 6/6: cm01_country_wins_over_postal, cm02_unknown_country_falls_back_to_postal, cm02b_benelux_country, cm03_country_collision_is_countable, cm04_nine_leads_three_each_two_runs, cm05_name_shaped_country_match
+  - AbsenceSkipTest 5/5: as01_absent_rep_gets_zero, as02_open_window_means_absent, as03_future_window_not_absent, as04_past_window_not_absent, as05_all_absent_goes_to_queue
+  - RedistributionTest 5/5: rd01_open_redistributed_closed_stay, rd02_active_hand_owner_untouched, rd03_no_eligible_goes_to_queue, rd04_unreadable_config_trace_only, rd05_queue_to_user_handmove_and_convert
+  - FairDistributionFlsTest 4/4: fls01a_describe_without_grants (4× isAccessible=false), fls01b_describe_with_bundle, fls02_restricted_user_decides_nothing (Config_Zugang), fls03_bundle_holder_distributes_by_country
+  - Regression 487: OwnerDistributionTest 11/11 (ac01–ac16), OwnerDistributionFlsTest 3/3 (ac17, incl. `seen.size()==0` für restricted User)
+- **E2E finaler Lauf: 3/3 passed (66 s; JSON expected=3, unexpected=0, skipped=0, flaky=0):**
+  - AC1: Lead TEST536E2E-DE Germany → Region TEST-SCRUM536-DACH, Reason Country, Owner=Roster-Rep (005WU000017tEKLYA2)
+  - AC4: Queue-Lead 00QWU00000jUHKx2AO OwnerId=00GWU00000PS1pB2AT; Details-Tab-Snapshot zeigt 'SalesOps_Fallback'
+  - AC8: SOQL-Zaehler=2, Report-Total=2 (stabil), Gruppierung 'TEST-SCRUM536-DACH' im Frame
+- **AC9 org-level:** 71/71 Bestands-Leads Owner_Distribution**c=null, Owner_Change_On**c != null: 0, Reassigned_Deactivation: 0, Country: 0 → kein Bestands-Lead touchiert.
+- **AC4 org-level (CLI-Beleg, Fixtures danach entfernt):** L1 Germany/leeres Roster → Queue, Reason Region_Ohne_Eligible; L2 Italy → Queue, Reason Ohne_Postalcode; Hand-Move L2 queue→devops-User: SUCCESS, Distribution='Hand', Distributed=false, Owner_Prev\_\_c=null (ADR-3-Guard hält live); Queue-Zählung 2→1.
+- **Leak-Check nach allen Läufen:** TEST536E2E-Leads 0, TEST536ORG-Leads 0, Regions 0, Roster-mit-Region 0, Queue-Leads 0, Leads total 71 (= Basislinie).
+- HTML-Report: wt-536/test-report/index.html (Kopie im Shared-Checkout test-report/, gitignored).
+
+### Handoff-Offene Punkte (Design S1–S3, an DevOps — keine Defects)
+
+- S1: Queue-Mitglieder (Sales Ops) in Test-Org + Prod pflegen (Queue selbst in Test-Org ✓ live)
+- S2: `System.schedule('SCRUM-536 Lead Redistribution', '0 35 * * * ?', new LeadRedistributionScheduler())` — in Test-Org NOCH NICHT geplant (AC6-Batch Apex-belegt, Org-Scheduler fehlt); Slot-Kollisionscheck vorher
+- S3: Report-Ordnerfreigabe für Sales Management (UI)
+- Hinweis: Tester-Commits (Notizen + E2E-Spec) sind Test-Artefakte, keine Logik; Architekt-Abnahme galt Head 1cf6379. CI auf dem neuen End-Head muss vor dem Merge grün sein (Drift Gate ~28 min).
