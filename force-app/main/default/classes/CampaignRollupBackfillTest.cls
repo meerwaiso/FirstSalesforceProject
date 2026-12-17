@@ -161,4 +161,43 @@ private class CampaignRollupBackfillTest {
         System.assertEquals(false, after.Over_Budget__c,
             '400 < 1000 -> nicht ueber Budget');
     }
+
+    /** T4e: Kompletter Batch-Pfad (start -> execute -> finish) ueber
+     * runOnce() — Haus-Form AccountLastContactRebuilder/CommissionStatement-
+     * Rebuilder. Zwei Aeste: ohne Kampagnen (SeeAllData=false) -> null und
+     * KEIN Batch; mit Kampagne -> Batch-Id und der Batch kopiert die Kosten
+     * (deckt start/execute/finish ab — Validate 0AfWU00000e1Z4j0AE:
+     * 54,3 % Coverage, runOnce()+Batch-Interface blieben untestet). */
+    @isTest
+    static void runOnce_andFullBatchPath() {
+        // Ast 1: keine Kampagne im Test-Kontext -> null, kein Batch
+        System.runAs(admin()) {
+            Test.startTest();
+            String idEmpty = CampaignRollupBackfill.runOnce();
+            Test.stopTest();
+            System.assertEquals(null, idEmpty,
+                'keine Kampagnen -> runOnce gibt null zurueck');
+        }
+        // Ast 2: mit Kampagne -> Batch-Id; stopTest laeuft den Batch sync
+        Id c1;
+        System.runAs(admin()) {
+            Campaign seed = new Campaign(Name = 'V537 bf runonce',
+                                         BudgetedCost = 10000,
+                                         ActualCost = 11400);
+            insert seed;
+            c1 = seed.Id;
+            Test.startTest();
+            String batchId = CampaignRollupBackfill.runOnce();
+            Test.stopTest();
+            System.assertNotEquals(null, batchId,
+                'Kampagne vorhanden -> Batch gestartet');
+        }
+        Campaign after = requery(c1);
+        System.assertEquals(10000, after.Planned_Budget__c.intValue(),
+            'Batch-Pfad start/execute kopiert die Kosten');
+        System.assertEquals(11400, after.Actual_Costs__c.intValue());
+        List<Task> tasks = [SELECT Id FROM Task WHERE WhatId = :c1];
+        System.assertEquals(1, tasks.size(),
+            'Uebergang ueber den echten Batch-Pfad: genau ein Owner-Task');
+    }
 }

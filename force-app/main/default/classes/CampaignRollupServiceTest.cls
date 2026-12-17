@@ -48,7 +48,16 @@ private class CampaignRollupServiceTest {
      * Name — KEINE FLS auf die Rollup-/Kosten-Felder). UserPermissions-
      * MarketingUser=true gemäss User-Anweisung 2026-12-17 Item 3: Test-User,
      * die (mittelbar ueber den async Job) Kampagnen schreiben, brauchen das
-     * Object-Flag — es aendert nichts an der FLS-Denial-Lage des Probes. */
+     * Object-Flag — es aendert nichts an der FLS-Denial-Lage des Probes.
+     *
+     * Wichtig (gemessen, Validate 0AfWU00000e1Z4j0AE): der Deal-Change im
+     * Probe darf WEDER Amount NOCH IsClosed aendern — das Haus-Trigger-
+     * Paar OpportunityFollowupMonitorTrigger/FollowupMonitoringHandler
+     * recalculationed bei genau diesen Feldänderungen und queried 6
+     * Followup-Felder (Followup_Required__c etc.), auf die der Sales-User
+     * keine FLS hat -> CANNOT_INSERT_UPDATE_ACTIVATE_ENTITY. Ein Relink
+     * (CampaignId) umgeht den Relevance-Filter und haelt den Probe bei
+     * "User NUR mit Sales-PS". */
     private static User mkSalesUser() {
         Profile p = [SELECT Id FROM Profile WHERE Name = 'Standard User'
                      LIMIT 1];
@@ -333,22 +342,28 @@ private class CampaignRollupServiceTest {
     }
 
     /** T2g (User-Anweisung 2026-12-17 + SCRUM-521 ADR-3 Verifikations-Probe):
-     * ein User NUR mit Sales-PS aendert einen Deal — der async Rollup laeuft
-     * in SYSTEM_MODE und schreibt die Kampagnenzahlen trotzdem. Ab API 67
-     * wuerde dieser Probe OHNE SYSTEM_MODE an der FLS des acting Users
-     * scheitern (Sales hat keine Edit-FLS auf Won_Revenue__c) — genau der
-     * regressionsfeste Beweis. */
+     * ein User NUR mit Sales-PS relinkt einen Deal (Kampagne A -> B) — der
+     * async Rollup laeuft in SYSTEM_MODE und schreibt die
+     * Kampagnenzahlen trotzdem. Ab API 67 wuerde dieser Probe OHNE
+     * SYSTEM_MODE an der FLS des acting Users scheitern (Sales hat keine
+     * Edit-FLS auf Won_Revenue__c) — genau der regressionsfeste Beweis.
+     * Relink statt Amount-Aenderung, damit das Haus-Trigger-Paar
+     * OpportunityFollowupMonitorTrigger (Relevance-Filter: IsClosed/Amount)
+     * nicht mitten in den Probeplatzt (gemessen: Validate
+     * 0AfWU00000e1Z4j0AE -> CANNOT_INSERT_UPDATE_ACTIVATE_ENTITY). */
     @isTest
     static void salesOnlyUser_dealChange_rollupWritesAnyway() {
-        Id a, dealId;
+        Id a, b, dealId;
         User sales;
         System.runAs(admin()) {
             sales = mkSalesUser();
             Account acc = new Account(Name = 'V537 sysmode acc');
             insert acc;
-            Campaign c = mkCampaign('SysMode');
-            insert c;
-            a = c.Id;
+            List<Campaign> camps = new List<Campaign>{
+                mkCampaign('SysModeA'), mkCampaign('SysModeB')};
+            insert camps;
+            a = camps[0].Id;
+            b = camps[1].Id;
             Opportunity won = mkOpp('V537 sysmode', acc.Id, 'Closed Won',
                                     1000, a);
             insert won;
@@ -357,10 +372,12 @@ private class CampaignRollupServiceTest {
         // Business-DML unter runAs(sales) — ein Savepoint (MIXED_DML)
         System.runAs(sales) {
             Test.startTest();
-            update new Opportunity(Id = dealId, Amount = 2500);
+            update new Opportunity(Id = dealId, CampaignId = b);
             Test.stopTest();
         }
-        System.assertEquals(2500, requery(a).Won_Revenue__c.intValue(),
+        System.assertEquals(0, requery(a).Won_Revenue__c.intValue(),
+            'alte Kampagne verliert den Deal — trotz Sales-FLS-Denial');
+        System.assertEquals(1000, requery(b).Won_Revenue__c.intValue(),
             'SYSTEM_MODE-Rollup schreibt die Kampagnenzahlen trotz '
                 + 'Sales-FLS-Denial (Probe SCRUM-521 ADR-3)');
     }
