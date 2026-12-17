@@ -86,8 +86,8 @@ public without sharing class CampaignRollupBackfill
      * CommissionStatementRebuilder: public static String runOnce()).
      */
     public static String runOnce() {
-        List<Campaign> any = [SELECT Id FROM Campaign LIMIT 1];
-        if (any.isEmpty()) {
+        List<Campaign> existing = [SELECT Id FROM Campaign LIMIT 1];
+        if (existing.isEmpty()) {
             return null;
         }
         return Database.executeBatch(new CampaignRollupBackfill(), CHUNK_SIZE);

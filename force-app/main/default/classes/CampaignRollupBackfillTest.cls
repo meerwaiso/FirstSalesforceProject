@@ -17,10 +17,10 @@ private class CampaignRollupBackfillTest {
         return new User(Id = UserInfo.getUserId());
     }
 
-    private static List<Campaign> freshChunk(Id c1, Id c2) {
+    private static List<Campaign> freshChunk(Set<Id> ids) {
         return [SELECT Id, Name, BudgetedCost, ActualCost,
                        Planned_Budget__c, Actual_Costs__c
-                FROM Campaign WHERE Id IN :c1, :c2];
+                FROM Campaign WHERE Id IN :ids];
     }
 
     private static Campaign requery(Id campId) {
@@ -45,7 +45,7 @@ private class CampaignRollupBackfillTest {
             c1 = seeds[0].Id;
             c2 = seeds[1].Id;
             Test.startTest();
-            CampaignRollupBackfill.processChunk(freshChunk(c1, c2));
+            CampaignRollupBackfill.processChunk(freshChunk(new Set<Id>{c1, c2}));
             Test.stopTest();
         }
         Campaign over = requery(c1);
@@ -84,10 +84,10 @@ private class CampaignRollupBackfillTest {
             insert seed;
             c1 = seed.Id;
             Test.startTest();
-            CampaignRollupBackfill.processChunk(freshChunk(c1, c1));
+            CampaignRollupBackfill.processChunk(freshChunk(new Set<Id>{c1}));
             // zweiter Lauf ueber den FRISCHEN Stand: Custom-Felder sind jetzt
             // gesetzt -> Kopie uebersprungen -> kein Trigger -> kein Job.
-            CampaignRollupBackfill.processChunk(freshChunk(c1, c1));
+            CampaignRollupBackfill.processChunk(freshChunk(new Set<Id>{c1}));
             Test.stopTest();
         }
         Campaign after = requery(c1);
@@ -110,7 +110,7 @@ private class CampaignRollupBackfillTest {
             insert seed;
             c1 = seed.Id;
             Test.startTest();
-            CampaignRollupBackfill.processChunk(freshChunk(c1, c1));
+            CampaignRollupBackfill.processChunk(freshChunk(new Set<Id>{c1}));
             Test.stopTest();
         }
         Campaign after = requery(c1);
@@ -148,7 +148,7 @@ private class CampaignRollupBackfillTest {
             won.CampaignId = c1;
             insert won;
             dealId = won.Id;
-            CampaignRollupBackfill.processChunk(freshChunk(c1, c1));
+            CampaignRollupBackfill.processChunk(freshChunk(new Set<Id>{c1}));
             Test.stopTest();
         }
         Campaign after = requery(c1);

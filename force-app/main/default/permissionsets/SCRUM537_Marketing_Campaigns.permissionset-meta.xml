@@ -6,6 +6,7 @@
      fehlt bewusst: wer Leads taggt, ist offene PO-Frage). -->
 <PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>SCRUM537_Marketing_Campaigns</fullName>
+    <label>SCRUM537_Marketing_Campaigns</label>
     <description>SCRUM-537: Kampagnen-Pflege fuer Marketing — Kosten editierbar, Rollup-Zahlen read+edit (System recomputet), ROI/Over-Budget nur lesbar (Formeln), Lead.Kampagne editierbar; kein Loeschen.</description>
     <fieldPermissions>
         <editable>true</editable>

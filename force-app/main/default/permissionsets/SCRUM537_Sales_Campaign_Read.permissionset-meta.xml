@@ -6,14 +6,13 @@
      gemessen — deshalb eigene Custom-Felder, ADR-2). Standard-BudgetedCost/
      ActualCost bleiben unveraendert (Profil-Entscheidung ausserhalb dieses
      Tickets). Negativ-AC bewiesen via SCRUM537_FlsTest runAs-Probe. -->
+<!-- Hinweis (gemessen 2026-12-17): "You cannot deploy to a required field:
+     Campaign.Name" — auf required Fields ist kein fieldPermissions-Eintrag
+     deploybar; Name ist ueber den Object-Read-Grant sichtbar. -->
 <PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>SCRUM537_Sales_Campaign_Read</fullName>
-    <description>SCRUM-537: Sales liest Kampagne (Name) als Deal-Quelle; Budget/Kosten/ROI/Rollup ohne Grant = unsichtbar (Profil-Widerruf per PS unmöglich, ADR-2). Standardkostenfelder unberuehrt.</description>
-    <fieldPermissions>
-        <editable>false</editable>
-        <field>Campaign.Name</field>
-        <readable>true</readable>
-    </fieldPermissions>
+    <label>SCRUM537_Sales_Campaign_Read</label>
+    <description>SCRUM-537: Sales liest Kampagne (Name) als Deal-Quelle; Budget/Kosten/ROI/Rollup ohne Grant = unsichtbar (ADR-2). Name ist required — kein FLS-Eintrag deploybar, sichtbar ueber Object-Read.</description>
     <objectPermissions>
         <allowCreate>false</allowCreate>
         <allowDelete>false</allowDelete>
