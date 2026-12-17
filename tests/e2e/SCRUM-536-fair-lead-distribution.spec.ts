@@ -178,6 +178,7 @@ test.describe('SCRUM-536 Fair Lead Distribution', () => {
     expect(lead.Owner_Region__c, 'Region aus dem Country-Mapping').toBe(REGION_NAME);
     expect(lead.Owner_Distributed__c, 'automatischer Owner').toBe(true);
     expect(lead.OwnerId, 'Owner = der einzige Roster-Rep der Region').toBe(repUserId);
+    console.log(`[AC1] Lead=${LEAD_DE} Country=${lead.Country} Region=${lead.Owner_Region__c} Reason=${lead.Owner_Distribution__c} Owner=${lead.OwnerId} (Roster-Rep)`);
   });
 
   test('AC4: queue-eigener Lead ist auf der Record-Page mit der Queue als Owner sichtbar', async ({ page }) => {
@@ -196,6 +197,7 @@ test.describe('SCRUM-536 Fair Lead Distribution', () => {
     await snapshotUntil(page, new RegExp(LEAD_QUEUE));
     const snap = await snapshotUntil(page, new RegExp(QUEUE_DEVELOPER));
     expect(snap).toContain(QUEUE_DEVELOPER);
+    console.log(`[AC4] Queue-Lead ${lead.Id} OwnerId=${lead.OwnerId} (=Queue ${queueId}); Details-Tab-Snapshot zeigt '${QUEUE_DEVELOPER}'`);
   });
 
   test('AC8: Report-Total trifft den SOQL-Zaehler, Regions-Gruppierung rendert', async ({ page }) => {
@@ -226,5 +228,6 @@ test.describe('SCRUM-536 Fair Lead Distribution', () => {
     // Kontroll-Assertion: die FLAT-Gruppierung nach Owner_Region__c rendert —
     // der Fixture-Regionswert muss als Gruppen-Kopf im Frame auftauchen.
     expect(text, 'Gruppierung nach Region (Owner_Region__c) muss rendern').toContain(REGION_NAME);
+    console.log(`[AC8] SOQL-Zaehler=${soqlTotal} Report-Total=${reported} (stabil); Gruppierung '${REGION_NAME}' im Frame`);
   });
 });
