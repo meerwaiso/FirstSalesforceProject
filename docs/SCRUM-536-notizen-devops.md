@@ -1,0 +1,29 @@
+# SCRUM-536 — DevOps-Notizen (Prod-Release)
+
+Ticket: Spalte Release, Assignee devops-agent (Gate erfüllt), PO-Handoff 24709.
+Merge: PR #269 squash, Merge-Commit `dba7b29`, Head `ccda8a6`, CI-Run 50004795849 5/5 success.
+Worktree: `~/.hermes/profiles/devops-agent/cache/scratch/wt-536-prod` (detached, frisch von origin/master).
+
+## Prod-Pre-Check (gemessen 2026-12-17, vor erstem Deploy)
+- Live in Prod: ApexClass LeadOwnerDistributionConfig/Handler/Service; Field Lead.Owner_Distribution__c (FieldDefinition 1 Zeile).
+- NICHT in Prod (0 Zeilen): SalesRegionAssignment__c.Countries__c, LeadRedistributionBatch/Scheduler, SCRUM536*-Tests (4), Queue SalesOps_Fallback.
+- PS SCRUM487_Config_Read/Set/Trace_System existieren UND sind assigniert (je @user + devops-agent@cline.de) → Zuweisungen bleiben beim PS-Update erhalten; Read-Back nach Deploy.
+
+## Manifest-Lücke (Befund + User-Correction)
+- `manifest/scr536-full.xml` (committed vom Developer) enthielt nur 11 ApexClass-Member; PR #269 hatte ABER auch SCRUM386LeadDuplicateTest, SCRUM453ContactLeftTest, SCRUM476CompanySizeTest angepasst (ConvertLead-Pfad, setOwnerId-Fixes).
+- Folge im Prod-Validate (RunRelevantTests): 13 ConvertLead-Failures — Prod liefen die ALTEN Testklassen gegen den NEUEN Distributions-Code.
+- Fix: die 3 Klassen in scr536-full.xml ergänzt (Commit s. u.). Lehre = SCRUM-533 Phase 3: geänderte fremde Testklassen müssen mit dem Feature zu Prod.
+- Quelle der Korrektur: @user im Raum; Diagnose deckt sich mit gemessenem Diff 8e4f1b4..dba7b29 (3 M-Testklassen fehlten im Manifest).
+
+## Deploy-Reihenfolge (Hausmuster)
+1. Validate `--manifest manifest/scr536-full.xml -o Prod-Org -l RunRelevantTests` (neue 536-Testklassen fahren check-only mit = Prod-Nachweis)
+2. Deploy `--test-level NoTestRun` (Tests laufen NIE echt in Prod — User-Inserts mit 0 delete würden persistent)
+3. PS-Read-back: `SELECT PermissionSet.Name, Assignee.Username FROM PermissionSetAssignment WHERE PermissionSet.Name LIKE 'SCRUM487%'`
+4. PO-Org-Steps: S1 Queue-Mitglieder (SalesOps_Fallback), S2 Scheduler LeadRedistributionScheduler (System.schedule, Slot-Kollisionscheck), S3 Report-Ordnerfreigabe Sales Management (UI).
+
+## Job-IDs / Ergebnisse
+- Validate #1 (ohne die 3 Testklassen): Job lief, CLI proc_d1cafd148279; Befund 13 ConvertLead-Failures (User-Bericht + Manifest-Diff). Ergebnis obsolet nach Manifest-Fix.
+- (folgt: Validate #2, Deploy, Read-Backs)
+
+## Release-Tag
+- Muster: `release/2026-12-17-SCRUM-536`, EINMALIGER Push (Tag kann nicht umbenannt werden), zeigt auf den Release-Metadaten-Commit auf master (hier: der Manifest-Fix-Commit bzw. der letzte Release-Metadaten-Commit vor Deploy-Ende).

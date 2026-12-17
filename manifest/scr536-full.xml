@@ -29,6 +29,14 @@
         <members>SCRUM536FairDistributionFlsTest</members>
         <members>SCRUM487OwnerDistributionTest</members>
         <members>SCRUM487OwnerDistributionFlsTest</members>
+        <!-- Added 2026-12-17 (Prod-Validate-Befund + User-Correction): PR #269
+             adapted these three ConvertLead test classes for the new distribution
+             code; without them Prod validates their OLD versions against the new
+             trigger -> 13 ConvertLead failures. SCRUM-533 Phase-3 lesson: changed
+             foreign test classes must ship with the feature. -->
+        <members>SCRUM386LeadDuplicateTest</members>
+        <members>SCRUM453ContactLeftTest</members>
+        <members>SCRUM476CompanySizeTest</members>
         <name>ApexClass</name>
     </types>
     <types>
