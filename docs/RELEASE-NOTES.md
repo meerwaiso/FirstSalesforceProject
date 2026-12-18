@@ -1552,3 +1552,36 @@ dieser Firma richtig.
 SCRUM-407 (Seitenlayout, Deploy `0Afg500000Ef9C9CAJ`). Nachgelesen an echten
 Prod-Datensaetzen: Sean Forbes `(512) 757-6000`, Tim Barr `(312) 596-1000` —
 beide identisch mit der Nummer des jeweiligen Firmenkontos.
+
+---
+
+## 18.12.2026 — Kennzahlen je Firmengruppe + Top-20-Report + Duplikat-Guard-Filter
+
+**Was sich aendert.** Jedes Firmenkonto zeigt jetzt die Zahlen seiner
+Firmengruppe: Gruppengroesse, Gruppenlevel, offene Cases, Umsatz-Rang — plus
+die Gruppenwerte ueber die ganze Hierarchie (Subtree-Pipeline und Subtree-
+Umsatz 12 Monate). Die Werte rechnet taeglich um 03:00 Uhr ein Job aktuell;
+beim Go-live wurden die 13 bestehenden Accounts per Einmal-Backfill
+geseedet (Idempotent, write-only-on-change). Das neue Report
+„Top 20 Kundengruppen“ (Ordner Sales) listet die Gruppen nach Pipeline.
+Zusaetzlich filtert der Duplikat-Guard jetzt die Rollup-Felder: reine
+Rollup-Aenderungen loesen keine Duplikat-Pruefung mehr aus.
+
+**Wo man es sieht.** Account-Layout, Section „Gruppen-Umsatz“ (drei neue
+Felder, schreibgeschuetzt: Groesse, Level, offene Cases). Report
+„Top20_Kundengruppen“ im Ordner Sales.
+
+**Was bewusst fehlt.** Ohne geladene Firmenhierarchie (alle 13 Accounts sind
+eigene Wurzeln) zeigt der Report Singletons, keine echten Gruppen — echte
+Gruppenwerte kommen mit der Hierarchie-Ladung durch das Datenteam. Der
+Umsatz-Rang wird ausschließlich vom Nachtlauf gesetzt.
+
+**Belege.** SCRUM-538: Felder+Objekt Deploy `0Afg500000HuU4rCAF` (14/14),
+Layout `0Afg500000HuW8HCAV` (1/1, Readback 63/63 Items master-identisch),
+Apex/Trigger/PS `0Afg500000HuZKfCAN` (18/18, Validate 938/938 Tests),
+Report/ReportType `0Afg500000HuWppCAF`; Backfill `707g500001EJ5VuAAL`
+(13/13 Accounts Size=1/Level=1, LastModifiedBy technischer User),
+Nightly `707g500001EJFeHAAX` (13/13 gerankt, GRK-Saetze 0 — erwartet nach
+ADR-9), Report-Ausweis Self-Callout STATUS 200 / 13 Zeilen.
+SCRUM-539: Prod-Body von `CustomerDuplicateService` identisch zu Master
+(39.149/39.150 Zeichen normalisiert), drei „SCRUM-539“-Marker nachgewiesen.
