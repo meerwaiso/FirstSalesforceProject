@@ -46,3 +46,11 @@ Messung: `probe_partialSObjectUpdate_triggerNewSemantics` in SCRUM539DupGuardFie
 
 ### Anmerkung Regression vs. finaler Service-Version
 Die breite Regression (Run `707WU00001bMaD0`) lief gegen Deploy `0AfWU00000e30xJ0AQ`; danach änderte der Service nur den Mess-Zähler (Misch-Chunk `guardSkippedRecords += irrelevant`) — keine Detect-Logik. Der PR-CI-Lauf (RunLocalTests auf dem Branch-Head) ist der definitive Regressionssnachweis.
+
+## CI-75%-Gate (Coverage) — behoben mit dbfe695
+- PR #273 CI Run `50325026228` Stage 1 rot: `CustomerDuplicateService: Test coverage of selected Apex Class is 65,243%, at least 75% test coverage is required` — Tests selbst 6/6 grün, Stage 2 in-sync, Stage 3 grün. Die Regel prüft die GEÄNDERTER KLASSE, Scope = die Ticket-Testklasse allein.
+- Fix (kein Produktivcode-Change): zwei Coverage-Methoden in `SCRUM539DupGuardFieldFilterTest`:
+  - `cov539_legacyPredicates_andReferenceBaseline`: `similar()` (null/leer/identisch/kurz/ähnlich/unkindlich), `pairHit()`, `legacyPairsFor()` (SCRUM-523-Referenzbaseline, dedupe an/aus), `fixtureFamily()`.
+  - `cov539_overviewCleanupList_andInsertRuleBranches`: `overview()`/`overviewDetailed(50)`/`overviewDetailed(1)` — NAME_CITY-/WEBSITE-/NAME_NO_CITY-Buckets, Fixture-Familie (gezählt, nie gelistet), Id-Swap, Truncation; der Seed-Insert (11 Accounts, allowSaveOptions) deckt zusätzlich den Website- und cityless-Zweig von `candidatesFor` ab.
+- Ergebnis: Coverage **468/515 = 90,9%** (vorher 336/515 = 65,2%); lokaler Gate-Lauf `scripts/apex-gate.sh --base master --org Test-Org --tests SCRUM539DupGuardFieldFilterTest` (Run `707WU00001bMrGs`, Deploy `0AfWU00000e34Uf0AI`): **8/8 PASSED — APEX GATE: green (validate, in sync, run)**.
+- Head `dbfe695` gepusht; CI-Run `50328034500` läuft auf dem neuen Stand.
