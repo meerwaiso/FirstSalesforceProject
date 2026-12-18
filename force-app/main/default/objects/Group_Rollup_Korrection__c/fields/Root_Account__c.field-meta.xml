@@ -7,4 +7,5 @@
     <relationshipLabel>Gruppen-Korrekturen</relationshipLabel>
     <relationshipName>Group_Rollup_Korrections</relationshipName>
     <type>Lookup</type>
+    <deleteConstraint>SetNull</deleteConstraint>
 </CustomField>
