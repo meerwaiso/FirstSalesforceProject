@@ -741,6 +741,11 @@ public without sharing class CustomerDuplicateService {
             guardSkippedRecords += irrelevant;
             return;
         }
+        // SCRUM-539: count the irrelevant records of a MIXED chunk too —
+        // AK1 demands an explicit counter, and a chunk that is mostly
+        // irrelevant (the 538 recalc shape) must still show its skipped
+        // records, not only its worked ones.
+        guardSkippedRecords += irrelevant;
         guardWorkRuns++;
         guardWorkRecords += relevant.size();
         List<Account> cand = candidatesFor(relevant);

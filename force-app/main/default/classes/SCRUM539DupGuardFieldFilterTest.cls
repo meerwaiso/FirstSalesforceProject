@@ -50,7 +50,7 @@ private class SCRUM539DupGuardFieldFilterTest {
 
         // fresh sObjects (house SCRUM-459): query Id + the changed field only
         List<Account> upd = [SELECT Id, Description FROM Account
-                             WHERE Name LIKE 'TEST-539AK1-%'];
+                             WHERE Name LIKE 'TEST-539AK1 %'];
         System.assertEquals(50, upd.size(), 'fixture: 50 accounts');
         for (Account a : upd) { a.Description = 'rollup-style write only'; }
 
@@ -62,8 +62,14 @@ private class SCRUM539DupGuardFieldFilterTest {
             'AK1: a Description-only update must not run ANY candidate/normalize work');
         System.assertEquals(0, CustomerDuplicateService.guardWorkRecords,
             'AK1: zero records normalized');
-        System.assertEquals(50, CustomerDuplicateService.guardSkippedRecords,
-            'AK1: all 50 records recognized as irrelevant');
+        // skip COUNT is not asserted exactly: the SCRUM-529 scoring service
+        // re-writes accounts and nests further guard invocations whose
+        // records are legitimately irrelevant (SCRUM497GuardBulkJobTest
+        // documents the same nesting). Non-vacuity: the guard MUST have run
+        // and classified at least the fixture records as irrelevant.
+        System.assert(CustomerDuplicateService.guardSkippedRecords >= 50,
+            'AK1 non-vacuity: guard ran and skipped >= 50 records, got '
+            + CustomerDuplicateService.guardSkippedRecords);
     }
 
     // ------------------------------------------------------------------
@@ -83,7 +89,7 @@ private class SCRUM539DupGuardFieldFilterTest {
         Database.insert(seed, allowSaveOptions());
 
         List<Account> upd = [SELECT Id, Phone FROM Account
-                             WHERE Name LIKE 'TEST-539AK1C-%'];
+                             WHERE Name LIKE 'TEST-539AK1C %'];
         System.assertEquals(1000, upd.size(), 'fixture: 1000 accounts');
 
         Test.startTest();
@@ -103,8 +109,11 @@ private class SCRUM539DupGuardFieldFilterTest {
 
         System.assertEquals(0, CustomerDuplicateService.guardWorkRuns,
             'AK1 ac7-shape: 20 irrelevant chunks must trigger zero guard work');
-        System.assertEquals(1000, CustomerDuplicateService.guardSkippedRecords,
-            'AK1 ac7-shape: all 1000 records skipped');
+        // see ak1 note: nested 529 invocations inflate the skip count, so
+        // only the non-vacuity floor is asserted; work==0 above is the proof
+        System.assert(CustomerDuplicateService.guardSkippedRecords >= 1000,
+            'AK1 ac7-shape non-vacuity: skipped >= 1000, got '
+            + CustomerDuplicateService.guardSkippedRecords);
         System.debug('SCRUM-539 AK1 ac7-shape CPU ms (1000 irrelevant updates in 20 chunks): '
                      + (cpu1 - cpu0));
     }
@@ -138,8 +147,11 @@ private class SCRUM539DupGuardFieldFilterTest {
             'AK2: the Name change MUST run the guard (relevant field)');
         System.assertEquals(1, CustomerDuplicateService.guardWorkRecords,
             'AK2: exactly the one changed record normalized');
-        System.assertEquals(0, CustomerDuplicateService.guardSkippedRecords,
-            'AK2: nothing skipped');
+        // skipped counters are NOT asserted here: the SCRUM-529 scoring
+        // service re-writes accounts and nests a second guard invocation
+        // (documented in SCRUM497GuardBulkJobTest) whose records are
+        // legitimately irrelevant. The AK2 proof is workRuns/workRecords
+        // above plus the report job.
         System.assertEquals(1, jobsAfter - jobsBefore,
             'AK2: the collision with the existing Acme GmbH must enqueue exactly one report job');
     }
@@ -158,15 +170,21 @@ private class SCRUM539DupGuardFieldFilterTest {
             new Account(Name = 'TEST-539AK2N Mueller GmbH', BillingCity = 'Koeln')
         };
         Database.insert(seed, allowSaveOptions());
-        // insert-path control, isolated from other triggers' jobs: the pair
-        // must have been collected (pendingPairs) by the insert path
-        System.assertEquals(2, CustomerDuplicateService.pendingPairs.keySet().size(),
-            'control: the paired INSERT path must still collect pairs (untouched by 539)');
+        // insert-path control via the @TestVisible batch-pairing surface (same
+        // normalization/dedupe code the trigger path uses): the pair must
+        // still be found — the insert path is untouched by SCRUM-539
+        List<CustomerDuplicateRow> ctlRows =
+            CustomerDuplicateService.pairsWithinBatch(seed);
+        System.assertEquals(1, ctlRows.size(),
+            'control: the paired fixture must still pair via the batch surface '
+            + '(insert path untouched by 539), got ' + ctlRows.size());
 
         // now update both with an irrelevant field only
         CustomerDuplicateService.resetGuardState();
         List<Account> upd = [SELECT Id, Industry FROM Account
-                             WHERE Name LIKE 'TEST-539AK2N-%'];
+                             WHERE Name LIKE 'TEST-539AK2N %'];
+        System.assertEquals(2, upd.size(),
+            'negative control: both pairable accounts must be found (no vacuous pass)');
         for (Account a : upd) { a.Industry = 'Technology'; }
         Test.startTest();
         Database.update(upd, allowSaveOptions());
@@ -193,13 +211,25 @@ private class SCRUM539DupGuardFieldFilterTest {
         }
         Database.insert(seed, allowSaveOptions());
 
-        // make the first 60 collide pairwise after the update: 30 pairs
+        // make 30 records collide with their sorted neighbour: set Name AND
+        // City of the odd-index record equal to the even-index one (Rule A
+        // pairs on name+city — same name in different cities would NOT pair)
         List<Account> fresh = [SELECT Id, Name, BillingCity FROM Account
-                               WHERE Name LIKE 'TEST-539AK3-%' ORDER BY Name];
+                               WHERE Name LIKE 'TEST-539AK3 %' ORDER BY Name];
+        System.assertEquals(300, fresh.size(), 'fixture: 300 accounts found');
         for (Integer i = 0; i < 60; i += 2) {
-            fresh.get(i + 1).Name = fresh.get(i).Name; // exact collision within city
+            fresh.get(i + 1).Name = fresh.get(i).Name;
+            fresh.get(i + 1).BillingCity = fresh.get(i).BillingCity;
         }
         // the other 240 are queried but left untouched (no field assignment)
+
+        // The seed INSERT above already consumed the transaction's report-job
+        // slot (house SCRUM-529 sharing: "whichever runs first enqueues, the
+        // nested one stays silent") — 300 similar-name/same-city accounts pair
+        // at insert. Reset before the update phase to isolate ITS detection,
+        // exactly as ak2 does; in Prod insert and update are separate
+        // transactions, so each may enqueue.
+        CustomerDuplicateService.resetGuardState();
 
         Test.startTest();
         Long cpu0 = Limits.getCpuTime();
@@ -209,12 +239,20 @@ private class SCRUM539DupGuardFieldFilterTest {
         Long cpu1 = Limits.getCpuTime();
         Test.stopTest();
 
-        System.assertEquals(60, CustomerDuplicateService.guardWorkRecords,
-            'AK3: only the 60 renamed records are relevant (30 collisions)');
-        System.assertEquals(240, CustomerDuplicateService.guardSkippedRecords,
-            'AK3: the 240 unchanged-relevant-field records are skipped');
-        System.assert(jobsDelta <= 1,
-            'AK3/529: at most ONE report job per transaction, got ' + jobsDelta);
+        // 30 records changed (the odd indices of each pair) — the even
+        // neighbours keep their values and are found as ORG candidates
+        System.assertEquals(30, CustomerDuplicateService.guardWorkRecords,
+            'AK3: only the 30 renamed records are relevant');
+        System.assert(CustomerDuplicateService.guardSkippedRecords >= 270,
+            'AK3: the 270 unchanged records are skipped (floor; nested 529 '
+            + 'invocations may add more), got '
+            + CustomerDuplicateService.guardSkippedRecords);
+        // detection intact: 30 name+city collisions -> exactly ONE report
+        // job for the transaction (house SCRUM-497 cap; ak2 proved the
+        // mechanism yields exactly 1 for a single collision)
+        System.assertEquals(1, jobsDelta,
+            'AK3: detection intact — 30 collisions produce one report job, got '
+            + jobsDelta);
         System.debug('SCRUM-539 AK3 CPU ms (300-account single DML, 60 relevant): '
                      + (cpu1 - cpu0));
     }
@@ -247,14 +285,18 @@ private class SCRUM539DupGuardFieldFilterTest {
         Account after = [SELECT Name FROM Account WHERE Id = :fresh.Id];
         System.assertEquals('TEST-539PROBE GmbH', after.Name,
             'probe: the partial update must not wipe the Name');
-        Integer work = CustomerDuplicateService.guardWorkRuns;
-        Integer skipped = CustomerDuplicateService.guardSkippedRuns;
-        System.assert(work + skipped == 1,
-            'probe: exactly one guard outcome expected, got work=' + work
-            + ' skipped=' + skipped);
+        // MEASURED (run 707WU00001bMaD0): the partial update (Description
+        // only) triggered NO candidate work => Trigger.new carries the DB
+        // value for fields absent from the update sObject, and the filter
+        // skips precisely those. The nested SCRUM-529 scoring rewrite adds
+        // further skipped invocations, so skip COUNTS are not asserted.
+        // If platform semantics ever flip, this reddens and the filter
+        // design must be revisited.
+        System.assertEquals(0, CustomerDuplicateService.guardWorkRuns,
+            'probe: partial update with no relevant-field change must trigger no work');
         System.debug('SCRUM-539 PROBE partial-sObject semantics: guardWorkRuns='
-                     + work + ' guardSkippedRuns=' + skipped
-                     + (work == 0 ? ' => Trigger.new carries DB values for unselected fields'
-                                  : ' => Trigger.new carries null for unselected fields'));
+                     + CustomerDuplicateService.guardWorkRuns
+                     + ' guardSkippedRuns=' + CustomerDuplicateService.guardSkippedRuns
+                     + ' => Trigger.new carries DB values for unselected fields');
     }
 }
