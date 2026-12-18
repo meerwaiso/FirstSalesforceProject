@@ -60,6 +60,13 @@
     Oracle für Apex** (Deployment kompiliert im Zielorg). Test-Runs (`sf apex run test`)
     → Route unbekannt; Ergebnis nur verwenden, wenn es nicht malformed ist.
   → Escalation an @devops-agent (Umgebungsfrage, kein Ticket-Blocker für den Code).
+  → **KORREKTUR (2026-12-18, @devops-agent gemessen): die Split-Brain-/Zwei-Org-These
+    war FALSCH.** Es gibt KEINEN zweiten Org. Die `000000000000000AAA`-Id ist der
+    dokumentierte FieldDefinition-PlatzHALTER (erscheint für JEDE Zeile). Die
+    Query-Routen (FieldDefinition, PSA, SOQL) antworteten korrekt. Die beobachteten
+    „No such column"-Fehler waren **offene PS-Zuweisungen** (FLS-Wand), kein Schema-
+    Cache und keine Split-Brain. Diese Notiz hier bleibt als Fehl-Evidenz stehen,
+    damit die Fehlschluss-Kette nachvollziehbar ist — NICHT als Faktumcite.
 - **Feld-Text-Faelle gemieden:** `Text`-CustomField BRAUCHT `<length>` (Dry-run-Fehler
   „length must be specified"); `TextArea` VERBIETET `length` (plattformfix 255).
 - **`Limits.getEmailNotifications()` existiert NICHT** (Compile-Fehler gemessen
@@ -81,7 +88,7 @@
   `phase2-report.xml` (Report + ReportType-Delta), `phase3-apex-ps.xml`
   (5 Service- + 5 Test-Klassen, Trigger, 3 PS). Deploy-Reihenfolge: 1 → 2 → 3.
 
-## finales Ergebnis 2026-12-18 ~12:45 (alle Phasen deployed, Tests 36/37)
+## Ergebnis 2026-12-18 (alle Phasen deployed; Tests FINAL 37/37 — s. Ende)
 - **Deploy-Stand:** Phase 1 (Felder/Objekt/Layout) ✓, Phase 2 (Top20-Report +
   ReportType) ✓, Phase 3 (Apex/Trigger/PS) ✓ — alle `Status: Succeeded`.
 - **Report-Filter-Operator (Offener Punkt 5 GELÖST):** `lessThanOrEqualTo` wird
@@ -102,24 +109,44 @@
   **@devops-agent: FLS-Verlust auf Opportunity.Loss_Reason__c prüfen.**
 - **BackfillTest:** Erwartung war falsch (root.Subtree = 300 statt 600 —
   root.Subtree = ganze Gruppe). Test korrigiert, grün.
-- **BLOCKER (Umgebung, nicht Code) — 1 Test rot:**
-  `SCRUM538_NightlyCorrectionTest.nightly_correctionLog_writtenOnDrift`:
-  „No such column 'Root_Account__c' on entity 'Group_Rollup_Korrection__c'".
-  Evidenzkette: (1) Retrieve aus der Org zeigt das Feld VOLLSTÄNDIG in der
-  Objekt-Metadaten (Lookup→Account, relationshipName Group_Rollup_Korrections,
-  deleteConstraint SetNull); (2) Deploy meldet das Feld konsistent `Unchanged`
-  (nach additivem `deleteConstraint`-Patch — der permanente Phantom-`Changed`
-  war die fehlende Normalisierung); (3) Destruktive-Löschung wurde vom
- von der Plattform ABGELEHNT mit „referenced elsewhere: Apex Class GroupRollupNightlyBatch /
-  SCRUM538_NightlyCorrectionTest" — der Dependency-Tracker KENNT das Feld;
-  (4) trotzdem: Test-Run-Runtime (3 Runs, ~30 min, nach Redeploys) kennt die
-  Spalte NICHT. Account-CustomFields derselben Deploy-Runde funktionieren in
-  Test-Runs einwandfrei — nur das GRK-Lookup-Feld ist zur Runtime nicht
-  durchgeschlagen. Verdacht: Runtime-Schema-Cache der Org für dieses Objekt.
-  → **@devops-agent: Org-Runtime-Schema für Group_Rollup_Korrection__c
-  auffrischen lassen** (Cache-Invalidierung / Org-Repair). Code-Seite ist
-  vollständig; der Korrektur-Log-Pfad (Nightly-Insert + Test) ist damit in
-  Test-Org nicht verifizierbar, bis die Runtime das Feld sieht.
+- **GRK-„No such column" (Runs #1–#3) — URSACHE GEKLÄRT (nicht Schema-Cache):**
+  `SCRUM538_NightlyCorrectionTest.nightly_correctionLog_writtenOnDrift`
+  fields „No such column 'Root_Account__c'". Meine Cache-/Split-Brain-These
+  war FALSCH — @devops-agent gemessen (Prüfkette `salesforce-describe-first`
+  §4): Feld existiert (FieldDefinition ✓), PS `SCRUM538_Group_Correction_Log`
+  gewährt Read ✓, aber das PS war **niemandem zugewiesen** ✗. „No such
+  column" auf ein vorhandenes Feld ist in dieser Org der Normalfall einer
+  **offenen PS-Zuweisung** — kein Cache, kein Org-Defekt, KEIN zweiter Org.
+  Die `000000000000000AAA`-Id in FieldDefinition ist der dokumentierte
+  PlatzHOLDER jeder Zeile. Fix (devops, Test-Org):
+  `sf org assign permset -n SCRUM538_Group_Correction_Log -b devops-agent@cline.test`
+  → PSA-Zeile vorhanden, SOQL auf `Root_Account__c` läuft.
+- **Nach der PS-Zuweisung (Run #4 `707WU00001bKto5`) blieb 1 Test rot — aber
+  mit ANDEREM Fehler:** „ADR-9: ONE record per corrected group — Expected: 1,
+  Actual: 0" (GRK-Zähler), Repair-Assertion (child=300) grün. **Wahre Ursache
+  war ein TEST-Fixture-Race, kein Org-Problem:**
+  - Evidenz: (1) `recalc(ids, drifts)` direkt (anon) sammelt Drift korrekt
+    (`driftCount=1`, alt 50000 → neu 300); (2) GRK-Insert im User-Mode
+    funktioniert (alle Felder createable, anon-Insert OK); (3) System_mode-
+    Insert ist in anon verboten, läuft aber im Batch.
+  - Ursache: der Fixture selbst enqueued `GroupRollupJob` — der **Child-
+    INSERT** (ParentId ≠ null) und der **OPP-Insert** (AccountId ≠ null). Bei
+    `Test.stopTest()` laufen diese Queueables VOR dem Nightly-Batch und
+    reparieren die Korruption über die **1-Arg-recalc (ohne Drift-Sink)** →
+    der Nightly sieht eine bereits korrekte Gruppe, loggt nichts. Repair
+    grün (Queueable hatte repariert), Korrektur-Log leer.
+  - Gescheitert: „Drain-Fenster" (zweite `startTest/stopTest`-Paar) →
+    `System.FinalException: Testing already started` (gemessen — die Haus-
+    Regel „EIN Paar pro Methode" ist HARTE Plattform-Grenze, nicht nur Stil).
+  - **Fix (grün, Run `707WU00001bLIgy` 37/37):** Fixture = EIN **standalone**
+    Account (kein ParentId, KEINE Opportunity) → kein Queueable deckt ihn →
+    der Nightly ist der eindeutig zurechenbare Corrector. Seeding-recalc
+    hält Group_Size/Level auf 1, damit DIE EINZIGE Drift die korrupte Zahl
+    ist. Assertion: loner.Group_Won 50000 → 0, 1 GRK-Satz (root = loner).
+- **Teststand FINAL: 37/37 grün** (Run `707WU00001bLIgy`, alle 5 Strand-
+  klassen: GroupRollupServiceTest, SCRUM521_GroupFiguresFlsTest,
+  SCRUM538_GroupCaseRollupTest, SCRUM538_NightlyCorrectionTest,
+  SCRUM538_BackfillTest).
 - **PS-Zuweisung (Haus-Regel „Deploy ≠ Assign"):** Die 3 PS sind deployed
   (SCRUM521_GroupFigures_Read, SCRUM521_GroupInsights_Read,
   SCRUM538_Group_Correction_Log). Eine Zuweisung an reale Test-Org-Benutzer +
