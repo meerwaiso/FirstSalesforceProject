@@ -127,8 +127,13 @@ public without sharing class GroupRollupNightlyBatch
         }
         for (Integer i = 0; i < logs.size(); i += DML_CHUNK) {
             Integer endIdx = Math.min(i + DML_CHUNK, logs.size());
+            // House chunking (OpportunityRiskService:387): Apex has no
+            // List.sublist — manual buffer.
             List<Group_Rollup_Korrection__c> chunk =
-                logs.sublist(i, endIdx);
+                new List<Group_Rollup_Korrection__c>();
+            for (Integer j = i; j < endIdx; j++) {
+                chunk.add(logs.get(j));
+            }
             for (Database.SaveResult r : Database.insert(
                     chunk, false, AccessLevel.SYSTEM_MODE)) {
                 if (!r.isSuccess()) {
@@ -203,9 +208,13 @@ public without sharing class GroupRollupNightlyBatch
         Integer failures = 0;
         for (Integer i = 0; i < toUpdate.size(); i += DML_CHUNK) {
             Integer endIdx = Math.min(i + DML_CHUNK, toUpdate.size());
+            // House chunking: Apex has no List.sublist — manual buffer.
+            List<Account> rankChunk = new List<Account>();
+            for (Integer j = i; j < endIdx; j++) {
+                rankChunk.add(toUpdate.get(j));
+            }
             for (Database.SaveResult sr : Database.update(
-                    toUpdate.sublist(i, endIdx), false,
-                    AccessLevel.SYSTEM_MODE)) {
+                    rankChunk, false, AccessLevel.SYSTEM_MODE)) {
                 if (!sr.isSuccess()) {
                     failures++;
                     System.debug(LoggingLevel.WARN,

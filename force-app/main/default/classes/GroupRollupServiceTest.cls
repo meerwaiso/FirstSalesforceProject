@@ -312,12 +312,12 @@ private class GroupRollupServiceTest {
             'AC2: subsidiary own won');
         System.assertEquals(600, s.Group_Won_Revenue_12M__c.intValue(),
             'AC2 (538): the subsidiary shows the WHOLE-GROUP figure — '
-            'identical for every member (600, not its subtree 500)');
+            + 'identical for every member (600, not its subtree 500)');
         System.assertEquals(125, s.Group_Open_Pipeline__c.intValue(),
             'AC2 (538): group-wide pipeline = 50 + 75 on every member');
         System.assertEquals(500, s.Subtree_Won_Revenue_12M__c.intValue(),
             'AC2 (538): the 521-Rev-2 subtree semantics live on the NEW '
-            'Subtree fields (own 200 + branch 300)');
+            + 'Subtree fields (own 200 + branch 300)');
         System.assertEquals(75, s.Subtree_Open_Pipeline__c.intValue(),
             'AC2 (538): subtree pipeline = the branch\'s 75');
         System.assertEquals(1, s.Descendant_Count__c.intValue(),
@@ -400,10 +400,10 @@ private class GroupRollupServiceTest {
             'AC3: new group gained one descendant');
         System.assertEquals(450, c.Group_Won_Revenue_12M__c.intValue(),
             'AC3 (538): the moved child shows the NEW whole-group figure '
-            '(450) — identical for every member of its group');
+            + '(450) — identical for every member of its group');
         System.assertEquals(400, c.Subtree_Won_Revenue_12M__c.intValue(),
             'AC3 (538): the 521-Rev-2 subtree value moved to Subtree_* '
-            '(its own 400)');
+            + '(its own 400)');
         System.assertEquals(400, c.Own_Won_Revenue_12M__c.intValue(),
             'AC3: own figures travel with the account');
         System.assertEquals(0, c.Descendant_Count__c.intValue(),
@@ -868,7 +868,7 @@ private class GroupRollupServiceTest {
             + '— identical for every member');
         System.assertEquals(300, c.Subtree_Won_Revenue_12M__c.intValue(),
             '538: the 521-Rev-2 subtree value (its own 300) lives on '
-            'Subtree_*');
+            + 'Subtree_*');
         System.assertEquals(0, c.Descendant_Count__c.intValue(),
             'Rev 2 §1: child has no descendants of its own');
         System.assertEquals(2, c.Group_Size__c.intValue(),

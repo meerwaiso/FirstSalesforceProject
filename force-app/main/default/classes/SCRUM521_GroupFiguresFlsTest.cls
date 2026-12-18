@@ -218,7 +218,7 @@ private class SCRUM521_GroupFiguresFlsTest {
         System.assertEquals(true,
             fieldAccessible(Account.Subtree_Won_Revenue_12M__c, u),
             'SCRUM-538: the subtree figure (521-Rev-2 semantics) is '
-            'Insights-readable.');
+            + 'Insights-readable.');
         System.assertEquals(true,
             fieldAccessible(Account.Group_Revenue_Rank__c, u),
             'SCRUM-538: the top-20 rank field is Insights-readable.');
