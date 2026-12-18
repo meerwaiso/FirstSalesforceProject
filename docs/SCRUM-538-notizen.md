@@ -278,3 +278,45 @@
 - **Prod-Duplikatregel-Fix:** Helper `allowSaveOptions()` in beiden Klassen (Haus-Muster SCRUM-497/523/526); alle Account-Fixture-DML in ac20 + ac1b2-Ring tragen allowSave. Test-Org-Verhalten unverändert (keine Regel aktiv), Prod-Blocker entfällt.
 - **Prozess-Falle (diese Runde, ein wasted Cycle):** `sf project deploy start ... | grep ... && sf apex run test ...` — der Exit-Code einer Pipe ist der von grep, nicht von sf: ein FEHLGESCHLAGENER Deploy läuft przez `&&` weiter, der Testlauf misst dann ALTEN Code (Run 707WU00001bLsNX sah CPU+Swallow-Fehler, die im Disk-Stand schon nicht mehr waren). Regel: Deploy-Ausgabe in Datei, `echo EXIT=$?`, Status aus der Datei lesen.
 - **Diagnose-Regel (aus 538CPU2/3):** Limits nicht per `Test.setLimitCpu` "heben" (API nicht verifiziert — nichtusetzen); Shape messen mit getCpuTime-Markern + `System.assert(false, Dump)` am Methodende, danach REMOVED vor Commit.
+
+## Developer-Fix-Runde 2026-12-18 (zweit) — ac20 CPU + spreadName
+
+**CI-Run 50315211353** (cad97f9): Smoke rot — ac20 `LimitException: Apex CPU time limit exceeded`,
+Stack `CustomerDuplicateService.handleAfterUpdate:763`, 23.80 s. Drift-Gate lief noch.
+
+**CPUPROBE-Diagnose** (temporaerer Diagnose-Build, deployed, ac20 allein, synchron):
+```
+ac20:start              dcpu=7      cpu=7      q=0   dml=0
+ac20:rootInsert         dcpu=49     cpu=56     q=3   dml=2
+ac20:leafInsert2000     dcpu=10686  cpu=10742  q=23  dml=4002   <- 10.7 s EINE bulk INSERT!
+ac20:oppInsert200       dcpu=991    cpu=11733  q=28  dml=4302
+ac20:windowDrainJ1J2    dcpu=0      cpu=11733  q=28  dml=4302   <- Fenster leer (0 ms)
+ac20:readBackAssertions dcpu=3      cpu=11736  q=28  dml=4302
+```
+**Befund:** Die 10.7 s fallen in das `Database.insert(all, allowSaveOptions())`-Statement —
+der Dubletten-Guard (CustomerDuplicateGuardTrigger -> handleBeforeInsert/AfterInsert)
+friert die CPU ein, nicht der Rollup. Der Guard normalisiert 2000 Accounts
+(normName/normCity/normWeb per Zeichen-Loop), baut Buckets; die Prod-fuzzy-Regel
+evaluiert batch-interne Paare. Die alten Namen `'538 Scale Leaf <n>'` lagen alle
+innerhalb Edit-Distanz 2 ihrer Nachbarn -> Ursache fuer DUPLICATES_DETECTED in Prod
+(Run 50302360261) UND fuer den CPU-Frass in Test-Org.
+
+**Fix (Commit 211bcf7):**
+- `spreadName(Integer n)`: deterministisch, `h = (n*7919+104729) mod 1000003`,
+  7-stellig nullengepolstert + 2-stelliges Suffix aus n -> `'538' + core + suffix`.
+  Verifiziert (Python-Replika): injektiv ueber 0..2000, min. Edit-Distanz 3
+  ueber 5000 Zufallspaare (Haus-Schwelle: MAX_EDIT_DISTANCE = 2).
+- Cities bleiben unique pro Record (`'Sc' + n`) — Test-Org-Guard-Fast-Path
+  (Haus-Notiz bei ac8: unique Cities ueberspringen Rule-C, alle Regeln scheitern
+  frueh auf dem City-Check).
+- Diagnose-Helpers (cpuMark/cpuTrace/CPUPROBE) wieder entfernt.
+
+**Lokal verifiziert (alle 6 CI-Klassen, synchron, Test-Org):**
+- GroupRollupServiceTest: 18/18 Pass (ac20 Pass, 55.2 s)
+- GroupRollupTriggerTest: 12/12 Pass
+- SCRUM521_GroupFiguresFlsTest: 7/7 Pass
+- SCRUM538_BackfillTest: 4/4 Pass
+- SCRUM538_GroupCaseRollupTest: 7/7 Pass
+- SCRUM538_NightlyCorrectionTest: 4/4 Pass
+
+**Push:** cad97f9..211bcf7, CI-Run 50324596856 queued.
