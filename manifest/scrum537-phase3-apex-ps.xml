@@ -1,6 +1,7 @@
 <Package xmlns="http://soap.sforce.com/2006/04/metadata">
     <!-- SCRUM-537 Phase 3: Apex (Rollup Handler/Job/Service, Over-Budget-
-         Kette, Backfill-Batch, 3 Trigger, 4 Testklassen) + die zwei
+         Kette, Backfill-Batch, 3 Trigger, 5 Testklassen (4. + adaptierte SCRUM449OpportunityRiskTest aus #271,
+         Delta-Regel: geaenderte fremde Testklassen shippen mit dem Feature)) + die zwei
          Permission Sets. Deployt mit NoTestRun (Haus-Memory: Tests, die
          PS-Metadaten anfassen, laufen separat — stale PS im Deploy => rot +
          Rollback), danach `sf apex run test` fuer alle vier Testklassen. -->
@@ -16,6 +17,7 @@
         <members>CampaignOverBudgetNotifyTest</members>
         <members>CampaignRollupBackfillTest</members>
         <members>SCRUM537_FlsTest</members>
+        <members>SCRUM449OpportunityRiskTest</members>
         <name>ApexClass</name>
     </types>
     <types>
