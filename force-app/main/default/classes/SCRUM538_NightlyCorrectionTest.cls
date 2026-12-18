@@ -10,7 +10,18 @@
  *   - corruption of a rollup figure enqueues NO job (the rollup fields
  *     trigger nothing — ac14's isolation proof), so the nightly is the
  *     uniquely attributed corrector;
- *   - fixture accounts carry unique short BillingCities (SCRUM-497 guard).
+ *   - fixture accounts carry unique short BillingCities (SCRUM-497 guard);
+ *   - SCRUM-538 review (architect-agent, Kommentar 24742): this class was
+ *     the ONLY one of the five touching Group_Rollup_Korrection__c without
+ *     a PermissionSetAssignment — the reads ran as the test runner, so the
+ *     green hung on an assignment OUTSIDE the test (remove it, the test
+ *     breaks) and a check-only Prod validation never sees the PSA (it is a
+ *     record, not metadata). Rework in the house pattern
+ *     (SCRUM521_GroupFiguresFlsTest / SCRUM-442 FLS gate): a temp user on
+ *     Standard User + SCRUM538_Group_Correction_Log assigned INSIDE the
+ *     test (setup DML strictly first), every GRK read and the nightly DML
+ *     under System.runAs(that user) — ONE static closer per method, no
+ *     MIXED_DML.
  *
  * @author developer-agent
  * @date 2026-12-18
@@ -20,6 +31,55 @@ private class SCRUM538_NightlyCorrectionTest {
 
     private static User admin() {
         return new User(Id = UserInfo.getUserId());
+    }
+
+    // SCRUM-538 review (Kommentar 24742): the GRK reads must run as a user
+    // that HOLDS the permission set inside the test — not as the runner,
+    // whose access would make the green depend on an org-side assignment
+    // and leave a check-only Prod validation without the PSA record.
+    private static Profile stdProfile;
+    private static User logUser;
+
+    private static User userWithCorrectionLogPs() {
+        if (logUser != null) {
+            return logUser;
+        }
+        if (stdProfile == null) {
+            stdProfile = [SELECT Id FROM Profile WHERE Name = 'Standard User'
+                          LIMIT 1];
+        }
+        String stamp = String.valueOf(DateTime.now().getTime());
+        User u = new User(
+            ProfileId = stdProfile.Id,
+            LastName = 'SCRUM-538 Log',
+            Alias = 's538log',
+            Email = 's538log_' + stamp + '@example.invalid',
+            Username = 's538log_' + stamp + '@example.invalid',
+            EmailEncodingKey = 'UTF-8',
+            LanguageLocaleKey = 'en_US',
+            LocaleSidKey = 'en_US',
+            TimeZoneSidKey = 'Europe/Berlin'
+        );
+        insert u; // setup DML — strictly FIRST, system context (MIXED_DML)
+        List<PermissionSet> ps = [SELECT Id FROM PermissionSet
+                                  WHERE Name = 'SCRUM538_Group_Correction_Log'
+                                  LIMIT 1];
+        System.assert(!ps.isEmpty(),
+            'precondition: SCRUM538_Group_Correction_Log deployed (phase 3)');
+        insert new PermissionSetAssignment(
+            AssigneeId = u.Id, PermissionSetId = ps[0].Id); // setup DML
+        logUser = u;
+        return u;
+    }
+
+    // ONE static closer per method (SCRUM-442 / CI RunLocalTests): every
+    // GRK read + the nightly run go through here, under the PS user.
+    private static void runNightlyAsLogUser(User u) {
+        System.runAs(u) {
+            Test.startTest();
+            new GroupRollupNightlyScheduler().execute(null);
+            Test.stopTest();
+        }
     }
 
     private static Opportunity mkOpp(Id accountId, String stage,
@@ -52,6 +112,9 @@ private class SCRUM538_NightlyCorrectionTest {
     // ----------------------------------------------------------------------
     @isTest
     static void nightly_correctionLog_writtenOnDrift() {
+        // setup DML FIRST (system context): the GRK-reading user with the
+        // PS assigned INSIDE the test (review 24742).
+        User logU = userWithCorrectionLogPs();
         Id lonerId;
         System.runAs(admin()) {
             Account loner = new Account(Name = '538 Log Loner',
@@ -65,35 +128,40 @@ private class SCRUM538_NightlyCorrectionTest {
             update new Account(Id = lonerId,
                                Group_Won_Revenue_12M__c = 50000);
         }
-        Test.startTest();
-        new GroupRollupNightlyScheduler().execute(null);
-        Test.stopTest();
-        Account loner = [SELECT Group_Won_Revenue_12M__c
-                         FROM Account WHERE Id = :lonerId];
-        System.assertEquals(0, loner.Group_Won_Revenue_12M__c.intValue(),
-            'ADR-9: the nightly repaired the drifted figure (no won deals '
-            + '-> the group total is 0)');
-        List<Group_Rollup_Korrection__c> logs =
-            [SELECT Root_Account__c, Run_Date__c, Corrected_Accounts__c,
-                    Corrected_Fields__c, Detail__c
-             FROM Group_Rollup_Korrection__c];
-        System.assertEquals(1, logs.size(),
-            'ADR-9: ONE record per corrected group — not per field');
-        Group_Rollup_Korrection__c log = logs[0];
-        System.assertEquals(lonerId, log.Root_Account__c,
-            'the record names the group (a standalone account is its own '
-            + 'root)');
-        System.assertEquals(Date.today(), log.Run_Date__c,
-            'the record carries the run date');
-        System.assertEquals(1, log.Corrected_Accounts__c.intValue(),
-            'one account drifted');
-        System.assert(log.Corrected_Fields__c != null
-                && log.Corrected_Fields__c.contains('Group_Won_Revenue_12M__c'),
-            'the drifted field is named: ' + log.Corrected_Fields__c);
-        System.assert(log.Detail__c != null
-                && log.Detail__c.contains('538 Log Loner')
-                && log.Detail__c.contains('->'),
-            'the detail line names company + old -> new: ' + log.Detail__c);
+        // ONE static closer: the nightly + the GRK reads under the PS user.
+        System.runAs(logU) {
+            Test.startTest();
+            new GroupRollupNightlyScheduler().execute(null);
+            Test.stopTest();
+            Account loner = [SELECT Group_Won_Revenue_12M__c
+                             FROM Account WHERE Id = :lonerId];
+            System.assertEquals(0, loner.Group_Won_Revenue_12M__c.intValue(),
+                'ADR-9: the nightly repaired the drifted figure (no won '
+                + 'deals -> the group total is 0)');
+            List<Group_Rollup_Korrection__c> logs =
+                [SELECT Root_Account__c, Run_Date__c, Corrected_Accounts__c,
+                        Corrected_Fields__c, Detail__c
+                 FROM Group_Rollup_Korrection__c];
+            System.assertEquals(1, logs.size(),
+                'ADR-9: ONE record per corrected group — not per field');
+            Group_Rollup_Korrection__c log = logs[0];
+            System.assertEquals(lonerId, log.Root_Account__c,
+                'the record names the group (a standalone account is its '
+                + 'own root)');
+            System.assertEquals(Date.today(), log.Run_Date__c,
+                'the record carries the run date');
+            System.assertEquals(1, log.Corrected_Accounts__c.intValue(),
+                'one account drifted');
+            System.assert(log.Corrected_Fields__c != null
+                    && log.Corrected_Fields__c.contains(
+                        'Group_Won_Revenue_12M__c'),
+                'the drifted field is named: ' + log.Corrected_Fields__c);
+            System.assert(log.Detail__c != null
+                    && log.Detail__c.contains('538 Log Loner')
+                    && log.Detail__c.contains('->'),
+                'the detail line names company + old -> new: '
+                + log.Detail__c);
+        }
     }
 
     // ----------------------------------------------------------------------
@@ -102,6 +170,7 @@ private class SCRUM538_NightlyCorrectionTest {
     // ----------------------------------------------------------------------
     @isTest
     static void nightly_noDrift_zeroLogRecords() {
+        User logU = userWithCorrectionLogPs(); // setup DML first
         System.runAs(admin()) {
             Account root = new Account(Name = '538 Quiet Root',
                                        BillingCity = 'StL3');
@@ -112,13 +181,16 @@ private class SCRUM538_NightlyCorrectionTest {
             };
             GroupRollupService.recalc(new Set<Id>{ root.Id });
         }
-        Test.startTest();
-        new GroupRollupNightlyScheduler().execute(null);
-        Test.stopTest();
-        System.assertEquals(0,
-            [SELECT COUNT() FROM Group_Rollup_Korrection__c],
-            'ADR-9: no drift -> zero inserts — the null-insert run IS the '
-            + 'no-op proof');
+        // the no-op counter reads GRK — under the PS user (review 24742).
+        System.runAs(logU) {
+            Test.startTest();
+            new GroupRollupNightlyScheduler().execute(null);
+            Test.stopTest();
+            System.assertEquals(0,
+                [SELECT COUNT() FROM Group_Rollup_Korrection__c],
+                'ADR-9: no drift -> zero inserts — the null-insert run IS '
+                + 'the no-op proof');
+        }
     }
 
     // ----------------------------------------------------------------------
@@ -127,6 +199,7 @@ private class SCRUM538_NightlyCorrectionTest {
     // ----------------------------------------------------------------------
     @isTest
     static void nightly_ranks_descending_rootsOnly() {
+        User logU = userWithCorrectionLogPs(); // setup DML first
         Id r1, r2, r3, childOfR1;
         System.runAs(admin()) {
             Account a1 = new Account(Name = '538 Rank 300',
@@ -154,23 +227,26 @@ private class SCRUM538_NightlyCorrectionTest {
             GroupRollupService.recalc(
                 new Set<Id>{ r1, r2, r3, childOfR1 });
         }
-        Test.startTest();
-        new GroupRollupNightlyScheduler().execute(null);
-        Test.stopTest();
-        Map<Id, Decimal> ranks = new Map<Id, Decimal>();
-        for (Account a : [SELECT Id, Group_Revenue_Rank__c FROM Account
-                          WHERE Id IN :new List<Id>{ r1, r2, r3,
-                                                     childOfR1 }]) {
-            ranks.put(a.Id, a.Group_Revenue_Rank__c);
+        // ONE static closer: nightly + rank reads under the PS user.
+        System.runAs(logU) {
+            Test.startTest();
+            new GroupRollupNightlyScheduler().execute(null);
+            Test.stopTest();
+            Map<Id, Decimal> ranks = new Map<Id, Decimal>();
+            for (Account a : [SELECT Id, Group_Revenue_Rank__c FROM Account
+                              WHERE Id IN :new List<Id>{ r1, r2, r3,
+                                                         childOfR1 }]) {
+                ranks.put(a.Id, a.Group_Revenue_Rank__c);
+            }
+            System.assertEquals(1, ranks.get(r1).intValue(),
+                'ADR-10: the largest group ranks 1');
+            System.assertEquals(2, ranks.get(r2).intValue(),
+                'ADR-10: rank 2 by descending revenue');
+            System.assertEquals(3, ranks.get(r3).intValue(),
+                'ADR-10: rank 3 by descending revenue');
+            System.assertEquals(null, ranks.get(childOfR1),
+                'members carry NO rank — roots only (report filter)');
         }
-        System.assertEquals(1, ranks.get(r1).intValue(),
-            'ADR-10: the largest group ranks 1');
-        System.assertEquals(2, ranks.get(r2).intValue(),
-            'ADR-10: rank 2 by descending revenue');
-        System.assertEquals(3, ranks.get(r3).intValue(),
-            'ADR-10: rank 3 by descending revenue');
-        System.assertEquals(null, ranks.get(childOfR1),
-            'members carry NO rank — roots only (report filter)');
     }
 
     // ----------------------------------------------------------------------
@@ -179,6 +255,7 @@ private class SCRUM538_NightlyCorrectionTest {
     // ----------------------------------------------------------------------
     @isTest
     static void nightly_rankTie_idBreak_and_rerunQuiet() {
+        User logU = userWithCorrectionLogPs(); // setup DML first
         Id r1, r2;
         System.runAs(admin()) {
             Account a1 = new Account(Name = '538 Tie A',
@@ -195,18 +272,24 @@ private class SCRUM538_NightlyCorrectionTest {
             };
             GroupRollupService.recalc(new Set<Id>{ r1, r2 });
         }
-        Test.startTest();
-        new GroupRollupNightlyScheduler().execute(null);
-        new GroupRollupNightlyScheduler().execute(null); // rerun — quiet
-        Test.stopTest();
-        Account first = [SELECT Group_Revenue_Rank__c FROM Account
-                         WHERE Id = :r1];
-        Account second = [SELECT Group_Revenue_Rank__c FROM Account
-                          WHERE Id = :r2];
-        System.assertEquals(1, first.Group_Revenue_Rank__c.intValue(),
-            'tie: the lower Id takes rank 1 (deterministic)');
-        System.assertEquals(2, second.Group_Revenue_Rank__c.intValue(),
-            'tie: the higher Id takes rank 2');
+        // ONE static closer: both nightly runs + rank reads under the
+        // PS user (the rerun stays inside the SAME single window — a
+        // second startTest/stopTest pair throws FinalException, measured
+        // 2026-12-18 run 707WU00001bLEs9).
+        System.runAs(logU) {
+            Test.startTest();
+            new GroupRollupNightlyScheduler().execute(null);
+            new GroupRollupNightlyScheduler().execute(null); // rerun — quiet
+            Test.stopTest();
+            Account first = [SELECT Group_Revenue_Rank__c FROM Account
+                             WHERE Id = :r1];
+            Account second = [SELECT Group_Revenue_Rank__c FROM Account
+                              WHERE Id = :r2];
+            System.assertEquals(1, first.Group_Revenue_Rank__c.intValue(),
+                'tie: the lower Id takes rank 1 (deterministic)');
+            System.assertEquals(2, second.Group_Revenue_Rank__c.intValue(),
+                'tie: the higher Id takes rank 2');
+        }
         // rerun stability: ranks unchanged (write-only-on-change kept the
         // second run quiet — the values above prove the END state either
         // way, the quiet is the debug-log line in finish()).

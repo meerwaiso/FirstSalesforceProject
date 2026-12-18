@@ -120,9 +120,19 @@ private class GroupRollupTriggerTest {
             }
             System.assert(msg != null,
                 'AC1a: a self-parent update MUST be rejected');
-            System.assert(msg.contains('Zyklus'),
-                'AC1a: the rejection must be the clear German cycle '
-                + 'message, got: ' + msg);
+            // 538 review blocker 1: the assert set must FAIL against the
+            // OLD short message — so it pins the full 538 ADR-5 shape:
+            // prefix, chain form, the company named (twice: A -> A), 255 cap.
+            System.assert(msg.contains('Zyklus in der Firmenhierarchie'),
+                'AC1a: the 538 ADR-5 prefix is missing, got: ' + msg);
+            System.assert(msg.contains('521 Self Parent → 521 Self Parent'),
+                'AC1a: the chain must name the company (self-parent closes '
+                + 'A → A), got: ' + msg);
+            System.assert(msg.contains('eigene Vorfahr sein'),
+                'AC1a: the rejection must explain the rule, got: ' + msg);
+            System.assert(msg.length() <= 255,
+                'AC1a: the addError must stay within the 255-char house '
+                + 'limit, got ' + msg.length() + ': ' + msg);
         }
     }
 
@@ -153,9 +163,87 @@ private class GroupRollupTriggerTest {
             }
             System.assert(msg != null,
                 'AC1b: a multi-level cycle MUST be rejected');
-            System.assert(msg.contains('Zyklus'),
-                'AC1b: the rejection must be the clear German cycle '
-                + 'message, got: ' + msg);
+            // 538 review blocker 1: chain + every involved company named.
+            // The walk order is A -> C -> B -> A (A's NEW parent is C, C's
+            // parent B, B's parent A): all three names AND the loop-closing
+            // repeat must be pinned, or the assert would also pass with the
+            // old short message.
+            System.assert(msg.contains('Zyklus in der Firmenhierarchie'),
+                'AC1b: the 538 ADR-5 prefix is missing, got: ' + msg);
+            System.assert(msg.contains('521 Cycle A → 521 Cycle C '
+                                       + '→ 521 Cycle B '
+                                       + '→ 521 Cycle A'),
+                'AC1b: the chain must name every involved company in walk '
+                + 'order (A → C → B → A), got: ' + msg);
+            System.assert(msg.contains('(521 Cycle A)'),
+                'AC1b: the suffix must name the offending company, got: '
+                + msg);
+            System.assert(msg.length() <= 255,
+                'AC1b: the addError must stay within the 255-char house '
+                + 'limit, got ' + msg.length() + ': ' + msg);
+        }
+    }
+
+    // ----------------------------------------------------------------------
+    // AC1b-2 (538 review blocker 1): the 255-character TRUNCATION is
+    // protected too. A 10-company cycle with 20-char names overflows the
+    // full chain (12*20+111 = 351 > 255): buildCycleMessage keeps the LAST
+    // names with a leading '…' inside the budget, so the HEAD names
+    // must be GONE from the message while the offending company (named in
+    // the suffix) stays — an assert that would pass with any untruncated
+    // or left(255)-hard-cut variant is not enough, the dropped head names
+    // are the proof.
+    // ----------------------------------------------------------------------
+    @isTest
+    static void ac1b2_cycleMessage_truncatesAt255KeepingTail() {
+        User u = userWithReadPs();
+        String[] names = new String[]{};
+        Id n1;
+        System.runAs(admin()) {
+            Id prev = null;
+            for (Integer i = 1; i <= 10; i++) {
+                String nm = '538 Trunc Firm ' + String.valueOf(i).padLeft(5, '0');
+                System.assertEquals(20, nm.length(),
+                    'fixture: the truncation arithmetic needs 20-char names');
+                names.add(nm);
+                Account a = new Account(Name = nm, ParentId = prev,
+                                        BillingCity = 'Trunc' + i);
+                insert a;
+                if (i == 1) {
+                    n1 = a.Id;
+                }
+                prev = a.Id;
+            }
+            String msg = null;
+            System.runAs(admin()) {
+                try {
+                    // closes the 10-ring: N1 -> N10 -> N9 -> ... -> N2 -> N1
+                    update new Account(Id = n1, ParentId = prev);
+                } catch (DmlException e) {
+                    msg = e.getMessage();
+                }
+            }
+            System.assert(msg != null,
+                'AC1b-2: a 10-level cycle MUST be rejected');
+            System.assert(msg.length() <= 255,
+                'AC1b-2: the truncation keeps the message <= 255, got '
+                + msg.length() + ': ' + msg);
+            System.assert(msg.contains('…'),
+                'AC1b-2: a chain that does not fit must keep the tail with '
+                + 'a leading ellipsis, got: ' + msg);
+            System.assert(msg.contains(names[0]),
+                'AC1b-2: the offending company stays (suffix names it), '
+                + 'got: ' + msg);
+            // the HEAD of the walk (N10, N9) must be cut — the tail-keep
+            // budget fits 6 of 11 chain entries, so the first five are gone.
+            System.assert(!msg.contains(names[9]),
+                'AC1b-2: the truncated head must NOT appear anymore, got: '
+                + msg);
+            System.assert(!msg.contains(names[8]),
+                'AC1b-2: the truncated head must NOT appear anymore, got: '
+                + msg);
+            System.assert(msg.contains('→'),
+                'AC1b-2: the kept tail is still a chain, got: ' + msg);
         }
     }
 

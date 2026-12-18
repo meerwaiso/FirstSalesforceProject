@@ -1030,4 +1030,273 @@ private class GroupRollupServiceTest {
         System.assertEquals(false, b.Is_Key_Account_Group__c,
             'AC 6b/14: marking disappeared with the window slide');
     }
+
+    // ----------------------------------------------------------------------
+    // AC4 (design technical AC 4, SCRUM-538 review blocker 2): a child
+    // that goes STANDALONE (ParentId = null). ac3 only moved a child
+    // BETWEEN two roots — the null path was never asserted. Both affected
+    // groups must end up correct: the ex-member as its own level-1 root,
+    // the old group shrinks (size, descendant count, group-wide figures).
+    // ----------------------------------------------------------------------
+    @isTest
+    static void ac4_childGoesStandalone_updatesBothGroups() {
+        Id rootId, childId;
+        System.runAs(admin()) {
+            Account r = new Account(Name = '538 Solo Root');
+            insert r;
+            rootId = r.Id;
+            Account c = new Account(Name = '538 Solo Child',
+                                    ParentId = rootId);
+            insert c;
+            childId = c.Id;
+            insert new List<Opportunity>{
+                mkOpp(rootId, 'Closed Won', 100,
+                      Date.today().addDays(-10)),
+                mkOpp(childId, 'Closed Won', 400,
+                      Date.today().addDays(-20))
+            };
+            Test.startTest();
+            GroupRollupService.recalc(new Set<Id>{ rootId, childId });
+            Test.stopTest();
+            // the move AFTER the window (ac3 house shape): ParentId = null
+            update new Account(Id = childId, ParentId = null);
+            GroupRollupService.recalc(new Set<Id>{ childId, rootId });
+        }
+        Account r = [SELECT Group_Won_Revenue_12M__c, Group_Size__c,
+                            Group_Level__c, Descendant_Count__c,
+                            Own_Won_Revenue_12M__c
+                     FROM Account WHERE Id = :rootId];
+        Account c = [SELECT Group_Won_Revenue_12M__c, Subtree_Won_Revenue_12M__c,
+                            Group_Size__c, Group_Level__c,
+                            Descendant_Count__c, Own_Won_Revenue_12M__c,
+                            ParentId
+                     FROM Account WHERE Id = :childId];
+        System.assertEquals(null, c.ParentId,
+            'AC4: the child is parentless now');
+        System.assertEquals(1, c.Group_Size__c.intValue(),
+            'AC4: standalone = a group of ONE');
+        System.assertEquals(1, c.Group_Level__c.intValue(),
+            'AC4: standalone sits on level 1');
+        System.assertEquals(400, c.Group_Won_Revenue_12M__c.intValue(),
+            'AC4: its group figure = its OWN 400 now');
+        System.assertEquals(400, c.Subtree_Won_Revenue_12M__c.intValue(),
+            'AC4: subtree = own (no descendants)');
+        System.assertEquals(0, c.Descendant_Count__c.intValue(),
+            'AC4: no descendants');
+        System.assertEquals(1, r.Group_Size__c.intValue(),
+            'AC4: the old group shrank to one');
+        System.assertEquals(0, r.Descendant_Count__c.intValue(),
+            'AC4: the old root lost its descendant');
+        System.assertEquals(100, r.Group_Won_Revenue_12M__c.intValue(),
+            'AC4: the old group figure = its own 100');
+        System.assertEquals(100, r.Own_Won_Revenue_12M__c.intValue(),
+            'AC4: own figures are untouched by the move');
+    }
+
+    // ----------------------------------------------------------------------
+    // AC4 second half (SCRUM-538 review blocker 2): a ROOT that gains a
+    // parent — its whole group (it + its descendants) folds into the new
+    // parent's group. Level, size and figures must be correct in ALL
+    // affected groups: the new root stays level 1, the ex-root drops to
+    // level 2, its members one level deeper each.
+    // ----------------------------------------------------------------------
+    @isTest
+    static void ac4_rootGainsParent_foldsGroupIntoParent() {
+        Id exRootId, exChildId, newParentId;
+        System.runAs(admin()) {
+            Account np = new Account(Name = '538 Fold NewParent');
+            insert np;
+            newParentId = np.Id;
+            Account er = new Account(Name = '538 Fold ExRoot');
+            insert er;
+            exRootId = er.Id;
+            Account ec = new Account(Name = '538 Fold ExChild',
+                                     ParentId = exRootId);
+            insert ec;
+            exChildId = ec.Id;
+            insert new List<Opportunity>{
+                mkOpp(newParentId, 'Closed Won', 50,
+                      Date.today().addDays(-10)),
+                mkOpp(exRootId, 'Closed Won', 100,
+                      Date.today().addDays(-20)),
+                mkOpp(exChildId, 'Closed Won', 200,
+                      Date.today().addDays(-30))
+            };
+            Test.startTest();
+            GroupRollupService.recalc(new Set<Id>{ newParentId, exRootId,
+                                                  exChildId });
+            Test.stopTest();
+            // the move AFTER the window (ac3 house shape)
+            update new Account(Id = exRootId, ParentId = newParentId);
+            GroupRollupService.recalc(new Set<Id>{ exRootId, exChildId,
+                                                  newParentId });
+        }
+        Account np = [SELECT Group_Won_Revenue_12M__c, Group_Size__c,
+                            Group_Level__c, Descendant_Count__c
+                     FROM Account WHERE Id = :newParentId];
+        Account er = [SELECT Group_Won_Revenue_12M__c, Group_Size__c,
+                            Group_Level__c, Descendant_Count__c,
+                            Subtree_Won_Revenue_12M__c, ParentId
+                     FROM Account WHERE Id = :exRootId];
+        Account ec = [SELECT Group_Won_Revenue_12M__c, Group_Size__c,
+                            Group_Level__c, Descendant_Count__c,
+                            Subtree_Won_Revenue_12M__c
+                     FROM Account WHERE Id = :exChildId];
+        System.assertEquals(newParentId, er.ParentId,
+            'AC4: the ex-root hangs under the new parent now');
+        // ONE group of three: 50 + 100 + 200
+        System.assertEquals(350, np.Group_Won_Revenue_12M__c.intValue(),
+            'AC4: new root = the folded group total');
+        System.assertEquals(350, er.Group_Won_Revenue_12M__c.intValue(),
+            'AC4: group-wide figure identical on every member');
+        System.assertEquals(350, ec.Group_Won_Revenue_12M__c.intValue(),
+            'AC4: group-wide figure identical on every member');
+        System.assertEquals(3, np.Group_Size__c.intValue(),
+            'AC4: the folded group counts all three');
+        System.assertEquals(3, er.Group_Size__c.intValue(),
+            'AC4: same group size for every member');
+        System.assertEquals(1, np.Group_Level__c.intValue(),
+            'AC4: the new root stays level 1');
+        System.assertEquals(2, er.Group_Level__c.intValue(),
+            'AC4: the ex-root dropped to level 2');
+        System.assertEquals(3, ec.Group_Level__c.intValue(),
+            'AC4: its child moved one level deeper');
+        System.assertEquals(2, np.Descendant_Count__c.intValue(),
+            'AC4: the new root has two descendants');
+        System.assertEquals(1, er.Descendant_Count__c.intValue(),
+            'AC4: the ex-root kept its own child');
+        System.assertEquals(0, ec.Descendant_Count__c.intValue(),
+            'AC4: the leaf has none');
+        System.assertEquals(300, er.Subtree_Won_Revenue_12M__c.intValue(),
+            'AC4: subtree semantics follow the member (100 + 200)');
+        System.assertEquals(200, ec.Subtree_Won_Revenue_12M__c.intValue(),
+            'AC4: the leaf subtree = its own');
+    }
+
+    // ----------------------------------------------------------------------
+    // ADR-7 scale (design technical ACs 8 + 9, SCRUM-538 review blocker 3):
+    // a group of 2001 accounts. Accounts in chunks <= 50 (house DML_CHUNK /
+    // 497-guard guidance), opportunities deliberately scarce (~200).
+    // Correctness: the group-wide figures are identical on root AND leaf,
+    // Group_Size__c = 2001. Sync-path cost (technical AC 8): ONE single
+    // account update INSIDE the 2000-group is measured with
+    // Limits.getQueries() and asserted against the cap below — the sync
+    // path must NOT scale with the group (a full recompute would cost 7+
+    // SOQL and 41 DML chunks; the guard walk here is level-wise with IN
+    // binds, worst case DEPTH_CAP 20).
+    // FALLBACK rule (design ADR-7): should the test platform NOT carry the
+    // scale (CPU/time), the fallback is NOT "smaller test, AC met anyway" —
+    // the scale is measured in Test-Org via a data load (evidence:
+    // AsyncApexJob row + SOQL read-back) and the report NAMES what was not
+    // measurable in the test. If this method goes red on limits, that path
+    // applies — see docs/SCRUM-538-notizen.md.
+    // ----------------------------------------------------------------------
+    private static final Integer SINGLE_UPDATE_QUERY_CAP = 15;
+
+    @isTest
+    static void ac20_groupOf2001_groupWideFigures_and_syncCost() {
+        Id rootId;
+        Id[] leafIds = new Id[]{};
+        Decimal expWon = 0;
+        Decimal expOpen = 0;
+        System.runAs(admin()) {
+            Account r = new Account(Name = '538 Scale Root',
+                                    BillingCity = 'ScaleR');
+            insert r;
+            rootId = r.Id;
+            // 2000 children in chunks of 50 — ONE flat level (depth 2), so
+            // the BFS/ancestor walks stay level-wise and small.
+            for (Integer c = 0; c < 40; c++) {
+                List<Account> batch = new List<Account>();
+                for (Integer i = 0; i < 50; i++) {
+                    Integer n = c * 50 + i;
+                    batch.add(new Account(
+                        Name = '538 Scale Leaf ' + String.valueOf(n).padLeft(5, '0'),
+                        BillingCity = 'Scale' + String.valueOf(n).padLeft(5, '0'),
+                        ParentId = rootId));
+                }
+                insert batch; // chunk <= 50 (house guard)
+                for (Account a : batch) {
+                    leafIds.add(a.Id); // Ids exist only AFTER the insert
+                }
+            }
+            System.assertEquals(2000, leafIds.size(),
+                'fixture: 2000 children built');
+            // ~200 deals, deliberately scarce (design ADR-7): the first 100
+            // leaves carry a won deal, the next 100 an open one.
+            List<Opportunity> opps = new List<Opportunity>();
+            for (Integer i = 0; i < 100; i++) {
+                opps.add(mkOpp(leafIds.get(i), 'Closed Won', 10,
+                               Date.today().addDays(-10)));
+                expWon += 10;
+            }
+            for (Integer i = 100; i < 200; i++) {
+                opps.add(mkOpp(leafIds.get(i), 'Prospecting', 5,
+                               Date.today().addDays(-10)));
+                expOpen += 5;
+            }
+            insert opps; // ONE bulk statement (house bulk memory)
+            Test.startTest();
+            // one explicit full-group recalc for a deterministic end state;
+            // the fixture inserts enqueued jobs too (ac8 shape) — they are
+            // idempotent afterwards (write-only-on-change).
+            GroupRollupService.recalc(new Set<Id>{ rootId });
+            Test.stopTest();
+        }
+        Account root = [SELECT Group_Won_Revenue_12M__c,
+                              Group_Open_Pipeline__c, Group_Size__c,
+                              Group_Level__c, Descendant_Count__c
+                       FROM Account WHERE Id = :rootId];
+        Account leaf = [SELECT Group_Won_Revenue_12M__c,
+                             Group_Open_Pipeline__c, Group_Size__c,
+                             Group_Level__c, Subtree_Won_Revenue_12M__c
+                       FROM Account WHERE Id = :leafIds.get(0)];
+        Account plainLeaf = [SELECT Group_Won_Revenue_12M__c,
+                                  Group_Open_Pipeline__c, Group_Size__c
+                           FROM Account WHERE Id = :leafIds.get(1500)];
+        System.assertEquals(2001, root.Group_Size__c.intValue(),
+            'AC9: the group counts 2001 members');
+        System.assertEquals(expWon.intValue(),
+            root.Group_Won_Revenue_12M__c.intValue(),
+            'AC9: root group won = exact sum of the ~200 scarce deals');
+        System.assertEquals(expOpen.intValue(),
+            root.Group_Open_Pipeline__c.intValue(),
+            'AC9: root pipeline = exact sum of the open deals');
+        System.assertEquals(1, root.Group_Level__c.intValue(),
+            'AC9: the root sits on level 1');
+        System.assertEquals(2000, root.Descendant_Count__c.intValue(),
+            'AC9: the root has 2000 descendants');
+        // group-wide identity at scale: root == leaf == plain leaf
+        System.assertEquals(root.Group_Won_Revenue_12M__c.intValue(),
+            leaf.Group_Won_Revenue_12M__c.intValue(),
+            'AC9: the leaf shows the SAME whole-group figure as the root');
+        System.assertEquals(root.Group_Won_Revenue_12M__c.intValue(),
+            plainLeaf.Group_Won_Revenue_12M__c.intValue(),
+            'AC9: a deal-less leaf too');
+        System.assertEquals(root.Group_Open_Pipeline__c.intValue(),
+            leaf.Group_Open_Pipeline__c.intValue(),
+            'AC9: group-wide pipeline identical');
+        System.assertEquals(2001, leaf.Group_Size__c.intValue(),
+            'AC9: same group size on every member');
+        System.assertEquals(2, leaf.Group_Level__c.intValue(),
+            'AC9: the leaf sits on level 2');
+        System.assertEquals(10, leaf.Subtree_Won_Revenue_12M__c.intValue(),
+            'AC9: subtree semantics per member (its own 10)');
+        // technical AC 8: ONE single-account update inside the 2000-group
+        // — the sync cost must not scale with the group size.
+        Integer qBefore = Limits.getQueries();
+        Integer rowBefore = Limits.getDmlRows();
+        System.runAs(admin()) {
+            update new Account(Id = leafIds.get(0), ParentId = null);
+        }
+        Integer qDelta = Limits.getQueries() - qBefore;
+        Integer rowDelta = Limits.getDmlRows() - rowBefore;
+        System.assert(qDelta <= SINGLE_UPDATE_QUERY_CAP,
+            'technical AC 8: a single-account update inside a 2000-group '
+            + 'cost ' + qDelta + ' queries (cap '
+            + SINGLE_UPDATE_QUERY_CAP + ') — the sync path scales with the '
+            + 'ANCESTOR DEPTH, not the group size');
+        System.assertEquals(1, rowDelta,
+            'technical AC 8: the update touches exactly one row');
+    }
 }
