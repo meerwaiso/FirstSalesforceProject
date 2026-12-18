@@ -370,44 +370,66 @@ test.describe('[SCRUM-538] Gruppenweite Kundenansicht', () => {
     }
     expect(gridFrame, 'kein lightningReportApp-Frame nach 120s').toBeTruthy();
 
-    // Lazy grid: Zeilen zaehlen bis stabil, dann lesen.
-    const rowsStable = async (): Promise<Locator[]> => {
-      let prev = -1;
-      const d = Date.now() + 60000;
-      // eslint-disable-next-line no-constant-condition
-      while (true) {
-        const rows = gridFrame.locator('table tbody tr');
-        const n = await rows.count();
-        if (n === prev && n > 0) return rows.all();
-        prev = n;
-        if (Date.now() > d) return rows.all();
-        await sleep(2000);
+    // Grid-Zeilen ueber den ARIA-Baum lesen: diese Report-Typ-Renderung
+    // liefert rowheader/gridcell-Zeilen ("1 Account Name: X Gruppenumsatz …"),
+    // die th/td-Selektoren der 521-Spec matchen hier nicht (gemessen am
+    // Error-Context-Snapshot 2026-12-18).
+    const dataRowTexts = async (): Promise<string[]> => {
+      const snap = await gridFrame.ariaSnapshot();
+      const out: string[] = [];
+      for (const line of snap.split('\n')) {
+        const t = line.trim();
+        if (t.includes('Account Name:') && !t.includes('Column width')) out.push(t);
       }
+      return out;
     };
-    const rows = await rowsStable();
-    // Caption-Zeile = erste tbody tr (kein thead; Haus-Befund 521).
-    const captionCells = await rows[0].locator('th').allInnerTexts();
-    const caption = captionCells.join(' | ');
-    expect(caption, `Spalten captions: ${caption}`).toContain('Gruppengroesse');
-    expect(caption, `Spalten captions: ${caption}`).toMatch(/Pipeline/i);
-    expect(caption, `Spalten captions: ${caption}`).toMatch(/umsatz|revenue/i);
+    // Lazy grid + Total-Records-Zeile: zwei Lesen 4 s auseinander muessen
+    // denselben Stand liefern (SCRUM-529-Flake: Mittelwert beim Rendern).
+    let rows: string[] = [];
+    let total: number | null = null;
+    const rowsDeadline = Date.now() + 90000;
+    while (Date.now() < rowsDeadline) {
+      const a = await dataRowTexts();
+      const mA = String(await gridFrame.ariaSnapshot()).match(/Total Records (\d+)/);
+      await sleep(4000);
+      const b = await dataRowTexts();
+      const mB = String(await gridFrame.ariaSnapshot()).match(/Total Records (\d+)/);
+      if (a.length === b.length && a.length > 0 && mA && mB && mA[1] === mB[1]) {
+        rows = a;
+        total = Number(mA[1]);
+        break;
+      }
+    }
+    expect(total, 'Report-Frame nennt keine stabile Total-Records-Zahl').not.toBeNull();
+    // Caption-Zeile (Spalten) aus dem Snapshot: Labels + Sortierrichtung.
+    const caption = String(await gridFrame.ariaSnapshot())
+      .split('\n')
+      .filter((l: string) => l.includes('Column width'))
+      .join(' ');
+    expect(caption, `Spalten captions: ${caption.slice(0, 200)}`).toContain('Gruppengroesse');
+    expect(caption, `Spalten captions: ${caption.slice(0, 200)}`).toMatch(/Pipeline/i);
+    expect(caption, `Spalten captions: ${caption.slice(0, 200)}`).toMatch(/umsatz|revenue/i);
+    expect(caption, `Sortierrichtung: ${caption.slice(0, 200)}`).toMatch(/largest-to-smallest|descending/i);
 
-    // Datenzeilen: th (Zeilennummer) + td Zellen.
-    const dataRows = rows.slice(1);
-    expect(dataRows.length, 'Report muss genau 20 Datenzeilen zeigen (Top-20-Limit)').toBe(20);
+    // Die Org selbst sagt 20 (Total Records); das Render-Limit darf nicht
+    // darueber liegen — sonst waere der Top-20-Nachweis unvollstaendig.
+    expect(rows.length, `Grid rendert ${rows.length} von ${total} Zeilen`).toBe(total);
+    expect(rows.length, 'Report muss genau 20 Datenzeilen zeigen (Top-20-Limit)').toBe(20);
+
     const names: string[] = [];
     const revenues: number[] = [];
-    for (const r of dataRows) {
-      const cells = await r.locator('td').allInnerTexts();
-      // Zellen: [Name, Gruppenumsatz, Gruppengroesse, Gruppen-Pipeline] (Report-Spalten Reihenfolge)
-      names.push(cells[0].trim());
-      revenues.push(parseAmount(cells[1]) ?? -1);
+    for (const t of rows) {
+      const nameM = t.match(/Account Name: (.+?) Gruppenumsatz/);
+      const revM = t.match(/Gruppenumsatz[^:]*: ([\d.,-]+|\s*-\s*)/);
+      expect(nameM, `Zeile ohne Name: ${t.slice(0, 120)}`).not.toBeNull();
+      names.push(nameM![1].trim());
+      revenues.push(revM ? (parseAmount(revM[1]) ?? -1) : -1);
     }
     expect(names, 'Report-Reihenfolge weicht von der SOQL-Top-20-Reihenfolge ab').toEqual(expected);
     for (let i = 1; i < revenues.length; i++) {
       expect(revenues[i], `Zeile ${i + 1} ${names[i]} nicht absteigend nach Umsatz`).toBeLessThanOrEqual(revenues[i - 1]);
     }
-    // Die 21.-platzierte geseedete Gruppe darf nicht mehr in den Zeilen stehen.
+    // Die 21.-platzierte Gruppe darf nicht mehr in den Zeilen stehen.
     const twentyFirst = top[20]?.Name;
     if (twentyFirst) {
       expect(names, 'Zeile 21 darf nicht im Top-20-Report stehen').not.toContain(twentyFirst);
