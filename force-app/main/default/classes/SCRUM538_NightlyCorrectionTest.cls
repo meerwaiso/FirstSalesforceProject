@@ -295,13 +295,24 @@ private class SCRUM538_NightlyCorrectionTest {
             new GroupRollupNightlyScheduler().execute(null);
             new GroupRollupNightlyScheduler().execute(null); // rerun — quiet
             Test.stopTest();
-            Account first = [SELECT Group_Revenue_Rank__c FROM Account
-                             WHERE Id = :r1];
-            Account second = [SELECT Group_Revenue_Rank__c FROM Account
-                              WHERE Id = :r2];
-            System.assertEquals(1, first.Group_Revenue_Rank__c.intValue(),
-                'tie: the lower Id takes rank 1 (deterministic)');
-            System.assertEquals(2, second.Group_Revenue_Rank__c.intValue(),
+            // The tie-break is by Id STRING (RankEntry, String.valueOf) —
+            // and Id generation order is NOT guaranteed: the old assertion
+            // assumed r1 < r2 by INSERTION order and flipped red in run
+            // 707WU00001bL1kp (Expected 1, Actual 2). Compute the expected
+            // ranks from the actual Id strings instead.
+            Id lowerId = String.valueOf(r1) < String.valueOf(r2)
+                ? r1 : r2;
+            Id higherId = lowerId == r1 ? r2 : r1;
+            Map<Id, Decimal> tieRanks = new Map<Id, Decimal>();
+            List<Id> tieIds = new List<Id>{ r1, r2 };
+            for (Account a : [SELECT Id, Group_Revenue_Rank__c
+                              FROM Account WHERE Id IN :tieIds]) {
+                tieRanks.put(a.Id, a.Group_Revenue_Rank__c);
+            }
+            System.assertEquals(1, tieRanks.get(lowerId).intValue(),
+                'tie: the lower Id takes rank 1 (deterministic, Id-string '
+                + 'order — independent of insert order)');
+            System.assertEquals(2, tieRanks.get(higherId).intValue(),
                 'tie: the higher Id takes rank 2');
         }
         // rerun stability: ranks unchanged (write-only-on-change kept the
