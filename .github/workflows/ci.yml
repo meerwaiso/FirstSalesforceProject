@@ -303,7 +303,18 @@ jobs:
     # min on 30.11.2026: green runs took 17-19 min, then 24 min (656 components, 619
     # tests), and run 46490180810 hit the 30-min wait with the validation still live,
     # producing no verdict. More patience, not a weaker check.
-    timeout-minutes: 55
+    # Raised 45 -> 75 min on 18.12.2026: 986 tests no longer fit. SCRUM-538 run
+    # 50324697098 hit the 45-min wait twice with only the known-red test failing:
+    # 854/986 tests alone, 734/986 while PR #273 validated in parallel (~19 tests/min
+    # alone, ~52 min for the full suite).
+    timeout-minutes: 85
+    # One Prod validation at a time: two parallel ones share the org's test capacity
+    # and both run out of time (measured above). A second run waits here; waiting
+    # does not count against timeout-minutes. GitHub keeps only ONE pending job per
+    # group: a third run replaces the waiting one, which ends cancelled (rerun it).
+    concurrency:
+      group: prod-org-validate
+      cancel-in-progress: false
     env:
       SFDX_AUTH_URL_PROD: ${{ secrets.SFDX_AUTH_URL_PROD }}
     steps:
@@ -392,11 +403,11 @@ jobs:
         # SCRUM-463: the script starts the validation async, writes its id to
         # .ci-validate-job-id and the verdict to prod-validate.json. Without a
         # verdict it writes nothing, and the parser below turns that red.
-        timeout-minutes: 50
+        timeout-minutes: 80
         run: |
           set +e
           scripts/ci-prod-validate.sh --org Prod-Org --source-dir force-app \
-            --test-level RunLocalTests --wait 45 --out prod-validate.json
+            --test-level RunLocalTests --wait 75 --out prod-validate.json
           set -e
           python3 - <<'EOF'
           import json, re, sys
