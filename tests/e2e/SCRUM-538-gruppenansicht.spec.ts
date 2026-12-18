@@ -1,7 +1,7 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
 import { execSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
-import { openRecordDetails } from './record-page';
+import { openRecordPage, openDetailsTab } from './record-page';
 
 /**
  * [SCRUM-538] Gruppenweite Kundenansicht — Playwright E2E, Test-Org (Lightning).
@@ -208,7 +208,7 @@ async function readNumericFieldValue(page: Page, label: string): Promise<number>
 // --------------------------------------------------------------------------
 const RANK_PREFIX = 'TEST-538-E2E-Rank-';
 const RANK_GROUPS = Array.from({ length: 21 }, (_, i) => `${RANK_PREFIX}${String(i + 1).padStart(2, '0')}`);
-const rankAmount = (i: number): number => (21 - i) * 2000000; // 40M, 38M, ..., 2M
+const rankAmount = (i: number): number => (21 - i) * 2000000; // 42M, 40M, ..., 2M
 
 /** Fixtures nur anlegen wenn abwesend (Re-Runs bleiben schnell). */
 function fixturesPresent(): boolean {
@@ -259,6 +259,35 @@ function parseAmount(s: string): number | null {
   return Number.isFinite(num) ? num : null;
 }
 
+/** Guidance-Dialog ("Try the new … Setup") — der Titel ist NICHT fix
+ *  (SCRUM-515-Befund: auch "Try the new Field Service Setup"), sein
+ *  slds-backdrop_open blockiert jeden Klick auf der Record-Page
+ *  (gemessen: Details-Tab-Click lief 5 min in den Backdrop). */
+async function dismissGuidance(page: Page) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const dlg = page.getByRole('dialog').filter({ hasText: /Try the new/i }).first();
+    const dlgThere = (await dlg.count().catch(() => 0)) > 0;
+    const backdrop = page.locator('div.slds-backdrop_open');
+    const backdropThere = (await backdrop.count().catch(() => 0)) > 0;
+    if (!dlgThere && !backdropThere) return;
+    const dismiss = dlg.getByRole('button', { name: /dismiss|schlie/i }).first();
+    if ((await dismiss.count().catch(() => 0)) > 0) {
+      await dismiss.click({ timeout: 5000 }).catch(() => {});
+    } else if (dlgThere) {
+      await dlg.locator('button').first().click({ timeout: 5000 }).catch(() => {});
+    }
+    await page.waitForTimeout(800);
+  }
+}
+
+/** Navigate + Details-Tab, Guidance-Dialog vor und nach dem Tab-Click zugekleckert. */
+async function openRecordDetailsDismissed(page: Page, path: string) {
+  await openRecordPage(page, path);
+  await dismissGuidance(page);
+  await openDetailsTab(page);
+  await dismissGuidance(page); // der Dialog kann auch spaeter erscheinen
+}
+
 // --------------------------------------------------------------------------
 // Specs
 // --------------------------------------------------------------------------
@@ -288,13 +317,13 @@ test.describe('[SCRUM-538] Gruppenweite Kundenansicht', () => {
     expect(ids[G_CHILD], 'Fixture-Child fehlt in der Org').toBeTruthy();
     expect(ids[G_ROOT], 'Fixture-Root fehlt in der Org').toBeTruthy();
 
-    await openRecordDetails(page, `/lightning/r/${ids[G_CHILD]}/view`);
+    await openRecordDetailsDismissed(page, `/lightning/r/${ids[G_CHILD]}/view`);
     await expectFieldText(page, 'Gruppengroesse', 3);
     await expectFieldText(page, 'Gruppenebene', 2);
     await expectFieldText(page, 'Offene Cases der Gruppe', CASES_TOTAL);
     await expectFieldNumeric(page, 'Gruppen-Pipeline offen (ganze Gruppe)', PIPE_TOTAL);
 
-    await openRecordDetails(page, `/lightning/r/${ids[G_ROOT]}/view`);
+    await openRecordDetailsDismissed(page, `/lightning/r/${ids[G_ROOT]}/view`);
     await expectFieldText(page, 'Gruppengroesse', 3);
     await expectFieldText(page, 'Gruppenebene', 1);
     await expectFieldText(page, 'Offene Cases der Gruppe', CASES_TOTAL);
@@ -308,9 +337,13 @@ test.describe('[SCRUM-538] Gruppenweite Kundenansicht', () => {
 
     // Source of Truth: SOQL-Top-20 (Rank-Tiebreak = Id-String, Haus-Befund
     // SCRUM538_NightlyCorrectionTest nightly_rankTie_idBreak).
+    // NULLS LAST ist Pflicht: diese Org sortiert SOQL-DESC mit null an
+    // ERSTER Stelle (gemessen: Edge Communications, Group_Won = null,
+    // lag vor den 42M-Fixtures — der Report selbst filtert ueber das
+    // Rang-Feld und ist davon nicht betroffen).
     const top = soql(
       `SELECT Name, Group_Won_Revenue_12M__c, Group_Size__c FROM Account ` +
-        `WHERE ParentId = null ORDER BY Group_Won_Revenue_12M__c DESC, Id ASC LIMIT 25`
+        `WHERE ParentId = null ORDER BY Group_Won_Revenue_12M__c DESC NULLS LAST, Id ASC LIMIT 25`
     );
     const rankedRoots = soqlCount(`SELECT Id FROM Account WHERE ParentId = null AND Group_Revenue_Rank__c != null`);
     expect(rankedRoots, 'Org hat nicht mehr als 20 gerankte Wurzeln — Top-20-Limit waere then ungetestet').toBeGreaterThan(20);
