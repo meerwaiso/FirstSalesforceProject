@@ -99,6 +99,25 @@ private class GroupRollupTriggerTest {
         return new User(Id = UserInfo.getUserId());
     }
 
+    // DmlException.getMessage() wraps the addError into
+    // "Update failed. First exception on row 0 with id ...; first error:
+    // <TYPE>, <addError text>" (measured: ac1b total 264 chars for a
+    // ~150-char addError). The 255-char house limit binds the ADDERROR,
+    // not the platform wrapper — so the length asserts cut down to the
+    // addError part.
+    private static String addErrorPart(String msg) {
+        String m = msg;
+        Integer i = m.indexOf('first error: ');
+        if (i >= 0) {
+            m = m.substring(i + 'first error: '.length());
+            Integer comma = m.indexOf(', ');
+            if (comma >= 0) {
+                m = m.substring(comma + 2);
+            }
+        }
+        return m.endsWith(': []') ? m.left(m.length() - 4) : m;
+    }
+
     // ----------------------------------------------------------------------
     // AC1a: direct self-parent is rejected with the clear German message.
     // ----------------------------------------------------------------------
@@ -120,9 +139,19 @@ private class GroupRollupTriggerTest {
             }
             System.assert(msg != null,
                 'AC1a: a self-parent update MUST be rejected');
-            System.assert(msg.contains('Zyklus'),
-                'AC1a: the rejection must be the clear German cycle '
-                + 'message, got: ' + msg);
+            // 538 review blocker 1: the assert set must FAIL against the
+            // OLD short message — so it pins the full 538 ADR-5 shape:
+            // prefix, chain form, the company named (twice: A -> A), 255 cap.
+            System.assert(msg.contains('Zyklus in der Firmenhierarchie'),
+                'AC1a: the 538 ADR-5 prefix is missing, got: ' + msg);
+            System.assert(msg.contains('521 Self Parent → 521 Self Parent'),
+                'AC1a: the chain must name the company (self-parent closes '
+                + 'A → A), got: ' + msg);
+            System.assert(msg.contains('eigene Vorfahr sein'),
+                'AC1a: the rejection must explain the rule, got: ' + msg);
+            System.assert(addErrorPart(msg).length() <= 255,
+                'AC1a: the addError must stay within the 255-char house '
+                + 'limit, got ' + addErrorPart(msg).length() + ': ' + msg);
         }
     }
 
@@ -153,9 +182,112 @@ private class GroupRollupTriggerTest {
             }
             System.assert(msg != null,
                 'AC1b: a multi-level cycle MUST be rejected');
-            System.assert(msg.contains('Zyklus'),
-                'AC1b: the rejection must be the clear German cycle '
-                + 'message, got: ' + msg);
+            // 538 review blocker 1: chain + every involved company named.
+            // The walk order is A -> C -> B -> A (A's NEW parent is C, C's
+            // parent B, B's parent A): all three names AND the loop-closing
+            // repeat must be pinned, or the assert would also pass with the
+            // old short message.
+            System.assert(msg.contains('Zyklus in der Firmenhierarchie'),
+                'AC1b: the 538 ADR-5 prefix is missing, got: ' + msg);
+            System.assert(msg.contains('521 Cycle A → 521 Cycle C '
+                                       + '→ 521 Cycle B '
+                                       + '→ 521 Cycle A'),
+                'AC1b: the chain must name every involved company in walk '
+                + 'order (A → C → B → A), got: ' + msg);
+            System.assert(msg.contains('(521 Cycle A)'),
+                'AC1b: the suffix must name the offending company, got: '
+                + msg);
+            System.assert(addErrorPart(msg).length() <= 255,
+                'AC1b: the addError must stay within the 255-char house '
+                + 'limit, got ' + addErrorPart(msg).length() + ': ' + msg);
+        }
+    }
+
+    // Prod-Org drift gate (run 50302360261, validation 0Afg500000Hu6YnCAJ):
+    // the active Prod fuzzy duplicate rule (Test-Org has none) blocked the
+    // first ring insert of ac1b2 — "DUPLICATES_DETECTED, first exception on
+    // row 0" although every name is unique. House pattern since
+    // SCRUM-497/523/526: fixture DML carries Database.DMLOptions with
+    // DuplicateRuleHeader.allowSave = true.
+    private static Database.DMLOptions allowSaveOptions() {
+        Database.DMLOptions dml = new Database.DMLOptions();
+        dml.DuplicateRuleHeader.allowSave = true;
+        return dml;
+    }
+
+    // ----------------------------------------------------------------------
+    // AC1b-2 (538 review blocker 1): the 255-character TRUNCATION is
+    // protected too. A 10-company cycle with 20-char names overflows the
+    // full chain (12*20+111 = 351 > 255): buildCycleMessage keeps the LAST
+    // names with a leading '…' inside the budget, so the HEAD names
+    // must be GONE from the message while the offending company (named in
+    // the suffix) stays — an assert that would pass with any untruncated
+    // or left(255)-hard-cut variant is not enough, the dropped head names
+    // are the proof.
+    // ----------------------------------------------------------------------
+    @isTest
+    static void ac1b2_cycleMessage_truncatesAt255KeepingTail() {
+        User u = userWithReadPs();
+        String[] names = new String[]{};
+        Id n1;
+        System.runAs(admin()) {
+            Id prev = null;
+            for (Integer i = 1; i <= 10; i++) {
+                // exactly 20 chars for the truncation arithmetic — Apex
+                // String has NO padLeft (measured red in deploy
+                // 0AfWU00000e2oZZ0AY), so zero-pad via ('00000'+s).right(5)
+                String nm = '538 Trunc Firm '
+                    + ('00000' + String.valueOf(i)).right(5);
+                System.assertEquals(20, nm.length(),
+                    'fixture: the truncation arithmetic needs 20-char names');
+                names.add(nm);
+                Account a = new Account(Name = nm, ParentId = prev,
+                                        BillingCity = 'Trunc' + i);
+                Database.insert(a, allowSaveOptions());
+                if (i == 1) {
+                    n1 = a.Id;
+                }
+                prev = a.Id;
+            }
+            String msg = null;
+            System.runAs(admin()) {
+                try {
+                    // closes the 10-ring: N1 -> N10 -> N9 -> ... -> N2 -> N1.
+                    // BARE update on purpose: measured 2026-12-18 (probe
+                    // runs in Test-Org), Database.update with ANY DMLOptions
+                    // — even empty ones — does NOT throw on the cycle
+                    // guard's addError (record stays unsaved, no exception),
+                    // so the assertions below would never see the message.
+                    // Prod-side safety of the bare statement: the drift-gate
+                    // run 50302360261 shows ac1a/ac1b/ac1c passing in Prod
+                    // with bare account updates — the fuzzy rule blocks the
+                    // INSERT path (fixed above with allowSave), not these.
+                    update new Account(Id = n1, ParentId = prev);
+                } catch (DmlException e) {
+                    msg = e.getMessage();
+                }
+            }
+            System.assert(msg != null,
+                'AC1b-2: a 10-level cycle MUST be rejected');
+            System.assert(addErrorPart(msg).length() <= 255,
+                'AC1b-2: the truncation keeps the message <= 255, got '
+                + addErrorPart(msg).length() + ': ' + msg);
+            System.assert(msg.contains('…'),
+                'AC1b-2: a chain that does not fit must keep the tail with '
+                + 'a leading ellipsis, got: ' + msg);
+            System.assert(msg.contains(names[0]),
+                'AC1b-2: the offending company stays (suffix names it), '
+                + 'got: ' + msg);
+            // the HEAD of the walk (N10, N9) must be cut — the tail-keep
+            // budget fits 6 of 11 chain entries, so the first five are gone.
+            System.assert(!msg.contains(names[9]),
+                'AC1b-2: the truncated head must NOT appear anymore, got: '
+                + msg);
+            System.assert(!msg.contains(names[8]),
+                'AC1b-2: the truncated head must NOT appear anymore, got: '
+                + msg);
+            System.assert(msg.contains('→'),
+                'AC1b-2: the kept tail is still a chain, got: ' + msg);
         }
     }
 

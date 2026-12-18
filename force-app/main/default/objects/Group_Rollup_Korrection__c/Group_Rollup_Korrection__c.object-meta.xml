@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>SCRUM-538: Nachweis-Log des naechtlichen Abgleichs (GroupRollupNightlyBatch, 03:00). Ein Satz pro korrigierter Gruppe — nicht pro Feld. Ein Lauf ohne Drift schreibt null Saetze (No-op-Beweis). Read fuer Sales Ops + technischer Runner (PS SCRUM538_Group_Correction_Log); schreibt nur das System (SYSTEM_MODE).</description>
+    <label>Gruppen-Korrekturprotokoll</label>
+    <nameField>
+        <displayFormat>GRK-{0000}</displayFormat>
+        <label>Korrektur-Nr.</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Gruppen-Korrekturprotokolle</pluralLabel>
+    <sharingModel>ReadWrite</sharingModel>
+</CustomObject>

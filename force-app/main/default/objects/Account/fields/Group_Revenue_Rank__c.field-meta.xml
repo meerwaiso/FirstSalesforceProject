@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Group_Revenue_Rank__c</fullName>
+    <label>Rang Gruppenumsatz</label>
+    <description>SCRUM-538: Rangplatz der Gruppe nach Group_Won_Revenue_12M__c absteigend — NUR auf Gruppen-Wurzel-Accounts gesetzt (ParentId = null), tagesgenau per Nightly (03:00). Filter fuer den Report Top20_Kundengruppen. Systemisch berechnet (GroupRollupNightlyBatch).</description>
+    <precision>4</precision>
+    <scale>0</scale>
+    <type>Number</type>
+</CustomField>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Detail__c</fullName>
+    <description>SCRUM-538: max. 5 Eintraege im Format &quot;Firma: Feld alt -&gt; neu&quot;, sonst &quot;... +N weitere&quot;. TextArea ist plattformseitig auf 255 Zeichen fix (kein length-Element zulaessig). Kurzer Eintrag pro korrigierter Gruppe, nicht pro Feld.</description>
+    <label>Korrektur-Detail</label>
+    <type>TextArea</type>
+</CustomField>

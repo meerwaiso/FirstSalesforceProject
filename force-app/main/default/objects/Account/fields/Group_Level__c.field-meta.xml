@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Group_Level__c</fullName>
+    <label>Gruppenebene</label>
+    <description>SCRUM-538: eigene Ebene unterhalb des Top-Konzerns — der Top-Konzern selbst ist Ebene 1, eine Tochter Ebene 2 usf. Auch fuer Service sichtbar (FLS SCRUM521_GroupFigures_Read). Systemisch berechnet (async GroupRollupService).</description>
+    <precision>3</precision>
+    <scale>0</scale>
+    <type>Number</type>
+</CustomField>
