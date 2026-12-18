@@ -12,7 +12,7 @@
     <baseObject>Account</baseObject>
     <category>other</category>
     <deployed>true</deployed>
-    <description>SCRUM-521: Eine Zeile pro Account mit Gruppen-Kennzahlen (Group Won/Pipeline 12M, Descendant Count) und den beiden Markierungs-Flags — Basis fuer den Report Schluesselkunden_Gruppen.</description>
+    <description>SCRUM-521/538: Eine Zeile pro Account mit Gruppen-Kennzahlen (Group Won/Pipeline 12M gruppenweit, Descendant Count, Gruppengroesse, Ebene, offene Cases, Rang, Subtree-Figuren) und den beiden Markierungs-Flags — Basis fuer die Reports Schluesselkunden_Gruppen und Top20_Kundengruppen.</description>
     <label>Schluesselkunden Gruppen</label>
     <sections>
         <columns>
@@ -43,6 +43,36 @@
         <columns>
             <checkedByDefault>true</checkedByDefault>
             <field>Is_Group_Root__c</field>
+            <table>Account</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Group_Size__c</field>
+            <table>Account</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Group_Level__c</field>
+            <table>Account</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Group_Open_Cases__c</field>
+            <table>Account</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Group_Revenue_Rank__c</field>
+            <table>Account</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Subtree_Won_Revenue_12M__c</field>
+            <table>Account</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Subtree_Open_Pipeline__c</field>
             <table>Account</table>
         </columns>
         <masterLabel>Gruppen</masterLabel>

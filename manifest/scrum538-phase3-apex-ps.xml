@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-538 Phase 3: Apex-Klassen + Trigger + Permission Sets.
+     Deploy-Reihenfolge: Felder (1) -> Report (2) -> Apex/PS (3). -->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <version>67.0</version>
+    <types>
+        <members>GroupRollupService</members>
+        <members>GroupRollupEnqueuer</members>
+        <members>GroupRollupCycleGuard</members>
+        <members>GroupRollupNightlyBatch</members>
+        <members>GroupRollupBackfillBatch</members>
+        <name>ApexClass</name>
+    </types>
+    <types>
+        <members>GroupCaseRollupTrigger</members>
+        <name>ApexTrigger</name>
+    </types>
+    <types>
+        <members>SCRUM521_GroupFigures_Read</members>
+        <members>SCRUM521_GroupInsights_Read</members>
+        <members>SCRUM538_Group_Correction_Log</members>
+        <name>PermissionSet</name>
+    </types>
+</Package>

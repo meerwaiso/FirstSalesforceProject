@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-538 Phase 2: Top-20-Report + Report-Type-Delta (neue Felder).
+     Haus-Reihenfolge: Felder (Phase 1) vor Report (Feldbezug). -->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <version>67.0</version>
+    <types>
+        <members>Sales/Top20_Kundengruppen</members>
+        <name>Report</name>
+    </types>
+    <types>
+        <members>SCRUM521_Schluesselkunden_Gruppen</members>
+        <name>ReportType</name>
+    </types>
+</Package>

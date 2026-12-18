@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-538 ADR-10: Top-20-Report. Report-Metadaten kennen kein
+     Zeilen-Limit-Element (Befund, keine Repo-Praezedenz) — die 20 sind im
+     Datenmodell vormarkiert: Group_Revenue_Rank__c (Nightly, nur auf
+     Root-Accounts) + Filter lessThanOrEqualTo 20. Operator-Name gegen die
+     Deploy-Validierung verifiziert; Fallback waere die Checkbox
+     Is_Top20_Group__c (Haus-Form SCRUM-483). Spalten-Format Table$Field
+     und reportType-Referenz mit __c-Suffix: gemessen SCRUM-521. -->
+<Report xmlns="http://soap.sforce.com/2006/04/metadata">
+    <columns>
+        <field>Account$Name</field>
+    </columns>
+    <columns>
+        <field>Account$Group_Won_Revenue_12M__c</field>
+    </columns>
+    <columns>
+        <field>Account$Group_Size__c</field>
+    </columns>
+    <columns>
+        <field>Account$Group_Open_Pipeline__c</field>
+    </columns>
+    <description>SCRUM-538: die 20 groessten Kundengruppen nach Gruppenumsatz 12M (Rang-Feld des Nightlies), mit Gruppengroesse und offener Gruppen-Pipeline. Eine Zeile pro Gruppe (Is_Group_Root). Rang tagesgenau (03:00).</description>
+    <filter>
+        <criteriaItems>
+            <column>Account$Is_Group_Root__c</column>
+            <columnToColumn>false</columnToColumn>
+            <isUnlocked>false</isUnlocked>
+            <operator>equals</operator>
+            <value>1</value>
+        </criteriaItems>
+        <criteriaItems>
+            <column>Account$Group_Revenue_Rank__c</column>
+            <columnToColumn>false</columnToColumn>
+            <isUnlocked>false</isUnlocked>
+            <operator>lessThanOrEqualTo</operator>
+            <value>20</value>
+        </criteriaItems>
+        <language>en_US</language>
+    </filter>
+    <format>Summary</format>
+    <name>Top20_Kundengruppen</name>
+    <params>
+        <name>co</name>
+        <value>1</value>
+    </params>
+    <reportType>SCRUM521_Schluesselkunden_Gruppen__c</reportType>
+    <scope>organization</scope>
+    <showDetails>true</showDetails>
+    <showGrandTotal>true</showGrandTotal>
+    <showSubTotals>true</showSubTotals>
+    <sortColumn>Account$Group_Won_Revenue_12M__c</sortColumn>
+    <sortOrder>Desc</sortOrder>
+</Report>

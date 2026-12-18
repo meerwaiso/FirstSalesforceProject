@@ -1,22 +1,36 @@
 /**
- * [SCRUM-521] GroupRollupService — the ONE definition of the group figures.
+ * [SCRUM-521 + SCRUM-538] GroupRollupService — the ONE definition of the
+ * group figures.
  *
  * recalc(affectedAccountIds) walks the account hierarchy (ParentId — NOT
  * ParentAccountId, the name verified against this org by describe + SOQL),
  * recomputes for every member of every affected root subtree:
  *   - own figures: won revenue last 12 months (IsWon AND CloseDate >= cutoff),
  *     open pipeline (IsClosed = false, any close date)
- *   - subtree figures (design Rev 2 §1): the same two sums over the
- *     account's OWN subtree (account + descendants, any depth) — every
- *     account shows its own subtree value, NOT the whole group's total
+ *   - SUBTREE figures (SCRUM-538 ADR-3, migrated from the SCRUM-521 Rev 2
+ *     Group_* semantics): the two sums + open-case count over the
+ *     account's OWN subtree (account + descendants, any depth) live in
+ *     Subtree_Won_Revenue_12M__c / Subtree_Open_Pipeline__c
  *   - Descendant_Count__c: descendants of the account itself (own subtree)
+ *   - GROUP figures (SCRUM-538 ADR-4 step 5): Group_Won_Revenue_12M__c,
+ *     Group_Open_Pipeline__c, Group_Open_Cases__c and Group_Size__c carry
+ *     the ROOT's subtree totals / member count — IDENTICAL on every member
+ *     of the group, regardless of level (PO confirmation 24738)
+ *   - Group_Level__c: the member's depth below the top company (root = 1)
  *   - Percent_of_Threshold__c + Is_Key_Account_Group__c: computed from the
  *     ROOT's subtree total (the group figure) and applied to every member
  *     of the group; skipped when the config is unreadable or null/0
  *     (loadFailed / null threshold -> no marking writes)
  *
+ * Drift collection (SCRUM-538 ADR-9): applyUpdates records every stored
+ * -> recomputed pair of a rollup figure and hands them to the caller via
+ * the recalc(ids, driftSink) overload — the nightly batch groups them per
+ * root and writes one Group_Rollup_Korrection__c record per corrected
+ * group. Event-driven callers use the plain recalc(ids) and ignore drift.
+ *
  * Governor (design): level-wise ancestor walks and subtree BFS with IN binds
- * (no SOQL in loops), exactly 2 aggregate SOQL per call for the figures,
+ * (no SOQL in loops), exactly 3 aggregate SOQL per call for the figures
+ * (won, open pipeline, open cases — SCRUM-538 ADR-4 step 2),
  * DML in chunks of 50 with allOrFalse (house SCRUM-497: the O(n^2)
  * duplicate guard), depth cap 50 with visited sets; exceeding it logs a
  * WARN (Rev 2 §5: the 100-query budget is shared with every other trigger
@@ -32,7 +46,7 @@
  * Read-FLS only (PO CRUD matrix: system-calculated, never manual Edit).
  *
  * @author developer-agent
- * @date 2026-12-10
+ * @date 2026-12-18 (SCRUM-538 extension of the SCRUM-521 service)
  */
 public without sharing class GroupRollupService {
 
@@ -50,10 +64,35 @@ public without sharing class GroupRollupService {
     public static final Integer JOB_CHUNK = 2000;
 
     /**
+     * One drift observation (SCRUM-538 ADR-9): a stored rollup figure that
+     * differed from the freshly recomputed one. The nightly batch groups
+     * these per root into ONE Group_Rollup_Korrection__c record per
+     * corrected group.
+     */
+    public class Drift {
+        @TestVisible public Id rootId;
+        @TestVisible public Id accountId;
+        @TestVisible public String accountName;
+        @TestVisible public String fieldApiName;
+        @TestVisible public Decimal oldValue;
+        @TestVisible public Decimal newValue;
+    }
+
+    /**
      * Recompute own + group figures and markings for every subtree that
      * contains one of the affected accounts. Safe to call repeatedly.
      */
     public static void recalc(Set<Id> affectedAccountIds) {
+        recalc(affectedAccountIds, null);
+    }
+
+    /**
+     * SCRUM-538 overload: same recalc, but every stored -> recomputed
+     * drift pair is appended to driftSink (nullable — a null sink simply
+     * skips collection; event-driven callers never look at drift).
+     */
+    public static void recalc(Set<Id> affectedAccountIds,
+                              List<Drift> driftSink) {
         if (affectedAccountIds == null || affectedAccountIds.isEmpty()) {
             return;
         }
@@ -69,11 +108,15 @@ public without sharing class GroupRollupService {
         loadSubtrees(roots, levelsByRoot, childToParent);
 
         Map<Id, Id> rootOf = new Map<Id, Id>();
+        // SCRUM-538 ADR-4 step 5: Group_Level__c per member (root = 1).
+        Map<Id, Integer> levelOf = new Map<Id, Integer>();
         Set<Id> allMembers = new Set<Id>();
         for (Id root : levelsByRoot.keySet()) {
-            for (Set<Id> level : levelsByRoot.get(root)) {
-                for (Id m : level) {
+            List<Set<Id>> levels = levelsByRoot.get(root);
+            for (Integer li = 0; li < levels.size(); li++) {
+                for (Id m : levels.get(li)) {
                     rootOf.put(m, root);
+                    levelOf.put(m, li + 1);
                     allMembers.add(m);
                 }
             }
@@ -85,6 +128,11 @@ public without sharing class GroupRollupService {
         Map<Id, Decimal> ownWon = new Map<Id, Decimal>();
         Map<Id, Decimal> ownOpen = new Map<Id, Decimal>();
         loadOwnFigures(allMembers, ownWon, ownOpen);
+
+        // SCRUM-538 ADR-4 step 2: the THIRD aggregate SOQL — open cases
+        // (IsClosed = false, PO definition confirmed 24738) per member.
+        Map<Id, Integer> ownOpenCases = new Map<Id, Integer>();
+        loadOpenCaseCounts(allMembers, ownOpenCases);
 
         // Per-account subtree values, bottom-up (Rev 2 §1): value(a) =
         // own(a) + sum(value of a's children). Every account ends up with
@@ -108,15 +156,32 @@ public without sharing class GroupRollupService {
                 }
             }
         }
-        // Group totals = the roots' own subtree values (marking input
-        // only). The root IS the levelsByRoot key — no set indexing.
+
+        // SCRUM-538 ADR-4 step 5 — GROUP-wide values per root, propagated
+        // to EVERY member: the root's subtree totals ARE the group totals
+        // (the BFS from the root covers the whole group by construction).
         Map<Id, Decimal> groupWon = new Map<Id, Decimal>();
+        Map<Id, Decimal> groupOpen = new Map<Id, Decimal>();
+        Map<Id, Integer> groupCases = new Map<Id, Integer>();
+        Map<Id, Integer> groupSize = new Map<Id, Integer>();
         for (Id root : levelsByRoot.keySet()) {
-            groupWon.put(root, subWon.get(root));
+            groupWon.put(root, subWon.containsKey(root) ? subWon.get(root) : 0);
+            groupOpen.put(root, subOpen.containsKey(root) ? subOpen.get(root) : 0);
+            Integer size = 0;
+            Integer cases = 0;
+            for (Set<Id> level : levelsByRoot.get(root)) {
+                size += level.size();
+                for (Id m : level) {
+                    cases += ownOpenCases.containsKey(m) ? ownOpenCases.get(m) : 0;
+                }
+            }
+            groupSize.put(root, size);
+            groupCases.put(root, cases);
         }
 
-        applyUpdates(rootOf, ownWon, ownOpen, subWon, subOpen,
-                      descCount, groupWon);
+        applyUpdates(rootOf, levelOf, ownWon, ownOpen, subWon, subOpen,
+                      descCount, groupWon, groupOpen, groupCases, groupSize,
+                      driftSink);
     }
 
     // ---------------------------------------------------------------- steps
@@ -272,23 +337,50 @@ public without sharing class GroupRollupService {
     }
 
     /**
+     * SCRUM-538 ADR-4 step 2: the third aggregate SOQL — open cases per
+     * member account. "Offen" := IsClosed = false (PO confirmation
+     * Kommentar 24738, Offener Punkt 3). Accounts without open cases get
+     * no row -> absent from the map -> counted as 0 downstream.
+     */
+    private static void loadOpenCaseCounts(Set<Id> memberIds,
+                                           Map<Id, Integer> ownOpenCases) {
+        for (AggregateResult ar : [
+            SELECT AccountId aid, COUNT(Id) total
+            FROM Case
+            WHERE AccountId IN :memberIds
+              AND IsClosed = false
+            WITH SYSTEM_MODE
+            GROUP BY AccountId
+        ]) {
+            Integer c = (Integer) ar.get('total');
+            ownOpenCases.put((Id) ar.get('aid'), c == null ? 0 : c);
+        }
+    }
+
+    /**
      * Build and apply the updates: only fields that really change are
      * written (house 507 setScale comparison); marking is skipped entirely
      * when the threshold is unreadable (loadFailed) or null/0.
      *
-     * Rev 2 §1: Group_* and Descendant_Count carry the account's OWN
-     * subtree values; only Percent_of_Threshold__c and
-     * Is_Key_Account_Group__c are computed from the root's (group) total
-     * and applied to every member. Rev 2 §4: the read and the DML run in
-     * SYSTEM_MODE — the job executes in the enqueuing user's context.
+     * SCRUM-538 ADR-4 steps 4-5 + 8: Group_* carry the GROUP-wide values
+     * (identical on every member), Subtree_* the per-account subtree
+     * values (SCRUM-521 Rev 2 semantics, migrated), and every stored ->
+     * recomputed drift pair is appended to driftSink for the nightly
+     * correction log. Rev 2 §4: the read and the DML run in SYSTEM_MODE —
+     * the job executes in the enqueuing user's context.
      */
     private static void applyUpdates(Map<Id, Id> rootOf,
+                                     Map<Id, Integer> levelOf,
                                      Map<Id, Decimal> ownWon,
                                      Map<Id, Decimal> ownOpen,
                                      Map<Id, Decimal> subWon,
                                      Map<Id, Decimal> subOpen,
                                      Map<Id, Integer> descCount,
-                                     Map<Id, Decimal> groupWon) {
+                                     Map<Id, Decimal> groupWon,
+                                     Map<Id, Decimal> groupOpen,
+                                     Map<Id, Integer> groupCases,
+                                     Map<Id, Integer> groupSize,
+                                     List<Drift> driftSink) {
         Boolean markingEnabled = !GroupThresholdConfig.loadFailed
             && GroupThresholdConfig.threshold != null
             && GroupThresholdConfig.threshold > 0;
@@ -297,8 +389,10 @@ public without sharing class GroupRollupService {
         List<Account> toUpdate = new List<Account>();
         Set<Id> memberIds = rootOf.keySet(); // keySet() is NOT bindable
         for (Account a : [
-            SELECT Id, Own_Won_Revenue_12M__c, Own_Open_Pipeline__c,
+            SELECT Id, Name, Own_Won_Revenue_12M__c, Own_Open_Pipeline__c,
                    Group_Won_Revenue_12M__c, Group_Open_Pipeline__c,
+                   Subtree_Won_Revenue_12M__c, Subtree_Open_Pipeline__c,
+                   Group_Open_Cases__c, Group_Size__c, Group_Level__c,
                    Descendant_Count__c, Is_Key_Account_Group__c,
                    Percent_of_Threshold__c
             FROM Account
@@ -312,26 +406,74 @@ public without sharing class GroupRollupService {
             Decimal won = ownWon.containsKey(a.Id) ? ownWon.get(a.Id) : 0;
             Decimal open = ownOpen.containsKey(a.Id) ? ownOpen.get(a.Id) : 0;
             if (!moneyEq(a.Own_Won_Revenue_12M__c, won)) {
+                collectDrift(driftSink, root, a, 'Own_Won_Revenue_12M__c',
+                             a.Own_Won_Revenue_12M__c, won);
                 upd.Own_Won_Revenue_12M__c = won;
                 dirty = true;
             }
             if (!moneyEq(a.Own_Open_Pipeline__c, open)) {
+                collectDrift(driftSink, root, a, 'Own_Open_Pipeline__c',
+                             a.Own_Open_Pipeline__c, open);
                 upd.Own_Open_Pipeline__c = open;
                 dirty = true;
             }
-            // OWN subtree figures (Rev 2 §1) — not the group total:
-            Decimal gw = subWon.containsKey(a.Id) ? subWon.get(a.Id) : 0;
-            Decimal go = subOpen.containsKey(a.Id) ? subOpen.get(a.Id) : 0;
+            // GROUP-wide figures (SCRUM-538 ADR-4 step 5) — identical on
+            // EVERY member of the group:
+            Decimal gw = groupWon.containsKey(root) ? groupWon.get(root) : 0;
+            Decimal go = groupOpen.containsKey(root) ? groupOpen.get(root) : 0;
             if (!moneyEq(a.Group_Won_Revenue_12M__c, gw)) {
+                collectDrift(driftSink, root, a, 'Group_Won_Revenue_12M__c',
+                             a.Group_Won_Revenue_12M__c, gw);
                 upd.Group_Won_Revenue_12M__c = gw;
                 dirty = true;
             }
             if (!moneyEq(a.Group_Open_Pipeline__c, go)) {
+                collectDrift(driftSink, root, a, 'Group_Open_Pipeline__c',
+                             a.Group_Open_Pipeline__c, go);
                 upd.Group_Open_Pipeline__c = go;
                 dirty = true;
             }
+            Integer gc = groupCases.containsKey(root) ? groupCases.get(root) : 0;
+            if (!intEq(a.Group_Open_Cases__c, gc)) {
+                collectDrift(driftSink, root, a, 'Group_Open_Cases__c',
+                             a.Group_Open_Cases__c, Decimal.valueOf(gc));
+                upd.Group_Open_Cases__c = gc;
+                dirty = true;
+            }
+            Integer gs = groupSize.containsKey(root) ? groupSize.get(root) : 0;
+            if (!intEq(a.Group_Size__c, gs)) {
+                collectDrift(driftSink, root, a, 'Group_Size__c',
+                             a.Group_Size__c, Decimal.valueOf(gs));
+                upd.Group_Size__c = gs;
+                dirty = true;
+            }
+            Integer lvl = levelOf.containsKey(a.Id) ? levelOf.get(a.Id) : 1;
+            if (!intEq(a.Group_Level__c, lvl)) {
+                collectDrift(driftSink, root, a, 'Group_Level__c',
+                             a.Group_Level__c, Decimal.valueOf(lvl));
+                upd.Group_Level__c = lvl;
+                dirty = true;
+            }
+            // OWN subtree figures (SCRUM-538 ADR-3 — the SCRUM-521 Rev 2
+            // semantics live here now, not in Group_*):
+            Decimal sw = subWon.containsKey(a.Id) ? subWon.get(a.Id) : 0;
+            Decimal so = subOpen.containsKey(a.Id) ? subOpen.get(a.Id) : 0;
+            if (!moneyEq(a.Subtree_Won_Revenue_12M__c, sw)) {
+                collectDrift(driftSink, root, a, 'Subtree_Won_Revenue_12M__c',
+                             a.Subtree_Won_Revenue_12M__c, sw);
+                upd.Subtree_Won_Revenue_12M__c = sw;
+                dirty = true;
+            }
+            if (!moneyEq(a.Subtree_Open_Pipeline__c, so)) {
+                collectDrift(driftSink, root, a, 'Subtree_Open_Pipeline__c',
+                             a.Subtree_Open_Pipeline__c, so);
+                upd.Subtree_Open_Pipeline__c = so;
+                dirty = true;
+            }
             Integer dc = descCount.containsKey(a.Id) ? descCount.get(a.Id) : 0;
-            if (a.Descendant_Count__c != dc) {
+            if (!intEq(a.Descendant_Count__c, dc)) {
+                collectDrift(driftSink, root, a, 'Descendant_Count__c',
+                             a.Descendant_Count__c, Decimal.valueOf(dc));
                 upd.Descendant_Count__c = dc;
                 dirty = true;
             }
@@ -343,6 +485,8 @@ public without sharing class GroupRollupService {
                 Decimal pct = (rootWon / threshold * 100)
                     .setScale(1, System.RoundingMode.HALF_UP);
                 if (!numEq(a.Percent_of_Threshold__c, pct)) {
+                    collectDrift(driftSink, root, a, 'Percent_of_Threshold__c',
+                                 a.Percent_of_Threshold__c, pct);
                     upd.Percent_of_Threshold__c = pct;
                     dirty = true;
                 }
@@ -381,6 +525,23 @@ public without sharing class GroupRollupService {
         }
     }
 
+    /** SCRUM-538 ADR-9: one drift pair into the caller's sink (nullable). */
+    private static void collectDrift(List<Drift> driftSink, Id rootId,
+                                     Account stored, String fieldApiName,
+                                     Decimal oldValue, Decimal newValue) {
+        if (driftSink == null) {
+            return;
+        }
+        Drift d = new Drift();
+        d.rootId = rootId;
+        d.accountId = stored.Id;
+        d.accountName = stored.Name;
+        d.fieldApiName = fieldApiName;
+        d.oldValue = oldValue;
+        d.newValue = newValue;
+        driftSink.add(d);
+    }
+
     /** Currency compare at field scale (house 507); null-safe. */
     private static Boolean moneyEq(Decimal current, Decimal target) {
         Decimal c = current == null ? 0 : current;
@@ -393,5 +554,11 @@ public without sharing class GroupRollupService {
         Decimal c = current == null ? 0 : current;
         Decimal t = target == null ? 0 : target;
         return c.setScale(1) == t.setScale(1);
+    }
+
+    /** Integer field compare; null-safe (Number fields arrive as Decimal). */
+    private static Boolean intEq(Decimal current, Integer target) {
+        Decimal c = current == null ? 0 : current;
+        return c.setScale(0) == Decimal.valueOf(target).setScale(0);
     }
 }
