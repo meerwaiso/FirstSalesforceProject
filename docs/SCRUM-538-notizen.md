@@ -244,3 +244,15 @@
   → 022f565 (Notizen/Root-Cause) → cd31880 (Review-Blocker 1–4 + 5.
   Punkt) → 33ec556 (Round 2: Guard-Truncation-Bug + Test-Fixes) →
   97f7f5d (Tie-Test Id-String) → Notizen-Commit (dieser Stand).
+
+## Tester-Stand 2026-12-18 (SCRUM-538 — Testen)
+- Worktree: `~/Desktop/SoftwareProjects/Salesforce/wt-SCRUM-538` (sibling zum Shared Checkout), Branch `feature/SCRUM-538-groupwide-view`.
+- Ticket-Read-back vor erstem Tool-Call: Status „Testen", Assignee tester-agent.
+- **Eigener Apex-Run** (nicht der 52/52-Developer-Lauf): `sf apex run test --target-org Test-Org` mit 10 Klassen — 6 Strand (GroupRollupServiceTest, GroupRollupTriggerTest, SCRUM521_GroupFiguresFlsTest, SCRUM538_GroupCaseRollupTest, SCRUM538_NightlyCorrectionTest, SCRUM538_BackfillTest) + 4 Regression (SCRUM442AccountRollupTest, SCRUM416OpenOpportunityRollupTest, SCRUM365OpenCasesCountTest, SCRUM365OpenCountVerifyTest; AC15-Kandidaten aus dem Design). Ergebnis: s. Jira-Kommentar.
+- **E2E-Spec neu:** `tests/e2e/SCRUM-538-gruppenansicht.spec.ts` (Commit c488fc9) — AC1-UI-Teil (Gruppenfelder auf Tochter- und Mutter-Record-Page, Werte = SOQL-Source-of-truth) + AC9 (Top-20-Report gerendert: genau 20 Zeilen, absteigend, Spalten Groesse/Pipeline; Zeilen = SOQL-Top-20 der Org).
+  - Gemessene Org-Fakten fuer die Spec: Report `Top20_Kundengruppen` Id `00OWU00000SIiP32AL` (DeveloperName-Query, nie hartcodiert); CLI-User `devops-agent@cline.test` = Profil **System Administrator** -> ProfileLayout = „Account Layout" -> Layout-Delta-Felder rendern; Org: 160 Accounts / 160 Roots (keine Hierarchie geladen, PO-Klaerung 3), alle Roots tragen Rang (Nightly lief bereits), TEST-538-Fixtures: 0.
+  - **Layout-Beobachtung (kein Defect, Design ist Massstab):** das Layout traegt Group_Size__c, Group_Level__c, Group_Open_Cases__c, Group_Open_Pipeline__c, Descendant_Count__c — `Group_Won_Revenue_12M__c` liegt NICHT auf dem Standard-Layout (Design-Artefakt-Tabelle sah ein 3-Felder-Delta vor; Pipeline-Feld kam aus 521). AC1 „zeigt alle sechs Gruppenzahlen" wird ueber Felder+FLS erfuellt; Record-Page-Placement waere ein PO/Folge-Ticket.
+  - AC9-Rangbildung: `Group_Revenue_Rank__c` setzt NUR der Nightly -> Spec laeuft `GroupRollupNightlyBatch` per anon Apex (production-eigener Pfad) und wartet den AsyncApexJob ab (CreatedDate > t0, sonst liest man einen alten Completed-Job).
+  - FLS-Negativproof (Service sieht kein Umsatz) ist plattformseitig NICHT als zweite UI-Session machbar (2/2 Lizenzen, beide SysAdmin) — laeuft als Apex `System.runAs()` in SCRUM521_GroupFiguresFlsTest (Haus-Regel 4c).
+- Smoke-Lauf vor dem Spec: 2/2 passed (Session-Schicht ok).
+- node_modules im Worktree = Symlink auf den Shared-Checkout (`.gitignore` deckt nur Verzeichnisse ab,Symlink zeigt als `?? node_modules` — bei Handoff entfernen).
