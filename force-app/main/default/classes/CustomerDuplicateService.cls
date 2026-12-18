@@ -646,6 +646,39 @@ public without sharing class CustomerDuplicateService {
     static Map<Id, List<CustomerDuplicateRow>> pendingPairs = new Map<Id, List<CustomerDuplicateRow>>();
     static Boolean seenInsert = false;
     static Boolean seenUpdate = false;
+
+    // SCRUM-539 AK1 measurement: explicit counters so "the rollup-only update
+    // triggers no candidate/normalize work" is provable, not claimed. Tests
+    // read these after resetGuardCounters()/resetGuardState(); production
+    // never resets them.
+    @TestVisible
+    static Integer guardWorkRuns = 0;       // invocations that did candidate work
+    @TestVisible
+    static Integer guardWorkRecords = 0;    // records normalized in those invocations
+    @TestVisible
+    static Integer guardSkippedRuns = 0;    // invocations where every record was irrelevant
+    @TestVisible
+    static Integer guardSkippedRecords = 0; // records skipped as irrelevant
+
+    @TestVisible
+    static void resetGuardCounters() {
+        guardWorkRuns = 0;
+        guardWorkRecords = 0;
+        guardSkippedRuns = 0;
+        guardSkippedRecords = 0;
+    }
+
+    // Full state reset so test methods are deterministic regardless of
+    // whether the framework carries statics across methods.
+    @TestVisible
+    static void resetGuardState() {
+        seenInsert = false;
+        seenUpdate = false;
+        reportEnqueued = false;
+        capReached = false;
+        pendingPairs.clear();
+        resetGuardCounters();
+    }
     static Boolean capReached = false;
     // SCRUM-529: at most ONE duplicate-notification job per transaction,
     // shared by BOTH paths (insert collects its rows, update consumes
@@ -680,10 +713,38 @@ public without sharing class CustomerDuplicateService {
     // with fresh normalisation per pair and is the path SCRUM388 ac7 (1000
     // updates in 50er-Chunks) and SCRUM410 bulkTransfer (300 in one DML)
     // exhaust. Id-ordering rule and self-exclusion stay exactly as before.
-    public static void handleBeforeUpdate(List<Account> recs) {
+    public static void handleBeforeUpdate(List<Account> recs, Map<Id, Account> oldMap) {
         seenUpdate = true;
-        List<Account> cand = candidatesFor(recs);
-        List<Norm> recNorms = normsFor(recs);
+        // SCRUM-539: a record whose dup-relevant fields did not change in this
+        // update cannot form a NEW duplicate pair — its Norm would equal the
+        // stored one. Skip the candidate/normalize/bucket work for it. The
+        // relevance list is derived from what Norm actually consumes
+        // (normOf: Name, BillingCity, Website), not guessed. Measured trigger:
+        // the SCRUM-538 rollup recalc writes rollup fields in 41 chunks of 50;
+        // every chunk used to re-normalize 50 records for nothing (SCRUM-538
+        // ac20, CI run 50315211353: CPU limit exceeded in the guard).
+        List<Account> relevant = new List<Account>();
+        Integer irrelevant = 0;
+        for (Account rec : recs) {
+            Account old = oldMap == null ? null : oldMap.get(rec.Id);
+            if (old == null
+                || rec.Name != old.Name
+                || rec.BillingCity != old.BillingCity
+                || rec.Website != old.Website) {
+                relevant.add(rec);
+            } else {
+                irrelevant++;
+            }
+        }
+        if (relevant.isEmpty()) {
+            guardSkippedRuns++;
+            guardSkippedRecords += irrelevant;
+            return;
+        }
+        guardWorkRuns++;
+        guardWorkRecords += relevant.size();
+        List<Account> cand = candidatesFor(relevant);
+        List<Norm> recNorms = normsFor(relevant);
         Buckets recBuckets = buildBuckets(recNorms);
         // SCRUM-523: the candidate side is normalised and bucketed ONCE per
         // invocation — the legacy per-record pairsFor(oneOf(rec), cand) re-
@@ -692,8 +753,8 @@ public without sharing class CustomerDuplicateService {
         // 20 chunks.
         List<Norm> candNorms = normsFor(cand);
         Buckets candBuckets = buildBuckets(candNorms);
-        for (Integer i = 0; i < recs.size(); i++) {
-            Account rec = recs.get(i);
+        for (Integer i = 0; i < relevant.size(); i++) {
+            Account rec = relevant.get(i);
             Norm rn = recNorms.get(i);
             List<CustomerDuplicateRow> rows = bucketWalk(oneOf(rec), cand, candNorms, candBuckets, true);
             // pairs inside the same update batch, Id-ordered so each pair appears once
@@ -701,7 +762,7 @@ public without sharing class CustomerDuplicateService {
                 if (j == i) {
                     continue;
                 }
-                Account other = recs.get(j);
+                Account other = relevant.get(j);
                 Norm otherNorm = recNorms.get(j);
                 if (other.Id != null && other.Id != rec.Id
                     && (String) rec.Id < (String) other.Id
@@ -740,7 +801,7 @@ public without sharing class CustomerDuplicateService {
         }
     }
 
-    public static void handleAfterUpdate(List<Account> recs) {
+    public static void handleAfterUpdate(List<Account> recs, Map<Id, Account> oldMap) {
         if (!seenUpdate) {
             return;
         }

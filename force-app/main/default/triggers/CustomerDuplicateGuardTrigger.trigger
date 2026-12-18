@@ -11,9 +11,9 @@ trigger CustomerDuplicateGuardTrigger on Account (before insert, after insert, b
         } else if (Trigger.isInsert && Trigger.isAfter) {
             CustomerDuplicateService.handleAfterInsert(Trigger.new);
         } else if (Trigger.isUpdate && Trigger.isBefore) {
-            CustomerDuplicateService.handleBeforeUpdate(Trigger.new);
+            CustomerDuplicateService.handleBeforeUpdate(Trigger.new, Trigger.oldMap);
         } else if (Trigger.isUpdate && Trigger.isAfter) {
-            CustomerDuplicateService.handleAfterUpdate(Trigger.new);
+            CustomerDuplicateService.handleAfterUpdate(Trigger.new, Trigger.oldMap);
         }
     } catch (Exception guardFailure) {
         System.debug('SCRUM-497 guard degraded without blocking the save: ' + guardFailure.getMessage());
