@@ -203,6 +203,18 @@ private class GroupRollupTriggerTest {
         }
     }
 
+    // Prod-Org drift gate (run 50302360261, validation 0Afg500000Hu6YnCAJ):
+    // the active Prod fuzzy duplicate rule (Test-Org has none) blocked the
+    // first ring insert of ac1b2 — "DUPLICATES_DETECTED, first exception on
+    // row 0" although every name is unique. House pattern since
+    // SCRUM-497/523/526: fixture DML carries Database.DMLOptions with
+    // DuplicateRuleHeader.allowSave = true.
+    private static Database.DMLOptions allowSaveOptions() {
+        Database.DMLOptions dml = new Database.DMLOptions();
+        dml.DuplicateRuleHeader.allowSave = true;
+        return dml;
+    }
+
     // ----------------------------------------------------------------------
     // AC1b-2 (538 review blocker 1): the 255-character TRUNCATION is
     // protected too. A 10-company cycle with 20-char names overflows the
@@ -231,7 +243,7 @@ private class GroupRollupTriggerTest {
                 names.add(nm);
                 Account a = new Account(Name = nm, ParentId = prev,
                                         BillingCity = 'Trunc' + i);
-                insert a;
+                Database.insert(a, allowSaveOptions());
                 if (i == 1) {
                     n1 = a.Id;
                 }
@@ -240,8 +252,11 @@ private class GroupRollupTriggerTest {
             String msg = null;
             System.runAs(admin()) {
                 try {
-                    // closes the 10-ring: N1 -> N10 -> N9 -> ... -> N2 -> N1
-                    update new Account(Id = n1, ParentId = prev);
+                    // closes the 10-ring: N1 -> N10 -> N9 -> ... -> N2 -> N1.
+                    // allowSave keeps the Prod fuzzy duplicate rule from
+                    // masking the cycle-guard exception this test asserts.
+                    Database.update(new Account(Id = n1, ParentId = prev),
+                                    allowSaveOptions());
                 } catch (DmlException e) {
                     msg = e.getMessage();
                 }
