@@ -379,7 +379,10 @@ test.describe('[SCRUM-538] Gruppenweite Kundenansicht', () => {
       const out: string[] = [];
       for (const line of snap.split('\n')) {
         const t = line.trim();
-        if (t.includes('Account Name:') && !t.includes('Column width')) out.push(t);
+        // Nur die Zeilen-Nodes zaehlen (row "1 Account Name: ..."); die
+        // Zellen-Nodes (gridcell/generic/link) wiederholen denselben Text
+        // dreifach pro Zeile (gemessen: 60 Treffer fuer 20 Zeilen).
+        if (/^- row "\d+ Account Name:/.test(t)) out.push(t);
       }
       return out;
     };
