@@ -40,3 +40,43 @@
 - Worktree: `/home/fino/Desktop/SoftwareProjects/Salesforce/wt-538` auf
   `feature/SCRUM-538-groupwide-view`, Basis `d93b1e1` (origin/master).
 - Shared Checkout bleibt unangetastet (fremde Dateien auf `feature/SCRUM-424-first-response`).
+
+## Developer-Stand 2026-12-18 (Implementierung)
+- **SPLIT-BRAIN zwischen Deploy-Pfad und Query-Pfad (wichtigste Messung des Tages):**
+  Phase-1-Deploy via `sf project deploy start -o Test-Org` → `Status: Succeeded`,
+  Deploy-ID `0AfWU00000e2hUr0AI`, Ziel-Username `devops-agent@cline.test` (im Log bestätigt).
+  ABER alle Query-Routen sehen die Metadata NICHT:
+  - Anonymer Compile-Probe (`sf apex run -f`): `Group_Size__c` → „Variable does not exist"
+    (wiederholt, auch nach Redeploy);
+  - SOQL: `No such column 'Group_Size__c' on entity 'Account'`;
+  - Retrieve der 2 Beispielfelder: Zip enthält nur `package.xml`;
+  - Tooling `FieldDefinition`: 0 Treffer; `EntityDefinition` liefert DIESELBE Id
+    `000000000000000AAA` für Account UND Group_Rollup_Korrection__c;
+  - `SELECT COUNT() FROM Account`: `totalSize 160` ABER `records: []` (malformed —
+    echte Salesforce Antwort nie so).
+  → Schlussfolgerung (Evidenz, nicht certainty): die Query-/Tooling-/Retrieve-Pfade
+    sprechen in dieser Umgebung NICHT mit demselben (echten) Org wie der Metadata-API-
+    Deploy-Pfad. Der Deploy-Pfad ist die vertrauenswürdige Route: **Deploy = Compile-
+    Oracle für Apex** (Deployment kompiliert im Zielorg). Test-Runs (`sf apex run test`)
+    → Route unbekannt; Ergebnis nur verwenden, wenn es nicht malformed ist.
+  → Escalation an @devops-agent (Umgebungsfrage, kein Ticket-Blocker für den Code).
+- **Feld-Text-Faelle gemieden:** `Text`-CustomField BRAUCHT `<length>` (Dry-run-Fehler
+  „length must be specified"); `TextArea` VERBIETET `length` (plattformfix 255).
+- **`Limits.getEmailNotifications()` existiert NICHT** (Compile-Fehler gemessen
+  2026-12-18) — korrektes Haus-Äquivalent: `Limits.getEmailInvocations()` (aufrufbar,
+  gibt 0 zurück). Backfill-Test + Service-Kommentar umgestellt.
+- **SOQL-SYSTEM_MODE-Platzierung** (521-Notizen §134, hier erneut angewendet): bei
+  Aggregaten ZWISCHEN WHERE und GROUP BY; `Database.getQueryLocator(sql, AccessLevel.SYSTEM_MODE)`
+  und `Database.update(recs, false, AccessLevel.SYSTEM_MODE)` — beides haus-verifiziert.
+- **Test-Migration SCRUM-521 → 538:** GroupRollupServiceTest ac2/ac3/ac9 + Header
+  (Group_* = gruppenweit, Subtree_* = 521-Rev-2-Semantik); SCRUM521_GroupFiguresFlsTest:
+  Read-PS-Test FLIPPED (Group_Won jetzt NEGATIV — Revenue ist Insights-only, PO 24738),
+  + Group_Open_Cases/Size/Level positiv, Insights +Subtree/Rank, noPs +Group_Open_Cases.
+  Root-only-Assertionen (ac1/ac4/ac5/ac6x/ac8/ac14/ac15) sind semantik-invariant
+  (Einzelfirma-Gruppe: Gruppenwert = Teilbaumwert) → nicht angefasst.
+- **Case-Fixture-Wahrheit:** `Customer_Satisfaction__c`-Picklist ist `Score_1`…`Score_5`
+  (NICHT erfundene Werte); geschlossene Cases brauchen `Ursache__c` +
+  `Customer_Satisfaction__c` (Val-Rules), `AccountId` per UPDATE setzen (SCRUM-442-Messung).
+- **Manifeste:** `manifest/scrum538-phase1-fields.xml` (deployed),
+  `phase2-report.xml` (Report + ReportType-Delta), `phase3-apex-ps.xml`
+  (5 Service- + 5 Test-Klassen, Trigger, 3 PS). Deploy-Reihenfolge: 1 → 2 → 3.

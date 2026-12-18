@@ -16,7 +16,9 @@
  *     CustomerDuplicateGuardTrigger, GroupRollupTrigger). The snapshot test
  *     proves a guarded account's foreign fields survive the backfill DML.
  *  2. No notifications: the rollup sends no mail and no flow/workflow fires
- *     on this strand (Limits.getEmailNotifications assert in the test).
+ *     on this strand (Limits.getEmailInvocations delta-assert in the test;
+ *     getEmailNotifications does NOT exist on this org's Limits — measured
+ *     2026-12-18, compile error "Method does not exist").
  *  3. No field-history entry: history tracking is OFF on every rollup
  *     field (read-back before deploy, evidence in the notizen).
  *  4. "Not recently changed by a user" is NOT platform-buildable (every

@@ -21,8 +21,16 @@
  * Org fact baked into every fixture: the hierarchy field is ParentId, NOT
  * ParentAccountId (verified in Test-Org by describe + SOQL, 2026-12-10).
  *
+ * SCRUM-538 MIGRATION (2026-12-18): Group_Won_Revenue_12M__c /
+ * Group_Open_Pipeline__c are GROUP-WIDE now (identical on every member —
+ * PO confirmation 24738); the 521-Rev-2 subtree semantics per account
+ * moved to the NEW fields Subtree_Won_Revenue_12M__c /
+ * Subtree_Open_Pipeline__c. ac2/ac3/ac9 assert both families; root-only
+ * assertions (ac1/ac4/ac5/ac6x/ac8/ac14/ac15) are semantics-invariant
+ * (a single-account group's whole-group figure = its subtree figure).
+ *
  * @author developer-agent
- * @date 2026-12-10
+ * @date 2026-12-10 (SCRUM-538 migration: 2026-12-18)
  */
 @IsTest
 private class GroupRollupServiceTest {
@@ -268,14 +276,21 @@ private class GroupRollupServiceTest {
         }
         Account h = [SELECT Own_Won_Revenue_12M__c, Own_Open_Pipeline__c,
                             Group_Won_Revenue_12M__c, Group_Open_Pipeline__c,
-                            Descendant_Count__c
+                            Descendant_Count__c, Group_Size__c,
+                            Group_Level__c, Subtree_Won_Revenue_12M__c,
+                            Subtree_Open_Pipeline__c
                      FROM Account WHERE Id = :holding.Id];
         Account s = [SELECT Group_Won_Revenue_12M__c, Group_Open_Pipeline__c,
-                            Descendant_Count__c, Own_Won_Revenue_12M__c
+                            Descendant_Count__c, Own_Won_Revenue_12M__c,
+                            Group_Size__c, Group_Level__c,
+                            Subtree_Won_Revenue_12M__c,
+                            Subtree_Open_Pipeline__c
                      FROM Account WHERE Id = :subsidiary.Id];
         Account b = [SELECT Own_Won_Revenue_12M__c, Own_Open_Pipeline__c,
                             Group_Won_Revenue_12M__c, Group_Open_Pipeline__c,
-                            Descendant_Count__c
+                            Descendant_Count__c, Group_Size__c,
+                            Group_Level__c, Subtree_Won_Revenue_12M__c,
+                            Subtree_Open_Pipeline__c
                      FROM Account WHERE Id = :branch.Id];
         System.assertEquals(100, h.Own_Won_Revenue_12M__c.intValue(),
             'AC2: own won = only the holding\'s own won deal');
@@ -287,26 +302,45 @@ private class GroupRollupServiceTest {
             'AC2: group pipeline = 50 + 75');
         System.assertEquals(2, h.Descendant_Count__c.intValue(),
             'AC2: descendant count = subsidiary + branch');
+        System.assertEquals(3, h.Group_Size__c.intValue(),
+            'AC2 (538): group size = 3 members, top company included');
+        System.assertEquals(1, h.Group_Level__c.intValue(),
+            'AC2 (538): the top company sits on level 1');
+        System.assertEquals(600, h.Subtree_Won_Revenue_12M__c.intValue(),
+            'AC2 (538): the root\'s subtree = the whole group');
         System.assertEquals(200, s.Own_Won_Revenue_12M__c.intValue(),
             'AC2: subsidiary own won');
-        System.assertEquals(500, s.Group_Won_Revenue_12M__c.intValue(),
-            'AC2 (Rev 2): subsidiary shows its OWN subtree (own 200 + '
-            + 'branch 300), NOT the whole-group total');
-        System.assertEquals(75, s.Group_Open_Pipeline__c.intValue(),
-            'AC2 (Rev 2): subsidiary subtree pipeline = the branch\'s 75');
+        System.assertEquals(600, s.Group_Won_Revenue_12M__c.intValue(),
+            'AC2 (538): the subsidiary shows the WHOLE-GROUP figure — '
+            'identical for every member (600, not its subtree 500)');
+        System.assertEquals(125, s.Group_Open_Pipeline__c.intValue(),
+            'AC2 (538): group-wide pipeline = 50 + 75 on every member');
+        System.assertEquals(500, s.Subtree_Won_Revenue_12M__c.intValue(),
+            'AC2 (538): the 521-Rev-2 subtree semantics live on the NEW '
+            'Subtree fields (own 200 + branch 300)');
+        System.assertEquals(75, s.Subtree_Open_Pipeline__c.intValue(),
+            'AC2 (538): subtree pipeline = the branch\'s 75');
         System.assertEquals(1, s.Descendant_Count__c.intValue(),
             'AC2 (Rev 2): subsidiary descendant count = its own subtree '
             + '(branch only)');
+        System.assertEquals(2, s.Group_Level__c.intValue(),
+            'AC2 (538): level 2 = one below the top company');
         System.assertEquals(300, b.Own_Won_Revenue_12M__c.intValue(),
             'AC2: branch own won');
         System.assertEquals(75, b.Own_Open_Pipeline__c.intValue(),
             'AC2: branch own pipeline');
-        System.assertEquals(300, b.Group_Won_Revenue_12M__c.intValue(),
-            'AC2 (Rev 2): branch shows its OWN subtree = its own figure');
-        System.assertEquals(75, b.Group_Open_Pipeline__c.intValue(),
-            'AC2 (Rev 2): branch subtree pipeline = its own 75');
+        System.assertEquals(600, b.Group_Won_Revenue_12M__c.intValue(),
+            'AC2 (538): the leaf also carries the whole-group figure');
+        System.assertEquals(125, b.Group_Open_Pipeline__c.intValue(),
+            'AC2 (538): group-wide pipeline on the leaf too');
+        System.assertEquals(300, b.Subtree_Won_Revenue_12M__c.intValue(),
+            'AC2 (538): leaf subtree = its own figure');
+        System.assertEquals(75, b.Subtree_Open_Pipeline__c.intValue(),
+            'AC2 (538): leaf subtree pipeline = its own 75');
         System.assertEquals(0, b.Descendant_Count__c.intValue(),
             'AC2 (Rev 2): leaf descendant count = 0, not the root\'s 2');
+        System.assertEquals(3, b.Group_Level__c.intValue(),
+            'AC2 (538): level 3 = two below the top company');
     }
 
     // ----------------------------------------------------------------------
@@ -353,7 +387,8 @@ private class GroupRollupServiceTest {
         Account b = [SELECT Group_Won_Revenue_12M__c, Descendant_Count__c
                      FROM Account WHERE Id = :rootB];
         Account c = [SELECT Group_Won_Revenue_12M__c, Own_Won_Revenue_12M__c,
-                            Descendant_Count__c
+                            Descendant_Count__c, Subtree_Won_Revenue_12M__c,
+                            Group_Size__c, Group_Level__c
                      FROM Account WHERE Id = :child];
         System.assertEquals(100, a.Group_Won_Revenue_12M__c.intValue(),
             'AC3: old group lost the child\'s 400');
@@ -363,13 +398,20 @@ private class GroupRollupServiceTest {
             'AC3: new group = own 50 + moved 400');
         System.assertEquals(1, b.Descendant_Count__c.intValue(),
             'AC3: new group gained one descendant');
-        System.assertEquals(400, c.Group_Won_Revenue_12M__c.intValue(),
-            'AC3 (Rev 2): the moved child shows its OWN subtree (its 400), '
-            + 'not the new group total 450');
+        System.assertEquals(450, c.Group_Won_Revenue_12M__c.intValue(),
+            'AC3 (538): the moved child shows the NEW whole-group figure '
+            '(450) — identical for every member of its group');
+        System.assertEquals(400, c.Subtree_Won_Revenue_12M__c.intValue(),
+            'AC3 (538): the 521-Rev-2 subtree value moved to Subtree_* '
+            '(its own 400)');
         System.assertEquals(400, c.Own_Won_Revenue_12M__c.intValue(),
             'AC3: own figures travel with the account');
         System.assertEquals(0, c.Descendant_Count__c.intValue(),
             'AC3 (Rev 2): child has no descendants of its own');
+        System.assertEquals(2, c.Group_Size__c.intValue(),
+            'AC3 (538): the new group = 2 members');
+        System.assertEquals(2, c.Group_Level__c.intValue(),
+            'AC3 (538): the moved child sits on level 2 of group B');
     }
 
     // ----------------------------------------------------------------------
@@ -812,7 +854,8 @@ private class GroupRollupServiceTest {
         }
         Account m = [SELECT Group_Won_Revenue_12M__c, Descendant_Count__c
                      FROM Account WHERE Id = :masterId];
-        Account c = [SELECT Group_Won_Revenue_12M__c, Descendant_Count__c
+        Account c = [SELECT Group_Won_Revenue_12M__c, Descendant_Count__c,
+                            Subtree_Won_Revenue_12M__c, Group_Size__c
                      FROM Account WHERE Id = :childId];
         System.assertEquals(600, m.Group_Won_Revenue_12M__c.intValue(),
             'AC 5b: master subtree = own 100 + merged detail 200 + child 300 '
@@ -820,10 +863,16 @@ private class GroupRollupServiceTest {
             + 'fires on the reparented records)');
         System.assertEquals(1, m.Descendant_Count__c.intValue(),
             'AC 5b: master gained the child as descendant');
-        System.assertEquals(300, c.Group_Won_Revenue_12M__c.intValue(),
-            'Rev 2 §1: the reparented child shows its OWN subtree');
+        System.assertEquals(600, c.Group_Won_Revenue_12M__c.intValue(),
+            '538: the reparented child shows the WHOLE-GROUP figure (600) '
+            + '— identical for every member');
+        System.assertEquals(300, c.Subtree_Won_Revenue_12M__c.intValue(),
+            '538: the 521-Rev-2 subtree value (its own 300) lives on '
+            'Subtree_*');
         System.assertEquals(0, c.Descendant_Count__c.intValue(),
             'Rev 2 §1: child has no descendants of its own');
+        System.assertEquals(2, c.Group_Size__c.intValue(),
+            '538: master group after the merge = 2 members');
     }
 
     // ----------------------------------------------------------------------

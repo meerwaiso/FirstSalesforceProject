@@ -9,6 +9,11 @@
         <members>GroupRollupCycleGuard</members>
         <members>GroupRollupNightlyBatch</members>
         <members>GroupRollupBackfillBatch</members>
+        <members>GroupRollupServiceTest</members>
+        <members>SCRUM521_GroupFiguresFlsTest</members>
+        <members>SCRUM538_GroupCaseRollupTest</members>
+        <members>SCRUM538_NightlyCorrectionTest</members>
+        <members>SCRUM538_BackfillTest</members>
         <name>ApexClass</name>
     </types>
     <types>

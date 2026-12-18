@@ -233,7 +233,12 @@ public without sharing class GroupRollupNightlyBatch
             if (rev != o.rev) {
                 return rev > o.rev ? -1 : 1; // descending by revenue
             }
-            return id < o.id ? -1 : (id == o.id ? 0 : 1);
+            // Id tie-break via String: Apex relational operators do not
+            // apply to the Id type — String.valueOf keeps it deterministic
+            // (15/18-char keys sort lexicographically).
+            String a = String.valueOf(id);
+            String b = String.valueOf(o.id);
+            return a < b ? -1 : (a.equals(b) ? 0 : 1);
         }
     }
 
