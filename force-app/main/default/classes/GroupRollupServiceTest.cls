@@ -1216,44 +1216,37 @@ private class GroupRollupServiceTest {
                                     BillingCity = 'ScaleR');
             Database.insert(r, allowSaveOptions());
             rootId = r.Id;
-            // ONE flat level (depth 2) — the BFS/ancestor walks stay
-            // level-wise and small. ONE bulk statement, NOT 40 chunks of
-            // 50: every insert statement is a separate trigger invocation,
-            // and the CustomerDuplicateGuardTrigger (SCRUM-497) spends
-            // ~2 SOQL per invocation — 40 chunks measured "Too many SOQL
-            // queries: 101" (run 707WU00001bLPSk) BEFORE the test window
-            // even opened. House bulk rule: seed with ONE bulk insert.
+            // ONE flat level (depth 2). ONE bulk statement, NOT 40 chunks
+            // of 50: every insert statement is a separate trigger
+            // invocation and the CustomerDuplicateGuardTrigger (SCRUM-497)
+            // spends ~2 SOQL per invocation — 40 chunks measured "Too many
+            // SOQL queries: 101" (run 707WU00001bLPSk) BEFORE the test
+            // window even opened. House bulk rule: seed with ONE bulk insert.
             // (The design's "chunks <= 50" guidance predates this
             // measurement; the deviation is recorded in the notizen.)
             //
             // CPU hardening after the CI red (run 50302360261, ac20
-            // "Apex CPU time limit exceeded" in the WINDOW): the
-            // measured window split was recalc 7.2s + stopTest jobs 3.0s
-            // (instrumented run 707WU00001bLUao). Two fixture changes:
-            //  (a) leaves are seeded WITHOUT ParentId — the after-insert
-            //      enqueuer would otherwise queue a 2000-id job that
-            //      stopTest drains INSIDE the window (the measured 3.0s).
-            //      The single reparent update below does the grouping;
-            //      GroupRollupEnqueuer.hasFired is pre-set so its
-            //      after-update path does not enqueue either — the
-            //      explicit recalc inside the window covers the whole
-            //      group, and no ac20 assertion depends on an enqueue.
-            //      Cities are left EMPTY on the leaves: the duplicate
-            //      guard (SCRUM-497, pre-538) keys candidatesFor on
-            //      city/website, so a cityless record skips that SOQL
-            //      and its candidate norms on EVERY pass — leaf insert,
-            //      the data-quality score write, the reparent update and
-            //      all 41 recalc chunks. Measured with cities ON, those
-            //      passes are what pushes the outer phase past the CPU
-            //      limit (run after 0AfWU00000e2veH0AQ: LimitException
-            //      at CustomerDuplicateService.handleAfterUpdate). For
-            //      AC8 the cityless fixture is also the cleaner
-            //      measurement: it isolates the 538 rollup sync path;
-            //      the guard's city lookup is O(1) (indexed, unique
-            //      city) and group-size independent, so "does not scale"
-            //      holds with or without it, and the cap of 15 queries
-            //      covers the real path too. Unique names keep every
-            //      name-no-city bucket self-only (SCRUM-523).
+            // "Apex CPU time limit exceeded" in the WINDOW): measured
+            // window split (run 707WU00001bLUao) was recalc 7.2s +
+            // stopTest jobs 3.0s. Two alternatives were measured and
+            // REJECTED before landing here:
+            //  (a) cityless leaves — the duplicate guard's Rule C then
+            //      fires [SELECT ... WHERE BillingCity = null] on every
+            //      pass (leaf insert, score write, 41 recalc chunks),
+            //      scanning the org's pre-existing cityless accounts:
+            //      run 707WU00001bM7vg died at "Too many query rows:
+            //      50001" in candidatesFor. Cities stay.
+            //  (b) seed without ParentId + one reparent update with
+            //      hasFired pre-set (suppresses the after-insert job) —
+            //      runs 707WU00001bLe1Q/M5UA died at the CPU limit in
+            //      normsFor: the extra 2000-record update pass costs the
+            //      OUTER phase more than the job costs the window.
+            // The leaves keep cities AND ParentId at insert; the window
+            // fix below drops the redundant explicit recalc (the
+            // after-insert job already recomputes the group at stopTest),
+            // removing one of the two full recalc passes — grounded in the
+            // measured window split (run 707WU00001bLUao: recalc 7.2s +
+            // stopTest jobs 3.0s), not guessed.
             //
             // Prod duplicate rule (drift gate run 50302360261): the leaf
             // bulk insert died there with DUPLICATES_DETECTED at row 200
@@ -1267,18 +1260,14 @@ private class GroupRollupServiceTest {
                 // no padding needed — uniqueness comes from n; (Apex
                 // String has NO padLeft, measured deploy 0AfWU00000e2oZZ0AY)
                 all.add(new Account(
-                    Name = '538 Scale Leaf ' + String.valueOf(n)));
+                    Name = '538 Scale Leaf ' + String.valueOf(n),
+                    BillingCity = 'Scale' + String.valueOf(n),
+                    ParentId = rootId));
             }
-            Database.insert(all, allowSaveOptions()); // ONE bulk statement — no ParentId, no enqueue
+            Database.insert(all, allowSaveOptions()); // ONE bulk statement, leaves WITH ParentId
             for (Account a : all) {
                 leafIds.add(a.Id); // Ids exist only AFTER the insert
             }
-            GroupRollupEnqueuer.hasFired = true; // suppress the reparent enqueue
-            for (Account a : all) {
-                a.ParentId = rootId;
-            }
-            Database.update(all, allowSaveOptions()); // ONE bulk statement — grouping without a job
-            GroupRollupEnqueuer.hasFired = false;
             System.assertEquals(2000, leafIds.size(),
                 'fixture: 2000 children built');
             // ~200 deals, deliberately scarce (design ADR-7): the first 100
@@ -1295,11 +1284,17 @@ private class GroupRollupServiceTest {
                 expOpen += 5;
             }
             insert opps; // ONE bulk statement (house bulk memory)
+            // CPU fix for the CI red (run 50302360261): the window used to
+            // call GroupRollupService.recalc(rootId) explicitly AND drain the
+            // fixture's enqueued jobs at stopTest — two full recalc passes
+            // over the 2001-member group (measured split run 707WU00001bLUao:
+            // recalc 7.2s + stopTest jobs 3.0s, window 10.3s, over the CI
+            // CPU gate). The explicit call is redundant: the leaf insert
+            // already enqueued the after-insert job for all 2000 members,
+            // and stopTest drains it synchronously, so the figures are set
+            // before the assertions below. The window now drains that one
+            // job pass instead of running recalc twice.
             Test.startTest();
-            // one explicit full-group recalc for a deterministic end state;
-            // the fixture inserts enqueued jobs too (ac8 shape) — they are
-            // idempotent afterwards (write-only-on-change).
-            GroupRollupService.recalc(new Set<Id>{ rootId });
             Test.stopTest();
         }
         Account root = [SELECT Group_Won_Revenue_12M__c,

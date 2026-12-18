@@ -253,10 +253,16 @@ private class GroupRollupTriggerTest {
             System.runAs(admin()) {
                 try {
                     // closes the 10-ring: N1 -> N10 -> N9 -> ... -> N2 -> N1.
-                    // allowSave keeps the Prod fuzzy duplicate rule from
-                    // masking the cycle-guard exception this test asserts.
-                    Database.update(new Account(Id = n1, ParentId = prev),
-                                    allowSaveOptions());
+                    // BARE update on purpose: measured 2026-12-18 (probe
+                    // runs in Test-Org), Database.update with ANY DMLOptions
+                    // — even empty ones — does NOT throw on the cycle
+                    // guard's addError (record stays unsaved, no exception),
+                    // so the assertions below would never see the message.
+                    // Prod-side safety of the bare statement: the drift-gate
+                    // run 50302360261 shows ac1a/ac1b/ac1c passing in Prod
+                    // with bare account updates — the fuzzy rule blocks the
+                    // INSERT path (fixed above with allowSave), not these.
+                    update new Account(Id = n1, ParentId = prev);
                 } catch (DmlException e) {
                     msg = e.getMessage();
                 }
