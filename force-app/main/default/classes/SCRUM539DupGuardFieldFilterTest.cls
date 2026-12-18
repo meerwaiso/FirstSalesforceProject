@@ -299,4 +299,126 @@ private class SCRUM539DupGuardFieldFilterTest {
                      + ' guardSkippedRuns=' + CustomerDuplicateService.guardSkippedRuns
                      + ' => Trigger.new carries DB values for unselected fields');
     }
+
+    // ------------------------------------------------------------------
+    // Coverage methods for the CI 75%-rule on the CHANGED class
+    // (CustomerDuplicateService was at 65.2% with the AK tests alone —
+    // CI run 50325026228, stage 1 validate). They exercise the legacy
+    // surfaces the AK tests never reach: the Account-based rule wrappers
+    // (via addUnique), similar()/pairHit(), the SCRUM-523 reference
+    // baseline legacyPairsFor (@TestVisible), fixtureFamily() and the
+    // overview/overviewDetailed cleanup-list builder. Every assertion
+    // checks a real outcome — no dummy assertions.
+
+    @IsTest
+    static void cov539_legacyPredicates_andReferenceBaseline() {
+        // similar(): null/empty guard, identical shortcut, short-string
+        // floor, similar within MAX_EDIT_DISTANCE, dissimilar beyond it
+        System.assertEquals(false, CustomerDuplicateService.similar(null, 'GmbH'),
+            'similar: null side must be false');
+        System.assertEquals(false, CustomerDuplicateService.similar('', 'GmbH'),
+            'similar: empty side must be false');
+        System.assertEquals(true, CustomerDuplicateService.similar('GmbH', 'GmbH'),
+            'similar: identical names must be true');
+        System.assertEquals(false, CustomerDuplicateService.similar('abc', 'abd'),
+            'similar: strings shorter than 4 must be false');
+        System.assertEquals(true, CustomerDuplicateService.similar(
+            'Musterfirma GmbH', 'Mustermirma GmbH'),
+            'similar: edit distance 1 must be true');
+        System.assertEquals(false, CustomerDuplicateService.similar(
+            'Alpha GmbH', 'Omega Beta GmbH'),
+            'similar: distant names must be false');
+
+        // pairHit(): delegates to the N-core, same city => Rule A hit
+        Account a = new Account(Name = 'Musterfirma GmbH', BillingCity = 'Koeln');
+        Account b = new Account(Name = 'Mustermirma GmbH', BillingCity = 'Koeln');
+        Account c = new Account(Name = 'Omega Beta GmbH', BillingCity = 'Berlin');
+        System.assertEquals(true, CustomerDuplicateService.pairHit(a, b),
+            'pairHit: similar names + same city must hit');
+        System.assertEquals(false, CustomerDuplicateService.pairHit(a, c),
+            'pairHit: different city must not hit');
+
+        // legacyPairsFor() — the SCRUM-523 reference baseline (@TestVisible):
+        // full O(left x right) scan with fresh normalisation per pair
+        a.Id = '001539000000001';
+        b.Id = '001539000000002';
+        List<Account> left = new List<Account>{ a };
+        List<Account> right = new List<Account>{ b };
+        System.assertEquals(1,
+            CustomerDuplicateService.legacyPairsFor(left, right, false).size(),
+            'legacyPairsFor: the pairable cross must yield one row');
+        b.Id = a.Id; // same Id on both sides
+        System.assertEquals(0,
+            CustomerDuplicateService.legacyPairsFor(left, right, true).size(),
+            'legacyPairsFor: dedupe must skip the self-pair');
+        System.assertEquals(1,
+            CustomerDuplicateService.legacyPairsFor(left, right, false).size(),
+            'legacyPairsFor: without dedupe the self-pair is listed');
+
+        // fixtureFamily(): token scan, no-token, null
+        System.assertEquals('test', CustomerDuplicateService.fixtureFamily('TEST-539COV Alpha'),
+            'fixtureFamily: the test token must be detected');
+        System.assertEquals('', CustomerDuplicateService.fixtureFamily('Musterfirma GmbH'),
+            'fixtureFamily: a business name must have no family');
+        System.assertEquals('', CustomerDuplicateService.fixtureFamily(null),
+            'fixtureFamily: null must yield the empty family');
+    }
+
+    @IsTest
+    static void cov539_overviewCleanupList_andInsertRuleBranches() {
+        // Seed shapes that drive candidatesFor (insert path: city keys,
+        // website keys AND the cityless Rule-C query) plus every bucket of
+        // the overview builder. All Account DML via allowSaveOptions (house
+        // SCRUM-497/526: Prod fuzzy rule).
+        List<Account> seed = new List<Account>{
+            // NAME_CITY business pair (identical name, same city)
+            new Account(Name = 'Musterfirma Alpha GmbH', BillingCity = 'Koeln'),
+            new Account(Name = 'Musterfirma Alpha GmbH', BillingCity = 'Koeln'),
+            // umlaut-expanded pair, same city (normName ue-expansion)
+            new Account(Name = 'Müller GmbH', BillingCity = 'Koeln'),
+            new Account(Name = 'Mueller GmbH', BillingCity = 'Koeln'),
+            // WEBSITE pair: same website, different cities/names
+            new Account(Name = 'Gamma GmbH', BillingCity = 'Hamburg',
+                        Website = 'https://www.gamma-gmbh.example'),
+            new Account(Name = 'Gamma Handel GmbH', BillingCity = 'Berlin',
+                        Website = 'https://www.gamma-gmbh.example'),
+            // NAME_NO_CITY pair (Rule C): identical names, no city
+            new Account(Name = 'Delta OHG'),
+            new Account(Name = 'Delta OHG'),
+            // fixture-family pair: counted, never listed (R6)
+            new Account(Name = 'TEST-539COV Epsilon GmbH', BillingCity = 'Dresden'),
+            new Account(Name = 'TEST-539COV Epsilon GmbH', BillingCity = 'Dresden'),
+            // loner: bucket without a pair
+            new Account(Name = 'Zeta GmbH', BillingCity = 'Leipzig')
+        };
+        Database.insert(seed, allowSaveOptions());
+
+        // The cleanup list over the seeded org state (test context sees
+        // only these records):
+        Map<String, Object> full = CustomerDuplicateService.overviewDetailed(50);
+        List<CustomerDuplicateRow> rows =
+            (List<CustomerDuplicateRow>) full.get('rows');
+        System.assertEquals(4, rows.size(),
+            'overview: 4 business pairs (NAME_CITY x2, WEBSITE, NAME_NO_CITY)');
+        System.assertEquals(11, (Integer) full.get('scanned'),
+            'overview: all 11 seeded accounts scanned');
+        System.assertEquals(1, (Integer) full.get('fixtureRows'),
+            'overview: the TEST-539COV pair is counted as fixture row');
+        System.assertEquals('test', (String) full.get('fixtureFamilies'),
+            'overview: the fixture family token must be named');
+        System.assertEquals(false, (Boolean) full.get('truncated'),
+            'overview: limit 50 must not truncate 4 rows');
+
+        // Row cap: one row max, truncation visible (R6)
+        Map<String, Object> capped = CustomerDuplicateService.overviewDetailed(1);
+        System.assertEquals(1,
+            ((List<CustomerDuplicateRow>) capped.get('rows')).size(),
+            'overview: limit 1 caps the row list');
+        System.assertEquals(true, (Boolean) capped.get('truncated'),
+            'overview: truncation flag must be visible at the cap');
+
+        // overview(): the plain wrapper returns the same rows
+        System.assertEquals(4, CustomerDuplicateService.overview().size(),
+            'overview: the plain wrapper must list the 4 business pairs');
+    }
 }
