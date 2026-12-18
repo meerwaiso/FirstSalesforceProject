@@ -18,6 +18,9 @@ Ticket-Lage beim Release (gemessen): SCRUM-539 = Spalte „Deployment", Assignee
 
 ## Release-Log (wird während der Ausführung fortgeschrieben)
 - **P1 Release-Metadaten:** Commit `3d4f6f8` (2d34f60..3d4f6f8, Direkt-Push; Verifikation HEAD==origin/master==ls-remote) — phase3 +4 Member (GroupRollupTriggerTest, CustomerDuplicateService, SCRUM539DupGuardFieldFilterTest, CustomerDuplicateGuardTrigger) + diese Notizen-Datei. Delta-Abdeckung programmatisch: 41 Pfade, exakt die 4 Lücken geschlossen.
-- **G0:** Prod-Layout-Retrieve hängt server-seitig (Polling-Loop, 1. Versuch 180 s + 2. Versuch 200 s ergebnislos; 3. Versuch als Hintergrund-Command mit 15-Min-Timeout) → Strategie-Entscheidung G1 offen bis G0-Antwort.
+- **G0:** Prod-Layout-Retrieve hängt server-seitig (Polling-Loop; 1.+2. Versuch 180/200 s ergebnislos; 3. Versuch Hintergrund, Deadline 20:19) → Strategie-Entscheidung G1 offen bis G0-Antwort.
+- **Slot-Probe (20:10, check-only):** `validate --metadata ApexClass:GroupRollupService` lief sofort durch (kein Queue-Block!) und scheiterte mit 19 Komponenten-Fehlern — alle Feld-Referenzen (`Group_Size__c`, `Group_Level__c`, `Group_Open_Cases__c`, `Subtree_Won_Revenue_12M__c`: „Variable does not exist"/„No such column") → **Phase-3-Apex ist erst nach Phase-1-Feld-Deploy validierbar** (Haus-Reihenfolge zwingend, nicht nur Konvention). Deploy-Pfad funktioniert trotz hängendem Retrieve → Release nicht blockiert; Fallback ohne Layout: `--metadata`-Deploys (Manifest bleibt unangetastet, Tree clean).
+- **G1 gestartet (async):** Validate Phase-1-Scope OHNE Layout (`--metadata` 8× CustomField + CustomObject:Group_Rollup_Korrection__c, `-l RunRelevantTests`) — Layout-Schritt folgt getrennt, sobald G0-Votum vorliegt. RunRelevantTests fährt die 538/521-Testklassen in Prod-Kontext mit = gleichzeitige Drift-Gate-Risikomessung (keine hartcodierten 005-User-IDs in den Testklassen, verifiziert per grep; known-failures-Registry enthält nur SCRUM-500-Eintrag).
+
 - (Folgeschritte: G1/G2/G3, S1 PS, S2 Layout, G4 Guard-Nachweis, S3 Backfill, S4 Nightly, S5 Report, R Tag/Handoff)
 
