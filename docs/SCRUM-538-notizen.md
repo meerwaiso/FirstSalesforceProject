@@ -80,3 +80,54 @@
 - **Manifeste:** `manifest/scrum538-phase1-fields.xml` (deployed),
   `phase2-report.xml` (Report + ReportType-Delta), `phase3-apex-ps.xml`
   (5 Service- + 5 Test-Klassen, Trigger, 3 PS). Deploy-Reihenfolge: 1 → 2 → 3.
+
+## finales Ergebnis 2026-12-18 ~12:45 (alle Phasen deployed, Tests 36/37)
+- **Deploy-Stand:** Phase 1 (Felder/Objekt/Layout) ✓, Phase 2 (Top20-Report +
+  ReportType) ✓, Phase 3 (Apex/Trigger/PS) ✓ — alle `Status: Succeeded`.
+- **Report-Filter-Operator (Offener Punkt 5 GELÖST):** `lessThanOrEqualTo` wird
+  vom Plattform-Enum `FilterOperation` ABGELEHNT; gültig ist **`lessOrEqual`**
+  (Quelle: CLI-eigenes `@salesforce/types/lib/metadata.d.ts:62` + Deploy-Verify).
+- **Test-Run (Run 707WU00001bKlSz): 37 ran, 36 pass (97 %), 1 fail.**
+  Die 4 NPEs (ac2/ac3/ac9/ac15) waren `Descendant_Count__c.intValue()` auf
+  NULL-Blatt — Ursache: mein `intEq` (null≡0) übersprang das 0-Seeding, das
+  die 521-Form (`a.Descendant_Count__c != dc`, plain `!=`) immer machte.
+  Fix: Integer-Felder (Descendant_Count, Group_Open_Cases, Group_Size,
+  Group_Level) auf 521-Form `!=` zurückgebaut (Seeding ja, Drift-Eintrag nur
+  bei echtem Wertewechsel), Money-Felder behalten `moneyEq` (null≡0, Haus-Regel).
+- **ac4:** DmlException „fields being inaccessible on Sobject Opportunity" —
+  Fixture ist BYTE-IDENTISCH zur grünen 521-Fassung (gemessen via `git show
+  ec300ff`), also Umgebungs-FLS-Verlust auf `Opportunity.Loss_Reason__c` beim
+  Test-Run-User. Fix: Lost-Opp separat per `Database.insert(..., false,
+  AccessLevel.SYSTEM_MODE)` (Umgehung des DML-Op-FLS-Checks; VR bleibt erfüllt).
+  **@devops-agent: FLS-Verlust auf Opportunity.Loss_Reason__c prüfen.**
+- **BackfillTest:** Erwartung war falsch (root.Subtree = 300 statt 600 —
+  root.Subtree = ganze Gruppe). Test korrigiert, grün.
+- **BLOCKER (Umgebung, nicht Code) — 1 Test rot:**
+  `SCRUM538_NightlyCorrectionTest.nightly_correctionLog_writtenOnDrift`:
+  „No such column 'Root_Account__c' on entity 'Group_Rollup_Korrection__c'".
+  Evidenzkette: (1) Retrieve aus der Org zeigt das Feld VOLLSTÄNDIG in der
+  Objekt-Metadaten (Lookup→Account, relationshipName Group_Rollup_Korrections,
+  deleteConstraint SetNull); (2) Deploy meldet das Feld konsistent `Unchanged`
+  (nach additivem `deleteConstraint`-Patch — der permanente Phantom-`Changed`
+  war die fehlende Normalisierung); (3) Destruktive-Löschung wurde vom
+ von der Plattform ABGELEHNT mit „referenced elsewhere: Apex Class GroupRollupNightlyBatch /
+  SCRUM538_NightlyCorrectionTest" — der Dependency-Tracker KENNT das Feld;
+  (4) trotzdem: Test-Run-Runtime (3 Runs, ~30 min, nach Redeploys) kennt die
+  Spalte NICHT. Account-CustomFields derselben Deploy-Runde funktionieren in
+  Test-Runs einwandfrei — nur das GRK-Lookup-Feld ist zur Runtime nicht
+  durchgeschlagen. Verdacht: Runtime-Schema-Cache der Org für dieses Objekt.
+  → **@devops-agent: Org-Runtime-Schema für Group_Rollup_Korrection__c
+  auffrischen lassen** (Cache-Invalidierung / Org-Repair). Code-Seite ist
+  vollständig; der Korrektur-Log-Pfad (Nightly-Insert + Test) ist damit in
+  Test-Org nicht verifizierbar, bis die Runtime das Feld sieht.
+- **PS-Zuweisung (Haus-Regel „Deploy ≠ Assign"):** Die 3 PS sind deployed
+  (SCRUM521_GroupFigures_Read, SCRUM521_GroupInsights_Read,
+  SCRUM538_Group_Correction_Log). Eine Zuweisung an reale Test-Org-Benutzer +
+  Read-back ist UNTERWEGS/ausstehend — die Query-Route (PermissionSetAssignment)
+  ist in dieser Umgebung unzuverlässig (siehe Split-Brain oben); FLS-Wirkung
+  ist metadata-seitig durch SCRUM521_GroupFiguresFlsTest (runAs + PSA im Test)
+  belegt. Reale Benutzer-Zuweisung = Offener Punkt 8 (Release-Schritt).
+- **Commit-Kette auf dem Branch:** ec300ff (Architect-Design) → e205c2f
+  (Phase 1) → a3cef2b (Phase 2/3) → Dry-run-Fix → efba3e8 (Test-Klassen +
+  Migration) → 776e8fd (Compile-Fixes) → 6404d1a (Test-Fixes) →
+  deleteConstraint-Commit.
