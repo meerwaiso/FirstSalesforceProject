@@ -17,5 +17,7 @@ Ticket-Lage beim Release (gemessen): SCRUM-539 = Spalte „Deployment", Assignee
 6. **Report-Ordner:** Top20 in Sales (Prod: Hidden, 537-Messung); accessType nicht API-änderbar → Sichtbarkeit = UI-Schritt (Human/PO), wie 537-Auflage 1. Kein Deploy-Blocker.
 
 ## Release-Log (wird während der Ausführung fortgeschrieben)
-- **P1 Release-Metadaten:** phase3 +4 Member (dieser Commit) — Direkt-Push auf master (Präzedenz `174254c`; ci.yml ohne Push-Trigger).
-- (weitere Schritte folgen: G0/G1/G2/G3, S1 PS, S2 Layout, G4 Guard-Nachweis, S3 Backfill, S4 Nightly, S5 Report, R Tag/Handoff)
+- **P1 Release-Metadaten:** Commit `3d4f6f8` (2d34f60..3d4f6f8, Direkt-Push; Verifikation HEAD==origin/master==ls-remote) — phase3 +4 Member (GroupRollupTriggerTest, CustomerDuplicateService, SCRUM539DupGuardFieldFilterTest, CustomerDuplicateGuardTrigger) + diese Notizen-Datei. Delta-Abdeckung programmatisch: 41 Pfade, exakt die 4 Lücken geschlossen.
+- **G0:** Prod-Layout-Retrieve hängt server-seitig (Polling-Loop, 1. Versuch 180 s + 2. Versuch 200 s ergebnislos; 3. Versuch als Hintergrund-Command mit 15-Min-Timeout) → Strategie-Entscheidung G1 offen bis G0-Antwort.
+- (Folgeschritte: G1/G2/G3, S1 PS, S2 Layout, G4 Guard-Nachweis, S3 Backfill, S4 Nightly, S5 Report, R Tag/Handoff)
+
