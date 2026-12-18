@@ -37,41 +37,42 @@ private class SCRUM538_NightlyCorrectionTest {
     // ADR-9 positive: a drifted figure is corrected AND recorded — ONE
     // Group_Rollup_Korrection__c record per corrected group (not per
     // field): how many accounts, which fields, up to 5 detail lines.
+    //
+    // FIXTURE = ONE STANDALONE account (no ParentId, NO opportunity). The
+    // child INSERT (ParentId != null) and every OPP insert enqueue a
+    // GroupRollupJob; at stopTest those jobs run BEFORE the nightly batch
+    // and repair the corruption with the 1-ARG recalc — no drift sink — so
+    // a group fixture leaves the nightly nothing to log (measured red
+    // 2026-12-18, run 707WU00001bKto5: repair green via the queued job,
+    // log empty). A standalone account is covered by NO queued job, so the
+    // nightly is the uniquely attributed corrector. House ac14 proves the
+    // corruption update itself enqueues nothing (rollup fields trigger
+    // nothing). The seeding recalc below keeps Group_Size/Group_Level at
+    // their seeded 1 so the ONLY drift is the corrupted figure.
     // ----------------------------------------------------------------------
     @isTest
     static void nightly_correctionLog_writtenOnDrift() {
-        Id rootId, childId;
+        Id lonerId;
         System.runAs(admin()) {
-            Account root = new Account(Name = '538 Log Root',
-                                       BillingCity = 'StL1');
-            insert root;
-            rootId = root.Id;
-            Account child = new Account(Name = '538 Log Child',
-                                        ParentId = rootId,
-                                        BillingCity = 'StL2');
-            insert child;
-            childId = child.Id;
-            insert new List<Opportunity>{
-                mkOpp(rootId, 'Closed Won', 100,
-                      Date.today().addDays(-10)),
-                mkOpp(childId, 'Closed Won', 200,
-                      Date.today().addDays(-10))
-            };
-            GroupRollupService.recalc(new Set<Id>{ rootId, childId });
+            Account loner = new Account(Name = '538 Log Loner',
+                                        BillingCity = 'StL1');
+            insert loner;
+            lonerId = loner.Id;
+            GroupRollupService.recalc(new Set<Id>{ lonerId });
             // "Yesterday's" wrong state, written directly — the rollup
             // fields trigger nothing (ac14 isolation), so ONLY the nightly
             // can repair it inside the window below.
-            update new Account(Id = childId,
+            update new Account(Id = lonerId,
                                Group_Won_Revenue_12M__c = 50000);
         }
         Test.startTest();
         new GroupRollupNightlyScheduler().execute(null);
         Test.stopTest();
-        Account child = [SELECT Group_Won_Revenue_12M__c
-                         FROM Account WHERE Id = :childId];
-        System.assertEquals(300, child.Group_Won_Revenue_12M__c.intValue(),
-            'ADR-9: the nightly repaired the drifted figure (group total '
-            + '100 + 200)');
+        Account loner = [SELECT Group_Won_Revenue_12M__c
+                         FROM Account WHERE Id = :lonerId];
+        System.assertEquals(0, loner.Group_Won_Revenue_12M__c.intValue(),
+            'ADR-9: the nightly repaired the drifted figure (no won deals '
+            + '-> the group total is 0)');
         List<Group_Rollup_Korrection__c> logs =
             [SELECT Root_Account__c, Run_Date__c, Corrected_Accounts__c,
                     Corrected_Fields__c, Detail__c
@@ -79,17 +80,18 @@ private class SCRUM538_NightlyCorrectionTest {
         System.assertEquals(1, logs.size(),
             'ADR-9: ONE record per corrected group — not per field');
         Group_Rollup_Korrection__c log = logs[0];
-        System.assertEquals(rootId, log.Root_Account__c,
-            'the record names the group (root account)');
+        System.assertEquals(lonerId, log.Root_Account__c,
+            'the record names the group (a standalone account is its own '
+            + 'root)');
         System.assertEquals(Date.today(), log.Run_Date__c,
             'the record carries the run date');
         System.assertEquals(1, log.Corrected_Accounts__c.intValue(),
-            'one account drifted (the child); the root was correct');
+            'one account drifted');
         System.assert(log.Corrected_Fields__c != null
                 && log.Corrected_Fields__c.contains('Group_Won_Revenue_12M__c'),
             'the drifted field is named: ' + log.Corrected_Fields__c);
         System.assert(log.Detail__c != null
-                && log.Detail__c.contains('538 Log Child')
+                && log.Detail__c.contains('538 Log Loner')
                 && log.Detail__c.contains('->'),
             'the detail line names company + old -> new: ' + log.Detail__c);
     }
