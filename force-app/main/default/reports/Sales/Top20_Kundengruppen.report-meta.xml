@@ -32,7 +32,7 @@
             <column>Account$Group_Revenue_Rank__c</column>
             <columnToColumn>false</columnToColumn>
             <isUnlocked>false</isUnlocked>
-            <operator>lessThanOrEqualTo</operator>
+            <operator>lessOrEqual</operator>
             <value>20</value>
         </criteriaItems>
         <language>en_US</language>
