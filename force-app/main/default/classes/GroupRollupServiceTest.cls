@@ -1204,21 +1204,27 @@ private class GroupRollupServiceTest {
                                     BillingCity = 'ScaleR');
             insert r;
             rootId = r.Id;
-            // 2000 children in chunks of 50 — ONE flat level (depth 2), so
-            // the BFS/ancestor walks stay level-wise and small.
-            for (Integer c = 0; c < 40; c++) {
-                List<Account> batch = new List<Account>();
-                for (Integer i = 0; i < 50; i++) {
-                    Integer n = c * 50 + i;
-                    batch.add(new Account(
-                        Name = '538 Scale Leaf ' + String.valueOf(n).padLeft(5, '0'),
-                        BillingCity = 'Scale' + String.valueOf(n).padLeft(5, '0'),
-                        ParentId = rootId));
-                }
-                insert batch; // chunk <= 50 (house guard)
-                for (Account a : batch) {
-                    leafIds.add(a.Id); // Ids exist only AFTER the insert
-                }
+            // ONE flat level (depth 2) — the BFS/ancestor walks stay
+            // level-wise and small. ONE bulk statement, NOT 40 chunks of
+            // 50: every insert statement is a separate trigger invocation,
+            // and the CustomerDuplicateGuardTrigger (SCRUM-497) spends
+            // ~2 SOQL per invocation — 40 chunks measured "Too many SOQL
+            // queries: 101" (run 707WU00001bLPSk) BEFORE the test window
+            // even opened. House bulk rule: seed with ONE bulk insert.
+            // (The design's "chunks <= 50" guidance predates this
+            // measurement; the deviation is recorded in the notizen.)
+            List<Account> all = new List<Account>();
+            for (Integer n = 0; n < 2000; n++) {
+                // no padding needed — uniqueness comes from n; (Apex
+                // String has NO padLeft, measured deploy 0AfWU00000e2oZZ0AY)
+                all.add(new Account(
+                    Name = '538 Scale Leaf ' + String.valueOf(n),
+                    BillingCity = 'Scale' + String.valueOf(n),
+                    ParentId = rootId));
+            }
+            insert all; // ONE bulk statement
+            for (Account a : all) {
+                leafIds.add(a.Id); // Ids exist only AFTER the insert
             }
             System.assertEquals(2000, leafIds.size(),
                 'fixture: 2000 children built');

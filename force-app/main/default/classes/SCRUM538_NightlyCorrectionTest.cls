@@ -61,13 +61,24 @@ private class SCRUM538_NightlyCorrectionTest {
             TimeZoneSidKey = 'Europe/Berlin'
         );
         insert u; // setup DML — strictly FIRST, system context (MIXED_DML)
+        // THREE PSs, not just the GRK one: the closers also read the
+        // figure and rank fields, and a SOQL inside runAs DOES enforce
+        // field FLS (measured red 2026-12-18, run 707WU00001bLPSk:
+        // "No such column 'Group_Won_Revenue_12M__c'" for a GRK-only
+        // user — the house 430/470/515 lesson covers describe probes,
+        // not this read). Sales Ops holds all three in production too
+        // (sister-class precedent, GroupRollupTriggerTest AC7 note).
         List<PermissionSet> ps = [SELECT Id FROM PermissionSet
-                                  WHERE Name = 'SCRUM538_Group_Correction_Log'
-                                  LIMIT 1];
-        System.assert(!ps.isEmpty(),
-            'precondition: SCRUM538_Group_Correction_Log deployed (phase 3)');
-        insert new PermissionSetAssignment(
-            AssigneeId = u.Id, PermissionSetId = ps[0].Id); // setup DML
+                                  WHERE Name IN (
+                                      'SCRUM538_Group_Correction_Log',
+                                      'SCRUM521_GroupFigures_Read',
+                                      'SCRUM521_GroupInsights_Read')];
+        System.assertEquals(3, ps.size(),
+            'precondition: all three 521/538 PSs deployed (phase 3)');
+        for (PermissionSet p : ps) {
+            insert new PermissionSetAssignment(
+                AssigneeId = u.Id, PermissionSetId = p.Id); // setup DML
+        }
         logUser = u;
         return u;
     }
@@ -233,9 +244,12 @@ private class SCRUM538_NightlyCorrectionTest {
             new GroupRollupNightlyScheduler().execute(null);
             Test.stopTest();
             Map<Id, Decimal> ranks = new Map<Id, Decimal>();
+            // local variable, NOT an inline bind list: ":new List<Id>{...}"
+            // inside runAs fails with "Variable does not exist: tmpVar1"
+            // (measured red, run 707WU00001bLPSk).
+            List<Id> rankIds = new List<Id>{ r1, r2, r3, childOfR1 };
             for (Account a : [SELECT Id, Group_Revenue_Rank__c FROM Account
-                              WHERE Id IN :new List<Id>{ r1, r2, r3,
-                                                         childOfR1 }]) {
+                              WHERE Id IN :rankIds]) {
                 ranks.put(a.Id, a.Group_Revenue_Rank__c);
             }
             System.assertEquals(1, ranks.get(r1).intValue(),

@@ -141,16 +141,24 @@ public with sharing class GroupRollupCycleGuard {
             return msg;
         }
         Integer budget = MSG_LIMIT - prefix.length() - suffix.length() - 1;
-        List<String> tail = new List<String>();
+        // Backward budget pass records where the fitting tail STARTS; the
+        // tail list itself is then built FORWARD (Apex List has NO
+        // reverse() and add(0, n) on a bare list throws ListException —
+        // both measured: deploy 0AfWU00000e2p0z0AA / run 707WU00001bLPSk).
         Integer len = 0;
+        Integer tailStart = chain.size();
         for (Integer i = chain.size() - 1; i >= 0; i--) {
             String n = chain.get(i);
             Integer add = (len == 0 ? n.length() : n.length() + 3); // ' → '
             if (budget - len < add) {
                 break;
             }
-            tail.add(0, n);
             len += add;
+            tailStart = i;
+        }
+        List<String> tail = new List<String>();
+        for (Integer i = tailStart; i < chain.size(); i++) {
+            tail.add(chain.get(i));
         }
         msg = prefix + '…' + String.join(tail, ' → ') + suffix;
         return msg.length() > MSG_LIMIT ? msg.left(MSG_LIMIT) : msg;

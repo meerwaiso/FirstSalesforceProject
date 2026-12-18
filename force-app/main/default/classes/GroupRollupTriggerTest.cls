@@ -99,6 +99,25 @@ private class GroupRollupTriggerTest {
         return new User(Id = UserInfo.getUserId());
     }
 
+    // DmlException.getMessage() wraps the addError into
+    // "Update failed. First exception on row 0 with id ...; first error:
+    // <TYPE>, <addError text>" (measured: ac1b total 264 chars for a
+    // ~150-char addError). The 255-char house limit binds the ADDERROR,
+    // not the platform wrapper — so the length asserts cut down to the
+    // addError part.
+    private static String addErrorPart(String msg) {
+        String m = msg;
+        Integer i = m.indexOf('first error: ');
+        if (i >= 0) {
+            m = m.substring(i + 'first error: '.length());
+            Integer comma = m.indexOf(', ');
+            if (comma >= 0) {
+                m = m.substring(comma + 2);
+            }
+        }
+        return m.endsWith(': []') ? m.left(m.length() - 4) : m;
+    }
+
     // ----------------------------------------------------------------------
     // AC1a: direct self-parent is rejected with the clear German message.
     // ----------------------------------------------------------------------
@@ -130,9 +149,9 @@ private class GroupRollupTriggerTest {
                 + 'A → A), got: ' + msg);
             System.assert(msg.contains('eigene Vorfahr sein'),
                 'AC1a: the rejection must explain the rule, got: ' + msg);
-            System.assert(msg.length() <= 255,
+            System.assert(addErrorPart(msg).length() <= 255,
                 'AC1a: the addError must stay within the 255-char house '
-                + 'limit, got ' + msg.length() + ': ' + msg);
+                + 'limit, got ' + addErrorPart(msg).length() + ': ' + msg);
         }
     }
 
@@ -178,9 +197,9 @@ private class GroupRollupTriggerTest {
             System.assert(msg.contains('(521 Cycle A)'),
                 'AC1b: the suffix must name the offending company, got: '
                 + msg);
-            System.assert(msg.length() <= 255,
+            System.assert(addErrorPart(msg).length() <= 255,
                 'AC1b: the addError must stay within the 255-char house '
-                + 'limit, got ' + msg.length() + ': ' + msg);
+                + 'limit, got ' + addErrorPart(msg).length() + ': ' + msg);
         }
     }
 
@@ -202,7 +221,11 @@ private class GroupRollupTriggerTest {
         System.runAs(admin()) {
             Id prev = null;
             for (Integer i = 1; i <= 10; i++) {
-                String nm = '538 Trunc Firm ' + String.valueOf(i).padLeft(5, '0');
+                // exactly 20 chars for the truncation arithmetic — Apex
+                // String has NO padLeft (measured red in deploy
+                // 0AfWU00000e2oZZ0AY), so zero-pad via ('00000'+s).right(5)
+                String nm = '538 Trunc Firm '
+                    + ('00000' + String.valueOf(i)).right(5);
                 System.assertEquals(20, nm.length(),
                     'fixture: the truncation arithmetic needs 20-char names');
                 names.add(nm);
@@ -225,9 +248,9 @@ private class GroupRollupTriggerTest {
             }
             System.assert(msg != null,
                 'AC1b-2: a 10-level cycle MUST be rejected');
-            System.assert(msg.length() <= 255,
+            System.assert(addErrorPart(msg).length() <= 255,
                 'AC1b-2: the truncation keeps the message <= 255, got '
-                + msg.length() + ': ' + msg);
+                + addErrorPart(msg).length() + ': ' + msg);
             System.assert(msg.contains('…'),
                 'AC1b-2: a chain that does not fit must keep the tail with '
                 + 'a leading ellipsis, got: ' + msg);

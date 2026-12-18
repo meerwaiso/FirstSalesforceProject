@@ -147,6 +147,52 @@
   klassen: GroupRollupServiceTest, SCRUM521_GroupFiguresFlsTest,
   SCRUM538_GroupCaseRollupTest, SCRUM538_NightlyCorrectionTest,
   SCRUM538_BackfillTest).
+
+## Review-Round 2026-12-18 (architect REQUEST CHANGES → 5 Punkte nachgezogen)
+- **Blocker 1 (Zyklus-Meldung):** `GroupRollupTriggerTest` ac1a/ac1b
+  asserted nur `contains('Zyklus')` — bestünde auch mit alter Meldung.
+  Jetzt: Prefix `Zyklus in der Firmenhierarchie`, Kettenform
+  (`A → C → B → A` bzw. `A → A`), Suffix-Firmenname, ≤255. NEU ac1b2:
+  10-Ring mit 20-Zeichen-Namen (voll 351 > 255) → Asserts auf `…`,
+  Kopf-Namen WEG, Schwanz-Name da, Länge ≤ 255 (Berechnung:
+  budget = 255−33−(48+20)−1 = 153 → 6 von 11 Namen bleiben).
+- **Blocker 2 (Selbstständigkeit/neuer Parent):** zwei neue Methoden in
+  GroupRollupServiceTest: `ac4_childGoesStandalone_updatesBothGroups`
+  (ParentId = null: Ex-Mitglied wird Level-1-Root, alte Gruppe schrumpft)
+  und `ac4_rootGainsParent_foldsGroupIntoParent` (Root erhält Parent →
+  ganze Gruppe faltet ein: Level 1/2/3, Größe 3, gruppenweite 350,
+  Subtree folgt mit).
+- **Blocker 3 (Skala + nicht-messbar-Fallback):** `ac20_groupOf2001`
+  in GroupRollupServiceTest: 2001 Firmen (Root + 2000 Kinder, Chunks
+  ≤ 50, flach = Tiefe 2), ~200 Opps knapp, Assertions
+  Group_Size=2001, root==leaf==plainLeaf gruppenweit, Level 1/2,
+  Descendant 2000. Techn. AC 8: `Limits.getQueries()`-Delta um EIN
+  Einzel-Account-Update (ParentId=null) innerhalb der 2000er-Gruppe,
+  Cap `SINGLE_UPDATE_QUERY_CAP = 15` (Guard-Worst-Case ist DEPTH_CAP 20,
+  flach real 0–2; ein voller Recalc wäre 7+ SOQL + 41 DML-Chunks).
+  Fallback-Regel (Design ADR-7) im Methodenkopf zitiert: falls die
+  Plattform die Skala NICHT trägt → Org-Datenladung als Evidence
+  (AsyncApexJob + SOQL-Read-back) + im Report nennen, was im Test nicht
+  messbar war — NICHT „Test kleiner, AC erfüllt".
+- **Blocker 4 (destructive-Manifest):** `manifest/scrum538-destructive-
+  rootaccount.xml` ENTFERNT. Es deckte `Group_Rollup_Korrection__c.
+  Root_Account__c` — ein ADR-9-pflichtfeld, das Apex schreibt. Das
+  Manifest war Rest eines verworfenen Cache-Invalidisierungs-Versuchs
+  (Plattform lehnte ab: „referenced elsewhere"); nirgends referenziert.
+- **5. Punkt (NightlyCorrectionTest ohne PSA):** User + PSA werden jetzt
+  IM TEST angelegt (`userWithCorrectionLogPs`, Setup-DML zuerst,
+  System-Kontext), Nightly-Lauf + GRK-Reads + Rank-Reads unter
+  `System.runAs(logUser)` — EIN statischer Closer pro Methode. Damit
+  hängt das Grün nicht mehr an einer Org-Zuweisung außerhalb des Tests
+  und eine check-only-Prod-Validierung sieht den PSA-Datensatz.
+  Read-Block war Zeilen 76–79 / 118–119 (architect, Kommentar 24742).
+- **Apex-Fakt (gemessen, Deploy `0AfWU00000e2oZZ0AY` rot):** Apex `String`
+  hat KEIN `padLeft(Integer, String)` — Nullen-Padding via
+  `('00000' + s).right(5)`, oder Padding ganz vermeiden wenn
+  Eindeutigkeit aus dem Index kommt.
+- **Deploy:** 3 Testklassen `0AfWU00000e2ka60AA` Succeeded (NoTestRun).
+  **Test-Run `707WU00001bLPSk`** (alle 6 Klassen inkl. TriggerTest) —
+  Ergebnis siehe Commit-Kette/Notizen-Update.
 - **PS-Zuweisung (Haus-Regel „Deploy ≠ Assign"):** Die 3 PS sind deployed
   (SCRUM521_GroupFigures_Read, SCRUM521_GroupInsights_Read,
   SCRUM538_Group_Correction_Log). Eine Zuweisung an reale Test-Org-Benutzer +
