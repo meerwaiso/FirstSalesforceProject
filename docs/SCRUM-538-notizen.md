@@ -190,17 +190,57 @@
   hat KEIN `padLeft(Integer, String)` — Nullen-Padding via
   `('00000' + s).right(5)`, oder Padding ganz vermeiden wenn
   Eindeutigkeit aus dem Index kommt.
-- **Deploy:** 3 Testklassen `0AfWU00000e2ka60AA` Succeeded (NoTestRun).
-  **Test-Run `707WU00001bLPSk`** (alle 6 Klassen inkl. TriggerTest) —
-  Ergebnis siehe Commit-Kette/Notizen-Update.
-- **PS-Zuweisung (Haus-Regel „Deploy ≠ Assign"):** Die 3 PS sind deployed
-  (SCRUM521_GroupFigures_Read, SCRUM521_GroupInsights_Read,
-  SCRUM538_Group_Correction_Log). Eine Zuweisung an reale Test-Org-Benutzer +
-  Read-back ist UNTERWEGS/ausstehend — die Query-Route (PermissionSetAssignment)
-  ist in dieser Umgebung unzuverlässig (siehe Split-Brain oben); FLS-Wirkung
-  ist metadata-seitig durch SCRUM521_GroupFiguresFlsTest (runAs + PSA im Test)
-  belegt. Reale Benutzer-Zuweisung = Offener Punkt 8 (Release-Schritt).
+- **Deploy-Kurve Review-Round:** `0AfWU00000e2oZZ0AY` ROT (`padLeft` —
+  s. Apex-Fakt oben) → Fix → `0AfWU00000e2ka60AA` Succeeded (NoTestRun).
+- **Test-Run `707WU00001bLPSk`** (alle 6 Klassen): 52 ran / 46 pass /
+  **6 fail** — jeder Fehler mit Ursache + Fix nachgezogen:
+  1. **PRODUKTIONS-FUND (einziger Prod-Code-Fix der Runde):**
+     `GroupRollupCycleGuard.buildCycleMessage` — `tail.add(0, n)` auf
+     leerer Liste wirft `ListException: index out of bounds: 0`
+     (gemessen). ac1b2 war der ERSTE Test, der den Truncation-Zweig je
+     erreicht hat; in Prod hätte ein langer Zyklus den Trigger mit ListException
+     statt addError abbrechen lassen. Fix in zwei Stufen (gemessen):
+     `List.reverse()` existiert in Apex NICHT (`0AfWU00000e2p0z0AA` rot)
+     → Rückwärts-Budget-Lauf markiert `tailStart`, Vorwärts-Schleife
+     baut die Liste (add+reverse entfällt).
+  2. ac1b/ac1b2 Längen-Asserts: gemessen 264/410 — das ist der
+     DmlException-Wrapper (`Update failed. First exception …`), nicht
+     die addError-Zeichen. Helper `addErrorPart` schneidet auf den
+     addError-Text (`first error: ` … `: []`).
+  3. ac20 `Too many SOQL queries: 101`: URSACHE =
+     `CustomerDuplicateGuardTrigger` (~2 SOQL je Trigger-Invocation) —
+     40 Einzel-Inserts = 40 Invocations VOR dem Messfenster. Fix: 2000
+     Accounts in EINER Bulk-Insert-Anweisung (eine Invocation).
+  4. `No such column 'Group_Won_Revenue_12M__c'` /
+     `'Group_Revenue_Rank__c'` im NightlyTest: SOQL in `runAs`
+     erzwingt Feld-FLS — logUser brauchte ALLE drei PS
+     (GRK + GroupFigures_Read + GroupInsights_Read; Umsatz/Pipeline
+     liegen seit PO 24738 im Insights-PS).
+  5. `Variable does not exist: tmpVar1`: Inline-Listen-Bind
+     `Id IN :new List<Id>{…}` ist in Apex unzulässig → lokale Variable.
+- **Test-Run `707WU00001bL1kp`** (nach Fixes 1–5): 52 ran / 51 pass /
+  **1 fail** — `nightly_rankTie_idBreak_and_rerunQuiet` (Expected 1,
+  Actual 2): latenter Flake im ALTEN Assert — Id-Generierungsreihenfolge
+  ist NICHT garantiert, der Test nahm an `r1 < r2` gelte aus der
+  Insert-Reihenfolge. Fix (`97f7f5d`): erwartete Ränge aus den
+  tatsächlichen Id-Strings berechnen (=Tiebreak von RankEntry).
+- **Test-Run `707WU00001bLYLs`** (Nightly-Klasse allein): **4/4 PASS**.
+- **Voll-Lauf über den ganzen Strang `707WU00001bLVMX`** (6 Klassen):
+  **PASSED — 52 ran / 52 pass / 0 fail.** Finale Prüfung der Review-
+  Round: alle fünf Punkte nachgezogen, Prod-Code unverändert außer dem
+  Guard-Truncation-Fix.
+- **PS-Zuweisung — ERLEDIGT (devops, gemessen):** beide Test-Org-User
+  tragen `SCRUM538_Group_Correction_Log` (PSA-Read-back 2 Zeilen);
+  `fls-gate.py` auf `022f565` gegen Test-Org: 13/13 Felder, Exit 0.
+  Zusätzlich hängt das Test-Grün jetzt an IM TEST angelegten
+  User+PSA (Hausmuster) — nicht mehr an der Org-Zuweisung.
+- **Gates lokal auf dem Review-Head:** `test-hygiene-gate.py --files`
+  (4 Klassen): „no org-dependent test" ✓; `fls-gate.py --base
+  origin/master`: „FLS-Gate grün" ✓.
 - **Commit-Kette auf dem Branch:** ec300ff (Architect-Design) → e205c2f
   (Phase 1) → a3cef2b (Phase 2/3) → Dry-run-Fix → efba3e8 (Test-Klassen +
   Migration) → 776e8fd (Compile-Fixes) → 6404d1a (Test-Fixes) →
-  deleteConstraint-Commit.
+  deleteConstraint-Commit → 536961e (Push) → fc302f0 (Standalone-Fixture)
+  → 022f565 (Notizen/Root-Cause) → cd31880 (Review-Blocker 1–4 + 5.
+  Punkt) → 33ec556 (Round 2: Guard-Truncation-Bug + Test-Fixes) →
+  97f7f5d (Tie-Test Id-String) → Notizen-Commit (dieser Stand).
