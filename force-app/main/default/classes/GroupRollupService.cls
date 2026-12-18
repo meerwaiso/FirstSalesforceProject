@@ -434,23 +434,34 @@ public without sharing class GroupRollupService {
                 dirty = true;
             }
             Integer gc = groupCases.containsKey(root) ? groupCases.get(root) : 0;
-            if (!intEq(a.Group_Open_Cases__c, gc)) {
-                collectDrift(driftSink, root, a, 'Group_Open_Cases__c',
-                             a.Group_Open_Cases__c, Decimal.valueOf(gc));
+            // SCRUM-538: integer fields seed on null (house 521 form:
+            // plain != — null != 0 is true, so a leaf gets its 0 once;
+            // intEq's null==0 would leave it NULL and every .intValue()
+            // assertion NPEs — measured red 2026-12-18). No drift entry
+            // for the null->value seeding itself.
+            if (a.Group_Open_Cases__c != gc) {
+                if (!intEq(a.Group_Open_Cases__c, gc)) {
+                    collectDrift(driftSink, root, a, 'Group_Open_Cases__c',
+                                 a.Group_Open_Cases__c, Decimal.valueOf(gc));
+                }
                 upd.Group_Open_Cases__c = gc;
                 dirty = true;
             }
             Integer gs = groupSize.containsKey(root) ? groupSize.get(root) : 0;
-            if (!intEq(a.Group_Size__c, gs)) {
-                collectDrift(driftSink, root, a, 'Group_Size__c',
-                             a.Group_Size__c, Decimal.valueOf(gs));
+            if (a.Group_Size__c != gs) {
+                if (!intEq(a.Group_Size__c, gs)) {
+                    collectDrift(driftSink, root, a, 'Group_Size__c',
+                                 a.Group_Size__c, Decimal.valueOf(gs));
+                }
                 upd.Group_Size__c = gs;
                 dirty = true;
             }
             Integer lvl = levelOf.containsKey(a.Id) ? levelOf.get(a.Id) : 1;
-            if (!intEq(a.Group_Level__c, lvl)) {
-                collectDrift(driftSink, root, a, 'Group_Level__c',
-                             a.Group_Level__c, Decimal.valueOf(lvl));
+            if (a.Group_Level__c != lvl) {
+                if (!intEq(a.Group_Level__c, lvl)) {
+                    collectDrift(driftSink, root, a, 'Group_Level__c',
+                                 a.Group_Level__c, Decimal.valueOf(lvl));
+                }
                 upd.Group_Level__c = lvl;
                 dirty = true;
             }
@@ -471,9 +482,13 @@ public without sharing class GroupRollupService {
                 dirty = true;
             }
             Integer dc = descCount.containsKey(a.Id) ? descCount.get(a.Id) : 0;
-            if (!intEq(a.Descendant_Count__c, dc)) {
-                collectDrift(driftSink, root, a, 'Descendant_Count__c',
-                             a.Descendant_Count__c, Decimal.valueOf(dc));
+            // 521 house form verbatim (git ec300ff line 334): plain != so
+            // a leaf's Descendant_Count seeds 0 instead of staying NULL.
+            if (a.Descendant_Count__c != dc) {
+                if (!intEq(a.Descendant_Count__c, dc)) {
+                    collectDrift(driftSink, root, a, 'Descendant_Count__c',
+                                 a.Descendant_Count__c, Decimal.valueOf(dc));
+                }
                 upd.Descendant_Count__c = dc;
                 dirty = true;
             }

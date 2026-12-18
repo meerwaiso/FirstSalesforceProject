@@ -102,9 +102,9 @@ private class SCRUM538_BackfillTest {
             'backfill: the member shows the SAME group-wide figure');
         System.assertEquals(600, c2.Group_Won_Revenue_12M__c.intValue(),
             'backfill: and every other member');
-        System.assertEquals(300, root.Subtree_Won_Revenue_12M__c.intValue(),
-            'backfill: subtree figures seeded per member (521 Rev-2 '
-            + 'semantics preserved on the new fields)');
+        System.assertEquals(600, root.Subtree_Won_Revenue_12M__c.intValue(),
+            'backfill: the root\'s subtree = the whole group (300+200+100) '
+            + '— 521 Rev-2 subtree semantics preserved on the new fields');
         System.assertEquals(200, c1.Subtree_Won_Revenue_12M__c.intValue(),
             'backfill: sub1 subtree = its own 200');
         System.assertEquals(100, c2.Subtree_Won_Revenue_12M__c.intValue(),
