@@ -3,6 +3,7 @@
     <fullName>Corrected_Fields__c</fullName>
     <description>SCRUM-538: Kommaliste der driftenden Feld-API-Namen dieser Gruppe (max. 255 Zeichen).</description>
     <label>Korrigierte Felder</label>
+    <length>255</length>
     <type>Text</type>
     <unique>false</unique>
 </CustomField>
