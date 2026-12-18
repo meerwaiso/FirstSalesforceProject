@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Root_Account__c</fullName>
+    <description>SCRUM-538: die korrigierte Gruppe — Wurzel-Account (ParentId = null) der driftenden Gruppenmitglieder.</description>
+    <label>Korrigierte Gruppe (Root)</label>
+    <referenceTo>Account</referenceTo>
+    <relationshipLabel>Gruppen-Korrekturen</relationshipLabel>
+    <relationshipName>Group_Rollup_Korrections</relationshipName>
+    <type>Lookup</type>
+</CustomField>

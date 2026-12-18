@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Group_Size__c</fullName>
+    <label>Gruppengroesse</label>
+    <description>SCRUM-538: Anzahl der Firmen in der Gruppe, inklusive Top-Firma (PO-Bestaetigung Kommentar 24738) — identisch fuer jedes Gruppenmitglied. Systemisch berechnet (async GroupRollupService).</description>
+    <precision>10</precision>
+    <scale>0</scale>
+    <type>Number</type>
+</CustomField>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Corrected_Accounts__c</fullName>
+    <description>SCRUM-538: wie viele Accounts dieser Gruppe drifted waren (gespeicherte Zahl ungleich neu berechnete Zahl).</description>
+    <label>Korrigierte Accounts</label>
+    <precision>10</precision>
+    <scale>0</scale>
+    <type>Number</type>
+</CustomField>
