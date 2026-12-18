@@ -378,9 +378,9 @@ test.describe('[SCRUM-538] Gruppenweite Kundenansicht', () => {
       while (true) {
         const rows = gridFrame.locator('table tbody tr');
         const n = await rows.count();
-        if (n === prev && n > 0) return rows.array();
+        if (n === prev && n > 0) return rows.all();
         prev = n;
-        if (Date.now() > d) return rows.array();
+        if (Date.now() > d) return rows.all();
         await sleep(2000);
       }
     };
