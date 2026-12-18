@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>SCRUM521_GroupFigures_Read</fullName>
-    <description>SCRUM-521: Eigene + Gruppen-Kennzahlen, Nachkommenzahl, Key-Account-Gruppe-Markierung und Gruppen-Wurzel-Formel read-only fuer alle Sales User inkl. Reps. System schreibt async ohne Acting-User — kein Edit noetig. Kein Zugriff auf Percent_of_Threshold__c.</description>
+    <description>SCRUM-538: Gruppenzugehoerigkeit (Open_Cases/Size/Level), eigene Figuren, Nachkommen, Markierung, Wurzel-Formel read-only fuer jeden Account-Leser inkl. Service. Umsatz-/Pipeline-Felder NUR im Insights-Set (PO-Matrix). System schreibt async.</description>
     <fieldPermissions>
         <editable>false</editable>
         <field>Account.Own_Won_Revenue_12M__c</field>
@@ -14,12 +14,17 @@
     </fieldPermissions>
     <fieldPermissions>
         <editable>false</editable>
-        <field>Account.Group_Won_Revenue_12M__c</field>
+        <field>Account.Group_Open_Cases__c</field>
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
         <editable>false</editable>
-        <field>Account.Group_Open_Pipeline__c</field>
+        <field>Account.Group_Size__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Account.Group_Level__c</field>
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>

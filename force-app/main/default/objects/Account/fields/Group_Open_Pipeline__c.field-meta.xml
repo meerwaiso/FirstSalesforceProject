@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Group_Open_Pipeline__c</fullName>
-    <label>Gruppen-Pipeline offen</label>
-    <description>SCRUM-521: Offene Pipeline (IsClosed = false) aus dem EIGENEN Teilbaum (Account + Nachkommen, beliebige Tiefe) — nicht die Gesamtgruppe. Systemisch berechnet (async GroupRollupService).</description>
+    <label>Gruppen-Pipeline offen (ganze Gruppe)</label>
+    <description>SCRUM-538: Summe der offenen Pipeline (IsClosed = false) ueber ALLE Mitglieder der Gruppe — identisch fuer jedes Gruppenmitglied. FRUEHERE Teilbaum-Bedeutung (SCRUM-521 Rev 2) lebt in Subtree_Open_Pipeline__c weiter. Systemisch berechnet (async GroupRollupService).</description>
     <precision>18</precision>
     <scale>2</scale>
     <type>Currency</type>

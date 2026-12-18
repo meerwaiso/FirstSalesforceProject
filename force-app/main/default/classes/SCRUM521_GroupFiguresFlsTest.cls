@@ -20,8 +20,15 @@
  *   SCRUM521_GroupFigures_Read : the 6 figure fields + Is_Group_Root__c
  *                                readable=true editable=false; NO entry
  *                                for Percent_of_Threshold__c.
+ *                                SCRUM-538: Group_Won/Group_Pipeline REMOVED
+ *                                (revenue -> Insights-only, PO 24738);
+ *                                Group_Open_Cases/Size/Level ADDED.
  *   SCRUM521_GroupInsights_Read: Percent_of_Threshold__c readable=true
  *                                editable=false + the base fields.
+ *                                SCRUM-538: + Group_Revenue_Rank__c and
+ *                                Subtree_Won/Subtree_Open_Pipeline.
+ *   SCRUM538_Group_Correction_Log (new): GRK object Read, no edit —
+ *                                asserted in SCRUM538_NightlyCorrectionTest.
  *   SCRUM521_Threshold_Admin   : Threshold_Won_Revenue__c readable+
  *                                editable, object CRUD (no delete).
  *
@@ -130,12 +137,19 @@ private class SCRUM521_GroupFiguresFlsTest {
         System.assertEquals(false,
             fieldUpdateable(Account.Is_Key_Account_Group__c, u),
             'AC11: without any PS the marking must NOT be writable.');
+        System.assertEquals(false,
+            fieldAccessible(Account.Group_Open_Cases__c, u),
+            'SCRUM-538: without any PS the open-case count must NOT be '
+            + 'readable (membership figures are PS-gated too).');
     }
 
     // ----------------------------------------------------------------------
     // AC7/AC8 positive + negative: the Read PS grants the figure fields
     // READABLE but editable=false (the system writes async), and the
     // percent figure stays INVISIBLE for the rep (AC7/AC11).
+    // SCRUM-538: revenue/pipeline MOVED OUT of the Read PS into the
+    // Insights PS (PO matrix 24738: Service sees membership + case count,
+    // NOT revenue) — the Group_Won negative below is the 538 flip.
     // ----------------------------------------------------------------------
     @isTest
     static void readPs_figuresReadableNotEditable_percentInvisible() {
@@ -147,9 +161,20 @@ private class SCRUM521_GroupFiguresFlsTest {
         System.assertEquals(true,
             fieldAccessible(Account.Own_Won_Revenue_12M__c, u),
             'AC7: with the Read PS the own won figure IS readable.');
-        System.assertEquals(true,
+        System.assertEquals(false,
             fieldAccessible(Account.Group_Won_Revenue_12M__c, u),
-            'AC7: with the Read PS the group won figure IS readable.');
+            'SCRUM-538 FLIP: the group revenue figure is NOT in the Read '
+            + 'PS anymore — revenue/pipeline are Insights-only (PO matrix '
+            + '24738: Service sees membership + cases, not revenue).');
+        System.assertEquals(true,
+            fieldAccessible(Account.Group_Open_Cases__c, u),
+            'SCRUM-538: the open-case count IS readable (Service figure).');
+        System.assertEquals(true,
+            fieldAccessible(Account.Group_Size__c, u),
+            'SCRUM-538: the group size IS readable (membership figure).');
+        System.assertEquals(true,
+            fieldAccessible(Account.Group_Level__c, u),
+            'SCRUM-538: the group level IS readable (membership figure).');
         System.assertEquals(true,
             fieldAccessible(Account.Descendant_Count__c, u),
             'AC7: the descendant count IS readable.');
@@ -190,6 +215,13 @@ private class SCRUM521_GroupFiguresFlsTest {
         System.assertEquals(true,
             fieldAccessible(Account.Group_Won_Revenue_12M__c, u),
             'AC7: the Insights PS also carries the base fields.');
+        System.assertEquals(true,
+            fieldAccessible(Account.Subtree_Won_Revenue_12M__c, u),
+            'SCRUM-538: the subtree figure (521-Rev-2 semantics) is '
+            + 'Insights-readable.');
+        System.assertEquals(true,
+            fieldAccessible(Account.Group_Revenue_Rank__c, u),
+            'SCRUM-538: the top-20 rank field is Insights-readable.');
     }
 
     // ----------------------------------------------------------------------
