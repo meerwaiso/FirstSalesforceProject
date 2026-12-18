@@ -14,11 +14,12 @@ Bestandsaufnahme vom 21.09.2026.
 | `scripts/apex-probe.sh "<apex>"` | „Gibt es diese Apex-Klasse/Signatur, und was liefert sie?" in ~5 s | Agent, von Hand |
 | `npm run probe` (`scripts/probe-locators.js`) | echte Locators aus der laufenden Seite, statt sie zu raten | Agent, von Hand |
 | `scripts/fls-gate.py --base <ref> --org <org>` | blockiert Felder ohne wirksame FLS | **CI**, `org`-Job |
+| `scripts/agent-field-access.py` (`--check`, `--deploy Test-Org`) | erzeugt `Agent_Field_Access` aus allen Feldern des Repos, damit die Werkzeug-Benutzer jedes Feld sofort sehen; `--deploy` führt mit dem Stand der Org zusammen | Agent nach neuem Feld (die CI meldet es); **CI** prüft `--check`; `apex-gate.sh` ruft `--deploy` vor dem Testlauf |
 | `scripts/ci-prod-validate.sh --org <org> …` | startet eine check-only Validation, remembers the job id, and cancels exactly that operation when the CI run is cancelled (`--cancel`) — a cancelled run never leaves a live validation in the org | **CI**, `org`-Job (Drift Gate + smoke) |
 
 Hintergrund zu den ersten beiden: Skill `salesforce-describe-first`, §4 und §10.
 
-**Nur `fls-gate.py` läuft automatisch.** Alle anderen wirken ausschliesslich,
+**Automatisch laufen nur `fls-gate.py` und `agent-field-access.py` (Prüfung in der CI, Deploy im Apex-Gate).** Alle anderen wirken ausschliesslich,
 wenn jemand sie aufruft — deshalb stehen sie in `AGENTS.md`, das immer im
 Kontext liegt, und nicht nur hier.
 

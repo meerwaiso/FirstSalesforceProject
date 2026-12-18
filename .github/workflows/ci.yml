@@ -74,6 +74,11 @@ jobs:
           fetch-depth: 0
       - name: No SeeAllData, no fixed users in new test code
         run: python3 scripts/test-hygiene-gate.py --base "origin/${{ github.base_ref }}"
+      # The tool users' permission set is generated from the fields in force-app
+      # (scripts/agent-field-access.py). A new field missing from it is invisible to
+      # the CLI user and to this pipeline; a hand edit drifts from the repository.
+      - name: Agent_Field_Access matches the repository
+        run: python3 scripts/agent-field-access.py --check --base "origin/${{ github.base_ref }}"
 
   org:
     name: Metadata, Apex & Session Smoke
@@ -374,6 +379,34 @@ jobs:
           sf org login sfdx-url --sfdx-url-file "$RUNNER_TEMP/prod-auth.txt" --alias Prod-Org
           rm -f "$RUNNER_TEMP/prod-auth.txt"
 
+      # Is Agent_Field_Access assigned to the validation user in Prod-Org? Then the
+      # validation deploys every new field together with its grant to an existing
+      # assignment, and a test that cannot see a new field is a real failure — no
+      # longer "expected before release". Until the one-time assignment exists, the
+      # old tolerance stays (it hid 20 real failures in SCRUM-537, see below).
+      - name: Tool users' field access in Prod-Org
+        id: agentps
+        if: steps.guard.outputs.has_auth == 'true'
+        run: |
+          python3 - <<'EOF'
+          import json, os, subprocess
+          def sf(*a):
+              out = subprocess.run(["sf", *a, "--json"], capture_output=True, text=True).stdout
+              return json.loads(out[out.index("{"):])
+          try:
+              user = sf("org", "display", "-o", "Prod-Org")["result"]["username"]
+              d = sf("data", "query", "-o", "Prod-Org", "-q",
+                     "SELECT COUNT() FROM PermissionSetAssignment WHERE PermissionSet.Name = "
+                     f"'Agent_Field_Access' AND Assignee.Username = '{user}'")
+              n = d["result"]["totalSize"] if d.get("status") == 0 else -1
+          except Exception as e:
+              print(f"::warning title=Agent_Field_Access::could not check Prod-Org ({e}) — old tolerance stays")
+              n = -1
+          print(f"Agent_Field_Access assigned to the validation user in Prod-Org: {n}")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+              f.write(f"aktiv={1 if n > 0 else 0}\n")
+          EOF
+
       # Check-only. Changes nothing in Prod-Org.
       #
       # Salesforce validates COMPONENTS before it runs tests, so a reference to
@@ -404,6 +437,8 @@ jobs:
         # .ci-validate-job-id and the verdict to prod-validate.json. Without a
         # verdict it writes nothing, and the parser below turns that red.
         timeout-minutes: 80
+        env:
+          AGENT_PS_AKTIV: ${{ steps.agentps.outputs.aktiv }}
         run: |
           set +e
           scripts/ci-prod-validate.sh --org Prod-Org --source-dir force-app \
@@ -530,7 +565,20 @@ jobs:
               gruppen = {}
               for name, typ, meldung in testfehler:
                   gruppen.setdefault(ursache(meldung), []).append((name, typ, meldung))
-              erwartet = gruppen.pop(NEUES_FELD, [])
+              # Since Agent_Field_Access is assigned to the validation user, every new
+              # field travels with its grant to an existing assignment: a test that
+              # still cannot see one fails for a real reason. SCRUM-537 shows why the
+              # tolerance must go once it can: 20 of 22 failures sat in it, and the
+              # release would have failed on them.
+              import os
+              if os.environ.get("AGENT_PS_AKTIV") == "1":
+                  erwartet = []
+                  if NEUES_FELD in gruppen:
+                      gruppen["new field not visible although Agent_Field_Access is assigned — "
+                              "check that the field is in it (scripts/agent-field-access.py) and that "
+                              "the test reads it as the running user"] = gruppen.pop(NEUES_FELD)
+              else:
+                  erwartet = gruppen.pop(NEUES_FELD, [])
               # Known red tests (ci/prod-known-test-failures.txt): a reviewed list, each
               # entry with the ticket that fixes it. Listed failures are a warning; any
               # other failure keeps the gate red. A date-dependent legacy test must not
@@ -566,7 +614,8 @@ jobs:
               echt = sum(len(v) for v in gruppen.values())
               if erwartet:
                   print(f"::warning title=Prod test phase::{len(erwartet)} test(s) cannot see new fields yet "
-                        f"— expected before release, not gated.")
+                        f"— expected before release, not gated. This tolerance ends when Agent_Field_Access "
+                        f"is assigned to the validation user in Prod-Org (one-time step).")
                   for name, typ, meldung in erwartet:
                       print(f"    {name}  {typ}: {meldung[:160]}")
               if echt:

@@ -10,10 +10,19 @@ Zwei Prüfungen, die zwei verschiedene Lücken schliessen:
 Lücke B hat SCRUM-382, 386, 388, 390, 398 und 421 erwischt — jedes Mal mit der
 Regel bereits in AGENTS.md. Deshalb ein Gate und kein Satz.
 
+Seit 18.12.2026 schliesst Agent_Field_Access (scripts/agent-field-access.py) Lücke
+B für die Werkzeug-Benutzer dauerhaft: ein generiertes Set mit jedem Feld des Repos,
+einmal je Org zugewiesen. Daraus folgen zwei Regeln hier:
+
+  A  zählt Agent_Field_Access NICHT — ein neues Feld braucht weiterhin ein
+     fachliches Permission Set für echte Anwender.
+  B  zählt es mit — es ist genau die Zuweisung, die vorher pro Ticket fehlte.
+  D  neu: das Feld muss in Agent_Field_Access stehen (Generator gelaufen?).
+
   scripts/fls-gate.py --base origin/master [--org Test-Org]
   scripts/fls-gate.py --files a.field-meta.xml ... [--org Test-Org]
 """
-import argparse, csv, io, pathlib, re, subprocess, sys
+import argparse, csv, io, json, pathlib, re, subprocess, sys
 
 FIELD_RE = re.compile(r"force-app/.*/objects/([^/]+)/fields/([^/]+)\.field-meta\.xml$")
 
@@ -25,6 +34,7 @@ FIELD_RE = re.compile(r"force-app/.*/objects/([^/]+)/fields/([^/]+)\.field-meta\
 # meerwais.osmani.3ecaf61ebe28@agentforce.com). Ein Benutzername im Skript wäre
 # in der anderen Org still falsch.
 REQUIRED_ASSIGNEES = ("Meerwais Osmani", "devops-agent")
+AGENT_PS = "Agent_Field_Access"
 
 _assignee_cache: dict = {}
 
@@ -152,9 +162,11 @@ def is_fls_settable(path):
     return "<required>true</required>" not in xml
 
 
-def granting_permsets(obj, fld):
+def granting_permsets(obj, fld, include_agent=False):
     hits = []
     for ps in pathlib.Path("force-app").rglob("*.permissionset-meta.xml"):
+        if ps.name.startswith(AGENT_PS + ".") and not include_agent:
+            continue
         xml = ps.read_text(encoding="utf-8", errors="replace")
         if f"<field>{obj}.{fld}</field>" in xml:
             hits.append(ps.name.removesuffix(".permissionset-meta.xml"))
@@ -175,15 +187,22 @@ def assignee_names(ps, org):
         return _assignee_cache[key]
     q = ("SELECT Assignee.Name FROM PermissionSetAssignment "
          f"WHERE PermissionSet.Name='{ps}'")
-    out = sh("sf", "data", "query", "-o", org, "-q", q, "-r", "csv")
-    lines = [l for l in out.splitlines() if l.strip() and not l.startswith("Querying")]
-    if not lines:
-        # Auch bei Rückgabecode 0: ohne Kopfzeile hat die CLI nicht geantwortet,
-        # und "null Zuweisungen" wäre hier eine erfundene Antwort.
+    # JSON statt CSV: bei null Treffern schreibt die CLI im CSV-Format KEINE
+    # Kopfzeile. Das Gate hielt "niemandem zugewiesen" deshalb für "Org nicht
+    # erreichbar" und brach mit Exit 2 ab (SCRUM-538, Lauf 50287624661, 18.12.2026)
+    # — genau bei dem Befund, für den es existiert. JSON unterscheidet beides:
+    # status 0 mit totalSize 0 ist eine Antwort, alles andere nicht.
+    out = sh("sf", "data", "query", "-o", org, "-q", q, "--json")
+    try:
+        d = json.loads(out[out.index("{"):])
+    except ValueError:
         raise GateBroken(f"PermissionSetAssignment-Abfrage für '{ps}' lieferte "
-                         f"keine Kopfzeile — Org '{org}' nicht erreichbar?")
-    rows = list(csv.reader(io.StringIO("\n".join(lines))))
-    names = {c.strip() for row in rows[1:] for c in row[:1] if c.strip()}
+                         f"kein JSON — Org '{org}' nicht erreichbar?")
+    if d.get("status") != 0 or "result" not in d:
+        raise GateBroken(f"PermissionSetAssignment-Abfrage für '{ps}' scheiterte: "
+                         f"{d.get('message')}")
+    names = {((r.get("Assignee") or {}).get("Name") or "").strip()
+             for r in d["result"].get("records", [])} - {""}
     _assignee_cache[key] = names
     return names
 
@@ -217,10 +236,17 @@ def main():
             print(f"  {label:<44} übersprungen (required=true, FLS nicht steuerbar)")
             continue
 
+        if "<type>MasterDetail</type>" not in pathlib.Path(path).read_text(encoding="utf-8") \
+                and AGENT_PS not in granting_permsets(obj, fld, include_agent=True):
+            print(f"  {label:<44} D: fehlt in {AGENT_PS}")
+            failures.append((label, "D", f"fehlt in {AGENT_PS} — scripts/agent-field-access.py "
+                                        f"ausführen und das Ergebnis committen"))
+
         ps_list = granting_permsets(obj, fld)
         if not ps_list:
-            print(f"  {label:<44} A: KEIN Permission Set gewährt Zugriff")
-            failures.append((label, "A", "kein fieldPermissions-Eintrag in force-app"))
+            print(f"  {label:<44} A: KEIN fachliches Permission Set gewährt Zugriff")
+            failures.append((label, "A", "kein fieldPermissions-Eintrag in einem fachlichen "
+                                        "Permission Set (Agent_Field_Access zählt hier nicht)"))
             continue
 
         if not a.org:
@@ -231,7 +257,7 @@ def main():
         # beide sichtbar ist, nicht ob jedes einzelne Set beide trägt. Ein
         # Leitungs-Set darf weiterhin nur an die Leitung gehen.
         erreicht = set()
-        for ps in ps_list:
+        for ps in granting_permsets(obj, fld, include_agent=True):
             erreicht |= assignee_names(ps, a.org)
         fehlt = [n for n in REQUIRED_ASSIGNEES if n not in erreicht]
         if fehlt:
