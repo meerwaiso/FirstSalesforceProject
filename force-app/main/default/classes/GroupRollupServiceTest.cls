@@ -1205,6 +1205,29 @@ private class GroupRollupServiceTest {
         return dml;
     }
 
+    // SCRUM-538 (user directive 2026-12-18): the 2001 fixture company
+    // names must NOT resemble each other. Old scheme '538 Scale Leaf <n>'
+    // put every name within edit distance 2 of its neighbours — the Prod
+    // drift gate (run 50302360261, validation 0Afg500000Hu6YnCAJ) showed
+    // the org-level fuzzy rule evaluating batch-internal pairs:
+    // DUPLICATES_DETECTED at row 200 (leaf insert) and row 0 (ac1b2 ring).
+    // New scheme: h = (n*7919+104729) mod 1000003 — adjacent n differ by
+    // 7919 in h, so the 7 rendered digits differ in the leading positions;
+    // two suffix chars from n keep injectivity explicit (h alone is
+    // injective on 0..1999 because 7919 and 1000003 are coprime and
+    // 1999*7919 < 1000003*16, but the suffix makes collisions impossible
+    // by inspection). Names are deterministic — a failing run reproduces.
+    // Fingerprint '538' kept for traceability; a shared prefix cannot make
+    // two names similar (editDistance trims it before the DP).
+    private static String spreadName(Integer n) {
+        Integer h = Math.mod(n * 7919 + 104729, 1000003);
+        String digits = '000000' + String.valueOf(h);
+        String core = digits.right(7);
+        String suffix = String.valueOf(Math.mod(n * 37 + 11, 100));
+        suffix = ('0' + suffix).right(2);
+        return '538' + core + suffix;
+    }
+
     @isTest
     static void ac20_groupOf2001_groupWideFigures_and_syncCost() {
         Id rootId;
@@ -1257,11 +1280,13 @@ private class GroupRollupServiceTest {
             // blocking the fixture.
             List<Account> all = new List<Account>();
             for (Integer n = 0; n < 2000; n++) {
-                // no padding needed — uniqueness comes from n; (Apex
-                // String has NO padLeft, measured deploy 0AfWU00000e2oZZ0AY)
+                // spreadName: mutually non-similar names (see helper).
+                // Cities stay UNIQUE per record — that is the Test-Org
+                // guard's fast path (house note at ac8: unique cities skip
+                // Rule-C and every rule fails fast on the city check).
                 all.add(new Account(
-                    Name = '538 Scale Leaf ' + String.valueOf(n),
-                    BillingCity = 'Scale' + String.valueOf(n),
+                    Name = spreadName(n),
+                    BillingCity = 'Sc' + String.valueOf(n),
                     ParentId = rootId));
             }
             Database.insert(all, allowSaveOptions()); // ONE bulk statement, leaves WITH ParentId
