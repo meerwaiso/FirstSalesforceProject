@@ -375,7 +375,7 @@ test.describe('[SCRUM-538] Gruppenweite Kundenansicht', () => {
     // die th/td-Selektoren der 521-Spec matchen hier nicht (gemessen am
     // Error-Context-Snapshot 2026-12-18).
     const dataRowTexts = async (): Promise<string[]> => {
-      const snap = await gridFrame.ariaSnapshot();
+      const snap = await gridFrame.locator('body').ariaSnapshot();
       const out: string[] = [];
       for (const line of snap.split('\n')) {
         const t = line.trim();
@@ -390,10 +390,10 @@ test.describe('[SCRUM-538] Gruppenweite Kundenansicht', () => {
     const rowsDeadline = Date.now() + 90000;
     while (Date.now() < rowsDeadline) {
       const a = await dataRowTexts();
-      const mA = String(await gridFrame.ariaSnapshot()).match(/Total Records (\d+)/);
+      const mA = String(await gridFrame.locator('body').ariaSnapshot()).match(/Total Records (\d+)/);
       await sleep(4000);
       const b = await dataRowTexts();
-      const mB = String(await gridFrame.ariaSnapshot()).match(/Total Records (\d+)/);
+      const mB = String(await gridFrame.locator('body').ariaSnapshot()).match(/Total Records (\d+)/);
       if (a.length === b.length && a.length > 0 && mA && mB && mA[1] === mB[1]) {
         rows = a;
         total = Number(mA[1]);
@@ -402,7 +402,7 @@ test.describe('[SCRUM-538] Gruppenweite Kundenansicht', () => {
     }
     expect(total, 'Report-Frame nennt keine stabile Total-Records-Zahl').not.toBeNull();
     // Caption-Zeile (Spalten) aus dem Snapshot: Labels + Sortierrichtung.
-    const caption = String(await gridFrame.ariaSnapshot())
+    const caption = String(await gridFrame.locator('body').ariaSnapshot())
       .split('\n')
       .filter((l: string) => l.includes('Column width'))
       .join(' ');
