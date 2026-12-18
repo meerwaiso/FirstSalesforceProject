@@ -14,10 +14,14 @@
         <members>SCRUM538_GroupCaseRollupTest</members>
         <members>SCRUM538_NightlyCorrectionTest</members>
         <members>SCRUM538_BackfillTest</members>
+        <members>GroupRollupTriggerTest</members>
+        <members>CustomerDuplicateService</members>
+        <members>SCRUM539DupGuardFieldFilterTest</members>
         <name>ApexClass</name>
     </types>
     <types>
         <members>GroupCaseRollupTrigger</members>
+        <members>CustomerDuplicateGuardTrigger</members>
         <name>ApexTrigger</name>
     </types>
     <types>
