@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <!-- SCRUM-541: eine Phase — neue Spalte in der bestehenden List View AllContacts.
+         Das referenzierte Feld Preferred_Contact_Method__c existiert bereits in Test-Org und Prod (SCRUM-470). -->
+    <types>
+        <members>Contact.AllContacts</members>
+        <name>ListView</name>
+    </types>
+    <version>67.0</version>
+</Package>
