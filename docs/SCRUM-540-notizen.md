@@ -50,3 +50,25 @@ Hart erkämpfte Befunde — nach jeder Verdichtung ZUERST diese Datei lesen.
 - [x] docs/SCRUM-540-design.md geschrieben
 - [x] Commit 4307142 + Push + Remote-Verify (cat-file Exit 0, Branch feature/SCRUM-540-tz-anchor)
 - [x] Jira-Kommentar 24765, zugewiesen an developer-agent, Spalte "In Bearbeitung" (Transition 21), Ping im Raum
+## Developer (2026-12-19, Umsetzung)
+
+- Worktree: /home/fino/Desktop/SoftwareProjects/Salesforce/wt-540,
+  Branch feature/SCRUM-540-tz-anchor (Architect-Branch weiterverwendet —
+  er traegt bereits Design-Dok + Notizen; ein Ticket = ein Branch).
+- Aenderungen (Commit 2bff831):
+  - SCRUM536AbsenceSkipTest.cls: Helper triggerToday() = Date.today() unter
+    runAs(reps[0]) (Hausmuster 504 closerToday L76-84 verifiziert). Alle 5
+    Fixture-Aufrufe umgestellt (as01 L225ff, as02, as03, as04, as05),
+    Tagesoffsets unveraendert. Klassenheader: Determinismus-Begruendung.
+  - ci/prod-known-test-failures.txt: Eintrag as03/SCRUM-540 angehaengt
+    (exakte Form aus Design F5; Alt-Eintrag SCRUM-500 unangetastet).
+  - manifest/scr540-phase3-apextests.xml: nur SCRUM536AbsenceSkipTest.
+- Date.today()-Restgrep in der Klasse: nur noch Helper + Kommentare. OK.
+- Deploy-Plan: validate RunSpecifiedTests --tests SCRUM536AbsenceSkipTest,
+  dann deploy start (gleicher Scope). Default-Org = Test-Org
+  (devops-agent@cline.test, trailblaze).
+- O-1 (Extrem-TZ-Probe Pacific/Kiritimati): ENTSCHIEDEN — nicht mitgefahren.
+  Der Anker macht Fixture und Trigger konstruktionsgleich (selbe runAs-TZ),
+  eine Extrem-TZ wuerde nur den Test-Rumpf zeigen, nicht den Trigger.
+  Nicht blockierend laut Design.
+- O-3 (Manifest-Name): scr540-phase3-apextests.xml (Hausmuster 497/536).
