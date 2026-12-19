@@ -96,11 +96,15 @@ public without sharing class MissedCallStreakHandler {
             update toUpdate;
         }
         // Task-Marker in einem gebundenen Update-DML (AC6-Rollback-Basis).
+        // Trigger.new ist im After-Kontext READ-ONLY (gemessen: FinalException
+        // "Record is read-only" bei Feld-Zuweisung, Zeile nach Contact-Update)
+        // -> neue Instanzen per Id bauen.
         if (!counted.isEmpty()) {
+            List<Task> markerUpdates = new List<Task>();
             for (Task t : counted) {
-                t.Missed_Call_Counted__c = true;
+                markerUpdates.add(new Task(Id = t.Id, Missed_Call_Counted__c = true));
             }
-            update counted;
+            update markerUpdates;
         }
     }
 
@@ -196,9 +200,14 @@ public without sharing class MissedCallStreakHandler {
             if (!isContactId(e.WhoId)) {
                 continue;
             }
+            // Ende-Regel Haus 504 (AccountLastContactHandler): beendet =
+            // EndDateTime <= now; EndDateTime = null && ActivityDate <= heute
+            // zaehlt als All-Day-Ende. KEIN e.AllDayEvent — das Feld existiert
+            // in diesem Org-Wörterbuch nicht (gemessen: Compile-Fehler
+            // "Variable does not exist: AllDayEvent", wie Task.Type in 543).
             Boolean ended = (e.EndDateTime != null)
                 ? (e.EndDateTime <= now)
-                : (e.AllDayEvent && e.ActivityDate != null && e.ActivityDate <= today);
+                : (e.ActivityDate != null && e.ActivityDate <= today);
             if (ended) {
                 resetContacts.add(e.WhoId);
             }

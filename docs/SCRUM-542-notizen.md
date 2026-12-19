@@ -61,3 +61,48 @@ Branch `feature/SCRUM-542-missed-call-streak`. Org-Probes: Test-Org, read-only, 
   sagt „Read-PS edit=false kann von Trigger nie geschrieben werden", Design
   (403/413 ADR-5) sagt „funktioniert empirisch". FlsTest misst es; bei Rot gilt
   die Design-STOPP-Regel (kein stillschweigendes Edit-Recht).
+- **Activity-Entity-Quirk (gemessen 2026-12-19):** Task-CustomField als
+  Member `Task.Missed_Call_Counted__c` wird vom Org abgelehnt —
+  `INVALID_OR_NULL_FOR_RESTRICTED_PICKLIST: "Entity Enumeration Or ID: bad value
+  for restricted picklist field: Task"`. Fix (Web-Evidenz StackExchange 19170/24583,
+  + Validierung grün): Member **`Activity.Missed_Call_Counted__c`**, Source-Pfad
+  **`objects/Activity/fields/`**. Task-Standardfelder bleiben `Task.X`.
+  Das im Design zitierte Skill `salesforce-sf-deploy-standard-object-fields`
+  existiert in dieser Profil-Bibliothek NICHT (skills_list: leer) — nichtauf
+  Präzedenz berufen. Phase-1-Validierung nach Fix: 4 Felder Created,
+  413-Test 16/16 grün.
+- Test-Org-Datenlage für Vollsuite-543-AC2: RunAllTestsInOrg Job
+  707WU00001bbPrL = 1037 ran / 1030 pass / 7 fail — alle 7 Reds aus Org-Resid-
+  Diagnoseklassen ohne Master-Präsenz (SCRUM527ProbeAc8Test,
+  SCRUM527ProbeRecomputeTest, ZZDiagWindowTest; git ls-tree origin/master: leer).
+- **Trigger.new ist in After-Kontext READ-ONLY (gemessen 2026-12-19):**
+  Feld-Zuweisung `t.Missed_Call_Counted__c = true` auf Trigger.new-Instance
+  wirft `System.FinalException: Record is read-only` (413-Test
+  openCall_thenCompleted_writesDate in Phase-2-Validierung). Fix: neue
+  Instanzen `new Task(Id = t.Id, ...)` per Id bauen, dann update.
+- **Event.AllDayEvent existiert nicht im Org-Wörterbuch (gemessen):**
+  Compile-Fehler `Variable does not exist: AllDayEvent` (MissedCallStreakHandler
+  201:22) — wie Task.Type in 543. Ende-Regel jetzt Haus-504-shape:
+  beendet = EndDateTime <= now; EndDateTime == null && ActivityDate <= heute.
+- **Agent_Field_Access = Haus-Mechanismus für Feld-Sichtbarkeit (gemessen):**
+  Phase-1-Felder waren nach Deploy (Audit-Trail createdCF ×4, 12:17:58Z) per
+  SOQL/describe für den CLI-User UNicht sichtbar — "No such column" auf Feldern,
+  die existieren (Bekannter Failure-Mode, SCRUM-382/386/388/390/398/421/537/538).
+  Fix: `python3 scripts/agent-field-access.py` (neu generieren: 359 Grants,
+  +4 meiner Felder) dann `--deploy Test-Org` (merged Org-Kopie; Set ist pro Org
+  einmal zugewiesen an devops-agent + Meerwais Osmani). CI-Regel
+  (`agent-field-access.py --check --base`): JEDES neue Manifest, das Felder
+  verschickt, muss Agent_Field_Access mitverschicken → in
+  scr542-phase1-fields.xml nachgetragen. Quirk: Script-Read-back meldet
+  "missing Activity.Missed_Call_Counted__c", SOQL `Task.Missed_Call_Counted__c`
+  funktioniert aber — direkter SOQL-Beweis schlägt Script-Warnung.
+- **CI #282 rot = ALREADY_IN_PROCESS, nicht Code:** Apex-Gate Stage 1 (Validate
+  45/45) + Stage 2 (Sync, 6 Artefakte ok) GRÜN; Stage 3 scheiterte 12:11:26Z an
+  `Test already enqueued 01pWU00000SW7Xk` — meine RunAllTestsInOrg-Vollsuite
+  (Start 12:07:49Z) belegte die Test-Queue. Re-run erst nach eigenen Testläufen.
+- **Validierungs-Coverage-Gate:** `deploy validate --test-level RunSpecifiedTests`
+  erzwingt 75 % auf neue Komponenten — die 542-Tests müssen im Validate-Lauf
+  dabei sein (val2b rot: Trigger 0 %, Handler 55 %).
+- User-IDs (gemessen): devops-agent 005WU000017tEKLYA2, Meerwais Osmani
+  005WU000017tBhRYAU. PS-Zuweisung (Handoff-Pflicht): SCRUM542_MissedCallStreak
+  an beide + Read-back.

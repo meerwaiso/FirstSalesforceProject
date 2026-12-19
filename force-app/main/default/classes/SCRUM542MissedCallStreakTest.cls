@@ -281,6 +281,10 @@ private class SCRUM542MissedCallStreakTest {
             contacts.add(new Contact(LastName = 'V542Bulk ' + i));
         }
         insert contacts; // Setup-artige Fixture-DML vor dem Messfenster
+        List<Id> contactIds = new List<Id>();
+        for (Contact c : contacts) {
+            contactIds.add(c.Id);
+        }
         List<Task> tasks = new List<Task>();
         for (Contact c : contacts) {
             tasks.add(missedCall(c.Id, Date.today()));
@@ -291,7 +295,7 @@ private class SCRUM542MissedCallStreakTest {
         }
         Test.stopTest();
         Map<Id, Contact> states = new Map<Id, Contact>([
-            SELECT Id, Missed_Call_Streak__c FROM Contact WHERE Id IN :new List<Id>(contacts)
+            SELECT Id, Missed_Call_Streak__c FROM Contact WHERE Id IN :contactIds
         ]);
         Integer ones = 0;
         for (Contact c : states.values()) {
@@ -300,7 +304,7 @@ private class SCRUM542MissedCallStreakTest {
             }
         }
         System.assertEquals(200, ones, 'Bulk: jeder Kontakt Streak=1');
-        System.assertEquals(200, [SELECT COUNT() FROM Task WHERE Missed_Call_Counted__c = true AND WhoId IN :new List<Id>(contacts)], 'Bulk: 200 Marker');
+        System.assertEquals(200, [SELECT COUNT() FROM Task WHERE Missed_Call_Counted__c = true AND WhoId IN :contactIds], 'Bulk: 200 Marker');
     }
 
     // Doppel-Zählungsschutz: zweiter Lauf über denselben (already-counted) Task-Zustand
