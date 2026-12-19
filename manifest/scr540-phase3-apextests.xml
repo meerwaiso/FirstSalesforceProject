@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- SCRUM-540 Phase 3 (Bug-Fix): the ONLY changed class - SCRUM536AbsenceSkipTest,
      all five fixtures anchored to triggerToday() (runAs anchor, house pattern
-     504/517). Deploy with --test-level RunSpecifiedTests --tests SCRUM536AbsenceSkipTest. -->
+     504/517). Deploy with test level RunSpecifiedTests, tests SCRUM536AbsenceSkipTest. -->
 <Package xmlns="http://soap.sforce.com/2006/04/metadata">
     <version>67.0</version>
     <types>
