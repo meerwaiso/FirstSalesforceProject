@@ -1,38 +1,50 @@
 # SCRUM-542/543 — Tester-Notizen (Eigenes Protokoll, nicht das Developer-Log)
 
 ## Ticket-Lage (read-back 2026-12-19)
+
 - SCRUM-542 (Story) + SCRUM-543 (Bug): Status "Testen", Assignee tester-agent — per jira_get_issue verifiziert.
 - Branches (origin): 542 @ b22381e, 543 @ b88c718. Remote-Heads unveraendert zum Uebergabestand.
 - Worktrees scr542-wt/scr543-wt waren zwischenzeitlich geloescht (fremd); eigener Worktree: ../wt-SCRUM-542 (sibling).
 
 ## Org-Fakten Test-Org (alle per Command gemessen)
+
 - Trigger deployed: MissedCallStreakTrigger, MissedCallStreakEventTrigger (ApexTrigger-Query).
 - PS SCRUM542_MissedCallStreak = 0PSWU00000Z1Bmr4AF; Zuweisung an 005WU000017tEKLYA2 (devops-agent) + 005WU000017tBhRYAU (Meerwais Osmani) — PermissionSetAssignment-Query.
-- Felder (Branch-Dateien): Contact.Missed_Call_Streak__c, Contact.Last_Missed_Call_Date__c, Contact.Try_Another_Channel__c, Activity.Missed_Call_Counted__c.
-- Praedikate (Design 99-137): MissedCall = Subject 'Call' + Status != Completed + ActivityDate <= today + WhoId 003-Prefix; Reset = completed Call/Email-Task oder beendetes Meeting; Loeschen zaehlt zurueck via Missed_Call_Counted__c; Update zaehlt NICHT hoch (AC7 strukturell).
-- ListView Try_Another_Channel: Label "Wechsle den Kanal (542)", Filter Try_Another_Channel__c equals 1 (Checkbox-Wert "1" gemessen), Scope Everything.
+- Agent_Field_Access granted fuer alle 4 neuen Felder NUR readable=true (Retrieve + grep) — kein Edit-Recht ueber das PS hinweg.
+- Felder (Branch-Dateien): Contact.Missed_Call_Streak**c, Contact.Last_Missed_Call_Date**c, Contact.Try_Another_Channel**c, Activity.Missed_Call_Counted**c.
+- Praedikate (Design 99-137): MissedCall = Subject 'Call' + Status != Completed + ActivityDate <= today + WhoId 003-Prefix; Reset = completed Call/Email-Task oder beendetes Meeting; Loeschen zaehlt zurueck via Missed_Call_Counted\_\_c; Update zaehlt NICHT hoch (AC7 strukturell).
+- ListView Try_Another_Channel im Org (Retrieve): Label "Wechsle den Kanal (542)", Filter Try_Another_Channel\_\_c equals 1, Scope Everything. Layout Contact-Contact Layout: 3 Feld-Referenzen (Retrieve + grep = 3).
 
-## Dev-Testklassen (542)
-- SCRUM542MissedCallStreakTest: 15 Methoden (AC1/2/3/4/6/7 + Bulk + Guard, Namen s. git log/Datei).
-- SCRUM542MissedCallStreakFlsTest: 1 Methode (readable/editable + Trigger-Write unter read-only PS).
+## Ergebnis 542 — ALLE ACs GRUEN (2026-12-19)
 
-## 543
-- Branch b88c718: keine Task.Type-Referenzen mehr in 413/504-Klassen+Triggern (grep; einziger Treffer = Prosa-Kommentar in SCRUM504TestFixtures).
-- Org-Resid-Klassen (5, NICHT auf origin/master — git ls-tree grep = 0): ZZDiagWindowTest, SCRUM527ProbeAc8Test, SCRUM527ProbeOverrideFlowTest, SCRUM527ProbeRecomputeTest, SCRUM527ProbeTestSetupTest. Architect hat Cleanup beim Testen freigegeben.
-- Loeschroute: sf data delete record --use-tooling-api --sobject ApexClass --record-id <Id> (Help verifiziert).
+- Apex RunSpecifiedTests Run 707WU00001bbQzjYAE: 62/62 Method-Result Pass (542 beid Klassen + 413/504-Tests).
+  AC1 firstMissedCall_streakOne | AC2 thirdMissedCall_marksContact | AC3 reachedCall_resetsMarkedContact + updateToCompleted_resets |
+  AC4 completedEmailTask_resets + endedMeeting_resets | AC6 deleteCountedCall_rollsBack + deleteThirdCall_unmarks + deleteUncountedTask_noRollback |
+  AC7 updateDoesNotIncrement + legacyTaskUpdate_noCount + futureCall_notCounted | AC8 FlsTest fields_invisibleWithoutPS_readOnlyWithPS_triggerWriteSucceeds.
+- E2E tests/e2e/SCRUM-542.spec.ts: 6/6 passed (zweimal, 56.9s/57.4s), 0 flaky, Leak-Sweep 0. AC1/2/3/4/5/8-UI.
+- Geminierte Locators (Probe-Spec \_probe542.spec.ts): Details-Tab "- text: <Label> <Wert>"; Checkbox rendert Text "True"/"False"; Datum DD.MM.YYYY; ListView grid-name = Label; "Select N item(s)"-Zaehler.
+- Seed-Live-Readback: ONE=1, MARKED=3/2026-12-19/True, RESETCALL+RESETMAIL=0/null/False, CLEAN=0.
+- AC8-Edit-Lock: Plattform-Beweis via FlsTest (runAs Standard-User: ohne PS inaccessible, mit PS readable+nicht updatable). UI-Edit-Versuch in der E2E-Admin-Session wuerde Rep-FLS nicht abbilden (Profilrecht ueberlagert PS) — im Coverage-Table benannt.
+- HTML-Report: wt test-report/index.html (6 expected / 0 unexpected).
 
-## CI-Stand (gh run list, 2026-12-19 ~13:00)
-- #282 (543): success, Run 50485454145 @ b88c718, 12:34.
-- #283 (542): Run 50489764050 in_progress @ b22381e (Start 12:53); vorheriger Run rot (Stage-3a False-Positive, Fix in b22381e).
-- Drift Gate: PR-Level skipped (Secret fehlt / #281 hat Gate auf nachts-master verschoben). Master letzte Runs: nur workflow_dispatch (05.12., failure) — Nightly-Status pruefen.
+## Ergebnis 543 — Volllauf lief
+
+- Resid-Cleanup: 5 Klassen per Tooling-Delete (sf data delete record --use-tooling-api --sobject ApexClass): ZZDiagWindowTest, SCRUM527Probe{Ac8Test,OverrideFlowTest,RecomputeTest,TestSetupTest} — danach Resid-Count 0. Nicht auf origin/master (git ls-tree grep = 0). Architect-Freigabe für Cleanup liegt vor.
+- RunAllTestsInOrg Job 707WU00001bbnFSYAY (Start 13:07 UTC) — Ergebnis folgt (Hintergrund-Polling proc_7ed4ccbb6f19).
+- AC1: Branch b88c718 grep — keine Task.Type-Referenzen in 413/504 (einziger Treffer: Prosa-Kommentar SCRUM504TestFixtures).
+- AC3: 413/504-Tests alle Pass im 62/62-Lauf.
+- AC4: PR #282 CI success (Run 50485454145 @ b88c718). Drift Gate: PR-Level skipped (Umstellung #281: nachts auf master, Cron "0 2 \* \* \*" seit 19.12); keine master-Laeufe seit 05.12 (gh run list) — erster Nightly-Lauf heute 02:00 UTC, vor Merge nicht pruefbar.
 
 ## Offene Punkte
-- PS-Beschreibungs-One-Liner (Architect: "Task-Marker bleibt intern ohne FLS" widerspricht fieldPermissions-Eintrag) auf 542-Branch NICHT gepusht (Stand b22381e). Vor Merge nachziehen — Developer-Aufgabe (PS = Production-Metadaten, nicht Tester-Scope).
-- E2E: tests/e2e/SCRUM-542.spec.ts + Seed/Cleanup-Apex nach Haus-516-Muster (apexFile-Seed, soql()-Helper, TEST-SCRUM-542-* Fixtures, Leak-Sweep).
+
+- PS-Beschreibungs-One-Liner (Architect: "Task-Marker bleibt intern ohne FLS" widerspricht fieldPermissions-Eintrag) auf 542-Branch NICHT gepusht. Developer-Aufgabe (PS = Production-Metadaten). Als Merge-Voraussetzung in den 542-Handoff geschrieben.
+- 542-Branch: 5 Tester-Commits lokal (df50f15 Notizen, 0ae8f10+63b7268 Seed, c19eace Spec, 4e342b3 Probe) — Push nach Volllauf (CI-Konflikt-Vermeidung mit laufendem Org-Testrun).
 
 ## Stand
-- [ ] PSA-Readback — ERLEDIGT (s. oben)
-- [ ] Apex-Run RunSpecifiedTests: 542 (2 Klassen) + 543 (413/504-Tests)
-- [ ] Resid-Cleanup (5 Klassen) + RunAllTestsInOrg (543 AC2)
-- [ ] E2E-Spec schreiben, committen, Smoke, Run
-- [ ] Coverage-Tabellen + Handoffs
+
+- [x] PSA-Readback, Metadata-Retriebe, Resid-Cleanup
+- [x] Apex-Run 62/62 (542 + 543 AC3)
+- [x] E2E 6/6 zweimal, HTML-Report
+- [ ] Volllauf-Abwartung (543 AC2)
+- [ ] Push + CI-Check neuer Head
+- [ ] Handoffs 542 (heute) + 543 (nach Volllauf)
