@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-544 Phase 2: Automation (Trigger+Handler, Batch, Scheduler) und
+     Permission Sets. Felder (Phase 1) sind deployed. PS-Muster 1:1
+     SCRUM388_AccountReactivation(Write): read-PS + read+edit-_Write-PS,
+     hasActivationRequired=false. -->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>ContactLoeschanfrageHandler</members>
+        <members>ContactErasureBatch</members>
+        <members>ContactErasureScheduler</members>
+        <name>ApexClass</name>
+    </types>
+    <types>
+        <members>ContactLoeschanfrageTrigger</members>
+        <name>ApexTrigger</name>
+    </types>
+    <types>
+        <members>SCRUM544_Loeschanfrage</members>
+        <members>SCRUM544_Loeschanfrage_Write</members>
+        <name>PermissionSet</name>
+    </types>
+    <version>62.0</version>
+</Package>

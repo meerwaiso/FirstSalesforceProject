@@ -42,6 +42,14 @@ Autoritative Spec: `docs/SCRUM-544-design.md`.
 
 ## Developer-Notizen (SCRUM-544 Implementierung, ab 2026-12-19)
 
+- **Phase 1 DEPLOYED (Test-Org, 2026-12-19, Job 0AfWU00000e4QRV0A2):** 8 Felder +
+  2 VRs created, validate RunRelevantTests = 0 Tests/0 Failures, deploy NoTestRun.
+  **Längen-Limits (zweimal gerödert, gemessen):** MasterLabel ≤ **40** Zeichen;
+  ValidationRule **errorConditionFormula-Meldung UND description ≤ 255** Zeichen.
+  CustomField-Descriptions durften lang sein (nicht gerügt) — VR/Label sind streng.
+- **Phase 2 Deploy-Reihenfolge (Memory-Regel):** Tests, die ein NEUES PS per Name
+  abfragen, schlägt beim Deploy MIT Tests fehl (stales PS) → Phase 2 per
+  NoTestRun deployen, dann `sf apex run test` einzeln.
 - **Worktree:** `/home/fino/Desktop/SoftwareProjects/Salesforce/wt-scrum-544`, Branch
   `feature/SCRUM-544-dsgvo-loeschprozess` (Basis `31866b7`). Shared Checkout angefasst: nein.
 - **O-3 GELÖST (gemessen 2026-12-19, Tooling):** `EntityDefinition` LIKE `%AccountEngagement%`
