@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Account.Credit_Limit__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Account.Outstanding_Balance__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Opportunity.Credit_Approved__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Opportunity.Credit_Approved_Amount__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Opportunity.Available_Credit_Display__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Opportunity.Credit_Difference__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <hasActivationRequired>false</hasActivationRequired>
+    <label>SCRUM545_Sales_Credit_Read</label>
+    <description>SCRUM-545 Sales: ausschliesslich Read auf alle sechs Kredit-Felder (Account: Kreditlimit, ausstehender Saldo; Opportunity: Freigekennzeichen, Snapshot-Betrag, verfuegbarer Kredit, Kreditdifferenz). Das Freigekennzeichen ist fuer Sales schreibgeschuetzt (AC5). Objekte bleiben ueber das Profil; das PS traegt nur FLS (Muster SCRUM384).</description>
+</PermissionSet>
