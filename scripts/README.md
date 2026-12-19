@@ -24,6 +24,8 @@ Hintergrund zu den ersten beiden: Skill `salesforce-describe-first`, §4 und §1
 wenn jemand sie aufruft — deshalb stehen sie in `AGENTS.md`, das immer im
 Kontext liegt, und nicht nur hier.
 
+**Vor jedem Push: `.githooks/pre-push`.** Fuehrt `test-hygiene-gate.py` und `agent-field-access.py --check` gegen `origin/master` aus, also dieselben zwei Pruefungen wie der CI-Job "Apex tests independent of the org", ohne Org und in unter einer Sekunde. Ein Fund bricht den Push ab, bevor die CI rot wird. Aktiv ueber `git config core.hooksPath .githooks` (erledigt `npm install`); der Pfad ist relativ, jeder Worktree nimmt seine eigene Kopie. Die CI bleibt das Gate.
+
 ## Einmal-Belege — an ein Ticket gebunden, nicht wiederverwendbar
 
 | Datei | Ticket | Was sie belegt |
