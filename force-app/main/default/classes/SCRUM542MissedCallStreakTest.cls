@@ -128,8 +128,11 @@ private class SCRUM542MissedCallStreakTest {
             insert missedCall(cid, Date.today().addDays(-1));
             insert missedCall(cid, Date.today());
             insert missedCall(cid, Date.today());
+            // Dieses Org verlangt am Event: ActivityDateTime UND
+            // DurationInMinutes (gemessen sequentiell: erst DurationInMinutes,
+            // dann ActivityDateTime als REQUIRED_FIELD_MISSING).
             insert new Event(WhoId = cid, Subject = 'Termin',
-                             ActivityDate = Date.today(),
+                             ActivityDateTime = DateTime.now().addHours(-1),
                              DurationInMinutes = 30,
                              EndDateTime = DateTime.now().addMinutes(-30));
         }
