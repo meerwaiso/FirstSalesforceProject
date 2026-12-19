@@ -27,10 +27,10 @@
 - AC8-Edit-Lock: Plattform-Beweis via FlsTest (runAs Standard-User: ohne PS inaccessible, mit PS readable+nicht updatable). UI-Edit-Versuch in der E2E-Admin-Session wuerde Rep-FLS nicht abbilden (Profilrecht ueberlagert PS) — im Coverage-Table benannt.
 - HTML-Report: wt test-report/index.html (6 expected / 0 unexpected).
 
-## Ergebnis 543 — Volllauf lief
+## Ergebnis 543 — ALLE ACs GRUEN (2026-12-19)
 
 - Resid-Cleanup: 5 Klassen per Tooling-Delete (sf data delete record --use-tooling-api --sobject ApexClass): ZZDiagWindowTest, SCRUM527Probe{Ac8Test,OverrideFlowTest,RecomputeTest,TestSetupTest} — danach Resid-Count 0. Nicht auf origin/master (git ls-tree grep = 0). Architect-Freigabe für Cleanup liegt vor.
-- RunAllTestsInOrg Job 707WU00001bbnFSYAY (Start 13:07 UTC) — Ergebnis folgt (Hintergrund-Polling proc_7ed4ccbb6f19).
+- RunAllTestsInOrg Job 707WU00001bbnFSYAY (13:07-13:12 UTC): Completed, NumberOfErrors 0, ApexTestResult 1043/1043 Pass, 0 non-pass. Messroute: SELECT Outcome, MethodName FROM ApexTestResult WHERE AsyncApexJobId=... — GROUP BY mit COUNT() ist in dieser Org ein SOQL-Syntaxfehler ("unexpected token").
 - AC1: Branch b88c718 grep — keine Task.Type-Referenzen in 413/504 (einziger Treffer: Prosa-Kommentar SCRUM504TestFixtures).
 - AC3: 413/504-Tests alle Pass im 62/62-Lauf.
 - AC4: PR #282 CI success (Run 50485454145 @ b88c718). Drift Gate: PR-Level skipped (Umstellung #281: nachts auf master, Cron "0 2 \* \* \*" seit 19.12); keine master-Laeufe seit 05.12 (gh run list) — erster Nightly-Lauf heute 02:00 UTC, vor Merge nicht pruefbar.
@@ -38,13 +38,15 @@
 ## Offene Punkte
 
 - PS-Beschreibungs-One-Liner (Architect: "Task-Marker bleibt intern ohne FLS" widerspricht fieldPermissions-Eintrag) auf 542-Branch NICHT gepusht. Developer-Aufgabe (PS = Production-Metadaten). Als Merge-Voraussetzung in den 542-Handoff geschrieben.
-- 542-Branch: 5 Tester-Commits lokal (df50f15 Notizen, 0ae8f10+63b7268 Seed, c19eace Spec, 4e342b3 Probe) — Push nach Volllauf (CI-Konflikt-Vermeidung mit laufendem Org-Testrun).
+- 542-Branch: 7 Tester-Commits lokal (Notizen x2, Seed x2, Spec, Probe) — Push nach Volllauf-Erfolg (CI-Konflikt-Vermeidung).
 
 ## Stand
 
 - [x] PSA-Readback, Metadata-Retriebe, Resid-Cleanup
 - [x] Apex-Run 62/62 (542 + 543 AC3)
 - [x] E2E 6/6 zweimal, HTML-Report
-- [ ] Volllauf-Abwartung (543 AC2)
+- [x] Volllauf 1043/1043 (543 AC2)
+- [x] Handoff 542: Kommentar 24798 + Attachment 10137 + devops-agent + Deployment (read-back)
+- [ ] Handoff 543: Kommentar + Assignee + Spalte
 - [ ] Push + CI-Check neuer Head
-- [ ] Handoffs 542 (heute) + 543 (nach Volllauf)
+- [ ] Worktree wt-SCRUM-542 entfernen
