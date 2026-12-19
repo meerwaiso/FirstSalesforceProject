@@ -9,7 +9,9 @@
     <filters>
         <field>Try_Another_Channel__c</field>
         <operation>equals</operation>
-        <value>true</value>
+        <!-- Checkbox-Filter: Org verlangt "1"/"0", NICHT true/false
+             (gemessen: 'Use "0" or "1"' bei <value>true</value>). -->
+        <value>1</value>
     </filters>
     <fullName>Try_Another_Channel</fullName>
     <filterScope>Everything</filterScope>
