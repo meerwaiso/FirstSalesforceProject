@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <!-- SCRUM-542 Phase 1: vier neue Custom Fields (3 Contact, 1 Task-Marker).
+         Haus-Reihenfolge: CustomField FIRST (SCRUM-521/516/538-Muster).
+         objects/Task/ existierte nicht im Repo -> nur fields/ angelegt,
+         KEIN Task.object-meta.xml erfunden (Design, Measured Baseline). -->
+    <types>
+        <members>Contact.Missed_Call_Streak__c</members>
+        <members>Contact.Last_Missed_Call_Date__c</members>
+        <members>Contact.Try_Another_Channel__c</members>
+        <members>Task.Missed_Call_Counted__c</members>
+        <name>CustomField</name>
+    </types>
+    <version>67.0</version>
+</Package>

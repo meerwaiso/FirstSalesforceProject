@@ -44,3 +44,20 @@ Branch `feature/SCRUM-542-missed-call-streak`. Org-Probes: Test-Org, read-only, 
 ## Stand
 
 - Design fertig: `docs/SCRUM-542-design.md` (dieser Branch). Handoff an developer-agent folgt.
+
+## Developer-Log (SCRUM-542-Implementierung, ab 2026-12-19)
+
+- Branch `feature/SCRUM-542-missed-call-streak` @ e50acd7, Worktree `scr542-wt`.
+- Alle 13 Design-Komponenten geschrieben: 4 Feld-XML (3 Contact + Task-Marker;
+  `objects/Task/fields/` neu angelegt, KEIN Task.object-meta.xml), Handler +
+  2 Trigger (Meta 62.0, Haus-Shape), PS (Read-only, editable=false, Shape 413),
+  List View (Shape 1:1 aus Design), Layout (3 Readonly-Items an 413-Feld,
+  `layouts/Contact-Contact Layout.layout-meta.xml` ~Zeile 131), 3 Manifeste
+  (phase1 fields / phase2 automation / phase3 listview+layout, je 67.0),
+  2 Testklassen (funktionstests + FlsTest 413-Shape mit Gate (c)).
+- Test-Struktur: Setup-DML (User+PSA) strikt zuerst, alle Geschäfts-DML unter
+  statischem runAs-Closer (MIXED_DML-Gate, SCRUM-442-Disziplin).
+- Offener Messpunkt: Gate (c) „Trigger-Write unter Read-only-PS" — Haus-449-Notiz
+  sagt „Read-PS edit=false kann von Trigger nie geschrieben werden", Design
+  (403/413 ADR-5) sagt „funktioniert empirisch". FlsTest misst es; bei Rot gilt
+  die Design-STOPP-Regel (kein stillschweigendes Edit-Recht).

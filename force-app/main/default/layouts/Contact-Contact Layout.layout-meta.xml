@@ -129,6 +129,19 @@
                 <behavior>Readonly</behavior>
                 <field>Last_Real_Contact_Date__c</field>
             </layoutItems>
+            <!-- SCRUM-542: Streak-Felder, system-gepflegt (AC8: Readonly, kein Hand-Edit) -->
+            <layoutItems>
+                <behavior>Readonly</behavior>
+                <field>Missed_Call_Streak__c</field>
+            </layoutItems>
+            <layoutItems>
+                <behavior>Readonly</behavior>
+                <field>Last_Missed_Call_Date__c</field>
+            </layoutItems>
+            <layoutItems>
+                <behavior>Readonly</behavior>
+                <field>Try_Another_Channel__c</field>
+            </layoutItems>
         </layoutColumns>
         <style>TwoColumnsTopToBottom</style>
     </layoutSections>

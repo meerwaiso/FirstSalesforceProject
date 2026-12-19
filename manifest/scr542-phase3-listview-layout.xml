@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <!-- SCRUM-542 Phase 3: List View (AC5) + Classic-Layout-Integration (AC8).
+         Lightning-Platzierung = Org-Step (repo trackt nur Classic, House-Befund). -->
+    <types>
+        <members>Contact.Try_Another_Channel</members>
+        <name>ListView</name>
+    </types>
+    <types>
+        <members>Contact-Contact Layout</members>
+        <name>Layout</name>
+    </types>
+    <version>67.0</version>
+</Package>
