@@ -47,32 +47,37 @@ public without sharing class ContactLoeschanfrageHandler {
 
         for (Contact c : newRecords) {
             Contact o = (oldMap == null) ? null : oldMap.get(c.Id);
-            Boolean changed = false;
 
             // Transition 1 — Erfassen (AK1 + AK2)
+            Boolean needsStatus  = false;
+            Boolean needsConsent = false;
             if (isBlank(o == null ? null : o.Loeschanfrage_Datum__c)
                     && !isBlank(c.Loeschanfrage_Datum__c)) {
-                if (isBlank(c.Loeschanfrage_Status__c)) {
-                    c.Loeschanfrage_Status__c = ST_OFFEN;          // AK1
-                    changed = true;
-                }
-                if (c.MarketingConsentStatus__c != CONSENT_WIDERRUFEN) {
-                    c.MarketingConsentStatus__c = CONSENT_WIDERRUFEN; // AK2
-                    changed = true;
-                }
+                needsStatus  = isBlank(c.Loeschanfrage_Status__c);
+                needsConsent = (c.MarketingConsentStatus__c != CONSENT_WIDERRUFEN);
             }
 
             // Transition 2 — Rückzug (AK6)
-            if (o != null
+            Boolean needsWithdrawal = (o != null
                     && o.Loeschanfrage_Status__c != ST_ZURUECKGEZOGEN
-                    && c.Loeschanfrage_Status__c == ST_ZURUECKGEZOGEN) {
-                c.Loeschanfrage_Rueckzug_Datum__c = Date.today();
-                c.Loeschanfrage_Rueckzug_Benutzer__c = UserInfo.getUserId();
-                changed = true;
-            }
+                    && c.Loeschanfrage_Status__c == ST_ZURUECKGEZOGEN);
 
-            if (changed) {
-                toUpdate.add(c);
+            if (needsStatus || needsConsent || needsWithdrawal) {
+                // AFTER-Trigger: Trigger.new ist READ-ONLY (FinalException
+                // „Record is read-only", gemessen 2026-12-19) — die Änderung
+                // geht als teils Update auf einen frischen sObject.
+                Contact upd = new Contact(Id = c.Id);
+                if (needsStatus) {
+                    upd.Loeschanfrage_Status__c = ST_OFFEN;               // AK1
+                }
+                if (needsConsent) {
+                    upd.MarketingConsentStatus__c = CONSENT_WIDERRUFEN;   // AK2
+                }
+                if (needsWithdrawal) {
+                    upd.Loeschanfrage_Rueckzug_Datum__c = Date.today();
+                    upd.Loeschanfrage_Rueckzug_Benutzer__c = UserInfo.getUserId();
+                }
+                toUpdate.add(upd);
             }
         }
 

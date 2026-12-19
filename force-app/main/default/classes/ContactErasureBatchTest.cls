@@ -113,12 +113,18 @@ private class ContactErasureBatchTest {
                   AND Loeschanfrage_Faellig_am__c <= TODAY];
     }
 
-    /** Chunk-Schleife wie das Batch-Framework (Haus SCRUM-388): execute+finish. */
+    /** Chunk-Schleife wie das Batch-Framework (Haus SCRUM-388): execute+finish.
+     *  Expliziter Index-Loop statt sublist — Apex-Listen haben kein sublist
+     *  (Haus-Befund SCRUM-388), und `end` ist ein reserviertes Identifier. */
     private static void driveBatch(ContactErasureBatch batch, List<Contact> scope) {
         Integer size = batch.getBatchSize();
-        for (Integer i = 0; i < scope.size(); i += size) {
-            Integer end = (i + size > scope.size()) ? scope.size() : i + size;
-            batch.execute(null, scope.sublist(i, end));
+        for (Integer startIdx = 0; startIdx < scope.size(); startIdx += size) {
+            Integer endIdx = (startIdx + size > scope.size()) ? scope.size() : startIdx + size;
+            List<Contact> chunk = new List<Contact>();
+            for (Integer j = startIdx; j < endIdx; j++) {
+                chunk.add(scope[j]);
+            }
+            batch.execute(null, chunk);
         }
         batch.finish(null);
     }
@@ -207,7 +213,12 @@ private class ContactErasureBatchTest {
         c.Loeschanfrage_Datum__c = Date.today().addDays(-31); // Faellig = gestern
         insert c; // Trigger: Status Offen + Widerruf
         Case closedCase = new Case(Status = 'Closed', Origin = 'Web',
-                                   ContactId = c.Id, Subject = 'Erledigt544');
+                                   ContactId = c.Id, Subject = 'Erledigt544',
+                                   // Org-VR Customer_Satisfaction_PflichtBeiClosed
+                                   // + Ursache_PflichtBeiGeschlossen (Haus-Werte
+                                   // aus SCRUM365OpenCountVerifyTest):
+                                   Ursache__c = 'HowToAnfrage',
+                                   Customer_Satisfaction__c = 'Score_4');
         Opportunity wonOpp = new Opportunity(Name = 'Won544', StageName = 'Closed Won',
                                              CloseDate = Date.today(), AccountId = a.Id);
         insert new List<SObject>{ closedCase, wonOpp }; // EIN Bulk-Insert (Haus-Bulk-Regel)
@@ -337,17 +348,22 @@ private class ContactErasureBatchTest {
         System.assertEquals(afterFirst, afterSecond,
             'O-4: kein Wieder-Versand innerhalb von 7 Tagen');
 
-        // Lauf 3: Marker 8 Tage altern -> Wieder-Versand
+        // Lauf 3: Marker 8 Tage altern -> Wieder-Versand.
+        // Deterministisch gegen den Test-Uhr-Millisekunden-Kollisions-Fall
+        // (gemessen 2026-12-19: nachFirst und der neue Marker konnten im
+        // selben Millisecond stehen) — verglichen wird gegen den ALTEN
+        // Stempel, nicht gegen nachFirst.
+        DateTime staleMarker = afterFirst
+                .addDays(-ContactErasureBatch.NOTIFICATION_INTERVAL_DAYS - 1);
         Contact stale = [SELECT Id, Loeschanfrage_Benachrichtigung_Zuletzt__c
                          FROM Contact WHERE Id = :c.Id];
-        stale.Loeschanfrage_Benachrichtigung_Zuletzt__c =
-            DateTime.now().addDays(-ContactErasureBatch.NOTIFICATION_INTERVAL_DAYS - 1);
+        stale.Loeschanfrage_Benachrichtigung_Zuletzt__c = staleMarker;
         update stale;
         ContactErasureBatch third = new ContactErasureBatch();
         driveBatch(third, scopeByIds(new Set<Id>{ c.Id }));
         DateTime afterThird = [SELECT Loeschanfrage_Benachrichtigung_Zuletzt__c
                                FROM Contact WHERE Id = :c.Id].Loeschanfrage_Benachrichtigung_Zuletzt__c;
-        System.assertEquals(true, afterThird > afterFirst,
+        System.assertEquals(true, afterThird > staleMarker,
             'O-4: nach 7 Tagen wird erneut benachrichtigt');
         Test.stopTest();
     }
@@ -489,6 +505,34 @@ private class ContactErasureBatchTest {
     }
 
     // ------------------------------------------------------------------
+    // Scheduler (Coverage: ContactErasureScheduler startet den Batch)
+    // ------------------------------------------------------------------
+
+    /**
+     * Der Scheduler hat keine eigene Logik — belegt wird, dass sein
+     * execute() den Lösch-Batch tatsächlich startet (Test-Kontext:
+     * executeBatch läuft bei Test.stopTest() synchron).
+     */
+    @isTest
+    static void scheduler_executesErasureBatch() {
+        Account a = new Account(Name = 'Scheduler544');
+        insert a;
+        Contact c = piiContact('Scheduler544', a.Id);
+        c.Loeschanfrage_Datum__c = Date.today().addDays(-31); // fällig
+        insert c;
+
+        Test.startTest();
+        new ContactErasureScheduler().execute(null);
+        Test.stopTest();
+
+        Contact stored = [SELECT Loeschanfrage_Status__c, FirstName
+                          FROM Contact WHERE Id = :c.Id];
+        System.assertEquals(ST_GELOESCHT, stored.Loeschanfrage_Status__c,
+            'Scheduler->Batch: fällige Anfrage wurde anonymisiert');
+        System.assertEquals(null, stored.FirstName, 'Scheduler->Batch: PII leer');
+    }
+
+    // ------------------------------------------------------------------
     // Idempotenz + Bulk
     // ------------------------------------------------------------------
 
@@ -565,10 +609,13 @@ private class ContactErasureBatchTest {
         System.assertEquals(250, batch.getAnonymized(), 'Bulk: 250 anonymisiert');
         System.assertEquals(10, batch.getBlocked(), 'Bulk: 10 blockiert');
 
+        // NICHT über LastName filtern: anonymisierte Kontakte tragen ab der
+        // Löschung LastName='GELÖSCHT' und fielen aus einem 'Bulk544_%'-Filter
+        // heraus (gemessen 2026-12-19) — stattdessen über die bekannten Ids.
         AggregateResult[] counts = [
-            SELECT Loeschanfrage_Status__c s, COUNT() c
+            SELECT Loeschanfrage_Status__c s, COUNT(Id) c
             FROM Contact
-            WHERE LastName LIKE 'Bulk544_%'
+            WHERE Id IN :new Map<Id, Contact>(contacts).keySet()
             GROUP BY Loeschanfrage_Status__c];
         Map<String, Integer> byStatus = new Map<String, Integer>();
         for (AggregateResult ar : counts) {
@@ -580,7 +627,7 @@ private class ContactErasureBatchTest {
         // Nicht fällige sind unangetastet:
         Contact notDue = [SELECT FirstName, Loeschanfrage_Faellig_am__c
                           FROM Contact
-                          WHERE LastName = 'Bulk544_265'];
+                          WHERE Id = :contacts[265].Id];
         System.assertEquals('Max', notDue.FirstName, 'Nicht fällig: keine Anonymisierung');
     }
 }

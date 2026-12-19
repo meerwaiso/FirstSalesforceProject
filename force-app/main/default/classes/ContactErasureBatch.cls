@@ -114,7 +114,7 @@ public without sharing class ContactErasureBatch
         // Offene Cases je Kontakt (1 Aggregate-SOQL je Chunk)
         Set<Id> blockedByCase = new Set<Id>();
         for (AggregateResult ar : [
-                SELECT ContactId, COUNT() anzahl
+                SELECT ContactId, COUNT(Id) cnt
                 FROM Case
                 WHERE ContactId IN :contactIds AND IsClosed = false
                 GROUP BY ContactId]) {
@@ -131,18 +131,28 @@ public without sharing class ContactErasureBatch
         DateTime cutoff = asOf.addDays(-NOTIFICATION_INTERVAL_DAYS);
 
         for (Contact c : scope) {
-            Boolean blocked = blockedByCase.contains(c.Id)
+            // Defensive Eligibility-Prüfung: der QueryLocator filtert auf
+            // fällige 'Offen'-Anfragen; execute() verarbeitet nicht blind,
+            // was ihm übergeben wird (gemessen 2026-12-19: ein Test-Lauf mit
+            // fremdem Scope anonymisierte eine zurückgezogene Anfrage).
+            if (c.Loeschanfrage_Status__c != ST_OFFEN
+                    || c.Loeschanfrage_Faellig_am__c == null
+                    || c.Loeschanfrage_Faellig_am__c > asOf) {
+                continue;
+            }
+
+            Boolean isBlocked = blockedByCase.contains(c.Id)
                     || (c.AccountId != null && blockedByDealAccounts.contains(c.AccountId));
 
-            if (blocked) {
+            if (isBlocked) {
                 // AK4/ADR-5: Status bleibt 'Offen', Fälligkeit ist überfällig.
                 blocked++;
-                List<Contact> list = blockedByOwner.get(c.OwnerId);
-                if (list == null) {
-                    list = new List<Contact>();
-                    blockedByOwner.put(c.OwnerId, list);
+                List<Contact> ownerContacts = blockedByOwner.get(c.OwnerId);
+                if (ownerContacts == null) {
+                    ownerContacts = new List<Contact>();
+                    blockedByOwner.put(c.OwnerId, ownerContacts);
                 }
-                list.add(c);
+                ownerContacts.add(c);
                 Boolean dueNow = c.Loeschanfrage_Benachrichtigung_Zuletzt__c == null;
                 Boolean repeatDue = !dueNow
                         && c.Loeschanfrage_Benachrichtigung_Zuletzt__c < cutoff;
@@ -191,7 +201,7 @@ public without sharing class ContactErasureBatch
             return result;
         }
         for (AggregateResult ar : [
-                SELECT AccountId, COUNT() anzahl
+                SELECT AccountId, COUNT(Id) cnt
                 FROM Opportunity
                 WHERE AccountId IN :accountIds AND IsClosed = false
                 GROUP BY AccountId]) {
@@ -254,7 +264,9 @@ public without sharing class ContactErasureBatch
             mail.setPlainTextBody(buildBlockedBody(contacts));
             mail.setSubject('DSGVO: Löschanfrage blockiert — ' + contacts.size()
                     + ' überfällige Anfrage(n)');
-            mail.setWhatId(contacts[0].Id);
+            // KEIN setWhatId: die Org lehnt Contact als Task-WhatId ab
+            // (INVALID_ID_FIELD „SaveAsActivity is not allowed …", gemessen
+            // 2026-12-19) — der Kontaktbezug steht im Text.
             mail.setReplyTo(owner.Email);
             mail.setSenderDisplayName('SCRUM-544 Löschprozess');
             mail.setToAddresses(new List<String>{ owner.Email });
