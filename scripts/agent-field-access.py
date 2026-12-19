@@ -55,10 +55,13 @@ def custom_objects():
     objects in this repository get Read only: Salesforce refuses Read on a custom object
     whose master is a standard object without Read on that master ("Permission Read
     OpenOpportunityHistory__c depends on permission(s): Read Account", measured 18.12.2026).
-    User takes no object permission."""
+    User takes no object permission, and neither does Activity: it only holds the Task/Event
+    custom fields. An <objectPermissions> for Activity is accepted on deploy, but every second
+    run then dropped the Activity field grants again (measured 19.12.2026, SCRUM-542, run by
+    run: 358 grants -> 357 -> 358)."""
     out = {}
     for d in sorted(OBJECTS.iterdir()):
-        if not d.is_dir() or d.name.endswith("__mdt") or d.name == "User":
+        if not d.is_dir() or d.name.endswith("__mdt") or d.name in ("User", "Activity"):
             continue
         if not d.name.endswith("__c"):
             out[d.name] = False
@@ -136,6 +139,16 @@ def sf_query(org, soql, tooling=False):
     return d["result"]["records"]
 
 
+def grant_key(field):
+    """FieldPermissions.Field as the set's XML names it. A custom field on Task/Event lives on
+    Activity in metadata (<field>Activity.X__c</field>), but Salesforce stores and returns
+    the grant as two rows, Task.X__c and Event.X__c (measured 19.12.2026, SCRUM-542:
+    Activity.Missed_Call_Counted__c -> rows Task.Missed_Call_Counted__c, Event.Missed_...).
+    Read as-is, the read-back reported the field missing and the gate went red."""
+    o, f = field.split(".", 1)
+    return ("Activity", f) if o in ("Task", "Event") and f.endswith("__c") else (o, f)
+
+
 def deploy(org):
     if "prod" in org.lower():
         sys.exit("agent-field-access: refusing Prod — Prod gets this set from master with the release.")
@@ -162,7 +175,7 @@ def deploy(org):
     missing = sorted(f"{o}.{f}" for o, f in want_f if (o, f) not in da_f)
 
     # Merge with the org's copy (replace semantics, see the header).
-    have_f = {tuple(r["Field"].split(".", 1)): r["PermissionsEdit"] for r in sf_query(
+    have_f = {grant_key(r["Field"]): r["PermissionsEdit"] for r in sf_query(
         org, f"SELECT Field, PermissionsEdit FROM FieldPermissions WHERE Parent.Name = '{NAME}'")}
     have_o = {r["SobjectType"]: r["PermissionsCreate"] for r in sf_query(
         org, f"SELECT SobjectType, PermissionsCreate FROM ObjectPermissions WHERE Parent.Name = '{NAME}'")}
@@ -172,37 +185,48 @@ def deploy(org):
     merged_o.update({o: c for o, c in want_o.items() if o in da_o})
     neu = sorted(f"{o}.{f}" for o, f in merged_f if (o, f) not in have_f)
 
-    with tempfile.TemporaryDirectory() as tmp:
-        t = pathlib.Path(tmp)
-        (t / "sfdx-project.json").write_text(json.dumps(
-            {"packageDirectories": [{"path": "force-app", "default": True}], "sourceApiVersion": "67.0"}))
-        ps = t / f"force-app/main/default/permissionsets/{NAME}.permissionset-meta.xml"
-        ps.parent.mkdir(parents=True)
-        ps.write_text(render([(o, f, e) for (o, f), e in merged_f.items()], merged_o), encoding="utf-8")
-        r = subprocess.run(["sf", "project", "deploy", "start", "-o", org, "-d", "force-app",
-                            "--wait", "15", "--json"], cwd=t, capture_output=True, text=True)
-    try:
-        d = json.loads(r.stdout[r.stdout.index("{"):])
-    except ValueError:
-        sys.exit(f"agent-field-access: deploy to {org} gave no readable answer.\n{r.stderr[-400:]}")
-    if d.get("status") != 0 or not (d.get("result") or {}).get("success"):
-        fails = ((d.get("result") or {}).get("details") or {}).get("componentFailures") or []
-        fails = fails if isinstance(fails, list) else [fails]
-        for f in fails:
-            print(f"  {f.get('fullName')}: {f.get('problem')}")
-        sys.exit(f"agent-field-access: deploy to {org} FAILED: {d.get('message', '')[:300]}")
+    def put():
+        with tempfile.TemporaryDirectory() as tmp:
+            t = pathlib.Path(tmp)
+            (t / "sfdx-project.json").write_text(json.dumps(
+                {"packageDirectories": [{"path": "force-app", "default": True}], "sourceApiVersion": "67.0"}))
+            ps = t / f"force-app/main/default/permissionsets/{NAME}.permissionset-meta.xml"
+            ps.parent.mkdir(parents=True)
+            ps.write_text(render([(o, f, e) for (o, f), e in merged_f.items()], merged_o), encoding="utf-8")
+            r = subprocess.run(["sf", "project", "deploy", "start", "-o", org, "-d", "force-app",
+                                "--wait", "15", "--json"], cwd=t, capture_output=True, text=True)
+        try:
+            d = json.loads(r.stdout[r.stdout.index("{"):])
+        except ValueError:
+            sys.exit(f"agent-field-access: deploy to {org} gave no readable answer.\n{r.stderr[-400:]}")
+        if d.get("status") != 0 or not (d.get("result") or {}).get("success"):
+            fails = ((d.get("result") or {}).get("details") or {}).get("componentFailures") or []
+            fails = fails if isinstance(fails, list) else [fails]
+            for f in fails:
+                print(f"  {f.get('fullName')}: {f.get('problem')}")
+            sys.exit(f"agent-field-access: deploy to {org} FAILED: {d.get('message', '')[:300]}")
+
+    def granted():
+        return {grant_key(r["Field"]) for r in sf_query(
+            org, f"SELECT Field FROM FieldPermissions WHERE Parent.Name = '{NAME}'")}
+
+    # Deploy only when something changes. Salesforce stores an Activity field grant as two
+    # rows (Task.X, Event.X); redeploying the same set with Activity.X DELETES those rows,
+    # the next deploy creates them again (measured 19.12.2026, SCRUM-542, three runs in a
+    # row: 358 -> 357 -> 358 grants, identical XML). So: no deploy when the org already
+    # holds every grant, and one more deploy when only Activity grants went missing.
+    edit_changed = any(have_f.get(k) is not None and have_f[k] != e for k, e in merged_f.items())
+    if neu or set(merged_o) - set(have_o) or edit_changed:
+        put()
+        nach = granted()
+        if any(k[0] == "Activity" and k in merged_f and k not in nach for k in merged_f):
+            put()
+    else:
+        print(f"agent-field-access: {org} already holds every grant — no deploy")
 
     # Read back instead of trusting the deploy.
-    jetzt = {tuple(r["Field"].split(".", 1)) for r in sf_query(
-        org, f"SELECT Field FROM FieldPermissions WHERE Parent.Name = '{NAME}'")}
-    # Activity-entity fields (objects/Activity/fields/) are stored by the org as
-    # grants on BOTH concrete entities (measured 19.12.2026, SCRUM-542: an
-    # 'Activity.Missed_Call_Counted__c' grant persists as Task.+Event. rows,
-    # never as an 'Activity.' row). Compare against those, or the read-back
-    # reports a false 'missing' and kills stage 3a on a healthy deploy.
-    def persisted(o, f):
-        return (o, f) in jetzt or (o == "Activity" and any((c, f) in jetzt for c in ("Task", "Event")))
-    fehlt = sorted(f"{o}.{f}" for o, f in want_f if (o, f) in da_f and not persisted(o, f))
+    jetzt = granted()
+    fehlt = sorted(f"{o}.{f}" for o, f in want_f if (o, f) in da_f and (o, f) not in jetzt)
     print(f"agent-field-access: {org} — {len(jetzt)} field grant(s), {len(neu)} new"
           + (f": {', '.join(neu[:8])}{' …' if len(neu) > 8 else ''}" if neu else ""))
     if missing:
