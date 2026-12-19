@@ -21,7 +21,7 @@
  * Standard-User IM Test angelegt (kein SeeAllData, kein fester Username in
  * SOQL — das CI-Hygiene-Gate scripts/test-hygiene-gate.py verbietet beides,
  * org-abhaengige Tests liessen das Prod-Org-Drift-Gate rot). runAs ohne PS
- * assert alle 8 Anfragede-Felder + Consent-Feld als weder accessible noch
+ * assert alle 8 Anfrage-Felder + Consent-Feld als weder accessible noch
  * updateable (Negativ-Teil, AK8); das DoD-Positivpaar gewaehrt
  * SCRUM544_Loeschanfrage_Write und assert die Gegenrichtung. Ob echte
  * Benutzer das PS tragen ist Release-Readback (scripts/fls-check.sh), kein
