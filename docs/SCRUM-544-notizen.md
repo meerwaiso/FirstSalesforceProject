@@ -301,8 +301,28 @@ DeveloperName/Label/DataType mit EntityDefinition-Filter, wenn noetig.
 - Phase A deployed (Validate `0AfWU00000e4Z1l0AE` grün, 1/1 Test; Deploy
   Changed: Feld + 3 PS). Feld-Readback: `Loeschanfrage_Consent_Vorher__c`
   exists=True, type=picklist, createable=True.
-- Phase B: Validate läuft (RunSpecifiedTests: ContactErasureBatchTest +
-  SCRUM544LoeschanfrageRegressionTest).
+- Phase B: Validate `0AfWU00000e4ZOL0A2` GRÜN (23/23 RunSpecifiedTests),
+  deployed (9 Klassen Changed). Org-Testlauf `707WU00001bfZit`:
+  Outcome **Passed**, 30 Tests (Batch-Test, Regression, FLS-Negativ,
+  SCRUM531MarketingConsentTest — 531-Guard mit SYSTEM\_RESTORE=false grün).
+- Validate-Fehler 1. Runde (behoben, Commit `30cdb3f`):
+  (a) „Field is not writeable: Contact.Firmen\_Telefonnummer\_\_c" →
+  Formelfeld, s.o.;
+  (b) SObjectException „without querying Contact.Title" → Readback-Queries
+  der affected Tests um die 4 neuen Felder erweitert;
+  (c) ac4c: Loeschung\_Ausgefuehrt\_Am\_\_c ist DateTime (Org-Messung) →
+  Assert notNull statt Date.today().
+- S2-Feldhistorie-Probe (erneuert, 2026-12-19): Probe-Kontakt mit
+  Title/Description/Additional\_Comment\_\_c/Detailed\_Comment\_\_c 2×
+  geupdated → ContactHistory **0 Zeilen** für den Kontakt; Probe-Kontakt
+  danach gelöscht. Muster wie 24834.
+- PSA-Readback (Tooling-Query, Standard-SOQL PermissionSet.DeveloperName
+  existiert NICHT — „No such column"): 6 Zuweisungen —
+  SCRUM544\_Loeschanfrage + \_Write + Agent\_Field\_Access je an
+  devops-agent und Meerwais Osmani. fls-check.sh: neues Feld sichtbar für
+  devops-agent@cline.test.
+- PR #290 eröffnet (Base master). CI-Run `50527866599` (Head `30cdb3f`)
+  zum Handoff-Zeitpunkt: Smoke/Jobs liefen, Lint advisory pending.
 - Restore-Test-Falle (SCRUM-459-Haus-Befund): In-Memory-`update c` schreibt
   ALLE gecachten Felder zurück — der alte Consent-Wert ('erteilt') würde
   den 531-Guard auslösen. Test nutzt daher ein FRISCHES Teilobjekt für den
