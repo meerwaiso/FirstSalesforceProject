@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Loeschanfrage_DatumPflichtBeiOffen</fullName>
+    <active>true</active>
+    <description>SCRUM-544 (DSGVO, AK1): Fachpflicht für das Eingangsdatum einer aktiven (offenen) Löschanfrage. Ersetzt plattform-seitiges required, damit FLS das Feld verbergen kann (ADR-6). Greift nur, wenn Status = Offen.</description>
+    <errorConditionFormula>AND( ISPICKVAL( Loeschanfrage_Status__c, 'Offen' ), ISBLANK( Loeschanfrage_Datum__c ) )</errorConditionFormula>
+    <errorMessage>Eine offene Löschanfrage braucht ihr Eingangsdatum. Bitte das Datum erfassen, an dem die Anfrage eingegangen ist — die 30-Tage-Frist wird ab diesem Datum gerechnet.</errorMessage>
+</ValidationRule>

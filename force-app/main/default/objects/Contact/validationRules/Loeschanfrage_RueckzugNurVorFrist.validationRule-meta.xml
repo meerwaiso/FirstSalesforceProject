@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Loeschanfrage_RueckzugNurVorFrist</fullName>
+    <active>true</active>
+    <description>SCRUM-544 (DSGVO, AK6): Rückzug nur innerhalb der 30-Tage-Frist und nur bei erfasster Anfrage (Wächter Design §2). Nach Fristende oder ausgeführter Löschung kein Rückzug.</description>
+    <errorConditionFormula>AND( ISPICKVAL( Loeschanfrage_Status__c, 'Zurueckgezogen' ), OR( ISBLANK( Loeschanfrage_Datum__c ), Loeschanfrage_Faellig_am__c &lt;= TODAY(), NOT( ISBLANK( Loeschung_Ausgefuehrt_Am__c ) ) ) )</errorConditionFormula>
+    <errorMessage>Ein Rückzug ist nur möglich, wenn die Anfrage ein Eingangsdatum hat, die 30-Tage-Frist noch nicht erreicht ist und die Löschung noch nicht ausgeführt wurde. Nach Fristende wird anonymisiert — bitte den Datenschutzbeauftragten informieren.</errorMessage>
+</ValidationRule>
