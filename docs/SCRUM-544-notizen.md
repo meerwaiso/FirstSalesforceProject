@@ -157,3 +157,28 @@ Autoritative Spec: `docs/SCRUM-544-design.md`.
 - PII-Liste + Placeholder (O-1) von PO/DPO bestätigt?
 - Deal-Zuordnung (O-2) von PO bestätigt?
 - Tests decken alle 8 AK ab (Batch-Test + E2E für DPO-Listen)?
+
+## Tester-Notizen (SCRUM-544 Testphase, ab 2026-12-19)
+
+- **Worktree:** /home/fino/Desktop/SoftwareProjects/Salesforce/wt-scr544, Branch
+  feature/SCRUM-544-dsgvo-loeschprozess (4986df6). Shared Checkout: nicht angefasst.
+- **Tooling-Befund (gemessen 2026-12-19):** `sf data query -t` UND REST
+  /services/data/v62.0/tooling/query liefern fuer Report, CronTrigger und Folder
+  INVALID_TYPE ("sObject type not supported"). ApexClass + FieldDefinition via -t
+  funktionieren. Org-API-Version: v68.0 (aus ApexClass-URL). Konsequenz:
+  Report-Ids fuer E2E-Navigation nicht per SOQL ermittelbar -> UI-Probe noetig.
+- **AK8-Kandidaten (gemessen):** 3 aktive Standard-Platform-User OHNE SCRUM544-PS:
+  scr527.mgrb / scr527.repa1 / scr527.repb1 @resourceful-bear-6f1u4j.com
+  (SCRUM-527-Fixtures). PSA-Read-back: 9 Zeilen — nur CLI-User
+  (devops-agent@cline.test) + menschlicher Test-Account haben SCRUM544/531-PS.
+- **fls-check.sh Contact Loeschanfrage_Datum__c:** "Sichtbar fuer
+  devops-agent@cline.test" — PS-Zuweisung wirkt.
+- **Developer-Suite (ContactErasureBatchTest, 12 Methoden) gelesen:** deckt
+  AK1-6+8 + VR + Scheduler + Idempotenz + Bulk(270). Meine Regression ist
+  unabhaengig (eigene Klasse), AK8 zusaetzlich gegen einen ECHTEN Org-User
+  (scr527.mgrb) mit echtem DML-Versuch — struerker als die synthetische Sonde.
+- **Haus-Patterns aus dem Developer-Test uebernommen (belegt):** User-Insert
+  nur mit en_US + America/Los_Angeles; geschlossener Case braucht Ursache__c
+  + Customer_Satisfaction__c; executeBatch bei QueryLocator > 1 Chunk verweigert
+  -> kleine Fixtures oder direct drive; AFTER-Trigger-Updates über frisches
+  sObject; LastName-Placeholder 'GELÖSCHT'.
