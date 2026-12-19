@@ -93,6 +93,32 @@ Autoritative Spec: `docs/SCRUM-544-design.md`.
 - **Layout:** `Contact-Contact Layout` liegt im Repo; KEINE Contact-Flexipage → Layout
   steuert die UI. Geplanter eigener Section „DSGVO-Löschprozess" nach den bestehenden
   Sections; Felder mit Behavior Edit (anfragebezogen) / Readonly (Automation+Formel).
+- **Phase 2 DEPLOYED (Test-Org, 2026-12-19, NoTestRun):** 3 Klassen + Trigger + 2 PS
+  created. Validate vor Deploy: **12/12 Tests grün** (RunSpecifiedTests
+  ContactErasureBatchTest, Job 0AfWU00000e4Qw90AE). Fixes, die den Weg dorthin waren:
+  - **Apex-Parser ablehnt `COUNT()` mit Alias** in Aggregate-SOQLs — Haus-Muster ist
+    `COUNT(Id) cnt` (belegt: AccountDataQualityService, CampaignRollupService).
+    Bare `COUNT()` in Einzel-Queries (Test-Asserts) kompiliert.
+  - **`list` als Variablenname wirft Parse-Kaskaden** („Unexpected token 'list'") —
+    umbenannt in `ownerContacts`. (Ursache unclear, aber Reproduktion eindeutig.)
+  - **AFTER-Trigger: `Trigger.new` ist READ-ONLY** — Feld-Zuweisung wirft
+    `System.FinalException: Record is read-only`. Fix: teils `update` auf frisches
+    `new Contact(Id=…)` (Handler umgebaut, Commit dec0a6b).
+  - **Org lehnt `setWhatId(ContactId)` bei SingleEmailMessage ab:** INVALID_ID_FIELD
+    „SaveAsActivity is not allowed with whatId that is not supported as a task whatId"
+    → setWhatId entfernt, Kontaktbezug nur im Text.
+  - **Case-VRs (Org):** geschlossener Case braucht `Ursache__c` (z.B. 'HowToAnfrage')
+    UND `Customer_Satisfaction__c` (Picklist 'Score_1'…'Score_5') — Haus-Werte aus
+    SCRUM365OpenCountVerifyTest.
+  - **`end` ist reserviert** (Memory) + Apex-Listen haben **kein `sublist`** —
+    expliziter Index-Loop wie Haus-388.
+  - **Defensive Eligibility-Prüfung im Batch-execute()** (Status='Offen', Fälligkeit
+    <= asOf): Test lieferte fremden Scope → zurückgezogene Anfrage wurde anonymisiert.
+  - **Bulk-Test-Assert über Ids, nicht LastName:** anonymisierte Kontakte tragen
+    LastName='GELÖSCHT' und fallen aus 'Bulk544_%'-Filtern heraus.
+  - **Dedup-Test deterministisch:** Vergleich gegen ALTEN Stempel (afterFirst-8d),
+    nicht gegen einen zweiten DateTime.now() (Millisekunden-Kollisions-Fall).
+- **Commits:** 3498104 (Phase 1), b198d54 (Phase 2 Roh), dec0a6b (Compile-/Test-Fixes).
 
 ## Review-Checkliste für mich (PR-Review später)
 
