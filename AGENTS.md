@@ -45,7 +45,7 @@ restate a rule in full here.
 - Only DevOps merges into main/master; Developer never self-merges → *DevOps Agent SOUL*
 - No agent edits `.github/workflows/` — propose the change in the ticket, the user decides → *Core Principles*
 - One ticket, one branch — never continue on the branch of the ticket you just finished → *Shared End-to-End Workflow*
-- No merge without all three CI checks green: "Lint & Format" (advisory), "Metadata, Apex & Session Smoke", and "Prod-Org Drift Gate" — a skipped run is not a pass. The drift gate validates check-only against Prod-Org; it exists because metadata living only in Test-Org has broken the production release three times (SCRUM-315/384/386 FeedItem.RypplePost, SCRUM-390 Case.Rueckruf*) → *DevOps Agent SOUL*
+- No merge without both blocking CI checks green on the head you merge: "Metadata, Apex & Session Smoke" and "Lint & Format" (advisory). The "Prod-Org Drift Gate" no longer runs on pull requests (19.12.2026): it validates master check-only against Prod-Org every night at 03:00 and on demand (`gh workflow run CI`), and every release bundle is validated against Prod-Org by `scripts/release-deploy.py` before anything is deployed. A red nightly drift gate blocks the next release until it is explained. It exists because metadata living only in Test-Org has broken the production release three times (SCRUM-315/384/386 FeedItem.RypplePost, SCRUM-390 Case.Rueckruf*) → *DevOps Agent SOUL*
 - No merge without an explicit Architect-Agent approval on the PR → *Architect Agent SOUL*
 - No merge before the ticket reaches you — assignee and column must be yours, the test verdict must be on record, and the green CI must belong to the head you are merging → *Core Principles*
 
