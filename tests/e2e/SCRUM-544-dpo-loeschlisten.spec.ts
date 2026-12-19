@@ -45,10 +45,14 @@ const FIXTURE_GEL = 'TEST-SCRUM-544-GEL';
 const DAY_MS = 86_400_000;
 const isoOf = (offsetDays: number) =>
   new Date(Date.now() + offsetDays * DAY_MS).toISOString().slice(0, 10);
-// Lightning rendert Datum im UI-Locale: DD.MM.YYYY.
+// Lightning rendert Datum im UI-Locale: DD.MM.YYYY with ZERO-PADDED month/day.
+// The ISO slice already zero-pads, so use the segments verbatim — Number() would
+// turn "01" into "1" and miss the rendered "18.01.2027" (measured 2026-12-19:
+// the +30d Faelligkeit landed in a single-digit month and the unpadded assert
+// read 0 while the report clearly showed 18.01.2027).
 const rendered = (iso: string) => {
   const [year, month, day] = iso.split('-');
-  return `${Number(day)}.${Number(month)}.${year}`;
+  return `${day}.${month}.${year}`;
 };
 
 function soql(query: string) {
@@ -111,6 +115,20 @@ test.describe('[SCRUM-544] AK7 DPO-Loeschlisten', () => {
 
   test.beforeAll(async () => {
     await ensureFixtures();
+  });
+
+  test.afterAll(async () => {
+    // Hygiene: this spec owns the TEST-SCRUM-544-* namespace. The seed sweeps at
+    // the START of each run, but without teardown the LAST run's fixtures + their
+    // accounts would leak into the org. Delete both (children before parents).
+    const contacts = soql(`SELECT Id FROM Contact WHERE LastName LIKE 'TEST-SCRUM-544%'`);
+    for (const r of contacts.records) {
+      shell(`sf data delete record --sobject Contact --record-id ${r.Id} --target-org ${ORG}`);
+    }
+    const accounts = soql(`SELECT Id FROM Account WHERE Name LIKE 'TEST-SCRUM-544%'`);
+    for (const a of accounts.records) {
+      shell(`sf data delete record --sobject Account --record-id ${a.Id} --target-org ${ORG}`);
+    }
   });
 
   test('Report 1 (offene Anfragen) lists the OPEN fixture with Eingang + Faelligkeit; ERASED is excluded', async ({ page }) => {
