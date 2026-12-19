@@ -19,6 +19,18 @@
  * below are therefore created BEFORE the leads, in the same savepoint class
  * (house ordering: setup DML first, business DML inside one runAs).
  *
+ * Determinism (SCRUM-540): every window boundary below is computed from
+ * triggerToday(), the Date.today() of the runAs(reps[0]) context - the very
+ * context the distribution trigger evaluates Date.today() in
+ * (LeadOwnerDistributionConfig L192, Europe/Berlin). Fixture and trigger
+ * therefore see the SAME calendar day by construction, whatever time zone
+ * the validating user (CI runner) lives in. The old Date.today() in the
+ * test body could land a day ahead of Berlin's date around midnight UTC,
+ * which made a FUTURE window read as already started - as03 saw 2 instead
+ * of 3 owners (Prod validation 0Afg500000HudT7CAJ, 18.12. after 23:00 UTC).
+ * House pattern: SCRUM504LastContactTest.closerToday() (measured 2026-12-05)
+ * and SCRUM-517 ADR-4 (511-Flake) - same failure class, same fix.
+ *
  * @author developer-agent
  * @date 2026-12-16
  */
@@ -117,6 +129,19 @@ public class SCRUM536AbsenceSkipTest {
         }
     }
 
+    /** Date.today() aus der Perspektive des Kontexts, in dem der Trigger
+     *  laeuft: insertLeads/mkAbsence laufen unter runAs(reps[0]),
+     *  reps[0] ist Europe/Berlin. Damit Fixture und Config-L192
+     *  dieselben Kalendertag sehen — unabhaengig von der TZ des
+     *  validierenden Users (Hausmuster SCRUM504LastContactTest.closerToday,
+     *  gemessen 2026-12-05; SCRUM-517 ADR-4 / 511-Flake).
+     *  Voraussetzung: setupUsers() zuerst (reps[0] muss existieren). */
+    private static Date triggerToday() {
+        Date d;
+        System.runAs(reps[0]) { d = Date.today(); }
+        return d;
+    }
+
     // ---- phase 3: the fixture config rows (custom-object DML) ------------
     private static void setupConfigRows() {
         System.runAs(reps[0]) {
@@ -200,7 +225,7 @@ public class SCRUM536AbsenceSkipTest {
     @isTest
     static void as01_absent_rep_gets_zero() {
         setupUsers();
-        Date today = Date.today();
+        Date today = triggerToday();
         mkAbsence(reps[1], today.addDays(-1), today.addDays(1));
         setupConfigRows();
         insertLeads(6);
@@ -236,7 +261,7 @@ public class SCRUM536AbsenceSkipTest {
     @isTest
     static void as02_open_window_means_absent() {
         setupUsers();
-        mkAbsence(reps[1], Date.today().addDays(-1), null);
+        mkAbsence(reps[1], triggerToday().addDays(-1), null);
         setupConfigRows();
         insertLeads(3);
         List<Lead> got = readBack();
@@ -254,7 +279,7 @@ public class SCRUM536AbsenceSkipTest {
     @isTest
     static void as03_future_window_not_absent() {
         setupUsers();
-        mkAbsence(reps[1], Date.today().addDays(1), Date.today().addDays(5));
+        mkAbsence(reps[1], triggerToday().addDays(1), triggerToday().addDays(5));
         setupConfigRows();
         insertLeads(3);
         List<Lead> got = readBack();
@@ -273,7 +298,7 @@ public class SCRUM536AbsenceSkipTest {
     @isTest
     static void as04_past_window_not_absent() {
         setupUsers();
-        mkAbsence(reps[1], Date.today().addDays(-5), Date.today().addDays(-1));
+        mkAbsence(reps[1], triggerToday().addDays(-5), triggerToday().addDays(-1));
         setupConfigRows();
         insertLeads(3);
         List<Lead> got = readBack();
@@ -293,7 +318,7 @@ public class SCRUM536AbsenceSkipTest {
     @isTest
     static void as05_all_absent_goes_to_queue() {
         setupUsers();
-        Date today = Date.today();
+        Date today = triggerToday();
         for (User u : reps) {
             mkAbsence(u, today.addDays(-1), null);
         }
