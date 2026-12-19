@@ -5,8 +5,10 @@
  * rechnet pro Kontakt. Kein History-Scan (AC7 strukturell): Increment läuft
  * ausschliesslich im After-Insert-Zweig auf frisch geloggten Call-Tasks.
  *
- * Anruf-Identität (ADR-2): Task.Subject == 'Call' (Task.Type wurde aus dem
- * Org-Wörterbuch entfernt — SCRUM-543), Kontakt-Bezug über WhoId mit 003-Präfix
+ * Anruf-Identität (ADR-2, korrigiert 19.12.): Task.Type == 'Call' — Type ist
+ * Picklist (Call/Meeting/Other/Email, gemessen 19.12. via deployter 62.0-Probe;
+ * die frühere Annahme „Type entfernt" war ein FLS-Blindfleck des CLI-Benutzers),
+ * Subject ist in Prod Freitext. Kontakt-Bezug über WhoId mit 003-Präfix
  * (Haus 413), ActivityDate gesetzt (Haus 504).
  * Outcome (ADR-3): Status != 'Completed' + ActivityDate <= heute beim INSERT
  * = verpasst; Status = 'Completed' = erreicht. Abgeschlossene E-Mail-Tasks und
@@ -204,7 +206,7 @@ public without sharing class MissedCallStreakHandler {
             // EndDateTime <= now; EndDateTime = null && ActivityDate <= heute
             // zaehlt als All-Day-Ende. KEIN e.AllDayEvent — das Feld existiert
             // in diesem Org-Wörterbuch nicht (gemessen: Compile-Fehler
-            // "Variable does not exist: AllDayEvent", wie Task.Type in 543).
+            // "Variable does not exist: AllDayEvent").
             Boolean ended = (e.EndDateTime != null)
                 ? (e.EndDateTime <= now)
                 : (e.ActivityDate != null && e.ActivityDate <= today);
@@ -248,20 +250,20 @@ public without sharing class MissedCallStreakHandler {
         return isContactId(t.WhoId) && t.ActivityDate != null;
     }
 
-    /** Verpasster Anruf: Subject 'Call', nicht abgeschlossen, Versuchsdatum heute/früher. */
+    /** Verpasster Anruf: Type 'Call', nicht abgeschlossen, Versuchsdatum heute/früher. */
     public static Boolean isMissedCall(Task t) {
-        return isContactTask(t) && t.Subject == 'Call'
+        return isContactTask(t) && t.Type == 'Call'
             && t.Status != 'Completed' && t.ActivityDate <= Date.today();
     }
 
-    /** Erreichter Anruf: Subject 'Call', abgeschlossen. */
+    /** Erreichter Anruf: Type 'Call', abgeschlossen. */
     public static Boolean isReachedCall(Task t) {
-        return isContactTask(t) && t.Subject == 'Call' && t.Status == 'Completed';
+        return isContactTask(t) && t.Type == 'Call' && t.Status == 'Completed';
     }
 
-    /** Geloggter E-Mail-Kontakt: Subject 'Email', abgeschlossen. */
+    /** Geloggter E-Mail-Kontakt: Type 'Email', abgeschlossen. */
     public static Boolean isEmailContact(Task t) {
-        return isContactTask(t) && t.Subject == 'Email' && t.Status == 'Completed';
+        return isContactTask(t) && t.Type == 'Email' && t.Status == 'Completed';
     }
 
     /** Reset-signalgebende Aktivität (Call erreicht ODER E-Mail-Kontakt). */

@@ -61,7 +61,7 @@ private class SCRUM542MissedCallStreakFlsTest {
         System.runAs(u) {
             Contact c = new Contact(LastName = 'V542 FLS Trigger');
             insert c;
-            insert new Task(WhoId = c.Id, Subject = 'Call', Status = 'Not Started', ActivityDate = Date.today());
+            insert new Task(WhoId = c.Id, Type = 'Call', Status = 'Not Started', ActivityDate = Date.today());
             Contact recheck = [SELECT Missed_Call_Streak__c, Last_Missed_Call_Date__c, Try_Another_Channel__c
                                FROM Contact WHERE Id = :c.Id];
             System.assertEquals(1, recheck.Missed_Call_Streak__c.intValue(), '(c) GATE: Trigger-Write unter Read-only-PS: Streak=1');

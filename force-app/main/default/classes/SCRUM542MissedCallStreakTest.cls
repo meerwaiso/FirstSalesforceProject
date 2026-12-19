@@ -47,11 +47,11 @@ private class SCRUM542MissedCallStreakTest {
     }
 
     private static Task missedCall(Id contactId, Date d) {
-        return new Task(WhoId = contactId, Subject = 'Call', Status = 'Not Started', ActivityDate = d);
+        return new Task(WhoId = contactId, Type = 'Call', Status = 'Not Started', ActivityDate = d);
     }
 
     private static Task reachedCall(Id contactId, Date d) {
-        return new Task(WhoId = contactId, Subject = 'Call', Status = 'Completed', ActivityDate = d);
+        return new Task(WhoId = contactId, Type = 'Call', Status = 'Completed', ActivityDate = d);
     }
 
     // AC1: 0 -> 1
@@ -113,7 +113,7 @@ private class SCRUM542MissedCallStreakTest {
             insert missedCall(cid, Date.today().addDays(-1));
             insert missedCall(cid, Date.today());
             insert missedCall(cid, Date.today());
-            insert new Task(WhoId = cid, Subject = 'Email', Status = 'Completed', ActivityDate = Date.today());
+            insert new Task(WhoId = cid, Type = 'Email', Status = 'Completed', ActivityDate = Date.today());
         }
         Contact c = readContact(cid);
         System.assertEquals(0, c.Missed_Call_Streak__c.intValue(), 'AC4a: E-Mail-Kontakt resettet');
@@ -200,8 +200,8 @@ private class SCRUM542MissedCallStreakTest {
         Id cid = newContact('AC6c');
         System.runAs(closer) {
             insert missedCall(cid, Date.today());
-            insert new Task(WhoId = cid, Subject = 'Send Letter', Status = 'Not Started', ActivityDate = Date.today());
-            delete [SELECT Id FROM Task WHERE Subject = 'Send Letter'];
+            insert new Task(WhoId = cid, Type = 'Other', Status = 'Not Started', ActivityDate = Date.today());
+            delete [SELECT Id FROM Task WHERE Type = 'Other'];
         }
         System.assertEquals(1, readContact(cid).Missed_Call_Streak__c.intValue(), 'nicht gezählte Task gelöscht -> Streak bleibt 1');
     }
@@ -226,21 +226,21 @@ private class SCRUM542MissedCallStreakTest {
             Lead l = new Lead(LastName = 'Lead542', Company = 'X');
             insert l;
             leadId = l.Id;
-            insert new Task(WhoId = leadId, Subject = 'Call', Status = 'Not Started', ActivityDate = Date.today());
+            insert new Task(WhoId = leadId, Type = 'Call', Status = 'Not Started', ActivityDate = Date.today());
         }
         System.assertEquals(0, [SELECT COUNT() FROM Task WHERE WhoId = :leadId AND Missed_Call_Counted__c = true], 'Lead-Task nicht gezählt');
     }
 
-    // Negativ: 'Send Letter' completed resettet NICHT (rein ausgehende Aktivität)
-    @isTest static void sendLetterCompleted_doesNotReset() {
+    // Negativ: 'Other'-Task completed resettet NICHT (weder Call noch Email)
+    @isTest static void otherCompleted_doesNotReset() {
         initCloser();
         Id cid = newContact('NEG-letter');
         System.runAs(closer) {
             insert missedCall(cid, Date.today());
             insert missedCall(cid, Date.today());
-            insert new Task(WhoId = cid, Subject = 'Send Letter', Status = 'Completed', ActivityDate = Date.today());
+            insert new Task(WhoId = cid, Type = 'Other', Status = 'Completed', ActivityDate = Date.today());
         }
-        System.assertEquals(2, readContact(cid).Missed_Call_Streak__c.intValue(), 'Send Letter resettet nicht');
+        System.assertEquals(2, readContact(cid).Missed_Call_Streak__c.intValue(), 'Other-Task resettet nicht');
     }
 
     // AC7: Update-Zweig incrementiert NIE (keine Nachzählung)
@@ -250,7 +250,7 @@ private class SCRUM542MissedCallStreakTest {
         Task t;
         System.runAs(closer) {
             insert missedCall(cid, Date.today());
-            t = [SELECT Id, Subject, Status, ActivityDate, Description FROM Task WHERE WhoId = :cid];
+            t = [SELECT Id, Type, Status, ActivityDate, Description FROM Task WHERE WhoId = :cid];
             t.Description = 'irgendein Edit, kein Completion-Übergang';
             update t;
             t.Status = 'In Progress';
@@ -269,7 +269,7 @@ private class SCRUM542MissedCallStreakTest {
             // "Alt"-Task: Marker bleibt false, weil der Insert-Zweig ihn als
             // verpassten Anruf zwar zählt... daher hier explizit ein Task-Typ,
             // der nie gezählt wird (Status Completed = erreicht-Regel, kein Increment).
-            legacy = new Task(WhoId = cid, Subject = 'Call', Status = 'Completed', ActivityDate = Date.today().addDays(-30));
+            legacy = new Task(WhoId = cid, Type = 'Call', Status = 'Completed', ActivityDate = Date.today().addDays(-30));
             insert legacy;
             legacy.ActivityDate = Date.today().addDays(-29);
             update legacy;
