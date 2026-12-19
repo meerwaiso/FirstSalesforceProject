@@ -1,0 +1,41 @@
+#!/bin/sh
+# pre-push — the two org-free PR checks, run locally before the push reaches CI.
+#
+# Same commands as the CI job "Apex tests independent of the org" (ci.yml):
+#   scripts/test-hygiene-gate.py      no SeeAllData, no fixed users in new test code
+#   scripts/agent-field-access.py     Agent_Field_Access matches the fields in force-app
+# Both need no org and take well under a second. On SCRUM-544 (19.12.2026) five
+# of nine CI runs were red on exactly these two checks; each cost ~10 minutes.
+#
+# Active once per clone:  git config core.hooksPath .githooks   (npm install does it)
+# The path is relative, so every worktree uses its own checked-out copy.
+# CI stays the gate: this hook only fails earlier. Pushes of master and branch
+# deletions are not checked.
+
+base=origin/master
+root=$(git rev-parse --show-toplevel) || exit 0
+cd "$root" || exit 0
+git rev-parse -q --verify "$base" >/dev/null || { echo "pre-push: $base unknown, checks skipped"; exit 0; }
+
+head=$(git rev-parse HEAD)
+check=no
+while read -r local_ref local_sha remote_ref remote_sha; do
+  case "$remote_ref" in refs/heads/master) continue ;; esac
+  case "$local_sha" in *[!0]*) ;; *) continue ;; esac          # deletion
+  if [ "$local_sha" = "$head" ]; then
+    check=yes
+  else
+    echo "pre-push: $local_ref is not the checked-out HEAD, not checked locally (CI checks it)"
+  fi
+done
+[ "$check" = yes ] || exit 0
+
+rc=0
+python3 scripts/test-hygiene-gate.py --base "$base" || rc=1
+python3 scripts/agent-field-access.py --check --base "$base" || rc=1
+if [ "$rc" -ne 0 ]; then
+  echo
+  echo "pre-push: blocked — the same check would turn CI red. Fix it, commit, push again."
+  echo "          Agent_Field_Access: run scripts/agent-field-access.py and commit the file."
+fi
+exit "$rc"
