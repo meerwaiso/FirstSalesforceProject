@@ -182,6 +182,25 @@ jobs:
             exit 0
           fi
 
+          # Only presentation metadata changed? Then no Apex test can turn red or
+          # green because of this branch: a list view, layout, Lightning page,
+          # report, dashboard, tab or app is never read by Apex at runtime. Such a
+          # branch is validated check-only with NoTestRun (compiles, resolves
+          # every reference) and skips the test stages. Measured on SCRUM-541
+          # (19.12.2026): one added <columns> line in a list view fell through to
+          # the full suite below, ran 1000+ tests twice and hit the 35-minute
+          # budget — red for a change that cannot fail a test. Anything outside
+          # this list (fields, validation rules, flows, objects, permission sets,
+          # code) still takes the test path below.
+          nur_anzeige='^force-app/main/default/(objects/[^/]+/(listViews|compactLayouts)/|layouts/|flexipages/|reports/|reportTypes/|dashboards/|tabs/|applications/)'
+          fa=$(printf '%s\n' "$geaendert" | grep '^force-app/' || true)
+          if [ -n "$fa" ] && ! printf '%s\n' "$fa" | grep -qvE "$nur_anzeige"; then
+            echo "level=ValidateOnly" >> "$GITHUB_OUTPUT"
+            echo "classes=" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Apex test scope::ValidateOnly — only presentation metadata changed ($(printf '%s\n' "$fa" | wc -l) file(s)), NoTestRun"
+            exit 0
+          fi
+
           # Which tickets does this run carry? The branch name is one source and
           # not a trustworthy one on its own: PR #67 was named after SCRUM-398
           # and shipped SCRUM-396 in the same branch, so a branch-name-only
@@ -266,6 +285,7 @@ jobs:
           mkdir -p apex-test-results
           [ -n "$BASIS" ] && ARGS+=(--base "origin/$BASIS")
           [ "$STUFE" = "RunSpecifiedTests" ] && ARGS+=(--tests "$KLASSEN")
+          [ "$STUFE" = "ValidateOnly" ] && ARGS+=(--validate-only)
           scripts/apex-gate.sh "${ARGS[@]}"
 
       - name: Cancel a Test-Org validation the run left behind

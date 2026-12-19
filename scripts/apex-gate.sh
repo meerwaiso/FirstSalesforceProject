@@ -4,6 +4,8 @@
 #   scripts/apex-gate.sh --base origin/master --tests SCRUM483FooTest,SCRUM483BarTest
 #   scripts/apex-gate.sh --base origin/master                 # no ticket tests -> RunLocalTests
 #   scripts/apex-gate.sh                                      # no base: whole force-app, RunLocalTests
+#   scripts/apex-gate.sh --base origin/master --validate-only # presentation metadata only:
+#                                                             # stage 1 with NoTestRun, no stage 2/3
 #
 # Three stages, each answers a question the others cannot:
 #
@@ -25,7 +27,7 @@
 # Exit code: 0 only when every stage that ran is green. Verdict JSON: --out (stage 1).
 set -uo pipefail
 
-BASE="" ORG="Test-Org" TESTS="" OUT="apex-gate.json" WAIT=30 RESULTS="apex-test-results"
+BASE="" ORG="Test-Org" TESTS="" VALIDATE_ONLY=0 OUT="apex-gate.json" WAIT=30 RESULTS="apex-test-results"
 while [ $# -gt 0 ]; do
   case "$1" in
     --base)    BASE="${2:?}"; shift 2 ;;
@@ -34,6 +36,7 @@ while [ $# -gt 0 ]; do
     --out)     OUT="${2:?}"; shift 2 ;;
     --results) RESULTS="${2:?}"; shift 2 ;;
     --wait)    WAIT="${2:?}"; shift 2 ;;
+    --validate-only) VALIDATE_ONLY=1; shift ;;
     -h|--help) sed -n '2,26p' "$0"; exit 0 ;;
     *) echo "unknown option: $1" >&2; exit 2 ;;
   esac
@@ -62,7 +65,13 @@ else
   echo "apex-gate: no base given — validating the whole force-app/"
 fi
 
-if [ -n "$TESTS" ]; then
+if [ "$VALIDATE_ONLY" = 1 ]; then
+  if printf '%s\n' "${FILES[@]}" | grep -qE '\.(cls|trigger)$'; then
+    echo "apex-gate: --validate-only refused — the delta contains Apex" >&2; exit 2
+  fi
+  VLEVEL=(--test-level NoTestRun)
+  echo "apex-gate: --validate-only — check-only validate with NoTestRun, no test stages"
+elif [ -n "$TESTS" ]; then
   VLEVEL=(--test-level RunSpecifiedTests --tests "$TESTS")
   RLEVEL=(--test-level RunSpecifiedTests)
   IFS=',' read -r -a TLIST <<<"$TESTS"
@@ -76,8 +85,19 @@ fi
 
 # ---- stage 1: validate the branch's delta ---------------------------------------
 echo -e "\n== 1 VALIDATE (check-only, branch code, 75 % coverage rule)"
-"$(dirname "$0")/ci-prod-validate.sh" --org "$ORG" "${TARGET[@]}" "${VLEVEL[@]}" --wait "$WAIT" --out "$OUT"
-RC=$?
+if [ "$VALIDATE_ONLY" = 1 ]; then
+  # `deploy validate` refuses NoTestRun; `deploy start --dry-run` is the check-only
+  # form that accepts it. Nothing is saved. Seconds, not minutes, so it runs
+  # synchronously; its JSON has the result.details shape the parser below reads.
+  : > "$OUT"
+  sf project deploy start --dry-run -o "$ORG" "${TARGET[@]}" "${VLEVEL[@]}" --wait "$WAIT" --json > "$OUT.raw" 2>&1
+  RC=$?
+  python3 -c 'import json,sys; r=open(sys.argv[1]).read(); json.dump(json.loads(r[r.find("{"):]), open(sys.argv[2],"w"))' "$OUT.raw" "$OUT" \
+    || { cat "$OUT.raw"; : > "$OUT"; }
+else
+  "$(dirname "$0")/ci-prod-validate.sh" --org "$ORG" "${TARGET[@]}" "${VLEVEL[@]}" --wait "$WAIT" --out "$OUT"
+  RC=$?
+fi
 if [ ! -s "$OUT" ]; then
   echo "::error title=Apex gate::stage 1 returned no verdict (exit $RC)"; FAILED+=("1 validate: no verdict")
 else
@@ -101,6 +121,12 @@ for w in as_list(rt.get("codeCoverageWarnings")):
     print(f"::error title=Coverage below 75 %::{msg}"); print("   COVERAGE", msg)
 sys.exit(0 if r.get("success") else 1)
 PY
+fi
+
+if [ "$VALIDATE_ONLY" = 1 ]; then
+  echo
+  if [ "${#FAILED[@]}" -eq 0 ]; then echo "APEX GATE: green — validate (NoTestRun); test stages not needed."; exit 0; fi
+  echo "APEX GATE: red — failed stage(s): ${FAILED[*]}"; exit 1
 fi
 
 # ---- stage 2: does the org hold the branch's Apex? ------------------------------
