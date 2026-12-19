@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Loeschung_Ausgefuehrt_Am__c</fullName>
+    <label>Löschung ausgeführt am</label>
+    <description>SCRUM-544 (DSGVO, AK5): Zeitpunkt, zu dem die Anonymisierung der personenbezogenen Daten ausgeführt wurde (Batch ContactErasureBatch setzt now()). Zusammen mit Loeschanfrage_Datum__c (Eingang) und Loeschanfrage_Prozess__c (ausführender Prozess) der Nachweis für den Datenschutzbeauftragten. Die gelöschten Werte selbst werden nirgends geschrieben (ADR-3, AK5).</description>
+    <externalId>false</externalId>
+    <required>false</required>
+    <trackHistory>false</trackHistory>
+    <trackTrending>false</trackTrending>
+    <type>DateTime</type>
+</CustomField>

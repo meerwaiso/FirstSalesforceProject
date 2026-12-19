@@ -40,6 +40,52 @@ Autoritative Spec: `docs/SCRUM-544-design.md`.
 - `CronTrigger` mit `ApexClass.Name`: Relationship nicht verstanden → nur `CronExpression,StartTime,State`.
 - `FieldHistoryArchive`: „not supported" (siehe oben).
 
+## Developer-Notizen (SCRUM-544 Implementierung, ab 2026-12-19)
+
+- **Worktree:** `/home/fino/Desktop/SoftwareProjects/Salesforce/wt-scrum-544`, Branch
+  `feature/SCRUM-544-dsgvo-loeschprozess` (Basis `31866b7`). Shared Checkout angefasst: nein.
+- **O-3 GELÖST (gemessen 2026-12-19, Tooling):** `EntityDefinition` LIKE `%AccountEngagement%`
+  = 0 Zeilen; LIKE `MarketingCloud%`/`%Simplify%` = 0 Zeilen → **keine** Marketing
+  Cloud/Account Engagement in Test-Org angeschlossen. Kein Mirroring nötig (Test-Org).
+  Prod-Check bleibt Release-Phase (Drift-Gate). Befehl:
+  `sf data query -t -o Test-Org -q "SELECT QualifiedApiName FROM EntityDefinition WHERE QualifiedApiName LIKE '%AccountEngagement%'"`.
+- **MarketingConsentTrigger-Interaktion (SCRUM-531, Repo):** `guardRegrant` (before update)
+  blockiert Rückkehr auf `Einwilligung_erteilt` aus Widerruf/abgelaufen, wenn Date ODER
+  Source unverändert (`if (sameDate || sameSource) addError`). → **O-4 Rückzug-Restore auf
+  „erteilt" ist nicht trivial** (altes Date/Source wäre „unverändert" → Fehler). Decide:
+  AK6 strikt implementieren (Rueckzug_Datum/Benutzer, keine Löschung); Consent-Restore
+  erst nach User-Bestätigung O-4, dann mit gespeichertem Vor-Zustand + neuem Date/Source.
+- **Audit-Log-Interaktion:** `writeAuditLog` legt bei Consent-Statuswechsel eine
+  `MarketingConsentLog__c`-Zeile an — DML im **handelnden Benutzer-Modus** (Haus-Befund
+  SCRUM-505). Wer eine Löschanfrage erfasst (Trigger setzt Consent → Widerruf geloggt),
+  braucht Create-Zugriff auf `MarketingConsentLog__c` → **Erfasser müssen zusätzlich
+  SCRUM531_MarketingConsent_Write/_System haben** → in O-5-Rollout und Handoff flaggen.
+- **Report-Spalten-Vokabular (belegt, Repo `Sales/Betreuungslast_nach_Firma`, ContactList):**
+  Spalten `FIRST_NAME`, `LAST_NAME`, `Contact.<Feld>__c`, `OWNER_FULL_NAME`;
+  `ACCOUNT.NAME` nur als `groupingsDown` (nicht in columns — Deploy verweigert Dublette);
+  `params co=1`; `timeFrameFilter LAST_ACTIVITY/INTERVAL_CUSTOM`; `scope organization`.
+  reportTypes-API-Body liegt verschachtelt unter `result.body` (String) →
+  `reportExtendedMetadata`; `detailColumnInfo` kam LEER → Repo-Belege statt API raten.
+- **8. Feld ergänzt (Design delegiert Dedup-Mechanik an Developer):**
+  `Loeschanfrage_Benachrichtigung_Zuletzt__c` (DateTime) — Marker für Owner-Benachrichtigung
+  (AK4): erstem-blocked-Versand + Wiederholung nach 7 Tagen (O-4-PO-Vorschlag: einmal +
+  wöchentlich). Konstante `NOTIFICATION_INTERVAL_DAYS = 7` im Batch.
+- **O-2 umgesetzt account-basiert** (PO-Empfehlung, konservativ): Block-Prüfung über
+  `Opportunity WHERE AccountId IN (Kontakt-Accounts) AND IsClosed=false`; gekapselt in
+  einer Methode, umstellbar falls User enger entscheidet.
+- **Feld-XML-Muster (Repo-Belege):** Date-Formula = `Opportunity.Offer_Expires_On__c`
+  (`formulaTreatBlanksAs BlankAsZero`, ISBLANK-Guard); Lookup(User) =
+  `Case.Wiedervorlage_Von__c`; DateTime = `Account.Handed_Over_On__c`; Date =
+  `Contact.Last_Case_Date__c`; Picklist = `Contact.MarketingConsentStatus__c`.
+- **Test-Patterns:** `SCRUM388AccountReactivationTest` fährt `execute()` chunksweise DIREKT
+  (Org-Wrapper verweigert executeBatch bei QueryLocator > 1 Chunk) + `driveBatchAcrossChunks`;
+  FLS-Negativ = Standard-User-Profil + `System.runAs` + `getDescribe().isAccessible()`
+  (`SCRUM531MarketingConsentFlsTest`); runAs umgeht FLS NICHT; de_DE/Locale: en_US +
+  America/Los_Angeles (verifiziert in SCRUM-359).
+- **Layout:** `Contact-Contact Layout` liegt im Repo; KEINE Contact-Flexipage → Layout
+  steuert die UI. Geplanter eigener Section „DSGVO-Löschprozess" nach den bestehenden
+  Sections; Felder mit Behavior Edit (anfragebezogen) / Readonly (Automation+Formel).
+
 ## Review-Checkliste für mich (PR-Review später)
 
 - AK8-Negativ-Sonde vorhanden + falsifizierbar (runAs ohne PS, `isAccessible()==false`)?

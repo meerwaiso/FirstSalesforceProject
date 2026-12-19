@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Loeschanfrage_Datum__c</fullName>
+    <label>Löschungsanfrage: Eingang</label>
+    <description>SCRUM-544 (DSGVO, AK1): Datum, an dem die Löschanfrage des Kontakts eingegangen ist. Erfasst Service/Vertrieb. Fälligkeit = Eingang + 30 Tage (Formelfeld Loeschanfrage_Faellig_am__c). Fachpflicht über Validierungsregel Loeschanfrage_DatumPflichtBeiOffen — nicht plattform-seitig required, damit FLS das Feld verbergen kann (ADR-6).</description>
+    <externalId>false</externalId>
+    <required>false</required>
+    <trackHistory>false</trackHistory>
+    <trackTrending>false</trackTrending>
+    <type>Date</type>
+</CustomField>

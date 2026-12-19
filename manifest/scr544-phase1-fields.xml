@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-544 Phase 1: 8 neue Contact-Felder (Loeschanfrage_*/Loeschung_*) + 2 Validierungsregeln.
+     Felder zuerst (Referenz-Objekte in Phase 2/3/4 bauen darauf auf). House-Muster:
+     scr388-phase1-fields.xml / scr505-phase2-fields.xml. -->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>Contact.Loeschanfrage_Datum__c</members>
+        <members>Contact.Loeschanfrage_Faellig_am__c</members>
+        <members>Contact.Loeschanfrage_Status__c</members>
+        <members>Contact.Loeschanfrage_Rueckzug_Datum__c</members>
+        <members>Contact.Loeschanfrage_Rueckzug_Benutzer__c</members>
+        <members>Contact.Loeschung_Ausgefuehrt_Am__c</members>
+        <members>Contact.Loeschanfrage_Prozess__c</members>
+        <members>Contact.Loeschanfrage_Benachrichtigung_Zuletzt__c</members>
+        <name>CustomField</name>
+    </types>
+    <types>
+        <members>Contact.Loeschanfrage_DatumPflichtBeiOffen</members>
+        <members>Contact.Loeschanfrage_RueckzugNurVorFrist</members>
+        <name>ValidationRule</name>
+    </types>
+    <version>62.0</version>
+</Package>

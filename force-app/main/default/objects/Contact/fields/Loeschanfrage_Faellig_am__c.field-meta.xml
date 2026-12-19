@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Loeschanfrage_Faellig_am__c</fullName>
+    <label>Löschungsanfrage: fällig am</label>
+    <description>SCRUM-544 (DSGVO, AK1/AK7): Fälligkeit der Löschung = Eingangsdatum + 30 Tage, systemberechnet (Formelfeld, read-only). Blank = keine Anfrage erfasst. Der Batch ContactErasureBatch löscht ab Fälligkeit, sofern kein offener Case/Deal blockiert (AK3/AK4).</description>
+    <formula>IF(ISBLANK(Loeschanfrage_Datum__c), null, Loeschanfrage_Datum__c + 30)</formula>
+    <formulaTreatBlanksAs>BlankAsZero</formulaTreatBlanksAs>
+    <type>Date</type>
+    <unique>false</unique>
+</CustomField>
