@@ -154,6 +154,12 @@ fi
 
 # ---- stage 3: the runtime verdict ----------------------------------------------
 if [ "$SYNC_OK" = 1 ]; then
+  # Every field of this branch visible to the tool users before the tests read it:
+  # Agent_Field_Access, merged with the org's copy (scripts/agent-field-access.py).
+  # Without this, a field deployed without its permission set assignment fails the
+  # run with "No such column" on a field that exists (SCRUM-537, SCRUM-538).
+  echo -e "\n== 3a FIELD ACCESS (Agent_Field_Access in $ORG)"
+  python3 "$(dirname "$0")/agent-field-access.py" --deploy "$ORG" || FAILED+=("3a field access")
   echo -e "\n== 3 RUN (sf apex run test in $ORG — runtime verdict)"
   mkdir -p "$RESULTS"
   sf apex run test -o "$ORG" "${RLEVEL[@]}" --code-coverage --result-format human \
