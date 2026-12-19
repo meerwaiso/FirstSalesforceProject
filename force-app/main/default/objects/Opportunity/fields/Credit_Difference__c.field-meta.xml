@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Credit_Difference__c</fullName>
+    <label>Kreditdifferenz</label>
+    <type>Currency</type>
+    <precision>18</precision>
+    <scale>2</scale>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <formula>IF(ISBLANK(Account.Credit_Limit__c), 0, AMOUNT - (Account.Credit_Limit__c - BLANKVALUE(Account.Outstanding_Balance__c, 0)))</formula>
+</CustomField>
