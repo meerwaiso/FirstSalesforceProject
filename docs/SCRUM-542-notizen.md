@@ -105,4 +105,13 @@ Branch `feature/SCRUM-542-missed-call-streak`. Org-Probes: Test-Org, read-only, 
   dabei sein (val2b rot: Trigger 0 %, Handler 55 %).
 - User-IDs (gemessen): devops-agent 005WU000017tEKLYA2, Meerwais Osmani
   005WU000017tBhRYAU. PS-Zuweisung (Handoff-Pflicht): SCRUM542_MissedCallStreak
-  an beide + Read-back.
+  an beide + Read-back.- **FLS-Gate (CI, Luecke A):** Jedes neue Feld braucht einen fieldPermissions-
+  Eintrag in einem fachlichen PS — Agent_Field_Access zaehlt NICHT, interne
+  Marker-Felder sind nicht ausgenommen (PR #283 Smoke rot, Run 50487904196).
+  Fix: Activity.Missed_Call_Counted__c als editable=false/readable=true in
+  SCRUM542_MissedCallStreak (Commit a990a5b). Gate leitet die Referenzform aus
+  dem Objektpfad ab (objects/Activity/fields/ -> "Activity.X__c"), prueft aber
+  nicht den editable-Wert. Org-PS-Sync per --metadata-Deploy (NoTestRun).
+- **Gate-(c)-Nachweis steht:** Trigger-Write unter Read-only-PS funktioniert in
+  dieser Konstellation (33/33 gruen) — die Haus-449/453-Annahme ("Trigger-Write
+  braucht Edit-FLS") gilt hier nicht; der 453-Fehler war vermutlich Cross-Object.
