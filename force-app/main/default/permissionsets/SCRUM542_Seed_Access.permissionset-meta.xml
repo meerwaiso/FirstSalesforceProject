@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Test-Infrastruktur (SCRUM-542 E2E-Seed): KEIN fachliches Permission Set.
+     Gewaehrt Task.Type read+edit dem CLI-Tool-User in Test-Org, damit
+     tests/e2e/scr542-seed.apex (anonyme Execution als CLI-Benutzer) kompiliert.
+     Grundlage: Architect-Entscheidung in SCRUM-542, Jira-Kommentar 24812
+     (Anruf-Identitaet ueber Task.Type; FLS-Blindfleck des CLI-Benutzers, Befund 24806).
+     Agent_Field_Access ist generated + Hand-Edit verboten und deckelt nur custom fields —
+     deshalb eigenes Set. Zuweisung nur an Tool-User. -->
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>Test-Infrastruktur fuer SCRUM-542 E2E-Seed: Task.Type read+edit fuer CLI-Tool-User in Test-Org (Grundlage: Architect-Entscheidung 24812). Kein fachliches Permission Set; Zuweisung nur an Tool-User.</description>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Task.Type</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <label>SCRUM542 Seed Access</label>
+</PermissionSet>
