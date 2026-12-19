@@ -1,6 +1,6 @@
 /**
  * SCRUM-504: Rollup-Trigger für Task — dünner Dispatcher (Haus-Muster 413).
- * Zählender Task = Type IN ('Call','Email') + Status='Completed' +
+ * Zählender Task = Subject IN ('Call','Email') + Status='Completed' +
  * WhatId/ActivityDate != null (Handler.countsTask). Change-Detection als
  * Superset (Design #2); der mustWrite-Guard im Handler schützt vor unnötigen
  * Writes. Ein Handler-Aufruf pro Trigger-Durchlauf (bulk-sicher).
@@ -18,7 +18,7 @@ trigger AccountLastContactTaskTrigger on Task (after insert, after update, after
         for (Task t : Trigger.old) {
             // Superset nach Design: Typ-Kandidat mit WhatId → Rebuild (Schutz,
             // falls die gelöschte Zeile doch der Winner war).
-            if ((t.Type == 'Call' || t.Type == 'Email') && t.WhatId != null) {
+            if ((t.Subject == 'Call' || t.Subject == 'Email') && t.WhatId != null) {
                 affected.add(t.WhatId);
             }
         }
@@ -28,7 +28,7 @@ trigger AccountLastContactTaskTrigger on Task (after insert, after update, after
             Task o = Trigger.old[i];
             Boolean countedChanged =
                 AccountLastContactHandler.countsTask(n) != AccountLastContactHandler.countsTask(o);
-            Boolean relevantChanged = n.WhatId != o.WhatId || n.Type != o.Type
+            Boolean relevantChanged = n.WhatId != o.WhatId || n.Subject != o.Subject
                 || n.Status != o.Status || n.ActivityDate != o.ActivityDate
                 || n.OwnerId != o.OwnerId;
             if (countedChanged || relevantChanged) {

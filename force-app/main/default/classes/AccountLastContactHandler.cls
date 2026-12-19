@@ -14,11 +14,11 @@
  * Account in Apex. Der Bound bleibt eingehalten: 4 SOQL (Task + Event + Account +
  * User) + 1 DML je Aufruf ≤ designte 6 SOQL + 1 DML (AC9).
  *
- * Zählregeln (Design): Task = Type IN ('Call','Email') + Status='Completed' +
+ * Zählregeln (Design): Task = Subject IN ('Call','Email') + Status='Completed' +
  * WhatId/ActivityDate != null. Event = WhatId/ActivityDate != null und
  * (EndDateTime <= now || EndDateTime = null && ActivityDate <= TODAY).
  * Winner = maximales (ActivityDate, Id-String); bei Gleichstand gewinnt der höhere
- * Id-String (Event '00U…' > Task '00T…' — ADR-5). Kanal: Task → Type, Event →
+ * Id-String (Event '00U…' > Task '00T…' — ADR-5). Kanal: Task → Subject, Event →
  * 'Meeting'. „Von" = Name-Snapshot des Winner-Owners (ADR-2, kein Lookup(User)).
  * mustWrite: nur echte Änderungen werden gedraftet → 2. Lauf = 0 Writes
  * (Nachtlauf idempotent, 413/442-Muster).
@@ -54,9 +54,9 @@ public without sharing class AccountLastContactHandler {
         // Task-Winner (maximales ActivityDate, bei Gleichstand maximaler Id-String).
         Map<Id, Task> taskWinners = new Map<Id, Task>();
         for (Task t : [
-            SELECT Id, WhatId, ActivityDate, Type, OwnerId
+            SELECT Id, WhatId, ActivityDate, Subject, OwnerId
             FROM Task
-            WHERE Type IN ('Call', 'Email') AND Status = 'Completed'
+            WHERE Subject IN ('Call', 'Email') AND Status = 'Completed'
               AND WhatId IN :ids
             ORDER BY ActivityDate DESC, Id DESC
         ]) {
@@ -112,7 +112,7 @@ public without sharing class AccountLastContactHandler {
                 winOwner.put(accountId, ew.OwnerId);
             } else {
                 winDate.put(accountId, tw.ActivityDate);
-                winChannel.put(accountId, tw.Type);
+                winChannel.put(accountId, tw.Subject);
                 winOwner.put(accountId, tw.OwnerId);
             }
         }
@@ -171,7 +171,7 @@ public without sharing class AccountLastContactHandler {
     public static Boolean countsTask(Task t) {
         return t != null && t.WhatId != null && t.ActivityDate != null
             && t.Status == 'Completed'
-            && (t.Type == 'Call' || t.Type == 'Email');
+            && (t.Subject == 'Call' || t.Subject == 'Email');
     }
 
     /**
