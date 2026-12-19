@@ -1,6 +1,7 @@
 # SCRUM-544 — Architektur-Design: DSGVO-Löschprozess am Kontakt (freigegeben)
 
 **Autor:** architect-agent · 2026-12-19 · Survey-Basis `origin/master` @ d3f750f
+**Rev 2:** 2026-12-19 · User-Entscheidungen O-1/O-2/O-4 (Jira 24842) · Survey-Basis `origin/master` @ c2611bc
 **Autoritative Build-Spec.** Dieses Dokument ist die maßgebliche Bauprozedur; der
 Jira-Kommentar verweist hierauf. Wo Jira-Markup Identifikatoren verfälscht, gelten
 die hier genannten Pfade/Feldnamen und die Repo-Dateien.
@@ -37,11 +38,11 @@ Datenschutzbeauftragten zwei Compliance-Listen.
 
 | Frage | Messung | Konsequenz |
 |---|---|---|
-| PII-Felder am Contact | `FirstName`, `LastName`, `Email`, `Phone`, `MobilePhone`, `HomePhone`, `OtherPhone`, `AssistantPhone`, `Fax`, `Mailing{Street,City,State,PostalCode,Country}`, `Other{Street,City,State,PostalCode,Country}`, `Birthdate` | Anonymisierungs-Liste (ADR-3); exakte Liste „und Ähnliches" = DPO-Entscheidung (Offener Punkt O-1) |
+| PII-Felder am Contact | Rev-1-Baseline: `FirstName`, `LastName`, `Email`, `Phone`, `MobilePhone`, `HomePhone`, `OtherPhone`, `AssistantPhone`, `Fax`, `Mailing{Street,City,State,PostalCode,Country}`, `Other{Street,City,State,PostalCode,Country}`, `Birthdate`. **Rev 2 (User-Entscheidung 24842) ergänzt:** `Title`, `Description`, `Firmen_Telefonnummer__c`, `Additional_Comment__c`, `Detailed_Comment__c` — alle gemessen `nillable=true` → können geleert werden | Anonymisierungs-Liste (ADR-3) = **25 Felder**; O-1 durch User entschieden: Freitext-Felder werden geleert, nicht inhaltlich geprüft |
 | Bestehende Löschr-/DSGVO-Felder | keine (`grep` repo + describe org) | neue Felder, keine Kollision |
 | Marketing-Ausschluss | `MarketingConsentStatus__c` (Picklist) vorhanden, Werte u. a. `Einwilligung_widerrufen`; FLS über SCRUM-531 (`SCRUM531_MarketingConsent_Read/_System/_Write`) | **wiederverwenden, nicht neu bauen** (ADR-2); Cross-Ticket-FLS-Abhängigkeit |
 | „offen" Case | Standard-`IsClosed` (boolean) vorhanden; Status = New/Working/Escalated/Closed | offen = `IsClosed=false` (ADR-4) |
-| „offen" Deal | Standard-`IsClosed` + `IsWon` vorhanden; StageName incl. Closed Won/Lost | offen = `IsClosed=false`; **Zuordnung Kontakt↔Opportunity klären** (Offener Punkt O-2) |
+| „offen" Deal | Standard-`IsClosed` vorhanden; **Rev 2:** `OpportunityContactRole` gemessen queryable (`ContactId`, `OpportunityId`, `Role`, `IsPrimary`) | offen = `IsClosed=false`; Zuordnung = **OpportunityContactRole** (User-Entscheidung O-2, 24842 — nicht account-basiert) |
 | Feldhistorie | `FieldHistoryArchive` nicht abfragbar („sObject type not supported") → starkes Indiz: Field-History-Tracking **aus** | Vorbedingung P-1 verifizieren (AK5 „alte Werte nirgends") |
 | Haus-Pattern Batch | `AccountReactivationBatch` (SCRUM-388): `without sharing`, QueryLocator, 200er-Chunks, idempotent, `_Write`-PS; Scheduler = Org-Schritt | ADR-1 übernimmt dieses Pattern |
 | Cron-Slots belegt | 2,3,4,5,6 Uhr + diverse | Vorschlag **1 Uhr** (`0 0 1 * * ?`), endgültig @devops-agent |
@@ -66,6 +67,7 @@ Profil-Eintrag).
 | `Loeschanfrage_Rueckzug_Benutzer__c` | Lookup(User) | zurücklegende Person (Automation, `UserInfo.getUserId()`) | AK6 |
 | `Loeschung_Ausgefuehrt_Am__c` | DateTime | Ausführungszeitpunkt der Löschung (Batch) | AK5 |
 | `Loeschanfrage_Prozess__c` | Picklist | `Automatisch` / `Manuell` — ausführender Prozess (Batch setzt `Automatisch`) | AK5 |
+| `Loeschanfrage_Consent_Vorher__c` | Picklist | **Rev 2/O-4:** Marketing-Zustand VOR der Anfrage — beim Erfassen gespeichert, beim Rückzug wiederhergestellt, danach geleert. Werte wie `MarketingConsentStatus__c` (gemessen): `Keine_Einwilligung`/`Einwilligung_erteilt`/`Einwilligung_widerrufen`/`Einwilligung_abgelaufen`; leer = kein Vorzustand dokumentiert. `trackHistory=false`; **kein Layout-Item** (internes Buchungsfeld, DPO-Liste zeigt es nicht) | AK6 |
 
 Naming-Konvention: `Loeschanfrage_*` für die Anfrage, `Loeschung_*` für die Ausführung —
 beide folgen der repo-Domäne (bestehende Felder wie `Rueckruf_Zeitfenster__c`).
@@ -80,14 +82,20 @@ keine Edit-FLS.
 - `ContactLoeschanfrageTrigger.trigger` (+meta): `on Contact (after insert, after update)`.
 - `ContactLoeschanfrageHandler.cls` (+meta): Kapselt die Logik.
 
-Verhalten (Zustandsautomat, siehe ADR-5):
+Verhalten (Zustandsautomat, siehe ADR-5 + ADR-7):
 - **Erfassen (AK1+AK2):** wird `Loeschanfrage_Datum__c` zum ersten Mal gesetzt (old=leer,
-  new=gesetzt) → Status auf `Offen` setzen **und** `MarketingConsentStatus__c =
+  new=gesetzt) → Status auf `Offen` setzen, **Rev 2:** den aktuellen Consent-Zustand in
+  `Loeschanfrage_Consent_Vorher__c` sichern **und** `MarketingConsentStatus__c =
   'Einwilligung_widerrufen'` (Marketing-Ausschluss, sofort — „ab diesem Zeitpunkt").
-- **Rückzug (AK6):** Status wechselt auf `Zurueckgezogen` → `Rueckzug_Datum__c = today`,
-  `Rueckzug_Benutzer__c = UserInfo.getUserId()`. **Wächter:** Rückzug nur erlaubt, wenn
+- **Rückzug (AK6 + O-4):** Status wechselt auf `Zurueckgezogen` → `Rueckzug_Datum__c = today`,
+  `Rueckzug_Benutzer__c = UserInfo.getUserId()`. **Rev 2/O-4 — Consent-Restore:**
+  `MarketingConsentStatus__c` = gespeicherter Wert aus `Loeschanfrage_Consent_Vorher__c`
+  (leer → Feld löschen; **keine** neue Einwilligung, kein Datum/Quelle fälschen), danach
+  `Consent_Vorher__c` leeren. Der Wechsel läuft als System-Änderung: `SYSTEM_RESTORE`/
+  `SYSTEM_CHANGE`-Flags (ADR-7) um die DML, der 531-Trigger loggt den Wechsel in
+  `MarketingConsentLog__c` (`Change_Type='Automatisch'`). **Wächter:** Rückzug nur erlaubt, wenn
   `Faellig_am__c > today` (sonst Ablehnung via Validierungsregel/Fehler — nach Fristende ist
-  nicht mehr zurückziehbar).
+  nicht mehr zurückziehbar; restoration läuft damit immer VOR der Anonymisierung).
 - **Validierungsregel** `Contact.Loeschanfrage_Validierung.validationRule-meta.xml`:
   (a) wenn eine Anfrage aktiv ist (`Datum` gesetzt, Status `Offen`), dann darf `Datum` nicht
   leer sein; (b) `Zurueckgezogen` nur wenn nicht bereits fällig/ gelöscht. (Ersetzt
@@ -100,7 +108,11 @@ Verhalten (Zustandsautomat, siehe ADR-5):
   `WHERE Loeschanfrage_Status__c = 'Offen' AND Loeschanfrage_Datum__c != null AND
   Loeschanfrage_Faellig_am__c <= TODAY`. 200er-Chunks, kurze DML-Transaction je Chunk,
   **kein SELECT/DML im Loop** (Haus-Pattern SCRUM-388).
-  - Pro fälligem Kontakt: offene-Case-Prüfung + offene-Deal-Prüfung (ADR-4).
+  - Pro fälligem Kontakt: offene-Case-Prüfung (`Case.ContactId IN :contactIds AND IsClosed=false`)
+    + offene-Deal-Prüfung **über `OpportunityContactRole`** (ADR-4, Rev 2): ein bulk-Query
+    `SELECT OpportunityId FROM OpportunityContactRole WHERE ContactId IN :contactIds AND
+    Opportunity.IsClosed = false`, Gruppierung im Speicher — kein SOQL im Loop. Kontakt ohne OCR-Zeile
+    hat keinen Deal-Blocker (bewusste, enge Lesart des Users).
     - **blockiert** → Chunk-Überspringen + Owner-Benachrichtigung (siehe unten), Status bleibt `Offen`.
     - **nicht blockiert** → PII-Felder anonymisieren (ADR-3), `Status=Geloescht`,
       `Loeschung_Ausgefuehrt_Am__c = now()`, `Loeschanfrage_Prozess__c = 'Automatisch'`.
@@ -116,18 +128,22 @@ Verhalten (Zustandsautomat, siehe ADR-5):
 `Messaging.SingleEmailMessage` (oder Email Alert), sobald eine Anfrage fällig + blockiert ist.
 **Deduplikation:** Benachrichtigung **einmal pro blockierter Anfrage**, nicht täglich —
 Mechanismus (Marker-Feld vs. bestehende-E-Mail-Prüfung vs. Task-Vorhandensein) überlässt der
-Developer, die Anforderung „kein Tages-Spam" ist verbindlich. **Regel-Frequenz = Offener Punkt
-O-4 (PO).** Alternative (Task statt E-Mail) im Design-Diskussionsspielraum, Entscheidung
-Architekt/Developer vor Implementierung.
+Developer, die Anforderung „kein Tages-Spam" ist verbindlich. **Regel-Frequenz (Rev 2,
+User-entschieden O-4/24842): einmal bei Fristablauf, danach wöchentlich**, bis die Sperre wegfällt — merge-Stand entspricht (`NOTIFICATION_INTERVAL_DAYS = 7`, Dedup über
+`Loeschanfrage_Benachrichtigung_Zuletzt__c`). Alternative (Task statt E-Mail) bleibt
+Architekt/Developer-Spielraum.
 
 ### 4. Permission Sets — `force-app/main/default/permissionsets/`
 
 Haus-Pattern SCRUM-388 (`<Feature>` read + `<Feature>_Write` read+edit), `hasActivationRequired=false`:
 
-- `SCRUM544_Loeschanfrage.permissionset-meta.xml` — **read** auf alle 7 neuen Contact-Felder
-  (+ `MarketingConsentStatus__c` read, falls die Listen das brauchen). Für Service/Vertrieb/DPO-Sicht.
+- `SCRUM544_Loeschanfrage.permissionset-meta.xml` — **read** auf alle 8 neuen Contact-Felder
+  (Rev 2: inkl. `Loeschanfrage_Consent_Vorher__c`; + `MarketingConsentStatus__c` read, falls die
+  Listen das brauchen). Für Service/Vertrieb/DPO-Sicht.
 - `SCRUM544_Loeschanfrage_Write.permissionset-meta.xml` — **read+edit** auf die anfragebezogenen
-  Felder (`Datum`, `Status`, `Rueckzug_*`). Für Erfassen/Rückzug (Service/Vertrieb).
+  Felder (`Datum`, `Status`, `Rueckzug_*`, **Rev 2: `Loeschanfrage_Consent_Vorher__c`** — der
+  Handler schreibt dieses Feld im Erfassen- und Rückzug-Pfad; Trigger-/Handler-DML läuft im
+  handelnden Benutzer-FLS-Modus, gemessen SCRUM-505/459). Für Erfassen/Rückzug (Service/Vertrieb).
 
 **FLS-System-Pfad (wichtig, gemessen SCRUM-505/459):** Trigger- und Batch-DML läuft im
 **handelnden Benutzer-FLS-Modus**. Daher muss das `_Write`-PS Zugriffsrechte gewähren auf
@@ -181,16 +197,27 @@ laufenden Benutzers: ohne PS sieht niemand die Anfragedaten (konsistent mit AK8)
    FLS-Sperre. Begründung: (a) der Kontakt muss mit Fällen/Deals/Activities erhalten bleiben
    (PO) → record deletion scheidet aus; (b) FLS ist pro Profil/PS, **nicht pro Record** →
    „dieses Feld für diesen Kontakt unlesbar" geht bauartbedingt nicht. Therefore: Werte durch
-   Nicht-PII ersetzen. **Mechanik:** blank (null) wo das Platform erlaubt (Email, Phones,
-   Address-Komponenten, Birthdate, FirstName); **Placeholder** wo ein Feld required ist
-   (`LastName`) — Placeholder-Konvention (z. B. „GELÖSCHT"/„anonymisiert") = DPO-Entscheidung
-   (O-1). **Exakte PII-Feldliste** („Name, E-Mail, Telefon, Adresse **und Ähnliches**") =
-   DPO-/PO-Bestätigung vor Test (O-1) — nicht vom Architekten raten.
+   Nicht-PII ersetzen. **Mechanik (Rev 2, User-entschieden O-1/24842):** blank (null) für alle
+   Felder, die es zulassen — Email, Phones, Address-Komponenten, Birthdate, FirstName **und die
+   Rev-2-Ergänzung** `Title`, `Description`, `Firmen_Telefonnummer__c`, `Additional_Comment__c`,
+   `Detailed_Comment__c` (alle gemessen nillable); Freitext-Felder werden **geleert, nicht
+   inhaltlich geprüft**. **Placeholder** nur wo ein Feld required ist (`LastName`): exakter
+   String **„Gelöscht"** (User-wörtlich, 24842) — **Änderung gegen den merge-Stand:** die
+   implementierte Konstante `GELÖSCHT` (ALL-CAPS) ist auf `Gelöscht` umzustellen
+   (`ContactErasureBatch`-Konstante + Regressionstest-Assert). **Finale PII-Liste = 25 Felder**
+   (Rev-1-Baseline 20 + 5 ergänzt); O-1 ist damit durch den User entschieden, nicht offen.
 
 4. **„offen" = Standard-`IsClosed=false`** auf Case und Opportunity (beide Felder in Org
    vorhanden, gemessen). Case: `ContactId = <Kontakt> AND IsClosed=false`. Das ist die
-   plattform-native, testbare Definition — keine erfundene Status-Liste. **Deal-Zuordnung**
-   (Account-weit vs. OpportunityContactRole) = Offener Punkt O-2.
+   plattform-native, testbare Definition — keine erfundene Status-Liste.
+   **Deal-Zuordnung (Rev 2, User-Entscheidung O-2/24842): eng über `OpportunityContactRole`** —
+   blockierend ist nur ein offener Deal, an dem der Kontakt über OCR beteiligt ist
+   (`Opportunity.IsClosed=false` über die OCR-Relationship). **Nicht account-basiert** — die in
+   Rev 1 implementierte account-weite Lesart (`AccountId IN :accountIds`) ist umzustellen.
+   User-Begründung: account-basiert würde die Löschung bei aktiven Kunden praktisch nie
+   ausgeführt. Folge für Tests: `ac4b_faelligMitOffenerChanceAufAccount_verschoben` kippt auf
+   OCR-Beteiligung + Negativ-Fall (gleicher Account, andere Chance, Kontakt ohne OCR →
+   nicht blockiert).
 
 5. **Zustandsautomat über `Loeschanfrage_Status__c`** (leer → Offen → {Zurueckgezogen | Geloescht}).
    „Blockiert" ist **kein** eigener Status: eine blockierte Anfrage bleibt `Offen` mit
@@ -208,6 +235,33 @@ laufenden Benutzers: ohne PS sieht niemand die Anfragedaten (konsistent mit AK8)
    assert `getDescribe().isAccessible()==false` auf ein Anfragedatum-Feld). Schlägt die Sonde
    fehl ( Profil gewährt), ist AK8 bauartbedingt verletzend → Eskalation an PO/User
    (Muster SCRUM-467: Beweis nennen, Lösungen anbieten, Story nicht allein wegdesignen).
+
+7. **Rev 2/O-4 — Consent-Restore beim Rückzug, mit scoped Bypass im 531-Guard.** Der User
+   hat entschieden: der Rückzug stellt den Marketing-Zustand von **vor der Anfrage** wieder
+   her — **keine neue Einwilligung**, kein gefälschtes Datum/Quelle; der Wechsel wird im
+   `MarketingConsentLog__c` (SCRUM-531) protokolliert. **Mechanik:** (a) beim Erfassen
+   speichert der Handler den aktuellen Consent-Wert in `Loeschanfrage_Consent_Vorher__c`
+   (deterministisch — Log-Derivation über `Old_Status__c` wäre brüchig, weil
+   `Loeschanfrage_Datum__c` rückdatiert sein kann und die Log-Zeile nicht eindeutig
+   identifizierbar ist); (b) beim Rückzug setzt der Handler `MarketingConsentStatus__c` auf
+   den gespeicherten Wert (leer → löschen) und leert das Speicher-Feld; (c) **Cross-Ticket-
+   Änderung an SCRUM-531 (⚠️):** `MarketingConsentLogHandler.guardRegrant` blockiert die
+   Rückkehr auf `Einwilligung_erteilt` aus `widerrufen`/`abgelaufen` ohne neues Datum+Quelle
+   (gemessen am Repo-Stand; `SYSTEM_CHANGE` steuert nur `Change_Type__c`, **nicht** den Guard).
+   Da der User kein neues Datum/Quelle erlaubt, bekommt der Handler ein transaction-lokales
+   Flag `SYSTEM_RESTORE` (Muster: `SYSTEM_CHANGE`, dasselbe Feld-Set), das `guardRegrant`
+   für die Dauer des Restore-DML überspringt; `SYSTEM_CHANGE=true` markiert den Log-Eintrag
+   als `Automatisch`. Beide Flags in `finally` zurücksetzen. **Begründung des Eingriffs:**
+   der Guard schützt vor manueller Wieder-Erteilung ohne neue Evidence (AC5/531) — ein
+   systeminitiierter DSGVO-Rückzug-Restore ist kein Repeat-Grant; ohne Bypass wäre O-4
+   nicht implementierbar. **Test-Pflicht:** die 531-Guard-Tests (`SCRUM531MarketingConsentTest`)
+   müssen mit Flag=false unverändert grün bleiben; ein neuer 544-Test beweist den Restore
+   (Vorzustand erteilt → Rückzug → erteilt wiederhergestellt + Log-Zeile Automatisch).
+   **Known Limitation (bewusste Vereinfachung):** Wird der Consent zwischen Anfrage und
+   Rückzug legitimate geändert (neues Datum+Source), überschreibt der Restore den
+   Zwischenzustand — literal der User-Regel „Zustand von vor der Anfrage wiederherstellen"
+   folgend; im Design-Diskussionsspielraum notiert, nicht separat escalated (Edge Case im
+   30-Tage-Fenster, Guard macht legitimate Re-Grants ohnehin schwer).
 
 ---
 
@@ -238,7 +292,7 @@ laufenden Benutzers: ohne PS sieht niemand die Anfragedaten (konsistent mit AK8)
 | # | Schritt | Owner | Read-back / Beweis |
 |---|---|---|---|
 | S1 | `System.schedule('SCRUM-544 ContactErasure', '<cron>', new ContactErasureScheduler())` | @devops-agent | `SELECT CronExpression FROM CronTrigger` zeigt den Eintrag |
-| S2 | Feldhistorie für PII-Felder prüfen/deaktivieren + Field-Audit-Trail-Check (P-1) | @devops-agent (Freigabe @po-agent/@user bei Deaktivierung) | Setup-Read-back; keine `FieldHistoryArchive`-Einträge mit alten Werten nach testlöschung |
+| S2 | Feldhistorie für PII-Felder prüfen/deaktivieren + Field-Audit-Trail-Check (P-1) — **Rev 2: Check erstreckt sich um die 5 ergänzten Felder** (`Title`, `Description`, `Firmen_Telefonnummer__c`, `Additional_Comment__c`, `Detailed_Comment__c`) | Test-Org: @developer-agent (AGENTS.md-Routing, PO 24828); Prod-Äquivalent im Release-Block @devops-agent (Freigabe @po-agent/@user bei Deaktivierung) | Setup-Read-back; keine `FieldHistoryArchive`-Einträge mit alten Werten nach testlöschung; behavioural-Probe `ContactHistory` deckt alle 25 Felder ab |
 | S3 | PS `SCRUM544_Loeschanfrage` + `_Write` (+ ggf. `SCRUM531_MarketingConsent_System`) zuweisende Benutzer zuweisen | @devops-agent (Benutzer nennt PO) | `SELECT Assignee.Username FROM PermissionSetAssignment WHERE PermissionSet.Name IN (...)` |
 | S4 | Report-Ordner-Freigabe (DPO/Nutzerkreis) für die beiden Reports | @devops-agent | Report öffnet für DPO-Nutzer |
 | S5 | (falls O-3 zutrifft) Marketing-Ausschluss in Marketing Cloud spiegeln | @devops-agent/@po-agent | Cross-Cloud-Nachweis |
@@ -247,19 +301,24 @@ laufenden Benutzers: ohne PS sieht niemand die Anfragedaten (konsistent mit AK8)
 
 ## Offene Punkte (blockieren die Implementierung NICHT, müssen vor Test geklärt sein)
 
-- [ ] **O-1 (PO/DPO):** Exakte Liste der zu anonymisierenden „personenbezogenen Daten … und
-  Ähnliches" (Birthdate? Title? Additional_Comment__c/Detailed_Comment__c — Freitext?) +
-  Placeholder-Konvention für required-Felder (`LastName`). *Empfehlung Default:* die gemessene
-  Kernliste (Name, E-Mail, alle Phone-Felder, Mailing-/Other-Adresse, Birthdate).
-- [ ] **O-2 (PO):** „Offener Deal" für einen Kontakt — über den **Account** des Kontakts
-  (alle Opportunities, `IsClosed=false`) oder über **OpportunityContactRole** (Kontakt direkt
-  beteiligt)? *Empfehlung:* Account-bezogen (breiter, für Compliance sicherer), aber
-  Über-Blockung trade-off bestätigen.
+- [x] **O-1 (PO/DPO) — ENTSCHIEDEN (User, 24842):** PII-Liste = Rev-1-Baseline (20 Felder)
+  **ergänzt um** `Firmen_Telefonnummer__c`, `Additional_Comment__c`, `Detailed_Comment__c`,
+  `Description`, `Title` (25 gesamt). Freitext-Felder werden geleert, nicht inhaltlich
+  geprüft. `LastName`-Placeholder: exakter String **„Gelöscht"** (Umstellung von der
+  merge-Stand-Konstante `GELÖSCHT` — siehe ADR-3 Rev 2).
+- [x] **O-2 (PO) — ENTSCHIEDEN (User, 24842): NICHT account-basiert.** Blockierend ist nur
+  ein offener Deal, an dem der Kontakt über `OpportunityContactRole` beteiligt ist, plus ein
+  offener Case mit `Case.ContactId` = Kontakt. Die merge-Stand account-weite Logik ist
+  umzustellen (ADR-4 Rev 2).
 - [ ] **O-3 (PO/DevOps):** Marketing Cloud/Account Engagement angeschlossen? Falls ja, muss der
   Ausschluss gespiegelt werden (Cross-Cloud). In dieser Org nicht verifiziert.
-- [ ] **O-4 (PO):** Soll ein Rückzug den Marketing-Ausschluss (`MarketingConsentStatus__c`)
-  zurücknehmen, oder bleibt der Ausschluss bestehen? (AK6 sagt nur „keine Löschung".)
-  + Owner-Benachrichtigungs-Frequenz (einmal vs. wiederkehrend).
+- [x] **O-4 (PO/User) — ENTSCHIEDEN (User, 24842):** Ja — der Rückzug stellt den
+  Marketing-Zustand von vor der Anfrage wieder her (KEINE neue Einwilligung; Implementierung
+  + 531-Guard-Bypass siehe ADR-7), der Wechsel wird im `MarketingConsentLog__c` protokolliert.
+  Benachrichtigungs-Frequenz: **einmal bei Fristablauf, danach wöchentlich**, bis die Sperre
+  wegfällt — deckt sich mit dem merge-Stand (`NOTIFICATION_INTERVAL_DAYS = 7` +
+  `Loeschanfrage_Benachrichtigung_Zuletzt__c`-Dedup-Marker); keine Code-Änderung an der
+  Benachrichtigung nötig, nur die Ak4-Regression gegen die neue OCR-Blocker-Logik.
 - [ ] **O-5 (PO/DevOps):** Welche konkreten Benutzer/Gruppen erhalten welches PS (Service,
   Vertrieb, DPO)?
 

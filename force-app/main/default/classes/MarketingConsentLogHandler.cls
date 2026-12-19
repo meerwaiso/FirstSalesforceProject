@@ -39,9 +39,22 @@ public without sharing class MarketingConsentLogHandler {
     /** Set by MarketingConsentExpiryBatch around its DML; transaction-local. */
     public static Boolean SYSTEM_CHANGE = false;
 
+    /**
+     * [SCRUM-544 Rev 2 / ADR-7] Set by ContactLoeschanfrageHandler around the
+     * DSGVO-Rueckzug-Restore DML; transaction-local, reset in finally. Scoped
+     * bypass for guardRegrant ONLY: a withdrawal restores the pre-request
+     * consent (user decision O-4/24842) without a new date+source — that is
+     * not a manual repeat-grant. Default false => guard behaviour unchanged
+     * (SCRUM531MarketingConsentTest must stay green untouched).
+     */
+    public static Boolean SYSTEM_RESTORE = false;
+
     /** AC5: re-grant protection. Runs in before update, so addError refuses
      *  the whole save — the withdrawn/expired status and its date/source stay. */
     public static void guardRegrant(List<Contact> newRecords, Map<Id, Contact> oldMap) {
+        if (SYSTEM_RESTORE) {
+            return; // SCRUM-544 O-4: system-initiated restore, not a repeat grant (ADR-7)
+        }
         for (Contact c : newRecords) {
             Contact o = oldMap.get(c.Id);
             if (o == null) {

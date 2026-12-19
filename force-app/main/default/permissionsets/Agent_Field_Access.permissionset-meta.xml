@@ -715,6 +715,11 @@
     </fieldPermissions>
     <fieldPermissions>
         <editable>true</editable>
+        <field>Contact.Loeschanfrage_Consent_Vorher__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
         <field>Contact.Loeschanfrage_Datum__c</field>
         <readable>true</readable>
     </fieldPermissions>

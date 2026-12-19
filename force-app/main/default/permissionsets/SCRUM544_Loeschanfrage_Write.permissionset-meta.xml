@@ -45,6 +45,11 @@
         <field>Contact.MarketingConsentStatus__c</field>
         <readable>true</readable>
     </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Contact.Loeschanfrage_Consent_Vorher__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
     <hasActivationRequired>false</hasActivationRequired>
     <label>SCRUM544_Loeschanfrage_Write</label>
     <description>SCRUM-544 (DSGVO): Read+Edit auf die anfragebezogenen Felder (Erfassen/Rueckzug) plus Consent-Feld SCRUM-531 (Trigger schreibt) plus batchgeschriebene Nachweis-Felder. Trigger/Batch-DML laeuft im Benutzer-FLS-Modus (Haus-505).</description>

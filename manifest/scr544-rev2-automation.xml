@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-544 Rev 2 — Automation (O-1/O-2/O-4):
+     Handler (Sichern/Restore/Leeren), Batch (25 PII-Felder, 'Geloescht',
+     OCR-Deal-Blocker), 531-Handler (SYSTEM_RESTORE, ADR-7) und die
+     betroffenen Tests (Batch-Test, Regression, FLS-Negativ).
+     Feld+PS sind deployed (scr544-rev2-field-ps.xml). -->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>ContactLoeschanfrageHandler</members>
+        <members>ContactErasureBatch</members>
+        <members>MarketingConsentLogHandler</members>
+        <members>ContactErasureBatchTest</members>
+        <members>SCRUM544LoeschanfrageRegressionTest</members>
+        <members>SCRUM544FlsNegativTest</members>
+        <name>ApexClass</name>
+    </types>
+    <version>62.0</version>
+</Package>
