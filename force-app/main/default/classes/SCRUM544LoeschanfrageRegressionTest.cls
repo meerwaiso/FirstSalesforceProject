@@ -173,8 +173,12 @@ private class SCRUM544LoeschanfrageRegressionTest {
         Contact c;
         Test.startTest();
         System.runAs(w) {
+            // Vorzustand: erteilte Einwilligung (VR 531 verlangt Datum+Quelle —
+            // Haus-Werte aus SCRUM531MarketingConsentExpiryTest)
             c = new Contact(LastName = 'Ak2Regression544',
-                            MarketingConsentStatus__c = 'Einwilligung_erteilt');
+                            MarketingConsentStatus__c = 'Einwilligung_erteilt',
+                            MarketingConsentDate__c = Date.today(),
+                            MarketingConsentSource__c = 'Web_Formular');
             insert c;
             c.Loeschanfrage_Datum__c = Date.today();
             update c; // -> Widerruf
@@ -184,7 +188,7 @@ private class SCRUM544LoeschanfrageRegressionTest {
         Contact stored = [SELECT MarketingConsentStatus__c
                           FROM Contact WHERE Id = :c.Id];
         System.assertEquals(CONSENT_WIDERRUFEN, stored.MarketingConsentStatus__c,
-            'AK2: Marketing-Ausschluss sofort beim Erfassen der Anfrage');
+            'AK2: erteilte Einwilligung wird durch die Anfrage sofort widerrufen');
     }
 
     // ------------------------------------------------------------------

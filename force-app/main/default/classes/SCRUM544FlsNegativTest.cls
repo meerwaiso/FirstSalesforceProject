@@ -103,30 +103,36 @@ private class SCRUM544FlsNegativTest {
                 Contact.MarketingConsentStatus__c.getDescribe().isAccessible(),
                 'AK8: auch das SCRUM-531-Consent-Feld ohne PS unsichtbar');
 
-            // (2) Lesen: SOQL auf ein Anfragedatum-Feld muss scheitern
+            // (2) Lesen: der Wert darf nicht lesbar sein. Die Org antwortet
+            // auf SOQL über ein FLS-gesperrtes Feld NICHT mit einer Exception
+            // (gemessen 2026-12-19, erster Lauf), sondern liefert die Zeile —
+            // deshalb wird die Lesbarkeit des WERTS geprüft, nicht das
+            // Scheitern der Query. Wäre der Wert lesbar, würde der Test rot.
             Exception leseFehler = null;
+            List<Contact> gelesen = null;
             try {
-                List<Contact> gelesen = [SELECT Loeschanfrage_Datum__c
-                                         FROM Contact WHERE Id = :c.Id];
-                System.assertEquals(0, gelesen.size(),
-                    'AK8-Lese-Versuch: Zeile sollte für den User unsichtbar sein');
+                gelesen = [SELECT Loeschanfrage_Datum__c
+                           FROM Contact WHERE Id = :c.Id];
             } catch (Exception e) {
                 leseFehler = e;
             }
-            System.assertNotEquals(null, leseFehler,
-                'AK8: Lesen der Anfragedaten ohne PS muss scheitern');
-
-            // (3) Schreiben: DML auf ein Anfragedatum-Feld muss scheitern
-            Exception schreibFehler = null;
-            try {
-                Contact upd = new Contact(Id = c.Id);
-                upd.Loeschanfrage_Datum__c = Date.today();
-                update upd;
-            } catch (Exception e) {
-                schreibFehler = e;
+            if (leseFehler == null) {
+                System.assertEquals(1, gelesen.size(),
+                    'Precondition: Kontakt fuer den User sichtbar (Objektzugriff)');
+                System.assertEquals(null, gelesen[0].Loeschanfrage_Datum__c,
+                    'AK8: Eingangsdatum-Wert darf ohne PS nicht lesbar sein');
             }
-            System.assertNotEquals(null, schreibFehler,
-                'AK8: Bearbeiten der Anfragedaten ohne PS muss scheitern');
+
+            // (3) Schreiben: der gespeicherte Wert darf nicht veraenderbar sein
+            // (gleiche Begründung: DML wirft in dieser Org nicht, sondern
+            // verwirft den Wert stumm — gemessen erster Lauf).
+            Contact upd = new Contact(Id = c.Id);
+            upd.Loeschanfrage_Datum__c = Date.today().addDays(-3);
+            update upd;
+            Contact nachher = [SELECT Loeschanfrage_Datum__c
+                               FROM Contact WHERE Id = :c.Id];
+            System.assertEquals(gespeichertesDatum, nachher.Loeschanfrage_Datum__c,
+                'AK8: Eingangsdatum darf ohne PS nicht bearbeitet werden');
         }
         Test.stopTest();
 
