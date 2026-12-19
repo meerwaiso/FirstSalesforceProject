@@ -130,6 +130,7 @@ private class SCRUM542MissedCallStreakTest {
             insert missedCall(cid, Date.today());
             insert new Event(WhoId = cid, Subject = 'Termin',
                              ActivityDate = Date.today(),
+                             DurationInMinutes = 30,
                              EndDateTime = DateTime.now().addMinutes(-30));
         }
         Contact c = readContact(cid);
@@ -280,7 +281,13 @@ private class SCRUM542MissedCallStreakTest {
         for (Integer i = 0; i < 200; i++) {
             contacts.add(new Contact(LastName = 'V542Bulk ' + i));
         }
-        insert contacts; // Setup-artige Fixture-DML vor dem Messfenster
+        System.runAs(closer) {
+            // Closer muss die Kontakte SELBST anlegen: sind sie im System-Kontext
+            // (Owner=admin) angelegt, hat closer beim Task-Insert (WhoId) keinen
+            // Cross-Reference-Zugriff (gemessen: INSUFFICIENT_ACCESS_ON_CROSS_REFERENCE_ENTITY,
+            // Zeile 294). Gleiches Muster wie newContact() in den Einzeltests.
+            insert contacts;
+        }
         List<Id> contactIds = new List<Id>();
         for (Contact c : contacts) {
             contactIds.add(c.Id);
