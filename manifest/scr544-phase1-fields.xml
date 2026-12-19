@@ -19,5 +19,9 @@
         <members>Contact.Loeschanfrage_RueckzugNurVorFrist</members>
         <name>ValidationRule</name>
     </types>
+    <types>
+        <members>Agent_Field_Access</members>
+        <name>PermissionSet</name>
+    </types>
     <version>62.0</version>
 </Package>
