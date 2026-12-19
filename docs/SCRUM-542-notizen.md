@@ -115,3 +115,10 @@ Branch `feature/SCRUM-542-missed-call-streak`. Org-Probes: Test-Org, read-only, 
 - **Gate-(c)-Nachweis steht:** Trigger-Write unter Read-only-PS funktioniert in
   dieser Konstellation (33/33 gruen) — die Haus-449/453-Annahme ("Trigger-Write
   braucht Edit-FLS") gilt hier nicht; der 453-Fehler war vermutlich Cross-Object.
+- **Stage 3a False-Positive (gemessen, Fix in scripts/agent-field-access.py):**
+  Ein Activity-Entity-Feld (objects/Activity/fields/) wird von der Org als
+  Grants auf BEIDEN konkreten Entitäten persistiert (Task.+Event.-Zeilen in
+  FieldPermissions, nie eine Activity.-Zeile). Das Script-Vergleichs-Tupel
+  (Activity, f) fand deshalb nie etwas -> "read-back is missing" auf gesundem
+  Deploy. Fix: persisted()-Helfer akzeptiert Task./Event.-Materialisierung.
+  Vorher-Nachweis: CI #283 Run 50488428069 Stage 3a rot bei 17/17 gruenen Tests.
