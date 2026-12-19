@@ -732,6 +732,33 @@ Prod deploy `0Afg500000HHq0SCAT` (30.11.2026 12:14:58Z, 2 components, 2 deployed
   `SCRUM471KeyAccountTest` 4/4 and `SCRUM471KeyAccountFlsTest` 4/4, 0 failures.
 - Release tag: `release/2026-11-23-SCRUM-471`.
 
+## 22.11.2026 — Der bevorzugte Kontaktweg am Kontakt ist da: Telefon, E-Mail oder Brief — von Hand gepflegt, sichtbar direkt neben Telefon und E-Mail (SCRUM-470)
+
+**Was sich aendert**
+- Auf jedem Kontakt laesst sich jetzt eintragen, wie diese Person am liebsten erreichbar ist: per Telefon, per E-Mail oder per Brief.
+- Die Angabe wird von Hand gepflegt. Es laeuft nichts automatisch: kein Hinweis, keine Mail, keine Aenderung an anderer Stelle.
+- Wer nichts eintraegt, aendert nichts: Ein leeres Feld ist gueltig und zaehlt fachlich als „keine Praeferenz“ — bisher noch niemand gefragt.
+
+**Wo man es sieht**
+- Auf der Kontaktseite im Bereich „Contact Information“, direkt unterhalb der E-Mail-Adresse (im Test-Org-Rendering gemessen: gleiche Spalte, 48 Pixel unter „Email“). Vor dem Anruf also in Sekunden sichtbar, welcher Weg gewuenscht ist.
+- Sichtbar und bearbeitbar fuer Vertrieb und Service; fuer alle übrigen Nutzer bleibt der Wert unsichtbar — das ist in Prod per Test abgesichert, nicht nur angenommen.
+
+**Gemessen in der Prod-Org am 22.11.2026 (Fakten aus dem DevOps-Release-Kommentar auf SCRUM-470)**
+- Prod-Deploy `0Afg500000H3X7JCAV`: Succeeded, 5 Komponenten (Feld, Permission Set, Layout, 2 Testklassen), 0 Fehler.
+- Permission Set `SCRUM470_ContactContactWay` in Prod an 2 Nutzer vergeben und zurueckgelesen (2 Zeilen).
+- Apex-Tests in Prod: 11/11 gruen, inklusive Negativtest (Nutzer ohne Permission Set kann den Wert nicht sehen).
+- Datenstand: 20 Kontakte in Prod, 0 mit eingetragener Option — vor und nach dem Deploy unveraendert.
+
+**Was bewusst nicht darin ist**
+- Kein Nachtrag fuer Bestandskontakte: das Team pflegt die Option bei Gelegenhheit nach (Geschaeftsentscheidung des Auftraggebers).
+- Keine Spalte in der Kontakt-Listenansicht „All Contacts“ — das ist die Folgeticket SCRUM-541 (noch nicht gebaut).
+- Cosmetischer bekannter Mangel: Der Wert „Letter“ wird in der deutschen Oberflaeche englisch angezeigt, „telefon“ und „email“ sind deutsch — bei der PO-Abnahme als unkritisch vermerkt, Korrektur mit der Metadaten-Pflege oder in einem Folgeticket.
+
+**Deploy-ID**
+Prod-Deploy `0Afg500000H3X7JCAV` (22.11.2026), Release-Tag `release/2026-11-22-SCRUM-470` (Commit `f9708a9`, remote verifiziert am 19.12.2026). Details in den Jira-Kommentaren 23759 (Merge), 23760 (PO-Abnahme) und 23761 (Prod-Release) auf SCRUM-470.
+
+*(Eintrag nachgereicht am 19.12.2026 durch den PO: die Regel „Eintrag vor Ticket-Schluss“ war beim Release am 22.11. nicht beachtet worden.)*
+
 ## 01.11.2026 — Every open Opportunity shows its outstanding follow-ups by itself (SCRUM-459, Fix SCRUM-460)
 
 **What changes**
