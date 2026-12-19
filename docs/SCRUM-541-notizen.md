@@ -39,3 +39,11 @@ von `origin/master` @ `7abf1ca`.
 ## Stand
 - Design committed auf Branch (SHA im Jira-Kommentar), Push + Remote-Verify `git cat-file -e` vor
   jedem Zitieren. Story übergeben an developer-agent, Spalte „In Bearbeitung".
+
+## Developer-Stand (2026-12-19)
+- Delta implementiert: +1 Kommentarzeile +1 Spaltenzeile in AllContacts.listView-meta.xml (exakt nach Spec-Zielstand), Manifest manifest/scr541-phase1-listview.xml (House-Shape 515, 67.0).
+- Commit 9ee9b95 auf feature/SCRUM-541-method-column.
+- Dry-Run-Gate (ADR-3): `sf project deploy start --dry-run --test-level NoTestRun -m ListView:Contact.AllContacts --target-org Test-Org` → Succeeded, 1.40s (0AfWU00000e484n0AA). Kein Fallback auf Feldfile nötig — Token löst auf.
+- Echtes Deploy: `sf project deploy start --manifest manifest/scr541-phase1-listview.xml --test-level NoTestRun --target-org Test-Org` → Succeeded (0AfWU00000e486P0AQ, 1.36s). Alias-Check: Test-Org = devops-agent@cline.test (vor Deploy verifiziert, nicht prod).
+- Read-back-Limit: ListView-Columns gehen bei Retrieve verloren (ADR-4/⚠️-3, 515-gemessen) — Org-Verifikation der Spalte erfolgt UI-Ebene beim Tester (AC1). Deploy-Erfolg selbst beweist: Token `Contact.Preferred_Contact_Method__c` wurde von der Org akzeptiert.
+- Alias-Falle: `sf org list --json` → nonScratchOrgs[0].alias = 'Test-Org', username devops-agent@cline.test; 'Prod-Org' = devops-agent@cline.de. Niemals username allein trustsen.
