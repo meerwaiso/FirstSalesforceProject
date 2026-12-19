@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-544 AK7: DPO-Liste der in den letzten 12 MONATEN ausgefuehrten
+     Loeschungen (Build-Spec docs/SCRUM-544-design.md §5). Haus-Patterns wie
+     SCRUM544_Offene_Loeschanfragen (gleiche Datei, comments dort).
+     Filter: Status Geloescht UND Loeschung_Ausgefuehrt_Am__c >=
+     LAST_N_MONTHS:12 (relative Date-Werte im Report-Filter: Haus-Prezedenz
+     SCRUM537 nutzt THIS_YEAR/NEXT_YEAR als value). Nachweis-Felder pro
+     Zeile: Eingangsdatum, Ausfuehrungsdatum, ausfuehrender Prozess (AK5);
+     die gelöschten Werte selbst sind in keiner Spalte (AK5). -->
+<Report xmlns="http://soap.sforce.com/2006/04/metadata">
+    <columns>
+        <field>FIRST_NAME</field>
+    </columns>
+    <columns>
+        <field>LAST_NAME</field>
+    </columns>
+    <columns>
+        <field>Contact.Loeschanfrage_Datum__c</field>
+    </columns>
+    <columns>
+        <field>Contact.Loeschung_Ausgefuehrt_Am__c</field>
+    </columns>
+    <columns>
+        <field>Contact.Loeschanfrage_Prozess__c</field>
+    </columns>
+    <columns>
+        <field>OWNER_FULL_NAME</field>
+    </columns>
+    <description>SCRUM-544 AK7 (DPO): Loeschungen der letzten 12 Monate, je Zeile Eingangsdatum, Ausfuehrungsdatum und ausfuehrender Prozess (AK5), absteigend nach Ausfuehrungsdatum, gruppiert nach Account. Gelöschte Werte selbst sind nirgends sichtbar (AK5).</description>
+    <filter>
+        <criteriaItems>
+            <column>Contact.Loeschanfrage_Status__c</column>
+            <columnToColumn>false</columnToColumn>
+            <isUnlocked>false</isUnlocked>
+            <operator>equals</operator>
+            <value>Geloescht</value>
+        </criteriaItems>
+        <criteriaItems>
+            <column>Contact.Loeschung_Ausgefuehrt_Am__c</column>
+            <columnToColumn>false</columnToColumn>
+            <isUnlocked>false</isUnlocked>
+            <operator>greaterOrEqual</operator>
+            <value>LAST_N_MONTHS:12</value>
+        </criteriaItems>
+        <language>en_US</language>
+    </filter>
+    <format>Summary</format>
+    <groupingsDown>
+        <field>ACCOUNT.NAME</field>
+        <sortOrder>Asc</sortOrder>
+    </groupingsDown>
+    <name>SCRUM-544 Loeschungen 12 Monate (DPO)</name>
+    <params>
+        <name>co</name>
+        <value>1</value>
+    </params>
+    <reportType>ContactList</reportType>
+    <scope>organization</scope>
+    <showDetails>true</showDetails>
+    <showGrandTotal>true</showGrandTotal>
+    <showSubTotals>true</showSubTotals>
+    <sortColumn>Contact.Loeschung_Ausgefuehrt_Am__c</sortColumn>
+    <sortOrder>Desc</sortOrder>
+    <timeFrameFilter>
+        <dateColumn>CREATED_DATE</dateColumn>
+        <endDate>2099-12-31</endDate>
+        <interval>INTERVAL_CUSTOM</interval>
+        <startDate>2000-01-01</startDate>
+    </timeFrameFilter>
+</Report>

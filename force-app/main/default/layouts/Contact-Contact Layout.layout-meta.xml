@@ -172,6 +172,53 @@
         </layoutColumns>
         <style>TwoColumnsLeftToRight</style>
     </layoutSections>
+    <!-- SCRUM-544: DSGVO-Löschprozess — anfragebezogen Edit (Erfassung/Rückzug
+         durch Service/Vertrieb), Automation+Formel Readonly. Platzierung nach
+         „Austritt", vor „Address Information" (Haus-Muster: Custom-Section mit
+         customLabel/detailHeading/editHeading wie Offene Faelle/Austritt). -->
+    <layoutSections>
+        <customLabel>true</customLabel>
+        <detailHeading>true</detailHeading>
+        <editHeading>true</editHeading>
+        <label>DSGVO-Löschprozess</label>
+        <layoutColumns>
+            <layoutItems>
+                <behavior>Edit</behavior>
+                <field>Loeschanfrage_Datum__c</field>
+            </layoutItems>
+            <layoutItems>
+                <behavior>Readonly</behavior>
+                <field>Loeschanfrage_Faellig_am__c</field>
+            </layoutItems>
+            <layoutItems>
+                <behavior>Edit</behavior>
+                <field>Loeschanfrage_Status__c</field>
+            </layoutItems>
+            <layoutItems>
+                <behavior>Readonly</behavior>
+                <field>Loeschanfrage_Rueckzug_Datum__c</field>
+            </layoutItems>
+        </layoutColumns>
+        <layoutColumns>
+            <layoutItems>
+                <behavior>Readonly</behavior>
+                <field>Loeschanfrage_Rueckzug_Benutzer__c</field>
+            </layoutItems>
+            <layoutItems>
+                <behavior>Readonly</behavior>
+                <field>Loeschung_Ausgefuehrt_Am__c</field>
+            </layoutItems>
+            <layoutItems>
+                <behavior>Readonly</behavior>
+                <field>Loeschanfrage_Prozess__c</field>
+            </layoutItems>
+            <layoutItems>
+                <behavior>Readonly</behavior>
+                <field>Loeschanfrage_Benachrichtigung_Zuletzt__c</field>
+            </layoutItems>
+        </layoutColumns>
+        <style>TwoColumnsTopToBottom</style>
+    </layoutSections>
     <layoutSections>
         <customLabel>false</customLabel>
         <detailHeading>false</detailHeading>

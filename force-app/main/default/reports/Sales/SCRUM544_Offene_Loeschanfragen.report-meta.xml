@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-544 AK7: DPO-Liste der OFFENEN Loeschanfragen (Build-Spec
+     docs/SCRUM-544-design.md §5). Haus-Patterns: Betreuungslast_nach_Firma
+     (ContactList-Spalten FIRST_NAME/LAST_NAME/Contact.<Feld>__c/OWNER_FULL_NAME,
+     scope organization), Chancen_Over_30_Tage (Filter + explizites
+     timeFrameFilter INTERVALL_CUSTOM 2000-2099 gegen still verschluckte Zeilen),
+     SCRUM537 (sortColumn/sortOrder). ACCOUNT.NAME nur als groupingsDown
+     (Haus-Befund: als Spalte verweigert der Deploy eine Dublette).
+     Report-Ordner-Sharing ist KEIN Source-Artefakt -> Org-Schritt S4
+     (@devops-agent). Zeilen respektieren die FLS des Nutzers: ohne
+     SCRUM544_Loeschanfrage-PS sieht niemand die Anfragedaten (AK8). -->
+<Report xmlns="http://soap.sforce.com/2006/04/metadata">
+    <columns>
+        <field>FIRST_NAME</field>
+    </columns>
+    <columns>
+        <field>LAST_NAME</field>
+    </columns>
+    <columns>
+        <field>Contact.Loeschanfrage_Datum__c</field>
+    </columns>
+    <columns>
+        <field>Contact.Loeschanfrage_Faellig_am__c</field>
+    </columns>
+    <columns>
+        <field>OWNER_FULL_NAME</field>
+    </columns>
+    <description>SCRUM-544 AK7 (DPO): offene Loeschanfragen mit Eingangsdatum + 30-Tage-Faelligkeit, aufsteigend nach Faelligkeit (ueberfaellige zuerst),gruppiert nach Account. Scope organization: DPO sieht alle Anfragen unabhaengig vom Besitz.</description>
+    <filter>
+        <criteriaItems>
+            <column>Contact.Loeschanfrage_Status__c</column>
+            <columnToColumn>false</columnToColumn>
+            <isUnlocked>false</isUnlocked>
+            <operator>equals</operator>
+            <value>Offen</value>
+        </criteriaItems>
+        <language>en_US</language>
+    </filter>
+    <format>Summary</format>
+    <groupingsDown>
+        <field>ACCOUNT.NAME</field>
+        <sortOrder>Asc</sortOrder>
+    </groupingsDown>
+    <name>SCRUM-544 Offene Loeschanfragen (DPO)</name>
+    <params>
+        <name>co</name>
+        <value>1</value>
+    </params>
+    <reportType>ContactList</reportType>
+    <scope>organization</scope>
+    <showDetails>true</showDetails>
+    <showGrandTotal>true</showGrandTotal>
+    <showSubTotals>true</showSubTotals>
+    <sortColumn>Contact.Loeschanfrage_Faellig_am__c</sortColumn>
+    <sortOrder>Asc</sortOrder>
+    <timeFrameFilter>
+        <dateColumn>CREATED_DATE</dateColumn>
+        <endDate>2099-12-31</endDate>
+        <interval>INTERVAL_CUSTOM</interval>
+        <startDate>2000-01-01</startDate>
+    </timeFrameFilter>
+</Report>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-544 Phase 3: DPO-Reports (AK7) + Contact-Layout-Section.
+     Members folder-qualifiziert (Haus-Regel: Sales/<Name>). -->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>Sales/SCRUM544_Offene_Loeschanfragen</members>
+        <members>Sales/SCRUM544_Loeschungen_12Monate</members>
+        <name>Report</name>
+    </types>
+    <types>
+        <members>Contact-Contact Layout</members>
+        <name>Layout</name>
+    </types>
+    <version>62.0</version>
+</Package>
