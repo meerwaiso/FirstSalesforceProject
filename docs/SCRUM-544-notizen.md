@@ -280,3 +280,32 @@ values) — fuer alle Rev-2-Fakten verwendet. FieldDefinition nur fuer
 DeveloperName/Label/DataType mit EntityDefinition-Filter, wenn noetig.
 - **Design-Revision-Branch:** `feature/SCRUM-544-rev2-dsgvo-entscheidungen` (off
 `origin/master` @ c2611bc). Developer implementiert von hier aus; PR base master.
+
+## Developer — Rev-2-Implementierung (2026-12-19)
+
+- Branch `feature/SCRUM-544-rev2-dsgvo-entscheidungen`, Commits: `ca87cfb`
+  (Phase A: Feld + PS + Manifest), `e666762` (Phase B: Automation + Tests),
+  Folge-Commit Firmen_Telefonnummer-Korrektur (s.u.).
+- **MEGA-BEFUND (gemessen 2026-12-19, `sf sobject describe -s Contact`):**
+  `Firmen_Telefonnummer__c` ist ein **Formelfeld** (`Account.Phone`, aus
+  SCRUM-405) — `createable=false`, `updateable=false`. Apex-Compile-Fehler
+  „Field is not writeable" beim Seed/Update. **Ein Leeren ist technisch
+  unmöglich.** Die O-1-Entscheidung (24842)-listet das Feld mit — die
+  Implementierung nimmt es aus PII_FIELDS/Seeds/Asserts heraus (24 statt 25
+  Felder) und eskaliert an den Architect: Wert stammt aus dem Account
+  (wird nicht anonymisiert); Optionen: (a) Akzeptieren dass der Wert
+  bestehen bleibt, (b) Formelfeld-Änderung in SCRUM-405 (z.B. blank wenn
+  Loeschanfrage_Datum__c gesetzt), (c) User-Rückfrage. Die übrigen 4 neuen
+  Felder (Title, Description, Additional_Comment__c, Detailed_Comment__c)
+  sind gemessen nillable + schreibbar und werden geleert.
+- Phase A deployed (Validate `0AfWU00000e4Z1l0AE` grün, 1/1 Test; Deploy
+  Changed: Feld + 3 PS). Feld-Readback: `Loeschanfrage_Consent_Vorher__c`
+  exists=True, type=picklist, createable=True.
+- Phase B: Validate läuft (RunSpecifiedTests: ContactErasureBatchTest +
+  SCRUM544LoeschanfrageRegressionTest).
+- Restore-Test-Falle (SCRUM-459-Haus-Befund): In-Memory-`update c` schreibt
+  ALLE gecachten Felder zurück — der alte Consent-Wert ('erteilt') würde
+  den 531-Guard auslösen. Test nutzt daher ein FRISCHES Teilobjekt für den
+  Rückzug.
+- Edge-Fall Handler: Anfrage+Rückzug in EINER Transaktion → Restore aus
+  `preConsent` (Old-Wert), nicht aus dem noch leeren Speicher-Feld.

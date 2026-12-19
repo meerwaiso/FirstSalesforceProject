@@ -60,16 +60,21 @@ public without sharing class ContactErasureBatch
     private static final String ST_GELOESCHT = 'Geloescht';
     private static final String PROZESS_AUTOMATISCH = 'Automatisch';
 
-    /** PII-Scope gemäß Org-Enumerierung (Design-Befund, O-1 Rev 2 = 25 Felder:
-     *  Rev-1-Baseline 20 + Title/Description/Firmen_Telefonnummer__c/
-     *  Additional_Comment__c/Detailed_Comment__c — alle 5 neu gemessen
-     *  nillable, Freitext wird geleert, nicht inhaltlich geprüft (User 24842). */
+    /** PII-Scope gemäß Org-Enumerierung (Design-Befund, O-1 Rev 2:
+     *  Rev-1-Baseline 20 + Title/Description/Additional_Comment__c/
+     *  Detailed_Comment__c — gemessen nillable und SCHREIBBAR, Freitext
+     *  wird geleert, nicht inhaltlich geprüft (User 24842).
+     *  AUSNAHME Firmen_Telefonnummer__c: Formelfeld (Account.Phone,
+     *  SCRUM-405) — Messung 2026-12-19: createable=false, updateable=false,
+     *  Apex-Compile „Field is not writeable". Ein Leeren ist technisch
+     *  unmöglich; Eskalation an Architect im Jira-Kommentar zum Rev-2-
+     *  Handoff (Wert stammt aus dem Account, der nicht anonymisiert wird). */
     private static final String PII_FIELDS =
         'FirstName, LastName, Email, Phone, MobilePhone, HomePhone, OtherPhone, ' +
         'AssistantPhone, Fax, MailingStreet, MailingCity, MailingState, ' +
         'MailingPostalCode, MailingCountry, OtherStreet, OtherCity, OtherState, ' +
         'OtherPostalCode, OtherCountry, Birthdate, Title, Description, ' +
-        'Firmen_Telefonnummer__c, Additional_Comment__c, Detailed_Comment__c';
+        'Additional_Comment__c, Detailed_Comment__c';
 
     /** O-1 User-wörtlich (24842): Placeholder für das required-Feld LastName.
      *  ÄNDERUNG gegen die merge-Stand-Konstante 'GELÖSCHT' (ALL-CAPS). */
@@ -223,12 +228,14 @@ public without sharing class ContactErasureBatch
 
     /**
      * ADR-3 Rev 2 (User-entschieden, O-1/24842): Werte durch Nicht-PII
-     * ersetzen — blank (null) für ALLE 25 Felder, die es zulassen (die
-     * Rev-2-Ergänzung Title/Description/Firmen_Telefonnummer__c/
-     * Additional_Comment__c/Detailed_Comment__c ist gemessen nillable;
-     * Freitext wird geleert, nicht inhaltlich geprüft). Placeholder nur wo
-     * ein Feld required ist (LastName): exakter String 'Gelöscht'. Kontakt
-     * bleibt bestehen; keine alten Werte in Logs/Feldern (AK5).
+     * ersetzen — blank (null) für alle schreibbaren Felder (die
+     * Rev-2-Ergänzung Title/Description/Additional_Comment__c/
+     * Detailed_Comment__c ist gemessen nillable; Freitext wird geleert,
+     * nicht inhaltlich geprüft). Firmen_Telefonnummer__c ist ein
+     * Formelfeld (Account.Phone) und nicht schreibbar — siehe PII_FIELDS.
+     * Placeholder nur wo ein Feld required ist (LastName): exakter String
+     * 'Gelöscht'. Kontakt bleibt bestehen; keine alten Werte in
+     * Logs/Feldern (AK5).
      */
     private static void anonymize(Contact c) {
         c.FirstName = null;
@@ -253,7 +260,6 @@ public without sharing class ContactErasureBatch
         c.Birthdate = null;
         c.Title = null;
         c.Description = null;
-        c.Firmen_Telefonnummer__c = null;
         c.Additional_Comment__c = null;
         c.Detailed_Comment__c = null;
     }

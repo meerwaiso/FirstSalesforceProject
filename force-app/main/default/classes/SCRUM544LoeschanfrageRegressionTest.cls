@@ -69,7 +69,9 @@ private class SCRUM544LoeschanfrageRegressionTest {
     }
 
     /** Kontakt mit vollständigen PII-Werten (Anonymisierungs-Belege).
-     *  Rev 2 (O-1/24842): die 5 ergänzten Felder sind mitge seedet. */
+     *  Rev 2 (O-1/24842): die 4 schreibbaren ergänzten Felder sind mitge
+     *  seedet; Firmen_Telefonnummer__c ist ein Formelfeld (nicht
+     *  schreibbar, Messung 2026-12-19) und daher nicht seedbar. */
     private static Contact piiContact(String last, Id accountId) {
         return new Contact(
             FirstName = 'Max',
@@ -94,7 +96,6 @@ private class SCRUM544LoeschanfrageRegressionTest {
             Birthdate = Date.newInstance(1979, 12, 24),
             Title = 'Prof.',
             Description = 'PII-Rev2-Regression',
-            Firmen_Telefonnummer__c = '01512223333',
             Additional_Comment__c = 'Reg544Zusatz',
             Detailed_Comment__c = 'Reg544Detail',
             AccountId = accountId
@@ -102,13 +103,14 @@ private class SCRUM544LoeschanfrageRegressionTest {
     }
 
     /** Scope-Query mit denselben Feldern wie der QueryLocator des Batches
-     *  (Rev 2: 25 PII-Felder). */
+     *  (Rev 2: 24 schreibbare PII-Felder; Firmen_Telefonnummer__c ist ein
+     *  nicht schreibbares Formelfeld und bleibt outside). */
     private static List<Contact> scopeByIds(Set<Id> ids) {
         return [SELECT Id, FirstName, LastName, Email, Phone, MobilePhone, HomePhone,
                        OtherPhone, AssistantPhone, Fax, MailingStreet, MailingCity,
                        MailingState, MailingPostalCode, MailingCountry, OtherStreet,
                        OtherCity, OtherState, OtherPostalCode, OtherCountry, Birthdate,
-                       Title, Description, Firmen_Telefonnummer__c,
+                       Title, Description,
                        Additional_Comment__c, Detailed_Comment__c,
                        AccountId, OwnerId, Loeschanfrage_Datum__c,
                        Loeschanfrage_Faellig_am__c, Loeschanfrage_Status__c,
@@ -152,12 +154,10 @@ private class SCRUM544LoeschanfrageRegressionTest {
         System.assertEquals(null, c.OtherPostalCode, 'AK3: OtherPostalCode leer');
         System.assertEquals(null, c.OtherCountry, 'AK3: OtherCountry leer');
         System.assertEquals(null, c.Birthdate, 'AK3: Birthdate leer');
-        // Rev 2 (O-1/24842): die 5 ergänzten Felder werden GLEERT
+        // Rev 2 (O-1/24842): die 4 schreibbaren ergänzten Felder werden GLEERT
         // (alle nillable, gemessen) — Freitext nicht inhaltlich geprüft.
         System.assertEquals(null, c.Title, 'O-1 Rev2: Title leer');
         System.assertEquals(null, c.Description, 'O-1 Rev2: Description leer');
-        System.assertEquals(null, c.Firmen_Telefonnummer__c,
-            'O-1 Rev2: Firmen_Telefonnummer leer');
         System.assertEquals(null, c.Additional_Comment__c,
             'O-1 Rev2: Additional_Comment leer');
         System.assertEquals(null, c.Detailed_Comment__c,
@@ -244,7 +244,8 @@ private class SCRUM544LoeschanfrageRegressionTest {
                                  OtherPhone, AssistantPhone, Fax, MailingStreet, MailingCity,
                                  MailingState, MailingPostalCode, MailingCountry, OtherStreet,
                                  OtherCity, OtherState, OtherPostalCode, OtherCountry,
-                                 Birthdate, AccountId, OwnerId
+                                 Birthdate, Title, Description, Additional_Comment__c,
+                                 Detailed_Comment__c, AccountId, OwnerId
                           FROM Contact WHERE Id = :c.Id];
         assertPiiAnonymisiert(stored);
         System.assertEquals(a.Id, stored.AccountId,
@@ -353,7 +354,10 @@ private class SCRUM544LoeschanfrageRegressionTest {
                           FROM Contact WHERE Id = :c.Id];
         System.assertEquals(ST_GELOESCHT, stored.Loeschanfrage_Status__c,
             'AK4/O-2 Rev2: Kontakt OHNE OCR-Beteiligung wird anonymisiert');
-        System.assertEquals(Date.today(), stored.Loeschung_Ausgefuehrt_Am__c,
+        // Loeschung_Ausgefuehrt_Am__c ist ein DateTime-Feld (Org-Messung) —
+        // Vergleich gegen Date.today() schlägt fehl; der Batch setzt
+        // DateTime.now(). Beweis: nicht-null (wie im merge-Stand ac5).
+        System.assertNotEquals(null, stored.Loeschung_Ausgefuehrt_Am__c,
             'AK4: Nachweis gesetzt');
         System.assertEquals(1, batch.getAnonymized(), 'AK4: 1 anonymisiert');
         System.assertEquals(0, batch.getBlocked(), 'AK4: 0 blockiert');

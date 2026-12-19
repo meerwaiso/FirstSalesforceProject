@@ -67,8 +67,10 @@ private class ContactErasureBatchTest {
     }
 
     /** Kontakt mit vollständigen PII-Werten (für Anonymisierungs-Belege).
-     *  Rev 2 (O-1): die 5 ergänzten Felder sind mitge seedet — der Batch muss
-     *  sie nachweislich LEEREN (Freitext wird nicht inhaltlich geprüft). */
+     *  Rev 2 (O-1): die 4 schreibbaren ergänzten Felder sind mitge seedet —
+     *  der Batch muss sie nachweislich LEEREN. Firmen_Telefonnummer__c
+     *  (Formelfeld Account.Phone) ist nicht schreibbar und daher nicht
+     *  seedbar (Messung: createable/updateable=false). */
     private static Contact piiContact(String last, Id accountId) {
         return new Contact(
             FirstName = 'Max',
@@ -93,7 +95,6 @@ private class ContactErasureBatchTest {
             Birthdate = Date.newInstance(1980, 1, 2),
             Title = 'Dr.',
             Description = 'PII-Beschreibungrev2',
-            Firmen_Telefonnummer__c = '01519998888',
             Additional_Comment__c = 'Kommentarrev2',
             Detailed_Comment__c = 'Detaillierter Kommentarrev2',
             AccountId = accountId
@@ -109,7 +110,7 @@ private class ContactErasureBatchTest {
                        OtherPhone, AssistantPhone, Fax, MailingStreet, MailingCity,
                        MailingState, MailingPostalCode, MailingCountry, OtherStreet,
                        OtherCity, OtherState, OtherPostalCode, OtherCountry, Birthdate,
-                       Title, Description, Firmen_Telefonnummer__c,
+                       Title, Description,
                        Additional_Comment__c, Detailed_Comment__c,
                        AccountId, OwnerId, Loeschanfrage_Datum__c,
                        Loeschanfrage_Faellig_am__c, Loeschanfrage_Status__c,
@@ -167,8 +168,6 @@ private class ContactErasureBatchTest {
         // nillable, gemessen) — Freitext wird nicht inhaltlich geprüft.
         System.assertEquals(null, c.Title, 'Title leer (O-1 Rev 2)');
         System.assertEquals(null, c.Description, 'Description leer (O-1 Rev 2)');
-        System.assertEquals(null, c.Firmen_Telefonnummer__c,
-            'Firmen_Telefonnummer leer (O-1 Rev 2)');
         System.assertEquals(null, c.Additional_Comment__c,
             'Additional_Comment leer (O-1 Rev 2)');
         System.assertEquals(null, c.Detailed_Comment__c,
@@ -258,7 +257,8 @@ private class ContactErasureBatchTest {
                                  OtherPhone, AssistantPhone, Fax, MailingStreet, MailingCity,
                                  MailingState, MailingPostalCode, MailingCountry, OtherStreet,
                                  OtherCity, OtherState, OtherPostalCode, OtherCountry,
-                                 Birthdate, AccountId
+                                 Birthdate, Title, Description, Additional_Comment__c,
+                                 Detailed_Comment__c, AccountId
                           FROM Contact WHERE Id = :c.Id];
         assertAnonymized(stored);
         System.assertEquals(ST_GELOESCHT, stored.Loeschanfrage_Status__c, 'AK5: Status Geloescht');
@@ -734,7 +734,7 @@ private class ContactErasureBatchTest {
                                          MailingPostalCode, MailingCountry, OtherStreet,
                                          OtherCity, OtherState, OtherPostalCode, OtherCountry,
                                          Birthdate, Title, Description,
-                                         Firmen_Telefonnummer__c, Additional_Comment__c,
+                                         Additional_Comment__c,
                                          Detailed_Comment__c, AccountId, OwnerId, Loeschanfrage_Datum__c,
                                          Loeschanfrage_Faellig_am__c, Loeschanfrage_Status__c,
                                          Loeschanfrage_Benachrichtigung_Zuletzt__c
