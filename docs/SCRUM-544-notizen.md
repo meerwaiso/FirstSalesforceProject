@@ -243,3 +243,40 @@ Autoritative Spec: `docs/SCRUM-544-design.md`.
 - **Finale Testphase (gemessen):** Apex 9/9 gruen (Regression 8 + FLS 1),
   E2E 2/2 gruen (37.0s), Hygiene-Gate gruen (--base origin/master, 6
   Klassen), CI am Head dd9a959 gruen. Handoff an DevOps (Deployment).
+
+## Rev 2 — User-Entscheidungen O-1/O-2/O-4 (2026-12-19, Jira 24842) — Messbefunde Architekt
+
+Alle Messungen read-only gegen Test-Org (describe) + Repo `origin/master` @ c2611bc:
+
+- **5 neue PII-Felder existieren und sind alle `nillable=true`** (gemessen per
+`sf sobject describe -s Contact`): `Title` (string), `Description` (textarea),
+`Firmen_Telefonnummer__c` (string), `Additional_Comment__c` (string),
+`Detailed_Comment__c` (string) → koennen alle geleert werden, kein Placeholder noetig.
+`LastName` bleibt `nillable=false` → Placeholder „Geloescht" (User woertlich —
+AENDERUNG gegen merge-Stand-Konstante `GELoescht` in ALL-CAPS).
+- **`OpportunityContactRole`** (gemessen): queryable=true, Felder `ContactId` (reference),
+`OpportunityId` (reference), `Role` (picklist), `IsPrimary` (boolean) → OCR-basierter
+Blocker-Check (O-2) ist SOQL-faehig: `Opportunity.IsClosed=false` ueber Relationship.
+- **`MarketingConsentLog__c`** (gemessen): queryable=true, Felder `Contact__c` (reference),
+`Old_Status__c` (string), `New_Status__c` (string), `Change_Type__c` (picklist).
+- **`MarketingConsentDate__c`** (date, nillable) + **`MarketingConsentSource__c`** (picklist,
+nillable) existieren auf Contact — `guardRegrant` vergleicht genau diese beiden.
+- **Consent-Picklist-Werte exakt 4** (gemessen): `Keine_Einwilligung`,
+`Einwilligung_erteilt`, `Einwilligung_widerrufen`, `Einwilligung_abgelaufen` —
+Spiegelfelder `Loeschanfrage_Consent_Vorher__c` kann diese Werte 1:1 annehmen.
+- **`guardRegrant` hat KEINEN Bypass** (Repo c2611bc, MarketingConsentLogHandler.cls):
+`SYSTEM_CHANGE` (public static, transaction-local) steuert NUR `Change_Type__c`
+('Automatisch'/'Manuell') im Log-Eintrag, NICHT den Guard. Restore auf
+`Einwilligung_erteilt` aus `widerrufen`/`abgelaufen` bei unveraendertem Datum+Quelle
+loest addError aus → O-4 brauchte das scoped Flag `SYSTEM_RESTORE` (ADR-7 Rev 2).
+- **Warum Speicher-Feld statt Log-Derivation:** `Loeschanfrage_Datum__c` kann rueckdatiert
+sein (Eingangsdatum, keine VR gegen Vergangenheit) → `CreatedDate >= Datum`-Matching
+findet die Widerruf-Log-Zeile nicht eindeutig. Das Speicher-Feld ist deterministisch.
+- **Tooling-Quirk (gemessen):** `FieldDefinition` hat in dieser Org KEINE Spalten
+`Required`/`Trackable`/`IsFieldAuditTrailed` (jeweils „No such column");
+`EntityDefinition.QualifiedName` wurde in einer Query als „No such column" abgelehnt.
+Zulaessig + belastbar war stattdessen `sf sobject describe` (nillable/type/picklist-
+values) — fuer alle Rev-2-Fakten verwendet. FieldDefinition nur fuer
+DeveloperName/Label/DataType mit EntityDefinition-Filter, wenn noetig.
+- **Design-Revision-Branch:** `feature/SCRUM-544-rev2-dsgvo-entscheidungen` (off
+`origin/master` @ c2611bc). Developer implementiert von hier aus; PR base master.
