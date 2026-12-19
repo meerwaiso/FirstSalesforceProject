@@ -22,5 +22,5 @@
     </fieldPermissions>
     <hasActivationRequired>false</hasActivationRequired>
     <label>SCRUM542_MissedCallStreak</label>
-    <description>Read-only FLS für die SCRUM-542-Kontaktfelder (Streak, letzter verpasster Versuch, Kanal-Wechsel-Marker). Systemgemaintained via MissedCallStreakHandler - kein Update-Recht für irgendwen (AC8). Task-Marker Missed_Call_Counted__c bleibt intern ohne FLS.</description>
+    <description>Read-only FLS für die SCRUM-542-Kontaktfelder (Streak, letzter verpasster Versuch, Kanal-Wechsel-Marker). Systemgemaintained via MissedCallStreakHandler - kein Update-Recht für irgendwen (AC8). Task-Marker Missed_Call_Counted__c: read-only (CI-Gate).</description>
 </PermissionSet>
