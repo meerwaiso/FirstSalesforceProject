@@ -1,6 +1,7 @@
 // SCRUM-542 E2E-Fixtures — idempotent re-seed (full reset each run).
 // Run: sf apex run -f tests/e2e/scr542-seed.apex --target-org Test-Org
 // Fixtures (LastName prefix AAA- sorts onto list-view page 1 — measured SCRUM-541):
+//   AAA-SCRUM-542-ONE        1 missed call -> streak 1 (AC1)
 //   AAA-SCRUM-542-MARKED     3 missed calls  -> streak 3, marker true (AC2/AC5/AC8)
 //   AAA-SCRUM-542-RESETCALL  3 missed + 1 completed call -> streak 0 (AC3)
 //   AAA-SCRUM-542-RESETMAIL  3 missed + 1 completed email task -> streak 0 (AC4)
@@ -13,6 +14,7 @@ if (!old.isEmpty()) { delete old; }
 Id accId = [SELECT Id FROM Account ORDER BY CreatedDate LIMIT 1].Id;
 
 List<Contact> cs = new List<Contact>{
+    new Contact(LastName = 'AAA-SCRUM-542-ONE', AccountId = accId, Email = 'one542@example.com'),
     new Contact(LastName = 'AAA-SCRUM-542-MARKED', AccountId = accId, Email = 'marked542@example.com'),
     new Contact(LastName = 'AAA-SCRUM-542-RESETCALL', AccountId = accId, Email = 'resetcall542@example.com'),
     new Contact(LastName = 'AAA-SCRUM-542-RESETMAIL', AccountId = accId, Email = 'resetmail542@example.com'),
@@ -23,6 +25,8 @@ Map<String, Id> byName = new Map<String, Id>();
 for (Contact c : cs) { byName.put(c.LastName, c.Id); }
 
 List<Task> tasks = new List<Task>();
+// ONE: a single missed call (AC1 — streak 1)
+tasks.add(new Task(WhoId = byName.get('AAA-SCRUM-542-ONE'), Subject = 'Call', Status = 'Not Started', ActivityDate = Date.today()));
 // MARKED: three missed calls (Subject 'Call', Status != Completed, today)
 for (Integer i = 0; i < 3; i++) {
     tasks.add(new Task(WhoId = byName.get('AAA-SCRUM-542-MARKED'), Subject = 'Call', Status = 'Not Started', ActivityDate = Date.today()));
