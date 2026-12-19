@@ -10,11 +10,14 @@
  *
  * Pro Chunk:
  *  - Offene-Case-Prüfung:   Case   WHERE ContactId IN :chunkIds AND IsClosed=false
- *  - Offene-Deal-Prüfung:   Opportunity WHERE AccountId IN :accountIds AND IsClosed=false
- *    (O-2 account-basiert — PO-Empfehlung, konservativ; gekapselt in
- *    collectOpenDealAccountIds(), umstellbar falls der User enger entscheidet)
+ *  - Offene-Deal-Prüfung:   OpportunityContactRole WHERE ContactId IN :chunkIds
+ *                           AND Opportunity.IsClosed=false (ADR-4 Rev 2 / O-2
+ *                           User-entschieden: ENG über OCR-Beteiligung —
+ *                           account-basiert würde die Löschung bei aktiven
+ *                           Kunden praktisch nie ausgeführt; ein Kontakt ohne
+ *                           OCR-Zeile hat keinen Deal-Blocker)
  *
- *  - BLOCKIERT (offener Case ODER offener Deal auf dem Account):
+ *  - BLOCKIERT (offener Case ODER offener Deal mit OCR-Beteiligung):
  *      Status bleibt 'Offen' (ADR-5: „Blockiert" ist kein eigener Status),
  *      Owner-Benachrichtigung per E-Mail — Dedup über
  *      Loeschanfrage_Benachrichtigung_Zuletzt__c: einmal bei Fristablauf,
@@ -27,7 +30,9 @@
  *      Loeschanfrage_Prozess__c = 'Automatisch' (AK3+AK5). Kontakt bleibt mit
  *      Account, Fällen, Deals und Activities erhalten (kein delete).
  *      Placeholder-Konvention für das required-Felder-Problem: LastName wird
- *      auf 'GELÖSCHT' gesetzt (O-1: finale Konvention = DPO-Freigabe vor Test).
+ *      auf 'Gelöscht' gesetzt (O-1 User-wörtlich, 24842 — ÄNDERUNG gegen die
+ *      merge-Stand-Konstante 'GELÖSCHT' in ALL-CAPS; finale Konvention =
+ *      DPO-Freigabe vor Test).
  *
  * Idempotenz: die Query liest Status/Fälligkeit mit; ein zweiter Lauf ohne
  * Datenänderung findet keine fällige 'Offen'-Anfrage mehr und toucht 0.
@@ -55,12 +60,20 @@ public without sharing class ContactErasureBatch
     private static final String ST_GELOESCHT = 'Geloescht';
     private static final String PROZESS_AUTOMATISCH = 'Automatisch';
 
-    /** PII-Scope gemäß Org-Enumerierung (Design-Befund, O-1-Baseline). */
+    /** PII-Scope gemäß Org-Enumerierung (Design-Befund, O-1 Rev 2 = 25 Felder:
+     *  Rev-1-Baseline 20 + Title/Description/Firmen_Telefonnummer__c/
+     *  Additional_Comment__c/Detailed_Comment__c — alle 5 neu gemessen
+     *  nillable, Freitext wird geleert, nicht inhaltlich geprüft (User 24842). */
     private static final String PII_FIELDS =
         'FirstName, LastName, Email, Phone, MobilePhone, HomePhone, OtherPhone, ' +
         'AssistantPhone, Fax, MailingStreet, MailingCity, MailingState, ' +
         'MailingPostalCode, MailingCountry, OtherStreet, OtherCity, OtherState, ' +
-        'OtherPostalCode, OtherCountry, Birthdate';
+        'OtherPostalCode, OtherCountry, Birthdate, Title, Description, ' +
+        'Firmen_Telefonnummer__c, Additional_Comment__c, Detailed_Comment__c';
+
+    /** O-1 User-wörtlich (24842): Placeholder für das required-Feld LastName.
+     *  ÄNDERUNG gegen die merge-Stand-Konstante 'GELÖSCHT' (ALL-CAPS). */
+    private static final String LASTNAME_PLACEHOLDER = 'Gelöscht';
 
     private static final String CONTROL_FIELDS =
         'Id, AccountId, OwnerId, Loeschanfrage_Datum__c, Loeschanfrage_Faellig_am__c, ' +
@@ -103,12 +116,8 @@ public without sharing class ContactErasureBatch
 
     public void execute(Database.BatchableContext ctx, List<Contact> scope) {
         Set<Id> contactIds = new Set<Id>();
-        Set<Id> accountIds = new Set<Id>();
         for (Contact c : scope) {
             contactIds.add(c.Id);
-            if (c.AccountId != null) {
-                accountIds.add(c.AccountId);
-            }
         }
 
         // Offene Cases je Kontakt (1 Aggregate-SOQL je Chunk)
@@ -121,8 +130,10 @@ public without sharing class ContactErasureBatch
             blockedByCase.add((Id) ar.get('ContactId'));
         }
 
-        // Offene Deals account-basiert (O-2; 1 Aggregate-SOQL je Chunk)
-        Set<Id> blockedByDealAccounts = collectOpenDealAccountIds(accountIds);
+        // Offene Deals ENG über OpportunityContactRole (O-2 Rev 2, ADR-4:
+        // 1 SOQL je Chunk, Gruppierung im Speicher — Kontakt ohne OCR-Zeile
+        // hat keinen Deal-Blocker)
+        Set<Id> blockedByDeal = collectOpenDealContactIds(contactIds);
 
         List<Contact> toUpdate = new List<Contact>();
         // Owner -> Sammelmail über alle blockierten Kontakte dieses Chunks
@@ -142,7 +153,7 @@ public without sharing class ContactErasureBatch
             }
 
             Boolean isBlocked = blockedByCase.contains(c.Id)
-                    || (c.AccountId != null && blockedByDealAccounts.contains(c.AccountId));
+                    || blockedByDeal.contains(c.Id);
 
             if (isBlocked) {
                 // AK4/ADR-5: Status bleibt 'Offen', Fälligkeit ist überfällig.
@@ -189,35 +200,39 @@ public without sharing class ContactErasureBatch
     }
 
     /**
-     * O-2 (account-basiert, PO-Empfehlung): blockiert, wenn IRGENDEINE
-     * offene Opportunity (IsClosed=false) auf dem Account des Kontakts liegt.
-     * Bei einer engeren User-Entscheidung (nur Kontaktrollen) würde hier
-     * statt AccountId auf OpportunityContactRole.ContactId umgestellt.
+     * O-2 Rev 2 (User-entschieden, ADR-4): blockierend ist nur ein offener
+     * Deal, an dem der Kontakt über OpportunityContactRole beteiligt ist
+     * (Opportunity.IsClosed=false über die Relationship — in der Org
+     * verifiziert querybar). Ein Kontakt OHNE OCR-Zeile hat keinen
+     * Deal-Blocker, egal wie viele offene Deals sein Account hat.
      */
     @TestVisible
-    private static Set<Id> collectOpenDealAccountIds(Set<Id> accountIds) {
+    private static Set<Id> collectOpenDealContactIds(Set<Id> contactIds) {
         Set<Id> result = new Set<Id>();
-        if (accountIds.isEmpty()) {
+        if (contactIds.isEmpty()) {
             return result;
         }
-        for (AggregateResult ar : [
-                SELECT AccountId, COUNT(Id) cnt
-                FROM Opportunity
-                WHERE AccountId IN :accountIds AND IsClosed = false
-                GROUP BY AccountId]) {
-            result.add((Id) ar.get('AccountId'));
+        for (OpportunityContactRole ocr : [
+                SELECT OpportunityId, ContactId
+                FROM OpportunityContactRole
+                WHERE ContactId IN :contactIds AND Opportunity.IsClosed = false]) {
+            result.add(ocr.ContactId);
         }
         return result;
     }
 
     /**
-     * ADR-3: Werte durch Nicht-PII ersetzen — blank wo die Plattform es
-     * erlaubt, Placeholder wo ein Feld required ist (LastName). Kontakt
+     * ADR-3 Rev 2 (User-entschieden, O-1/24842): Werte durch Nicht-PII
+     * ersetzen — blank (null) für ALLE 25 Felder, die es zulassen (die
+     * Rev-2-Ergänzung Title/Description/Firmen_Telefonnummer__c/
+     * Additional_Comment__c/Detailed_Comment__c ist gemessen nillable;
+     * Freitext wird geleert, nicht inhaltlich geprüft). Placeholder nur wo
+     * ein Feld required ist (LastName): exakter String 'Gelöscht'. Kontakt
      * bleibt bestehen; keine alten Werte in Logs/Feldern (AK5).
      */
     private static void anonymize(Contact c) {
         c.FirstName = null;
-        c.LastName = 'GELÖSCHT';   // LastName ist required — Placeholder (O-1: DPO-Konvention)
+        c.LastName = LASTNAME_PLACEHOLDER;   // LastName ist required — Placeholder (O-1)
         c.Email = null;
         c.Phone = null;
         c.MobilePhone = null;
@@ -236,6 +251,11 @@ public without sharing class ContactErasureBatch
         c.OtherPostalCode = null;
         c.OtherCountry = null;
         c.Birthdate = null;
+        c.Title = null;
+        c.Description = null;
+        c.Firmen_Telefonnummer__c = null;
+        c.Additional_Comment__c = null;
+        c.Detailed_Comment__c = null;
     }
 
     /**

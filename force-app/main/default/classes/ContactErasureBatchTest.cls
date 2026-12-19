@@ -66,7 +66,9 @@ private class ContactErasureBatchTest {
         return u;
     }
 
-    /** Kontakt mit vollständigen PII-Werten (für Anonymisierungs-Belege). */
+    /** Kontakt mit vollständigen PII-Werten (für Anonymisierungs-Belege).
+     *  Rev 2 (O-1): die 5 ergänzten Felder sind mitge seedet — der Batch muss
+     *  sie nachweislich LEEREN (Freitext wird nicht inhaltlich geprüft). */
     private static Contact piiContact(String last, Id accountId) {
         return new Contact(
             FirstName = 'Max',
@@ -89,16 +91,26 @@ private class ContactErasureBatchTest {
             OtherPostalCode = '54321',
             OtherCountry = 'Deutschland',
             Birthdate = Date.newInstance(1980, 1, 2),
+            Title = 'Dr.',
+            Description = 'PII-Beschreibungrev2',
+            Firmen_Telefonnummer__c = '01519998888',
+            Additional_Comment__c = 'Kommentarrev2',
+            Detailed_Comment__c = 'Detaillierter Kommentarrev2',
             AccountId = accountId
         );
     }
 
-    /** Scope-Query mit denselben Feldern wie der QueryLocator des Batches. */
+    /** Scope-Query mit denselben Feldern wie der QueryLocator des Batches
+     *  (Rev 2: 25 PII-Felder — 5 ergänzte mitgfahren, sonst wäre das
+     *  Leeren der Freitext-Felder gegen nicht-geladene Werte nicht
+     * aussagekräftig). */
     private static List<Contact> scopeByIds(Set<Id> ids) {
         return [SELECT Id, FirstName, LastName, Email, Phone, MobilePhone, HomePhone,
                        OtherPhone, AssistantPhone, Fax, MailingStreet, MailingCity,
                        MailingState, MailingPostalCode, MailingCountry, OtherStreet,
                        OtherCity, OtherState, OtherPostalCode, OtherCountry, Birthdate,
+                       Title, Description, Firmen_Telefonnummer__c,
+                       Additional_Comment__c, Detailed_Comment__c,
                        AccountId, OwnerId, Loeschanfrage_Datum__c,
                        Loeschanfrage_Faellig_am__c, Loeschanfrage_Status__c,
                        Loeschanfrage_Benachrichtigung_Zuletzt__c
@@ -131,8 +143,8 @@ private class ContactErasureBatchTest {
 
     private static void assertAnonymized(Contact c) {
         System.assertEquals(null, c.FirstName, 'FirstName muss leer sein (AK3)');
-        System.assertEquals('GELÖSCHT', c.LastName,
-            'LastName = Placeholder, required-Feld (AK3, O-1-Konvention)');
+        System.assertEquals('Gelöscht', c.LastName,
+            'LastName = Placeholder, required-Feld (AK3, O-1 Rev 2 user-wörtlich)');
         System.assertEquals(null, c.Email, 'Email muss leer sein (AK3)');
         System.assertEquals(null, c.Phone, 'Phone muss leer sein (AK3)');
         System.assertEquals(null, c.MobilePhone, 'MobilePhone leer (AK3)');
@@ -151,6 +163,16 @@ private class ContactErasureBatchTest {
         System.assertEquals(null, c.OtherPostalCode, 'OtherPostalCode leer (AK3)');
         System.assertEquals(null, c.OtherCountry, 'OtherCountry leer (AK3)');
         System.assertEquals(null, c.Birthdate, 'Birthdate leer (AK3)');
+        // Rev 2 (O-1/24842): die 5 ergänzten Felder werden GLEERT (alle
+        // nillable, gemessen) — Freitext wird nicht inhaltlich geprüft.
+        System.assertEquals(null, c.Title, 'Title leer (O-1 Rev 2)');
+        System.assertEquals(null, c.Description, 'Description leer (O-1 Rev 2)');
+        System.assertEquals(null, c.Firmen_Telefonnummer__c,
+            'Firmen_Telefonnummer leer (O-1 Rev 2)');
+        System.assertEquals(null, c.Additional_Comment__c,
+            'Additional_Comment leer (O-1 Rev 2)');
+        System.assertEquals(null, c.Detailed_Comment__c,
+            'Detailed_Comment leer (O-1 Rev 2)');
     }
 
     // ------------------------------------------------------------------
@@ -289,12 +311,13 @@ private class ContactErasureBatchTest {
     }
 
     /**
-     * AK4/O-2 (account-basiert, PO-Empfehlung): offener Deal auf dem ACCOUNT
-     * blockiert auch ohne Kontaktrolle; der Deal selbst ist nicht dem Kontakt
-     * zugeordnet.
+     * AK4/O-2 Rev 2 (User-entschieden, ADR-4): blockierend ist nur ein
+     * offener Deal, an dem der Kontakt über OpportunityContactRole
+     * beteiligt ist — der Deal-Blocker folgt der OCR-Beteiligung, nicht
+     * dem Account.
      */
     @isTest
-    static void erasureBlockedByOpenDealOnAccount_defers() {
+    static void erasureBlockedByOpenDealViaContactRole_defers() {
         Account a = new Account(Name = 'DealBlocker544');
         insert a;
         Contact c = piiContact('BlockiertDeal544', a.Id);
@@ -304,7 +327,11 @@ private class ContactErasureBatchTest {
                                               StageName = 'Prospecting',
                                               CloseDate = Date.today().addDays(30),
                                               AccountId = a.Id);
-        insert openOpp; // KEINE OpportunityContactRole — account-weit zählt (O-2)
+        insert openOpp;
+        // O-2 Rev 2: der Kontakt ist über OCR am offenen Deal beteiligt ->
+        // DAS blockiert (nicht mehr: jeder Deal auf dem Account).
+        insert new OpportunityContactRole(OpportunityId = openOpp.Id,
+                                          ContactId = c.Id, Role = 'Business Dev');
 
         Test.startTest();
         ContactErasureBatch batch = new ContactErasureBatch();
@@ -315,10 +342,52 @@ private class ContactErasureBatchTest {
                                  Loeschanfrage_Benachrichtigung_Zuletzt__c
                           FROM Contact WHERE Id = :c.Id];
         System.assertEquals(ST_OFFEN, stored.Loeschanfrage_Status__c,
-            'AK4/O-2: offener Deal auf dem Account verschiebt die Löschung');
+            'AK4/O-2 Rev2: offener Deal mit OCR-Beteiligung verschiebt die Löschung');
         System.assertNotEquals(null, stored.FirstName, 'AK4: PII unangetastet');
         System.assertNotEquals(null, stored.Loeschanfrage_Benachrichtigung_Zuletzt__c,
             'AK4: Owner-Marker gesetzt');
+    }
+
+    /**
+     * O-2 Rev 2 NEGATIV-Fall (Architect 24843, Re-Test-Scope AK3/AK4):
+     * gleicher Account, offene Chance, aber der Kontakt hat KEINE
+     * OpportunityContactRole -> nicht blockiert, Löschung läuft.
+     * Falsifizierbar: würde die account-weite merge-Stand-Logik
+     * (AccountId IN :accountIds) noch laufen, wäre der Kontakt blockiert
+     * und dieser Test schlägt fehl.
+     */
+    @isTest
+    static void erasureNotBlockedByOpenDealWithoutContactRole_anonymizes() {
+        Account a = new Account(Name = 'NoRole544');
+        insert a;
+        Contact c = piiContact('OhneRolle544', a.Id);
+        c.Loeschanfrage_Datum__c = Date.today().addDays(-31);
+        insert c;
+        // Offener Deal auf dem Account — aber eine ANDERE Kontakt-Rolle
+        // (fremder Kontakt), dieser Kontakt selbst hat keine OCR-Zeile.
+        Opportunity openOpp = new Opportunity(Name = 'FremdeOffeneChance544',
+                                              StageName = 'Prospecting',
+                                              CloseDate = Date.today().addDays(30),
+                                              AccountId = a.Id);
+        insert openOpp;
+        Contact fremd = piiContact('Fremd544', a.Id);
+        insert fremd;
+        insert new OpportunityContactRole(OpportunityId = openOpp.Id,
+                                          ContactId = fremd.Id, Role = 'Business Dev');
+
+        Test.startTest();
+        ContactErasureBatch batch = new ContactErasureBatch();
+        driveBatch(batch, scopeByIds(new Set<Id>{ c.Id }));
+        Test.stopTest();
+
+        Contact stored = [SELECT Loeschanfrage_Status__c, FirstName, Email
+                          FROM Contact WHERE Id = :c.Id];
+        System.assertEquals(ST_GELOESCHT, stored.Loeschanfrage_Status__c,
+            'O-2 Rev2 Negativ: Kontakt ohne OCR-Zeile hat KEINEN Deal-Blocker');
+        System.assertEquals(null, stored.FirstName, 'O-2 Rev2 Negativ: anonymisiert');
+        System.assertEquals(null, stored.Email, 'O-2 Rev2 Negativ: anonymisiert');
+        System.assertEquals(0, batch.getBlocked(), 'O-2 Rev2 Negativ: 0 blockiert');
+        System.assertEquals(1, batch.getAnonymized(), 'O-2 Rev2 Negativ: 1 anonymisiert');
     }
 
     /**
@@ -410,6 +479,76 @@ private class ContactErasureBatchTest {
         System.assertEquals('rueckzug544@example.invalid', stored.Email,
             'AK6: keine Anonymisierung');
         System.assertEquals(0, batch.getAnonymized(), 'AK6: Batch toucht den Kontakt nicht');
+    }
+
+    /**
+     * O-4 Rev 2 / ADR-7 (Test-Pflicht): der Rueckzug stellt den
+     * Marketing-Zustand von VOR der Anfrage wieder her — Vorzustand
+     * 'erteilt' -> Anfrage (Widerruf + Sicherung in Consent_Vorher) ->
+     * Rueckzug ('erteilt' wiederhergestellt, Speicher-Feld geleert) +
+     * Log-Zeile 'Automatisch'. Falsifizierbar in beide Richtungen: ohne
+     * den SYSTEM_RESTORE-Bypass verweigert guardRegrant (SCRUM-531) den
+     * Restore (kein neues Datum+Quelle) und der Lauf faellt mit
+     * DmlException rot; ohne die Sicherung haette der Restore nichts
+     * wiederherzustellen.
+     */
+    @isTest
+    static void withdrawal_restoresPreRequestConsent_andLogsAutomatic() {
+        User w = userWithPSs(new List<String>{
+            'SCRUM544_Loeschanfrage_Write', 'SCRUM531_MarketingConsent_Write'});
+        Date consentDate = Date.today().addMonths(-2);
+        Contact c;
+        Test.startTest();
+        System.runAs(w) {
+            c = new Contact(LastName = 'Restore544', FirstName = 'Erika',
+                            MarketingConsentStatus__c = 'Einwilligung_erteilt',
+                            MarketingConsentDate__c = consentDate,
+                            MarketingConsentSource__c = 'Web_Formular');
+            insert c;
+            // Erfassen (Trigger Transition 1): sichern + widerrufen
+            c.Loeschanfrage_Datum__c = Date.today();
+            update c;
+            Contact afterRequest = [SELECT MarketingConsentStatus__c,
+                                           Loeschanfrage_Consent_Vorher__c
+                                    FROM Contact WHERE Id = :c.Id];
+            System.assertEquals('Einwilligung_widerrufen',
+                afterRequest.MarketingConsentStatus__c, 'AK2: Widerruf bei Erfassen');
+            System.assertEquals('Einwilligung_erteilt',
+                afterRequest.Loeschanfrage_Consent_Vorher__c,
+                'O-4: Vorzustand deterministisch gesichert');
+            // Rueckzug (Trigger Transition 2) — vor Fristende.
+            // FRISCHES Teilobjekt: der In-Memory-c traegt den alten
+            // Consent-Wert ('erteilt') und würde ihn beim Update
+            // zurueckschreiben — der 531-Guard (old=widerrufen,
+            // new=erteilt, Datum/Quelle unveraendert) verweigert das
+            // (Haus-Befund SCRUM-459: update schreibt ALLE gecachten Felder).
+            Contact fresh = [SELECT Id, Loeschanfrage_Status__c
+                             FROM Contact WHERE Id = :c.Id];
+            fresh.Loeschanfrage_Status__c = 'Zurueckgezogen';
+            update fresh;
+        }
+        Test.stopTest();
+
+        Contact stored = [SELECT MarketingConsentStatus__c,
+                                 Loeschanfrage_Consent_Vorher__c,
+                                 Loeschanfrage_Status__c
+                          FROM Contact WHERE Id = :c.Id];
+        System.assertEquals('Zurueckgezogen', stored.Loeschanfrage_Status__c,
+            'AK6: Status Zurueckgezogen');
+        System.assertEquals('Einwilligung_erteilt', stored.MarketingConsentStatus__c,
+            'O-4: Zustand von VOR der Anfrage wiederhergestellt');
+        System.assertEquals(null, stored.Loeschanfrage_Consent_Vorher__c,
+            'O-4: Speicher-Feld danach geleert');
+        List<MarketingConsentLog__c> restoreLogs = [
+            SELECT Old_Status__c, New_Status__c, Change_Type__c
+            FROM MarketingConsentLog__c
+            WHERE Contact__c = :c.Id
+              AND Old_Status__c = 'Einwilligung_widerrufen'
+              AND New_Status__c = 'Einwilligung_erteilt'];
+        System.assertEquals(1, restoreLogs.size(),
+            'ADR-7: der Wechsel ist im MarketingConsentLog protokolliert');
+        System.assertEquals('Automatisch', restoreLogs[0].Change_Type__c,
+            'ADR-7: System-Aenderung (SYSTEM_CHANGE), nicht manuell');
     }
 
     /**
@@ -594,7 +733,9 @@ private class ContactErasureBatchTest {
                                          MailingStreet, MailingCity, MailingState,
                                          MailingPostalCode, MailingCountry, OtherStreet,
                                          OtherCity, OtherState, OtherPostalCode, OtherCountry,
-                                         Birthdate, AccountId, OwnerId, Loeschanfrage_Datum__c,
+                                         Birthdate, Title, Description,
+                                         Firmen_Telefonnummer__c, Additional_Comment__c,
+                                         Detailed_Comment__c, AccountId, OwnerId, Loeschanfrage_Datum__c,
                                          Loeschanfrage_Faellig_am__c, Loeschanfrage_Status__c,
                                          Loeschanfrage_Benachrichtigung_Zuletzt__c
                                   FROM Contact
@@ -610,7 +751,7 @@ private class ContactErasureBatchTest {
         System.assertEquals(10, batch.getBlocked(), 'Bulk: 10 blockiert');
 
         // NICHT über LastName filtern: anonymisierte Kontakte tragen ab der
-        // Löschung LastName='GELÖSCHT' und fielen aus einem 'Bulk544_%'-Filter
+        // Löschung LastName='Gelöscht' (O-1 Rev 2) und fielen aus einem 'Bulk544_%'-Filter
         // heraus (gemessen 2026-12-19) — stattdessen über die bekannten Ids.
         AggregateResult[] counts = [
             SELECT Loeschanfrage_Status__c s, COUNT(Id) c

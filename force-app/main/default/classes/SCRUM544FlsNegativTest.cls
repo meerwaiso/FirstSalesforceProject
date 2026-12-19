@@ -60,7 +60,10 @@ private class SCRUM544FlsNegativTest {
             Contact.Loeschanfrage_Rueckzug_Benutzer__c,
             Contact.Loeschung_Ausgefuehrt_Am__c,
             Contact.Loeschanfrage_Prozess__c,
-            Contact.Loeschanfrage_Benachrichtigung_Zuletzt__c
+            Contact.Loeschanfrage_Benachrichtigung_Zuletzt__c,
+            // Rev 2 (O-4): internes Buchungsfeld — gleiche FLS-Regel wie
+            // die übrigen Anfragede-Felder (nur via PS sichtbar).
+            Contact.Loeschanfrage_Consent_Vorher__c
         };
     }
 
@@ -76,7 +79,7 @@ private class SCRUM544FlsNegativTest {
                 'Precondition: Standard-Profil hat Contact-Objektzugriff');
         }
 
-        // NEGATIV (AK8): kein PS — alle 8 Anfrage-Felder + Consent-Feld weder
+        // NEGATIV (AK8): kein PS — alle 9 Anfrage-/Speicher-Felder + 531-Consent-Feld weder
         // lesbar noch schreibbar.
         System.runAs(u) {
             for (Schema.SObjectField feld : requestFields()) {
@@ -99,8 +102,8 @@ private class SCRUM544FlsNegativTest {
         ];
         insert new PermissionSetAssignment(AssigneeId = u.Id, PermissionSetId = psWrite.Id);
 
-        // POSITIV (DoD-Paar): mit Write-PS sind alle 8 Anfrage-Felder LESBAR.
-        // 7 reguläre Felder sind zusätzlich schreibbar; das Formula-Feld
+        // POSITIV (DoD-Paar): mit Write-PS sind alle 9 Anfrage-/Speicher-Felder LESBAR.
+        // 8 reguläre Felder sind zusätzlich schreibbar; das Formula-Feld
         // Loeschanfrage_Faellig_am__c ist ein berechneter Lesewert (Eingang +
         // 30) und per Plattform-Natur nie updateable — deshalb dort nur der
         // Access-Assert.

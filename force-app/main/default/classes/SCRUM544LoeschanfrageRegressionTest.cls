@@ -68,7 +68,8 @@ private class SCRUM544LoeschanfrageRegressionTest {
         return u;
     }
 
-    /** Kontakt mit vollständigen PII-Werten (Anonymisierungs-Belege). */
+    /** Kontakt mit vollständigen PII-Werten (Anonymisierungs-Belege).
+     *  Rev 2 (O-1/24842): die 5 ergänzten Felder sind mitge seedet. */
     private static Contact piiContact(String last, Id accountId) {
         return new Contact(
             FirstName = 'Max',
@@ -91,16 +92,24 @@ private class SCRUM544LoeschanfrageRegressionTest {
             OtherPostalCode = '12345',
             OtherCountry = 'Deutschland',
             Birthdate = Date.newInstance(1979, 12, 24),
+            Title = 'Prof.',
+            Description = 'PII-Rev2-Regression',
+            Firmen_Telefonnummer__c = '01512223333',
+            Additional_Comment__c = 'Reg544Zusatz',
+            Detailed_Comment__c = 'Reg544Detail',
             AccountId = accountId
         );
     }
 
-    /** Scope-Query mit denselben Feldern wie der QueryLocator des Batches. */
+    /** Scope-Query mit denselben Feldern wie der QueryLocator des Batches
+     *  (Rev 2: 25 PII-Felder). */
     private static List<Contact> scopeByIds(Set<Id> ids) {
         return [SELECT Id, FirstName, LastName, Email, Phone, MobilePhone, HomePhone,
                        OtherPhone, AssistantPhone, Fax, MailingStreet, MailingCity,
                        MailingState, MailingPostalCode, MailingCountry, OtherStreet,
                        OtherCity, OtherState, OtherPostalCode, OtherCountry, Birthdate,
+                       Title, Description, Firmen_Telefonnummer__c,
+                       Additional_Comment__c, Detailed_Comment__c,
                        AccountId, OwnerId, Loeschanfrage_Datum__c,
                        Loeschanfrage_Faellig_am__c, Loeschanfrage_Status__c,
                        Loeschanfrage_Benachrichtigung_Zuletzt__c
@@ -123,8 +132,8 @@ private class SCRUM544LoeschanfrageRegressionTest {
 
     private static void assertPiiAnonymisiert(Contact c) {
         System.assertEquals(null, c.FirstName, 'AK3: FirstName muss leer sein');
-        System.assertEquals('GELÖSCHT', c.LastName,
-            'AK3: LastName = Placeholder (required-Feld, O-1-Konvention)');
+        System.assertEquals('Gelöscht', c.LastName,
+            'AK3: LastName = Placeholder (required-Feld, O-1 Rev 2 user-wörtlich)');
         System.assertEquals(null, c.Email, 'AK3: Email leer');
         System.assertEquals(null, c.Phone, 'AK3: Phone leer');
         System.assertEquals(null, c.MobilePhone, 'AK3: MobilePhone leer');
@@ -143,6 +152,16 @@ private class SCRUM544LoeschanfrageRegressionTest {
         System.assertEquals(null, c.OtherPostalCode, 'AK3: OtherPostalCode leer');
         System.assertEquals(null, c.OtherCountry, 'AK3: OtherCountry leer');
         System.assertEquals(null, c.Birthdate, 'AK3: Birthdate leer');
+        // Rev 2 (O-1/24842): die 5 ergänzten Felder werden GLEERT
+        // (alle nillable, gemessen) — Freitext nicht inhaltlich geprüft.
+        System.assertEquals(null, c.Title, 'O-1 Rev2: Title leer');
+        System.assertEquals(null, c.Description, 'O-1 Rev2: Description leer');
+        System.assertEquals(null, c.Firmen_Telefonnummer__c,
+            'O-1 Rev2: Firmen_Telefonnummer leer');
+        System.assertEquals(null, c.Additional_Comment__c,
+            'O-1 Rev2: Additional_Comment leer');
+        System.assertEquals(null, c.Detailed_Comment__c,
+            'O-1 Rev2: Detailed_Comment leer');
     }
 
     // ------------------------------------------------------------------
@@ -270,15 +289,20 @@ private class SCRUM544LoeschanfrageRegressionTest {
     }
 
     @isTest
-    static void ac4b_faelligMitOffenerChanceAufAccount_verschoben() {
+    static void ac4b_faelligMitOffenerChanceUeberContactRole_verschoben() {
         Account a = new Account(Name = 'Ak4bDealBlocker');
         insert a;
         Contact c = piiContact('Ak4bDealBlocker', a.Id);
         c.Loeschanfrage_Datum__c = Date.today().addDays(-31);
         insert c;
-        // O-2 account-basiert: KEINE Kontaktrolle nötig
         insert new Opportunity(Name = 'Ak4bOffeneChance', StageName = 'Prospecting',
                                CloseDate = Date.today().addDays(30), AccountId = a.Id);
+        // O-2 Rev 2 (24842): blockierend ist nur ein Deal, an dem der
+        // Kontakt über OpportunityContactRole beteiligt ist — die
+        // account-weite Lesart des Merge-Stands kippt hiermit.
+        Opportunity o = [SELECT Id FROM Opportunity WHERE Name = 'Ak4bOffeneChance' LIMIT 1];
+        insert new OpportunityContactRole(OpportunityId = o.Id, ContactId = c.Id,
+                                          Role = 'Business Dev');
 
         Test.startTest();
         ContactErasureBatch batch = new ContactErasureBatch();
@@ -289,10 +313,50 @@ private class SCRUM544LoeschanfrageRegressionTest {
                                  Loeschanfrage_Benachrichtigung_Zuletzt__c
                           FROM Contact WHERE Id = :c.Id];
         System.assertEquals(ST_OFFEN, stored.Loeschanfrage_Status__c,
-            'AK4/O-2: offener Deal auf dem Account verschiebt die Löschung');
+            'AK4/O-2 Rev2: offener Deal MIT OCR-Beteiligung verschiebt die Löschung');
         System.assertNotEquals(null, stored.FirstName, 'AK4: PII unangetastet');
         System.assertNotEquals(null, stored.Loeschanfrage_Benachrichtigung_Zuletzt__c,
             'AK4: Owner-Marker gesetzt');
+    }
+
+    /**
+     * AK4/O-2 Rev 2 — Negativ-Fall: GLEICHER Account, gleiche offene
+     * Chance, aber der Kontakt ist NICHT über OpportunityContactRole
+     * beteiligt -> nicht blockiert, wird anonymisiert. Falsifizierbar in
+     * beide Richtungen: die account-weite Merge-Stand-Lesart würde
+     * blockieren (Assert rot), und ein versehentlicher OCR-Treffer auf
+     * den Scope-Kontakt würde den Negativ-Fall ebenfalls rot machen.
+     */
+    @isTest
+    static void ac4c_faelligOhneContactRole_wirdAnonymisiert() {
+        Account a = new Account(Name = 'Ak4cNichtBeteiligt');
+        insert a;
+        Contact c = piiContact('Ak4cNichtBeteiligt', a.Id);
+        c.Loeschanfrage_Datum__c = Date.today().addDays(-31);
+        insert c;
+        insert new Opportunity(Name = 'Ak4cOffeneChance', StageName = 'Prospecting',
+                               CloseDate = Date.today().addDays(30), AccountId = a.Id);
+        // Ein FREMDER Kontakt auf demselben Account traegt die OCR-Zeile.
+        Contact fremd = piiContact('Ak4cFremd', a.Id);
+        insert fremd;
+        Opportunity o = [SELECT Id FROM Opportunity WHERE Name = 'Ak4cOffeneChance' LIMIT 1];
+        insert new OpportunityContactRole(OpportunityId = o.Id, ContactId = fremd.Id,
+                                          Role = 'Business Dev');
+
+        Test.startTest();
+        ContactErasureBatch batch = new ContactErasureBatch();
+        driveBatch(batch, scopeByIds(new Set<Id>{ c.Id }));
+        Test.stopTest();
+
+        Contact stored = [SELECT Loeschanfrage_Status__c, FirstName, Email,
+                                 Loeschung_Ausgefuehrt_Am__c
+                          FROM Contact WHERE Id = :c.Id];
+        System.assertEquals(ST_GELOESCHT, stored.Loeschanfrage_Status__c,
+            'AK4/O-2 Rev2: Kontakt OHNE OCR-Beteiligung wird anonymisiert');
+        System.assertEquals(Date.today(), stored.Loeschung_Ausgefuehrt_Am__c,
+            'AK4: Nachweis gesetzt');
+        System.assertEquals(1, batch.getAnonymized(), 'AK4: 1 anonymisiert');
+        System.assertEquals(0, batch.getBlocked(), 'AK4: 0 blockiert');
     }
 
     // ------------------------------------------------------------------
