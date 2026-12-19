@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test';
 import { execSync } from 'node:child_process';
-import { openRecordDetails, expectFieldVisible, startInlineEdit, saveInlineEdit } from './record-page';
+import { openRecordDetails, expectFieldVisible } from './record-page';
 
 /**
  * [SCRUM-541] Spalte „Favorit Kontaktmethod" in der List View AllContacts — UI-Tests.
@@ -75,10 +75,12 @@ async function openListView(page: Page) {
   await page.goto(LIST_VIEW_URL, { waitUntil: 'domcontentloaded', timeout: 60000 });
   await page.locator('div.slds-global-header, one-appnav').first().waitFor({ state: 'visible', timeout: 60000 });
   await page.getByRole('grid', { name: GRID_NAME }).waitFor({ state: 'visible', timeout: 60000 });
-  // Die Zellen painten erst nach dem Grid-Container (gemessen: Header ~6 s nach
-  // .slds-global-header) — auf den Spaltenheader pollen, nicht auf ein Fix-Sleep.
+  // GEMESSEN 2026-12-19 (Probe): das `<th role="columnheader">` dieser View hat
+  // boundingBox height 0 — Playwright meldet es deshalb als hidden, obwohl der
+  // Header Inhalt rendert. Sichtbares Merkmal der Spalte ist der Sort-Button im
+  // Header ("Sort by: Favorit Kontaktmethod"). Auf ihn warten, nicht aufs th.
   await page
-    .getByRole('columnheader', { name: new RegExp(FIELD_LABEL) })
+    .getByRole('button', { name: new RegExp(`Sort by: ${FIELD_LABEL}`) })
     .first()
     .waitFor({ state: 'visible', timeout: 60000 });
 }
@@ -144,8 +146,15 @@ test.describe('[SCRUM-541] Favorit-Kontaktmethod-Spalte in AllContacts', () => {
     await openListView(page);
 
     // AC1: der Spaltenheader existiert — nicht überspringbar, fehlt er, ist das der Fehler.
-    const header = page.getByRole('columnheader', { name: new RegExp(`Sort by: ${FIELD_LABEL}`) });
-    await expect(header, `Spaltenheader "${FIELD_LABEL}" fehlt in ${LIST_VIEW_URL}`).toBeVisible({ timeout: 30000 });
+    // Das <th> selbst hat height 0 (gemessen, Probe 2026-12-19) und ist für Playwright
+    // damit "hidden"; belegt wird die Spalte über (a) den im Grid verankerten
+    // columnheader und (b) dessen sichtbar gerenderten Sort-Button.
+    const header = page
+      .getByRole('grid', { name: GRID_NAME })
+      .getByRole('columnheader', { name: new RegExp(FIELD_LABEL) });
+    await expect(header, `Spaltenheader "${FIELD_LABEL}" fehlt im Grid ${GRID_NAME}`).toHaveCount(1, { timeout: 30000 });
+    const sortBtn = page.getByRole('button', { name: new RegExp(`Sort by: ${FIELD_LABEL}`) });
+    await expect(sortBtn, `Sort-Button der Spalte "${FIELD_LABEL}" nicht gerendert`).toBeVisible({ timeout: 30000 });
 
     // AC2: Zellenwert == Label des gespeicherten Wertes (Phone -> telefon), Read-back davor.
     const stored = readBack(contactWithVal);
@@ -177,10 +186,23 @@ test.describe('[SCRUM-541] Favorit-Kontaktmethod-Spalte in AllContacts', () => {
     await openRecordDetails(page, `/lightning/r/Contact/${contactEmpty}/view`);
     await expectFieldVisible(page, FIELD_LABEL);
 
-    const input = await startInlineEdit(page, FIELD_LABEL);
-    await input.click();
+    // GEMESSEN 2026-12-19 (Probe): record-page.ts::startInlineEdit verlangt genau EIN
+    // Element mit dem Feld-label — eine PICKLIST rendert aber BUTTON[role=combobox]
+    // UND eine versteckte LISTBOX, beide mit demselben aria-label (2 Treffer, Haus-
+    // muster SCRUM-515/430). Deshalb hier das 515-Muster: nth(0) = der Button.
+    const editBtn = page.getByRole('button', { name: `Edit ${FIELD_LABEL}` });
+    await expect(editBtn, `"Edit ${FIELD_LABEL}"-Button nicht gefunden — Feld nicht editierbar?`).toBeVisible({ timeout: 15000 });
+    await editBtn.click();
+
+    const combobox = page.getByLabel(FIELD_LABEL, { exact: true }).nth(0);
+    await expect(combobox, 'Picklist-Combobox nach Edit-Klick nicht sichtbar').toBeVisible({ timeout: 15000 });
+    await expect(combobox, 'Picklist-Combobox bleibt disabled').toBeEnabled({ timeout: 15000 });
+    await combobox.click();
+
     await page.getByRole('option', { name: 'Letter', exact: true }).first().click();
-    await saveInlineEdit(page);
+    const save = page.getByRole('button', { name: 'Save', exact: true });
+    await expect(save, 'Save-Button nach Picklist-Auswahl nicht sichtbar').toBeVisible({ timeout: 15000 });
+    await save.click();
     await expect(page, 'Nach Save nicht zurück auf /view').toHaveURL(/\/view$/, { timeout: 30000 });
 
     await openRecordDetails(page, `/lightning/r/Contact/${contactEmpty}/view`);
