@@ -15,6 +15,7 @@ Bestandsaufnahme vom 21.09.2026.
 | `npm run probe` (`scripts/probe-locators.js`) | echte Locators aus der laufenden Seite, statt sie zu raten | Agent, von Hand |
 | `scripts/fls-gate.py --base <ref> --org <org>` | blockiert Felder ohne wirksame FLS | **CI**, `org`-Job |
 | `scripts/ci-prod-validate.sh --org <org> …` | startet eine check-only Validation, remembers the job id, and cancels exactly that operation when the CI run is cancelled (`--cancel`) — a cancelled run never leaves a live validation in the org | **CI**, `org`-Job (Drift Gate + smoke) |
+| `python3 scripts/release-deploy.py --org <org> --manifest a.xml [--manifest b.xml …]` | Release in einem Durchgang: alle Manifeste als ein Paket; ohne Apex direkt `NoTestRun`, mit Apex EINE Validierung mit den Testklassen des Pakets und Quick Deploy; danach Read-back (Komponentenzahl, Apex-Body gegen Repo). Prod nur von origin/master. Gemessen in Test-Org: Apex-Paket 538 in 5 min (60 Tests), Report-Paket in 1 s | **DevOps** beim Prod-Release |
 
 Hintergrund zu den ersten beiden: Skill `salesforce-describe-first`, §4 und §10.
 
