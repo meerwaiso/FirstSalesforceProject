@@ -48,5 +48,5 @@ Hart erkämpfte Befunde — nach jeder Verdichtung ZUERST diese Datei lesen.
 
 - [x] Diagnose geprüft (F1–F6), Design entschieden (ADR 1–7)
 - [x] docs/SCRUM-540-design.md geschrieben
-- [ ] Commit + Push + Remote-Verify
-- [ ] Jira-Kommentar, Zuweisung, Spalte, Ping
+- [x] Commit 4307142 + Push + Remote-Verify (cat-file Exit 0, Branch feature/SCRUM-540-tz-anchor)
+- [x] Jira-Kommentar 24765, zugewiesen an developer-agent, Spalte "In Bearbeitung" (Transition 21), Ping im Raum
