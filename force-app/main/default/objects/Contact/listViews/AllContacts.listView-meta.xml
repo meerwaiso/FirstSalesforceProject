@@ -7,6 +7,8 @@
     <columns>ACCOUNT.NAME</columns>
     <columns>CONTACT.EMAIL</columns>
     <columns>Contact.Preferred_Contact_Language__c</columns>
+    <!-- SCRUM-541: Favorit-Kontaktmethod-Spalte; Feld aus SCRUM-470, unveraendert. -->
+    <columns>Contact.Preferred_Contact_Method__c</columns>
     <fullName>AllContacts</fullName>
     <filterScope>Everything</filterScope>
     <label>All Contacts</label>
