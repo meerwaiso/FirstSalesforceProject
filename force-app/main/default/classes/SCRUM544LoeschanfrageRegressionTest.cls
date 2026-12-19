@@ -17,10 +17,15 @@
  *  - EIN Bulk-Insert für Mehrfach-Fixtures; EIN startTest/stopTest-Paar
  *    pro Methode; Setup-DML (User) STRICT vor startTest.
  *
- * AK8 läuft in einer EIGENEN Klasse (SCRUM544FlsNegativTest,
- * SeeAllData=true): dort wird ein ECHTER Org-User ohne SCRUM544-PS
- * (scr527-Fixture, Standard-Platform-Profil) gefahren — stärkere Form
- * als eine synthetisch erzeugte Sonde.
+ * AK8 läuft in einer EIGENEN Klasse (SCRUM544FlsNegativTest): synthetischer
+ * Standard-User IM Test angelegt (kein SeeAllData, kein fester Username in
+ * SOQL — das CI-Hygiene-Gate scripts/test-hygiene-gate.py verbietet beides,
+ * org-abhaengige Tests liessen das Prod-Org-Drift-Gate rot). runAs ohne PS
+ * assert alle 8 Anfrage-Felder + Consent-Feld als weder accessible noch
+ * updateable (Negativ-Teil, AK8); das DoD-Positivpaar gewaehrt
+ * SCRUM544_Loeschanfrage_Write und assert die Gegenrichtung. Ob echte
+ * Benutzer das PS tragen ist Release-Readback (scripts/fls-check.sh), kein
+ * Test. Details: docs/SCRUM-544-notizen.md (CI-Hygiene-Gate-Befund).
  *
  * @author tester-agent
  * @date 2026-12-19

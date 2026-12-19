@@ -175,8 +175,10 @@ Autoritative Spec: `docs/SCRUM-544-design.md`.
   devops-agent@cline.test" — PS-Zuweisung wirkt.
 - **Developer-Suite (ContactErasureBatchTest, 12 Methoden) gelesen:** deckt
   AK1-6+8 + VR + Scheduler + Idempotenz + Bulk(270). Meine Regression ist
-  unabhaengig (eigene Klasse), AK8 zusaetzlich gegen einen ECHTEN Org-User
-  (scr527.mgrb) mit echtem DML-Versuch — struerker als die synthetische Sonde.
+  unabhaengig (eigene Klasse). [KORREKTUR spaeter: AK8 laeuft NICHT gegen
+  einen echten Org-User, sondern gegen einen synthetischen Test-User —
+  Grund + finales Setup im Eintrag "CI-Hygiene-Gate-Befund + AK8-Umbau"
+  unten.]
 - **Haus-Patterns aus dem Developer-Test uebernommen (belegt):** User-Insert
   nur mit en_US + America/Los_Angeles; geschlossener Case braucht Ursache__c
   + Customer_Satisfaction__c; executeBatch bei QueryLocator > 1 Chunk verweigert
