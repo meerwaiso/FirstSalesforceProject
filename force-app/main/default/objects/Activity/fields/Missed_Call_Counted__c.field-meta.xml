@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Missed_Call_Counted__c</fullName>
+    <defaultValue>false</defaultValue>
+    <description>Intern, automatisch (SCRUM-542): true, wenn dieser Anruf-Task zum Streak gezählt wurde (MissedCallStreakHandler). Löschen eines markierten Tasks rolliert den Zähler um 1 zurück; Undelete zählt nicht erneut. Kein Layout, keine Nutzer-FLS — nur Trigger-Kontext (Trigger.old/new).</description>
+    <label>Zählt zum Anruf-Streak (System)</label>
+    <trackHistory>false</trackHistory>
+    <trackTrending>false</trackTrending>
+    <type>Checkbox</type>
+</CustomField>

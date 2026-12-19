@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ListView xmlns="http://soap.sforce.com/2006/04/metadata">
+    <columns>CONTACT.LAST_NAME</columns>
+    <columns>CONTACT.FIRST_NAME</columns>
+    <columns>ACCOUNT.NAME</columns>
+    <columns>CONTACT.EMAIL</columns>
+    <columns>Contact.Missed_Call_Streak__c</columns>
+    <columns>Contact.Last_Missed_Call_Date__c</columns>
+    <filters>
+        <field>Try_Another_Channel__c</field>
+        <operation>equals</operation>
+        <!-- Checkbox-Filter: Org verlangt "1"/"0", NICHT true/false
+             (gemessen: 'Use "0" or "1"' bei <value>true</value>). -->
+        <value>1</value>
+    </filters>
+    <fullName>Try_Another_Channel</fullName>
+    <filterScope>Everything</filterScope>
+    <label>Wechsle den Kanal (542)</label>
+</ListView>

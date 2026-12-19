@@ -195,7 +195,14 @@ def deploy(org):
     # Read back instead of trusting the deploy.
     jetzt = {tuple(r["Field"].split(".", 1)) for r in sf_query(
         org, f"SELECT Field FROM FieldPermissions WHERE Parent.Name = '{NAME}'")}
-    fehlt = sorted(f"{o}.{f}" for o, f in want_f if (o, f) in da_f and (o, f) not in jetzt)
+    # Activity-entity fields (objects/Activity/fields/) are stored by the org as
+    # grants on BOTH concrete entities (measured 19.12.2026, SCRUM-542: an
+    # 'Activity.Missed_Call_Counted__c' grant persists as Task.+Event. rows,
+    # never as an 'Activity.' row). Compare against those, or the read-back
+    # reports a false 'missing' and kills stage 3a on a healthy deploy.
+    def persisted(o, f):
+        return (o, f) in jetzt or (o == "Activity" and any((c, f) in jetzt for c in ("Task", "Event")))
+    fehlt = sorted(f"{o}.{f}" for o, f in want_f if (o, f) in da_f and not persisted(o, f))
     print(f"agent-field-access: {org} — {len(jetzt)} field grant(s), {len(neu)} new"
           + (f": {', '.join(neu[:8])}{' …' if len(neu) > 8 else ''}" if neu else ""))
     if missing:
