@@ -15,5 +15,12 @@
         <members>Opportunity.Credit_Difference__c</members>
         <name>CustomField</name>
     </types>
+    <!-- CI-Gate (agent-field-access.py): ein Manifest mit CustomFields muss auch
+         Agent_Field_Access verschicken, sonst sehen die Tool-User die Felder in Prod
+         nicht (Haus-Pattern scr542/scr544). -->
+    <types>
+        <members>Agent_Field_Access</members>
+        <name>PermissionSet</name>
+    </types>
     <version>67.0</version>
 </Package>

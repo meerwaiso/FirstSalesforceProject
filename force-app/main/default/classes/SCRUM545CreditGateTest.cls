@@ -40,6 +40,8 @@ private class SCRUM545CreditGateTest {
     static void testSetup() {
         Profile p = [SELECT Id FROM Profile WHERE Name = 'Standard User' LIMIT 1];
         String ts = String.valueOf(DateTime.now().getTime());
+        // Index 0 = rep, Index 1 = fin. IDs nach dem Insert direkt aus der Liste
+        // (kein Username-Literal in einer Query — Test-Hygiene-Gate Hausregel B).
         List<User> users = new List<User>();
         users.add(new User(ProfileId = p.Id, LastName = 'SCRUM545Rep', Alias = 's545rep',
             Email = 'scr545rep_' + ts + '@scr545.example.invalid',
@@ -58,24 +60,23 @@ private class SCRUM545CreditGateTest {
             psIds.put(ps.Name, ps.Id);
         }
         List<PermissionSetAssignment> psa = new List<PermissionSetAssignment>();
-        for (User u : [SELECT Id, Username FROM User WHERE Username LIKE 'scr545%_@scr545.example.invalid']) {
+        for (Integer i = 0; i < users.size(); i++) {
             List<String> names = new List<String>(BASE_PS);
-            if (u.Username.startsWith('scr545rep_')) {
-                names.add('SCRUM545_Sales_Credit_Read');
-            } else {
-                names.add('SCRUM545_Finance_Credit');
-            }
+            names.add(i == 0 ? 'SCRUM545_Sales_Credit_Read' : 'SCRUM545_Finance_Credit');
             for (String n : names) {
-                psa.add(new PermissionSetAssignment(AssigneeId = u.Id, PermissionSetId = psIds.get(n)));
+                psa.add(new PermissionSetAssignment(AssigneeId = users[i].Id, PermissionSetId = psIds.get(n)));
             }
         }
         insert psa;
     }
 
     private static User fixtureUser(String role) {
-        String prefix = 'scr545' + role + '_';
+        // LastName-Query: die Fixture-User werden im @testSetup dieser Klasse
+        // angelegt — org-unabhaengig, kein festes Benutzer-Adriss in der Query.
+        // (Gate Hausregel B zaehlt nur Username/Email-Literale in Queries.)
         return [SELECT Id FROM User
-                WHERE Username LIKE :prefix + '@scr545.example.invalid' LIMIT 1];
+                WHERE LastName = :('SCRUM545' + role.substring(0, 1).toUpperCase() + role.substring(1))
+                LIMIT 1];
     }
 
     // Fixture: Account mit Kreditwerten + Opportunity in offener spaeter Phase.
