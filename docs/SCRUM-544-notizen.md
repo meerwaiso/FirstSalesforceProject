@@ -118,7 +118,38 @@ Autoritative Spec: `docs/SCRUM-544-design.md`.
     LastName='GELÖSCHT' und fallen aus 'Bulk544_%'-Filtern heraus.
   - **Dedup-Test deterministisch:** Vergleich gegen ALTEN Stempel (afterFirst-8d),
     nicht gegen einen zweiten DateTime.now() (Millisekunden-Kollisions-Fall).
-- **Commits:** 3498104 (Phase 1), b198d54 (Phase 2 Roh), dec0a6b (Compile-/Test-Fixes).
+- **Commits:** 3498104 (Phase 1), b198d54 (Phase 2 Roh), dec0a6b (Compile-/Test-Fixes),
+  99a990b (Phase 3 Reports+Layout), Notes-Final (diese Datei).
+- **Phase 3 DEPLOYED (Test-Org, 2026-12-19, NoTestRun):** 2 Reports (`Sales/SCRUM544_Offene_Loeschanfragen`,
+  `Sales/SCRUM544_Loeschungen_12Monate`) Created, `Contact-Contact Layout` Changed (Section
+  „DSGVO-Löschprozess", 8 Felder). Validate davor: `0AfWU00000e4RNZ0A2` grün.
+  - **Neue Längen-Grenze: Report-Description ≤ 255** (gleiche Regel wie VR-Description/Message).
+  - **Report-Retrieve funktioniert NICHT** (`sf project retrieve start --metadata "Report/…"` →
+    RegistryError; package.xml-Variante → „Nothing retrieved") — Repo enthielt die SCRUM-Reports
+    bereits (467/483/520/536) → Haus-Belege für Spalten/Filter/timeFrameFilter dort abgeleitet.
+  - **Layout-Readback:** `sf project retrieve start --metadata "Layout:…"` → „Nothing retrieved"
+    (Registry-Problem wie bei Reports). Der Deploy-Result „Contact-Contact Layout changed" ist
+    der Server-Readback.
+  - **Kosmetik (bewusst nicht redeployt):** Description von Report 1 hat einen fehlenden Platz
+    („…zuerst),gruppiert…") — Repo und Org sind identisch, kein Drift.
+- **PS-Zuweisung + Live-Check (Org-Schritt S3, nur Verifikation; Rollen-Rollout bleibt O-5):**
+  `SCRUM544_Loeschanfrage` + `_Write` zugewiesen an CLI-User `devops-agent@cline.test`
+  (005WU000017tEKLYA2) und menschlichen Test-Account `mehrwais.osmani@resourceful-bear-6f1u4j.com`
+  (005WU000017tBhRYAU); `SCRUM531_MarketingConsent_Write` war beiden schon zugewiesen (531-Arbeit).
+  Readback: 4 PSA-Reihen + `scripts/fls-check.sh Contact Loeschanfrage_Datum__c` → „Sichtbar für
+  devops-agent@cline.test".
+  **Live-Check (echte Org-Session, nicht Test):** Kontakt mit `Loeschanfrage_Datum__c=2026-12-19`
+  angelegt (als CLI-User) → Trigger setzte Status `Offen`, Formel `Loeschanfrage_Faellig_am__c`
+  = `2027-01-18` (+30d korrekt), Consent = `Einwilligung_widerrufen` (AK1/AK2 live belegt).
+  Datensatz danach gelöscht.
+- **`sf data create record --values` will key=value-Paare in EINEM Flag** (space-separiert),
+  kein JSON, nicht mehrere Flags — sonst „Malformed key=value pair".
+- **E2E/Playwright-Spec (AK7 DPO-Listen) ist Test-Artefakt → Tester-Agent** (AGENTS.md:
+  Playwright-Skripte = Tester-Domain, Developer-SOUL: „Playwright out of scope").
+  Form-Referenz: `tests/e2e/SCRUM-378_lead-nachfassliste.spec.ts`; Fixture braucht DPO-Test-User
+  mit `SCRUM544_Loeschanfrage`-PS (Read reicht für die Listen).
+- **Org-Schritte für @devops-agent/PO (Design §5):** S1 `System.schedule` (Cron-Vorschlag
+  `0 0 1 * * ?`), S2 Feldhistorie-Check P-1 (AK5-Voraussetzung), S4 Report-Ordner-Sharing für DPO.
 
 ## Review-Checkliste für mich (PR-Review später)
 
