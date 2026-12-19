@@ -2,7 +2,7 @@
  * SCRUM-413: Datum des letzten echten Kontakts (abgeschlossener Call) auf dem Kontakt.
  *
  * Handelt die Recomputierung für alle übergebenen WhoIds (Contacts): ermit-
- * telt das Datum des NEUESTEN abgeschlossenen Calls (Type='Call' + Status='Comp-
+ * telt das Datum des NEUESTEN abgeschlossenen Calls (Subject='Call' + Status='Comp-
  * leted') pro Kontakt und aktualisiert nur die Kontakte, deren Wert sich geän-
  * dert hat.
  *
@@ -41,7 +41,7 @@ public without sharing class LastRealContactDateTrigger {
         for (Task t : [
             SELECT WhoId, ActivityDate
             FROM Task
-            WHERE Type = 'Call' AND Status = 'Completed' AND WhoId IN :whoIds
+            WHERE Subject = 'Call' AND Status = 'Completed' AND WhoId IN :whoIds
             ORDER BY ActivityDate DESC
         ]) {
             // Nur der erste Eintrag pro WhoId ist der neueste (ORDER BY DESC).

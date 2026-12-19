@@ -245,6 +245,11 @@
     </fieldPermissions>
     <fieldPermissions>
         <editable>true</editable>
+        <field>Activity.Missed_Call_Counted__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
         <field>Campaign.Actual_Costs__c</field>
         <readable>true</readable>
     </fieldPermissions>
@@ -690,6 +695,11 @@
     </fieldPermissions>
     <fieldPermissions>
         <editable>true</editable>
+        <field>Contact.Last_Missed_Call_Date__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
         <field>Contact.Last_Real_Contact_Date__c</field>
         <readable>true</readable>
     </fieldPermissions>
@@ -725,6 +735,11 @@
     </fieldPermissions>
     <fieldPermissions>
         <editable>true</editable>
+        <field>Contact.Missed_Call_Streak__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
         <field>Contact.Open_Cases_Count__c</field>
         <readable>true</readable>
     </fieldPermissions>
@@ -751,6 +766,11 @@
     <fieldPermissions>
         <editable>false</editable>
         <field>Contact.Time_Since_Last_Case__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Contact.Try_Another_Channel__c</field>
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>

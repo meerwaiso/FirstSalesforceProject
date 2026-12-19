@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <!-- SCRUM-542 Phase 1: vier neue Custom Fields (3 Contact, 1 Task-Marker).
+         Haus-Reihenfolge: CustomField FIRST (SCRUM-521/516/538-Muster).
+         Task-Marker liegt unter objects/Activity/fields/ (Activity-Entity-Quirk,
+         siehe Member-Kommentar unten). -->
+    <types>
+        <members>Contact.Missed_Call_Streak__c</members>
+        <members>Contact.Last_Missed_Call_Date__c</members>
+        <members>Contact.Try_Another_Channel__c</members>
+        <!-- Task-CustomFields gehören zur Entity "Activity" — Member "Task.X" wird
+             vom Org-Wörterbuch abgelehnt (INVALID_OR_NULL_FOR_RESTRICTED_PICKLIST:
+             "Entity Enumeration Or ID: bad value for restricted picklist field: Task",
+             gemessen 2026-12-19). Source-Pfad accordingly objects/Activity/fields/. -->
+        <members>Activity.Missed_Call_Counted__c</members>
+        <name>CustomField</name>
+    </types>
+    <!-- Haus-Regel (agent-field-access.py --check): Jedes Manifest, das Felder
+         verschickt, muss Agent_Field_Access mitverschicken — der Set macht die
+         Felder für die Tool-User sichtbar (pro Org EINMAL zugewiesen an
+         devops-agent + Meerwais Osmani). Ohne ihn: "No such column" auf Feldern,
+         die existieren (SCRUM-382/386/388/390/398/421/537/538; gemessen 542:
+         Phase-1-Felder ohne Set für den CLI-User unsichtbar). -->
+    <types>
+        <members>Agent_Field_Access</members>
+        <name>PermissionSet</name>
+    </types>
+    <version>67.0</version>
+</Package>

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <!-- SCRUM-543: Task.Type aus dem Test-Org-Wörterbuch entfernt (API 68.0) ->
+         413/504-Prädikate von Type auf Subject ('Call'/'Email') umgehängt.
+         Kein Verhaltenswechsel: Subject ist das gemessene Kanalfeld mit denselben Werten. -->
+    <types>
+        <members>LastRealContactDateTrigger</members>
+        <members>AccountLastContactHandler</members>
+        <members>SCRUM413LastRealContactDateTest</members>
+        <members>SCRUM504LastContactTest</members>
+        <name>ApexClass</name>
+    </types>
+    <types>
+        <members>LastRealContactDateTrigger</members>
+        <members>AccountLastContactTaskTrigger</members>
+        <name>ApexTrigger</name>
+    </types>
+    <version>67.0</version>
+</Package>

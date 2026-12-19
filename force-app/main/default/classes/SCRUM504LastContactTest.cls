@@ -28,13 +28,13 @@ private class SCRUM504LastContactTest {
     }
 
     private static Id insertCall(Id accountId, Date d, String status) {
-        Task t = new Task(WhatId = accountId, ActivityDate = d, Type = 'Call', Status = status);
+        Task t = new Task(WhatId = accountId, ActivityDate = d, Subject = 'Call', Status = status);
         System.runAs(closer) { insert t; }
         return t.Id;
     }
 
     private static Id insertEmail(Id accountId, Date d) {
-        Task t = new Task(WhatId = accountId, ActivityDate = d, Type = 'Email', Status = 'Completed');
+        Task t = new Task(WhatId = accountId, ActivityDate = d, Subject = 'Email', Status = 'Completed');
         System.runAs(closer) { insert t; }
         return t.Id;
     }
@@ -217,7 +217,7 @@ private class SCRUM504LastContactTest {
         List<Task> tasks = new List<Task>();
         for (Integer i = 0; i < 600; i++) {
             tasks.add(new Task(WhatId = a.Id, ActivityDate = today.addDays(-Math.mod(i, 30)),
-                               Type = 'Call', Status = 'Completed'));
+                               Subject = 'Call', Status = 'Completed'));
         }
         System.runAs(closer) { insert tasks; } // Trigger-Durchlauf ausserhalb des Messfensters
         Integer queries = 0;
@@ -336,7 +336,7 @@ private class SCRUM504LastContactTest {
         initCloser('mov');
         Account a1 = newAccountUnderCloser('TEST-504-MOV1');
         Account a2 = newAccountUnderCloser('TEST-504-MOV2');
-        Task t = new Task(WhatId = a1.Id, ActivityDate = Date.today(), Type = 'Call', Status = 'Completed');
+        Task t = new Task(WhatId = a1.Id, ActivityDate = Date.today(), Subject = 'Call', Status = 'Completed');
         System.runAs(closer) { insert t; }
         System.assertEquals(Date.today(), readAccount(a1.Id).Last_Contact_Date__c, 'a1 nach Insert gesetzt');
         System.runAs(closer) {

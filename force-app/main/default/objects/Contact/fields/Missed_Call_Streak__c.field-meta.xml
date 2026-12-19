@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Missed_Call_Streak__c</fullName>
+    <defaultValue>0</defaultValue>
+    <description>Anzahl verpasster Anrufe in Folge (Task Subject='Call', Status nicht 'Completed', ActivityDate heute/früher). Wird ausschliesslich vom System gepflegt (MissedCallStreakHandler, SCRUM-542); ab 3 in Folge wird Try_Another_Channel__c gesetzt. Einerreichter Kontakt (abgeschlossener Call/E-Mail-Task, beendeter Termin) setzt den Zähler auf 0.</description>
+    <label>Verpasste Anrufe in Folge</label>
+    <precision>3</precision>
+    <required>false</required>
+    <scale>0</scale>
+    <trackHistory>false</trackHistory>
+    <trackTrending>false</trackTrending>
+    <type>Number</type>
+    <unique>false</unique>
+</CustomField>
