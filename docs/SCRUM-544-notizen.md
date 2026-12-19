@@ -210,3 +210,34 @@ Autoritative Spec: `docs/SCRUM-544-design.md`.
   (standard), FieldPermissions via Standard-Endpoint mit Parent-Relationship
   (fls-check-Kette, Zeile 38-39).
 - **sf data update/delete record:** Flag ist -i/--record-id (NICHT -r).
+- **CI-Hygiene-Gate-Befund + AK8-Umbau (gemessen, 2026-12-19):** Die erste
+  FLS-Testversion (SCRUM544FlsNegativTest) nutzte `@isTest(SeeAllData=true)`
+  + Username-SOQL auf den echten Org-User scr527.mgrb. Das verletzt das
+  blockierende CI-Gate `scripts/test-hygiene-gate.py` (Step "No SeeAllData,
+  no fixed users in new test code"; Runs 50515622342/50516842390 rot) —
+  org-abhaengige Tests lassen das Prod-Org-Drift-Gate rot (SCRUM-477/478).
+  **Umbau aufs Haus-Modell SCRUM449OpportunityRiskFlsTest** (im Gate als
+  HOW_TO_FIX verordnet): synthetischer Standard-User IM Test angelegt (kein
+  SeeAllData, kein fester Username in SOQL). NEGATIV: runAs ohne PS -> alle
+  8 Anfragede-Felder + Consent-Feld isAccessible/isUpdateable=false (AK8).
+  POSITIV (DoD-Paar): SCRUM544_Loeschanfrage_Write zugewiesen -> alle 8
+  accessible, 7 regulär updateable; das Formula-Feld
+  Loeschanfrage_Faellig_am__c ist berechnet, nie updateable. PSA-Insert
+  ausserhalb runAs (MIXED-DML-Hauslehre). **Damit ist der fruehere Plan
+  "AK8 gegen echten Org-User scr527.mgrb" (oben, Zeile ~178) ersetzt** —
+  das Gate verbietet org-abhaengige User-Abfragen; runAs gegen den
+  synthetischen User erzwingt echte Plattform-FLS (kein Metadaten-Lesen).
+  Ob ECHTE Benutzer das PS tragen = Release-Readback (scripts/fls-check.sh),
+  kein Test.
+- **Feld-Referenz-Fallstricke (gemessen):** In `List<Schema.SObjectField>{...}`
+  braucht ein Custom-Feld das SObject-Praefix (`Contact.Loeschung_Ausgefuehrt_Am__c`);
+  ein blosser Name -> Deploy-Fehler "Variable does not exist" (Zeile im
+  ComponentFailure). In SOQL-Strings hingegen ohne Praefix.
+- **E2E-Report-Ids + Render-Format:** Report-Ids via
+  `GET /services/data/v68.0/analytics/reports` (+ /describe) — Tooling-SOQL
+  auf Report ist INVALID_TYPE (s.o.). Lightning rendert Datum als
+  DD.MM.YYYY zero-padded ("18.01.2027") — ISO-Segmente unverändert
+  uebernehmen, nicht via Number() (entzero-padded).
+- **Finale Testphase (gemessen):** Apex 9/9 gruen (Regression 8 + FLS 1),
+  E2E 2/2 gruen (37.0s), Hygiene-Gate gruen (--base origin/master, 6
+  Klassen), CI am Head dd9a959 gruen. Handoff an DevOps (Deployment).
