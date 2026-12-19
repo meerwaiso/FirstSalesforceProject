@@ -182,3 +182,31 @@ Autoritative Spec: `docs/SCRUM-544-design.md`.
   + Customer_Satisfaction__c; executeBatch bei QueryLocator > 1 Chunk verweigert
   -> kleine Fixtures oder direct drive; AFTER-Trigger-Updates über frisches
   sObject; LastName-Placeholder 'GELÖSCHT'.
+- **AK8-Metadaten-Befund (gemessen 2026-12-19, FieldPermissions via
+  fls-check-Kette):** Alle 8 Anfragede-Felder + MarketingConsentStatus__c
+  werden NUR von Permission Sets gewaehrt (SCRUM544_Loeschanfrage,
+  SCRUM544_Loeschanfrage_Write, Agent_Field_Access, AncCrmIntegrationUser;
+  Consent zusaetzlich SCRUM531_*). KEIN Profil hat einen Eintrag.
+  Agent_Field_Access ist nur CLI-User + menschlichem Test-Account zugewiesen
+  (2 Zeilen); scr527-Fixtures tragen nur SCRUM529-PS + X00e1a000000MWa8AAG.
+- **AK8-Befund Test-Kontext-SOQL (gemessen, 2 Laeufe):** runAs(scr527.mgrb)
+  in der Testklasse: Describe-Flags alle false (konsistent zu Metadaten),
+  ABER Apex-SOQL SELECT Loeschanfrage_Datum__c lieferte den Wert zurueck
+  (Owner=ziel, damit Sharing raus). Reproduktion ausserhalb des Test-
+  Kontexts nicht moeglich (runAs nur in Tests; Negativ-User ohne CLI-/
+  UI-Session/Credentials). Haus-Design T1 (SCRUM531FlsTest) assertt
+  bewusst nur Describe-Flags — konsistent mit diesem Befund. Wertung im
+  Jira-Report: Observations-Footnote, kein Defekt-Nachweis.
+- **Feldhistorie (P-1/S2, gemessen):** IsFieldHistoryTracked=false fuer alle
+  8 in FieldDefinition gelisteten PII-Felder (Phone, Fax, Mobile-, Home-,
+  Other-, Assistant-Phone, Email, Birthdate). FirstName/LastName + alle
+  Mailing*/Other*-Adressfelder fehlen in der FieldDefinition-Enumeration
+  (88 Contact-Felder total, done=true) — deren Tracking-Status per API nicht
+  messbar. FieldHistoryArchive in der Org NICHT abfragbar (INVALID_TYPE,
+  bestaetigt) -> keine lesbare Historie ueber die API.
+- **Tooling-Grenzen dieser Org (gemessen):** INVALID_TYPE fuer Report,
+  CronTrigger, Folder, FieldPermissions (beide Endpoints), FieldHistoryArchive.
+  Funktioniert: FieldDefinition, ApexClass (-t), PermissionSetAssignment
+  (standard), FieldPermissions via Standard-Endpoint mit Parent-Relationship
+  (fls-check-Kette, Zeile 38-39).
+- **sf data update/delete record:** Flag ist -i/--record-id (NICHT -r).
