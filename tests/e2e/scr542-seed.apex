@@ -40,7 +40,6 @@ tasks.add(new Task(WhoId = byName.get('AAA-SCRUM-542-RESETMAIL'), Subject = 'Ema
 insert tasks;
 
 // Read-back (evidence for the report, not an assertion):
-Aggregate a = [SELECT WhoId, COUNT() c FROM Task WHERE Subject = 'Call' AND Status != 'Completed' AND ActivityDate = TODAY GROUP BY WhoId];
 for (Contact c : [SELECT Id, LastName, Missed_Call_Streak__c, Last_Missed_Call_Date__c, Try_Another_Channel__c FROM Contact WHERE LastName LIKE 'AAA-SCRUM-542-%' ORDER BY LastName]) {
     System.debug('SEED542 ' + c.LastName + ' streak=' + c.Missed_Call_Streak__c + ' date=' + c.Last_Missed_Call_Date__c + ' marker=' + c.Try_Another_Channel__c);
 }
