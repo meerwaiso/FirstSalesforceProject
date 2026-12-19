@@ -5,18 +5,21 @@ Branch `feature/SCRUM-542-missed-call-streak`. Org-Probes: Test-Org, read-only, 
 
 ## Befund-Log (alles gemessen, mit Probe-Route)
 
-- **Task.Type existiert nicht mehr in Test-Org (API 68.0)** — drei unabhängige Wege:
-  1. `Schema.getGlobalDescribe().get('Task')...fields.getMap().containsKey('Type')` → **false** (userungefiltert, `sf apex run`)
-  2. SOQL `SELECT Type FROM Task` → `Invalid field` (`sf data query`) bzw. `No such column` (`sf apex run`)
-  3. `new Task(Type='Call', ...)` → Compile-Fehler (`sf apex run`)
-  `Schema.sObjectType.Task.fields.getMap()` (User-Kontext) ebenfalls false.
-- **Master kompiliert deshalb nicht mehr gegen Test-Org:** `LastRealContactDateTrigger.trigger/.cls`,
-  `AccountLastContactHandler.cls` (countsTask), `SCRUM413LastRealContactDateTest.cls`,
-  `SCRUM504LastContactTest.cls` referenzieren `Type`. PR #279 (19.12.) CI grün trotzdem:
-  Apex-Job testet deployten Org-Code, nicht Branch-Code (Haus 438/517); Drift Gate für #279 = **skipped**.
-  → Eigenes Bug-Ticket nötig (User/PO-Entscheidung), NICHT in SCRUM-542-Scope.
+- **Task.Type existiert in Test-Org (API 68.0) — KORRIGUR 19.12., Fehldiagnose zurückgenommen:**
+  Die ursprüngliche These „Type existiert nicht mehr" (drei Probe-Wege: GlobalDescribe-Map false,
+  SOQL „Invalid field", Konstruktor-Compile-Fehler) war ein **FLS-Blindfleck**: alle drei Wege
+  liefen als CLI-Benutzer ohne Feldrechte auf Task.Type. Gemessen 19.12.: Tooling-API
+  FieldDefinition → `Type | Picklist`; deployte 62.0-Klasse (System-Kontext) → Werte
+  `Call|Meeting|Other|Email` (alle aktiv). Deployte Klassen/Tests erzwingen keine User-FLS —
+  deshalb kompilierte master und der Drift Gate #279 war grün.
+- **Master kompiliert gegen Test-Org:** Die oben genannten vier Artefakte (413/504) referenzieren
+  `Type` zu Recht. PR #279 (19.12.) CI grün: Apex-Job testet deployten Org-Code, nicht
+  Branch-Code (Haus 438/517); Drift Gate für #279 = **skipped**.
+  → Kein Bug-Ticket nötig; SCRUM-543/PR #282 (Subject-Umbau 413/504) als Fehldiagnose
+  geschlossen (Jira 24807). Revert von 06532df = User-Entscheidung (offen, wartet auf Freigabe).
 - **Ersetzbare Felder (gemessen via `sf sobject describe Task`, 39 Felder):**
-  - `Subject`: Combobox-Picklist [Call, Email, Send Letter, Send Quote, Other] → **Rep-Sichtbarer Kanalfeld-Weg**
+  - `Subject`: Combobox-Picklist [Call, Email, Send Letter, Send Quote, Other] — in **Prod Freitext**
+    (User-Befund), daher NICHT als Anruf-Prädikat (Decision 24809); Anruf-Identität = `Type`
   - `TaskSubtype`: [Task, Email, ListEmail, Cadence, Call, LinkedIn] — systemverwaltet (EAC/LinkedIn)
   - `CallType`: [Internal, Inbound, Outbound]; `CallDisposition`: String ohne Werte (unbrauchbar)
   - `Status`: [Not Started, In Progress, Completed, Waiting on someone else, Deferred] — KEIN „nicht erreicht"-Wert
@@ -122,3 +125,23 @@ Branch `feature/SCRUM-542-missed-call-streak`. Org-Probes: Test-Org, read-only, 
   (Activity, f) fand deshalb nie etwas -> "read-back is missing" auf gesundem
   Deploy. Fix: persisted()-Helfer akzeptiert Task./Event.-Materialisierung.
   Vorher-Nachweis: CI #283 Run 50488428069 Stage 3a rot bei 17/17 gruenen Tests.
+
+## Developer 19.12. — Type-Umstellung (Decision 24809)
+
+- **Task.Type-Picklist-Werte GEMESSEN:** `Call|Meeting|Other|Email` (alle aktiv).
+  Probe-Route: deployte 62.0-Klasse `Scr542TypeProbe` (System-Kontext, umgeht den
+  CLI-FLS-Blindfleck) + `sf apex run` — Klasse danach destructiv gelöscht
+  (Read-back: ApexClass-Count 0). Die Werte waren der Architekt-Vorbehalt in 24809.
+- **Neutral-Fixtures:** `Type='Other'` (valid, weder Call noch Email) ersetzt
+  `Subject='Send Letter'`; Test-Methode `sendLetterCompleted_doesNotReset` →
+  `otherCompleted_doesNotReset` (Tester-Coverage-Mapping in 24798 umschreiben).
+- **runAs(closer)+Type-Insert ist haus-beweist gruen:** 413/504-Tests (c482c7e)
+  inserteten `Type='Call'` in `System.runAs(closer)` — CI-gruen, released.
+- **Seed-FLS-Constraint (offen fuer Tester/Architect):** `tests/e2e/scr542-seed.apex`
+  laeuft anonym (`sf apex run`) als CLI-Benutzer — der nennt jetzt `Type='Call'`,
+  aber Task.Type ist fuer diesen Benutzer FLS-blind (Compile-Fehler im Anonymous-
+  Kontext). Seed-Ausfuehrung braucht einen Benutzer mit Task.Type-Rechten oder
+  eine FLS-Freigabe (PS-Entscheidung — nicht Developer-Scoping, keine stille
+  PS-Aufweitung).
+- **E2E-Specs:** `SCRUM-542.spec.ts` / `_probe542.spec.ts` referenzieren Subject/Type
+  nicht (grep-measured) — nur der Seed aendert sich.

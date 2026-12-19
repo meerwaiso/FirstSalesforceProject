@@ -20,7 +20,7 @@ Tasks dürfen nicht zählen; Alt-Daten werden nicht nachträglich gezählt.
 
 | Messung | Wert | Quelle |
 |---|---|---|
-| `Task.Type` | **existiert nicht mehr** — `Schema.getGlobalDescribe()`-Map: `false`; SOQL: `Invalid field`; Konstruktor `new Task(Type='Call')`: Compile-Fehler | 3 Probe-Wege, `sf apex run` / `sf sobject describe` |
+| `Task.Type` | **existiert** — Picklist `Call, Meeting, Other, Email` (alle aktiv). Die ursprüngliche Messung „existiert nicht mehr" war ein **FLS-Blindfleck**: Describe/SOQL/anonymes Apex liefen als CLI-Benutzer ohne Feldrechte. Korrigiert 19.12. via Tooling-FieldDefinition (`Type \| Picklist`) + deployter 62.0-Klasse (System-Kontext) | Tooling-API + `Scr542TypeProbe` (19.12.) |
 | `Task.Subject` | Picklist/Combobox, Werte: `Call, Email, Send Letter, Send Quote, Other` | `sf sobject describe Task` |
 | `Task.Status` | Picklist: `Not Started, In Progress, Completed, Waiting on someone else, Deferred` | dito |
 | `Task.TaskSubtype` | Picklist: `Task, Email, ListEmail, Cadence, Call, LinkedIn` (systemverwaltet, EAC/LinkedIn) | dito |
@@ -31,22 +31,17 @@ Tasks dürfen nicht zählen; Alt-Daten werden nicht nachträglich gezählt.
 | Kontakt-Layout | `force-app/main/default/layouts/Contact-Contact Layout.layout-meta.xml` (flaches layouts/-Verzeichnis) | `git ls-tree origin/master` |
 | `objects/Task/` im Repo | existiert **nicht** → Developer legt `objects/Task/fields/` an (Standard-Object-Feld-Pattern, Skill `salesforce-sf-deploy-standard-object-fields`) | `git ls-tree origin/master` |
 
-## ⚠️ Befund (KRITISCH,跨-Ticket — blockiert CI nicht, aber jede Ganz-Repo-Kompilierung)
+## Befund (KRITISCH,跨-Ticket) — **ZURÜCKGENOMMEN 19.12. (Fehldiagnose)**
 
-**`Task.Type` ist aus dem Test-Org-Wörterbuch (API 68.0) entfernt** (gemessen, s. Tabelle).
-Auf `origin/master` referenzieren aber **vier Artefakte** `Type`:
-`LastRealContactDateTrigger.trigger` + `.cls`, `AccountLastContactHandler.cls`
-(`countsTask`), `SCRUM413LastRealContactDateTest.cls`, `SCRUM504LastContactTest.cls`.
-⇒ **Master kann gegen das aktuelle Test-Org-Wörterbuch nicht mehr kompilieren.**
-PR #279 (19.12.) war trotzdem grün, weil der CI-Apex-Job den **deployten Org-Code**
-testet, nicht den Branch-Code (House-Befund 438/517) und der Drift Gate für #279
-**skipped** wurde. Für SCRUM-542 heißt das: Jeder ganze-Repo-Deploy/drift-gate-Lauf,
-der master-Quellen hochlädt, wird rot — **unabhängig von diesem Ticket**.
-**Nötig: eigenes Bug-Ticket** (413/504-Prädikate von `Type` auf ein existierendes Feld
-umhängen; Empfehlung: `Subject='Call'`, gemessen). Owner: User/PO-Entscheidung.
-SCRUM-542 fixt das **nicht** (Scope) — aber der Developer rechnet damit, dass
-Ganz-Repo-Validierung rot sein kann, und diffed gegen diesen Befund statt sich
-selbst die Schuld zu geben.
+**Ursprüngliche (falsche) These:** „`Task.Type` ist aus dem Test-Org-Wörterbuch entfernt; master kann nicht mehr kompilieren."
+**Korrigiert:** `Task.Type` **existiert** als Picklist (`Call/Meeting/Other/Email`, gemessen 19.12. via
+Tooling-FieldDefinition und deployter 62.0-Klasse). Die drei damaligen Probe-Wege (Describe, SOQL,
+anonymes Apex) liefen alle als CLI-Benutzer und teilen dessen **fehlende Feldrechte auf Task.Type**
+(FLS-Blindfleck) — deployte Klassen und Tests erzwingen keine User-FLS, deshalb kompilierte master
+und der Drift Gate #279 war gegen Prod grün.
+**Konsequenz:** 413/504 bleiben auf `Type` (rückwärts konsequent — SCRUM-543/PR #282 wurde als
+Fehldiagnose geschlossen, Jira 24807). SCRUM-542 nutzt ebenfalls `Type` als Anruf-Identität
+(ADR-2, Decision 24809). Die Typ-Werte für Test-Fixtures (`Call`, `Email`) sind messbelegt.
 
 ## Komponenten
 
@@ -101,11 +96,11 @@ dass `Missed_Call_Counted__c` intern/automatisch ist (kein Layout, keine FLS fü
 ```
 ContactLink(t)   := t.WhoId != null && String.valueOf(t.WhoId).startsWith('003')   // Haus 413
 DateSet(t)       := t.ActivityDate != null
-MissedCall(t)    := ContactLink(t) && DateSet(t) && t.Subject == 'Call'
+MissedCall(t)    := ContactLink(t) && DateSet(t) && t.Type == 'Call'
                     && t.Status != 'Completed' && t.ActivityDate <= Date.today()
-ReachedCall(t)   := ContactLink(t) && DateSet(t) && t.Subject == 'Call'
+ReachedCall(t)   := ContactLink(t) && DateSet(t) && t.Type == 'Call'
                     && t.Status == 'Completed'
-EmailContact(t)  := ContactLink(t) && DateSet(t) && t.Subject == 'Email'
+EmailContact(t)  := ContactLink(t) && DateSet(t) && t.Type == 'Email'
                     && t.Status == 'Completed'
 MeetingEnds(e)   := e.WhoId != null && 003-Prefix && (e.EndDateTime != null ? e.EndDateTime <= Now()
                     : (e.AllDayEvent && e.ActivityDate != null && e.ActivityDate <= Date.today()))  // Haus 504-Ende-Regel
@@ -209,10 +204,12 @@ Light-Sichtbarkeit = FLS (PS) + App-Builder-Platzierung = **Org-Step** (Tabelle 
 1. **Apex, kein Flow** (Default-Regel): verzweigtes Ereignis-Mapping (Insert/Update/
    Delete × Call/Email/Event), Bulk-Verhalten und Lösch-Rollback — Flows haben hier
    wiederholt Deploy-/Schema-Probleme gemacht; Haus-Muster 413/504 ist Apex.
-2. **Anruf-Identität = `Task.Subject == 'Call'`** (gemessen: `Type` existiert nicht
-   mehr; `Subject` ist die Rep-Sichtbare-Kanalphicklist mit exakt dem Wert `Call`;
-   `TaskSubtype`/`CallType` sind systemverwaltet/EAC, `CallDisposition` freitext
-   ohne Werte). Kontakt-Bezug über **WhoId** (Haus 413; 504 nutzt WhatId→Account,
+2. **Anruf-Identität = `Task.Type == 'Call'`** (korrigiert 19.12., Decision 24809: `Type` ist
+   Picklist `Call/Meeting/Other/Email` — messbelegt via Tooling-FieldDefinition + deployter
+   62.0-Klasse; die frühere Annahme „`Type` existiert nicht mehr" war ein FLS-Blindfleck des
+   CLI-Benutzers. `Subject` ist in Prod **Freitext** und damit als Prädikat unzuverlässig;
+   `TaskSubtype`/`CallType` sind systemverwaltet/EAC, `CallDisposition` freitext ohne Werte).
+   Kontakt-Bezug über **WhoId** (Haus 413; 504 nutzt WhatId→Account,
    für Kontakt ist WhoId der Haus-Weg), `ActivityDate` Pflicht (Haus 504).
 3. **Outcome-Regel ohne neues Erfassfeld:** `Status='Completed'` = erreicht (Haus-
    Semantik 413/504 „abgeschlossener Call" = realer Kontakt); unvollständig +
@@ -259,14 +256,14 @@ Light-Sichtbarkeit = FLS (PS) + App-Builder-Platzierung = **Org-Step** (Tabelle 
 
 ## Offene Punkte (blockieren die Implementierung NICHT)
 
-- [ ] **OP-1 (PO):** Outcome-Betriebsregel — „verpasster Anruf = Task `Subject='Call'`,
+- [ ] **OP-1 (PO):** Outcome-Betriebsregel — „verpasster Anruf = Task `Type='Call'`,
   **nicht** auf Completed, mit Versuchsdatum heute/früher;erreichter Anruf = Task
   completed." Reps müssen das so loggen; die Org hat keins der vorhandenen Status-
   felder für „nicht erreicht" (gemessen). PO bestätigt oder benennt ein anderes
   Erfassungsmuster (dann Minor-Change am Prädikat).
 - [ ] **OP-2 (PO, non-blocking):** „Kontakt antwortet" = echte Eingangs-Mail
   (`EmailMessage`, 0 Zeilen in Test-Org) erst in v2; v1 deckt geloggte E-Mail-
-  Aktivitäten (`Subject='Email'`, completed) ab.
+  Aktivitäten (`Type='Email'`, completed) ab.
 - [ ] **OP-3 (non-blocking):** Undelete eines gelöschten verpassten Anruf zählt nicht
   erneut (bewusst, sichere Richtung). Wenn gewünscht: After-undelete-Zweig + Test.
 - [ ] **Org-Steps (→ @devops-agent beim Release, mit Read-back):** Lightning-App-

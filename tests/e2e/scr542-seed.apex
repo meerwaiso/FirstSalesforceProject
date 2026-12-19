@@ -1,5 +1,8 @@
 // SCRUM-542 E2E-Fixtures — idempotent re-seed (full reset each run).
 // Run: sf apex run -f tests/e2e/scr542-seed.apex --target-org Test-Org
+// ACHTUNG (seit Umstellung auf Type, 19.12.): anonyme Ausführung als CLI-Benutzer
+// scheitert am FLS-Blindfleck auf Task.Type (Compile-Fehler). Ausführen als Benutzer
+// mit Task.Type-Rechten oder nach FLS-Freigabe (Architect-Entscheidung) — siehe Ticket.
 // Fixtures (LastName prefix AAA- sorts onto list-view page 1 — measured SCRUM-541):
 //   AAA-SCRUM-542-ONE        1 missed call -> streak 1 (AC1)
 //   AAA-SCRUM-542-MARKED     3 missed calls  -> streak 3, marker true (AC2/AC5/AC8)
@@ -26,21 +29,21 @@ for (Contact c : cs) { byName.put(c.LastName, c.Id); }
 
 List<Task> tasks = new List<Task>();
 // ONE: a single missed call (AC1 — streak 1)
-tasks.add(new Task(WhoId = byName.get('AAA-SCRUM-542-ONE'), Subject = 'Call', Status = 'Not Started', ActivityDate = Date.today()));
-// MARKED: three missed calls (Subject 'Call', Status != Completed, today)
+tasks.add(new Task(WhoId = byName.get('AAA-SCRUM-542-ONE'), Type = 'Call', Status = 'Not Started', ActivityDate = Date.today()));
+// MARKED: three missed calls (Type 'Call', Status != Completed, today)
 for (Integer i = 0; i < 3; i++) {
-    tasks.add(new Task(WhoId = byName.get('AAA-SCRUM-542-MARKED'), Subject = 'Call', Status = 'Not Started', ActivityDate = Date.today()));
+    tasks.add(new Task(WhoId = byName.get('AAA-SCRUM-542-MARKED'), Type = 'Call', Status = 'Not Started', ActivityDate = Date.today()));
 }
 // RESETCALL: three missed, then one completed call (net streak 0)
 for (Integer i = 0; i < 3; i++) {
-    tasks.add(new Task(WhoId = byName.get('AAA-SCRUM-542-RESETCALL'), Subject = 'Call', Status = 'Not Started', ActivityDate = Date.today()));
+    tasks.add(new Task(WhoId = byName.get('AAA-SCRUM-542-RESETCALL'), Type = 'Call', Status = 'Not Started', ActivityDate = Date.today()));
 }
-tasks.add(new Task(WhoId = byName.get('AAA-SCRUM-542-RESETCALL'), Subject = 'Call', Status = 'Completed', ActivityDate = Date.today()));
+tasks.add(new Task(WhoId = byName.get('AAA-SCRUM-542-RESETCALL'), Type = 'Call', Status = 'Completed', ActivityDate = Date.today()));
 // RESETMAIL: three missed, then one completed Email task (net streak 0)
 for (Integer i = 0; i < 3; i++) {
-    tasks.add(new Task(WhoId = byName.get('AAA-SCRUM-542-RESETMAIL'), Subject = 'Call', Status = 'Not Started', ActivityDate = Date.today()));
+    tasks.add(new Task(WhoId = byName.get('AAA-SCRUM-542-RESETMAIL'), Type = 'Call', Status = 'Not Started', ActivityDate = Date.today()));
 }
-tasks.add(new Task(WhoId = byName.get('AAA-SCRUM-542-RESETMAIL'), Subject = 'Email', Status = 'Completed', ActivityDate = Date.today()));
+tasks.add(new Task(WhoId = byName.get('AAA-SCRUM-542-RESETMAIL'), Type = 'Email', Status = 'Completed', ActivityDate = Date.today()));
 insert tasks;
 
 // Read-back (evidence for the report, not an assertion):

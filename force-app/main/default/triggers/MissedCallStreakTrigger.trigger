@@ -1,7 +1,7 @@
 /**
  * SCRUM-542: Trigger für Task — dünner Dispatcher (Haus-Muster 413).
  * Ein Handler-Aufruf pro Durchlauf (bulk-sicher). Prädikate und Verhalten:
- * MissedCallStreakHandler (Subject='Call' + WhoId-003 + ActivityDate;
+ * MissedCallStreakHandler (Type='Call' + WhoId-003 + ActivityDate;
  * Status!='Completed' beim Insert = verpasst, 'Completed' = erreicht).
  */
 trigger MissedCallStreakTrigger on Task (after insert, after update, after delete) {
