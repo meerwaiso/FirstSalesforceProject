@@ -40,6 +40,11 @@
         <field>Contact.Loeschanfrage_Benachrichtigung_Zuletzt__c</field>
         <readable>true</readable>
     </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Contact.Loeschanfrage_Consent_Vorher__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
     <hasActivationRequired>false</hasActivationRequired>
     <label>SCRUM544_Loeschanfrage</label>
     <description>SCRUM-544 (DSGVO): Read-FLS auf alle 8 Loeschanfrage-/Loeschung-Felder am Contact fuer Service/Vertrieb und DPO-Listen (AK7/AK8). Edit nur ueber das _Write-PS.</description>

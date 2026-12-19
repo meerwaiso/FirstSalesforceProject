@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-544 Rev 2 (User-entscheidungen O-1/O-2/O-4, Kommentar 24842,
+     Design Rev 2 docs/SCRUM-544-design.md):
+     1) Neues Speicher-Feld Loeschanfrage_Consent_Vorher__c (O-4/ADR-7)
+     2) Permission Sets: Read+Write um das neue Feld (Write = read+edit,
+        Handler-DML laeuft im Benutzer-FLS-Modus, Haus SCRUM-505/459)
+        + Agent_Field_Access neu generiert (CI-Gate).
+     Feld ERST, dann PS (Haus-Reihenfolge). -->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>Contact.Loeschanfrage_Consent_Vorher__c</members>
+        <name>CustomField</name>
+    </types>
+    <types>
+        <members>SCRUM544_Loeschanfrage</members>
+        <members>SCRUM544_Loeschanfrage_Write</members>
+        <members>Agent_Field_Access</members>
+        <name>PermissionSet</name>
+    </types>
+    <version>62.0</version>
+</Package>
