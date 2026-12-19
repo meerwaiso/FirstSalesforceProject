@@ -32,5 +32,5 @@
     </fieldPermissions>
     <hasActivationRequired>false</hasActivationRequired>
     <label>SCRUM545_Sales_Credit_Read</label>
-    <description>SCRUM-545 Sales: ausschliesslich Read auf alle sechs Kredit-Felder (Account: Kreditlimit, ausstehender Saldo; Opportunity: Freigekennzeichen, Snapshot-Betrag, verfuegbarer Kredit, Kreditdifferenz). Das Freigekennzeichen ist fuer Sales schreibgeschuetzt (AC5). Objekte bleiben ueber das Profil; das PS traegt nur FLS (Muster SCRUM384).</description>
+    <description>SCRUM-545 Sales: ausschliesslich Read auf alle sechs Kredit-Felder (Account + Opportunity); das Freigekennzeichen ist schreibgeschuetzt (AC5). Nur FLS, Objekte ueber Profil (Muster SCRUM384).</description>
 </PermissionSet>

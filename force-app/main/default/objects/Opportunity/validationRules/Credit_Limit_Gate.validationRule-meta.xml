@@ -2,7 +2,7 @@
 <ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Credit_Limit_Gate</fullName>
     <active>true</active>
-    <description>SCRUM-545: Blockiert den Uebergang zu Closed Won, wenn der Betrag den verfuegbaren Kredit (Kreditlimit minus ausstehender Saldo) ueberschreitet und keine aktuelle Finance-Freigabe existiert. Bestandsschutz AC8: nur ISNEW oder ISCHANGED(StageName). AC4: Freigabe gilt nur bis zum freigegebenen Betrag (Snapshot Credit_Approved_Amount__c); Erhoehlung des Betrags invalidiert sie.</description>
+    <description>SCRUM-545 Credit-Gate: blockiert Won-Close ueber dem verfuegbaren Kredit ohne aktuelle Finance-Freigabe. Nur ISNEW/Stage-Wechsel (Bestandsschutz AC8); Erhoehung ueber den Snapshot invalidiert (AC4).</description>
     <errorConditionFormula>AND(
     ISPICKVAL(StageName, &quot;Closed Won&quot;),
     OR(ISNEW(), ISCHANGED(StageName)),

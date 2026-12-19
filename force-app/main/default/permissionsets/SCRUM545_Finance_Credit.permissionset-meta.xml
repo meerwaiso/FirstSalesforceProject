@@ -32,5 +32,5 @@
     </fieldPermissions>
     <hasActivationRequired>false</hasActivationRequired>
     <label>SCRUM545_Finance_Credit</label>
-    <description>SCRUM-545 Finance: Read+Edit auf Kreditlimit und ausstehenden Saldo (Account), Read+Edit auf das Freigekennzeichen und den Snapshot-Betrag (Opportunity — der Trigger-Write-Pfad laeuft im Benutzer-FLS-Modus, Haus 459/505), Read auf die beiden Formelfelder. Objekte (Account/Opportunity-CRUD) bleiben ueber das Profil; das PS traegt nur FLS (Muster SCRUM384).</description>
+    <description>SCRUM-545 Finance: Read+Edit auf Kreditlimit/Saldo (Account) und Freigekennzeichen/Snapshot (Opportunity — Trigger-Write-Pfad im Benutzer-FLS-Modus, Haus 459/505), Read auf die Formelfelder. Nur FLS, Objekte ueber Profil (Muster SCRUM384).</description>
 </PermissionSet>
