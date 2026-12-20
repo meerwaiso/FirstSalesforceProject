@@ -231,3 +231,32 @@ Architect-Survey-Befunde: `docs/SCRUM-547-notizen.md`.
   MD-Parent-Feldern: 'You cannot deploy to a required field') — FLS-Gate rot, und da
   FLS-Gate (ci.yml L270) VOR dem Apex-Gate (L292) im selben Job laeuft, skippt das
   Apex-Gate erneut ⇒ CI-Test-Evidenz erst nach Architekten-Entscheidung zu Punkt 1.
+
+## Runde 3 (2026-12-20 Abend — Fortsetzung des um 22:52 unterbrochenen Laufs)
+- **Coverage-Lücke geschlossen**: CI Apex Gate (Run 50683493765 auf 8f871f0) maß
+  RealignmentController bei 70,833 % (L31-37, L51-52 unbelegt — Guard-Pfade,
+  Regel ≥75 %). Fix: (1) startPreview LIST-Query + isEmpty statt Einzel-
+  Zuweisung (LIMIT-1-Einzelzuweisung wirft QueryException 'List has no rows'
+  VOR dem null-Guard — Pfad war unerreichbar, gemessen T12 Run 707WU00001bttB7);
+  (2) T12-T14 decken die drei AuraHandledException-Guards ab.
+  **Run 707WU00001btKix: 17/17 GRÜN** (inkl. Bulk 34,4 s).
+- **Reviewer-Punkte 24910 verifiziert (alle drei in btKix grün)**: (a) geschlossener
+  Case fixture+Assert (Z184-192, IsClosed-Queries Z299-306); (b) Bulk-Test
+  testBulkTwoThousandAccounts (T10); (c) Savepoint-Rollback
+  testAtomicityForcedFailure_midChunkRowFailsOthersMove.
+- **FLS-Gate Punkt 1**: Plattform verweigert fieldPermissions auf MD-Parent-Feldern
+  (gemessen); Master hat das Gate mit #298 (2dbba7f) angepasst (MD-Skip).
+  Branch-Basis 1076ca6 lief mit ALTEM fls-gate → lokal und CI rot. Merge
+  origin/master (1643949) holt den Skip herein — keine Konflikte (nur
+  scripts/fls-gate.py, +7/-3).
+- **T10-CPU-Eskalation** (User-Anweisung 23:30: nicht weiter zuschneiden, mit
+  Messbelegen an @architect-agent): Schnitte 559f40b (Cases 20/Tasks 150) →
+  06376ed (Cases 5/Tasks 20, nur Chunk 1) → a55df7a (2001 Zeilen reiner
+  Account-Pfad) — Kombinations-Scope blieb rot (bt0B7 bei queryChunk), Einzel-
+  Lauf gruen (btmkf), gleicher Code = CPU-Streuung. Plattform-Grenzen gemessen:
+  ein startTest/stopTest-Paar pro Methode (bt0Et FinalException 'Testing already
+  started') ⇒ Design „Fenster pro Ketten-Glied" (Design L360-363) plattformseitig
+  unmöglich; async→async-Enqueue im Test-Kontext = Maximum stack depth (btP6l);
+  AccountLastContactTaskTrigger-Recompute ≈ 3-4 SELECTs pro Einzel-Update (btTXR).
+  Runde-3-Versuch (e3c5c6d): Fixture VOR das startTest-Fenster verschoben —
+  Einzel-Lauf btKix 17/17 grün; Kombinations-Scope = CI nach Push.
