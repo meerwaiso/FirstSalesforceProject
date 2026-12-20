@@ -359,5 +359,26 @@ DeveloperName/Label/DataType mit EntityDefinition-Filter, wenn noetig.
   null) UNVERAENDERT — nur der eingetragene Fixture-Wert ändert sich (auflage
   aus 24877 eingehalten).
 - Verifikation: beide Klassen in Test-Org (Ergebnis im PR-Kommentar/CI).
-  Prod-ReMessung: nächster nächtlicher Drift-Gate-Lauf auf master nach Merge —
+- Prod-ReMessung: nächster nächtlicher Drift-Gate-Lauf auf master nach Merge —
   24877 verlangt ihn vor dem gebündelten Release (541+542+544) ohnehin.
+
+## State-Ebene: Prod-Messung 24885 + Kombinations-Entscheidung (20.12., 2. Runde)
+
+- Messung (DevOps 24885, read-only gegen Prod 00Dg500000DkTtzEAF):
+  MailingCountry/MailingState/OtherCountry/OtherState durchgängig `string`,
+  picklist: false, Werteliste 0 — die Validierung stammt aus dem Plattform-
+  Territory-Modell und ist über Metadaten nicht enumerierbar. Prod-Live-Daten:
+  US-Staaten im Einsatz (Contact-Zeilen: (United States, North Carolina),
+  (United States, Kansas, United States, Kansas), (United States, California);
+  Account Billing: 8 US-Staaten). 'Germany' kommt in keinen Prod-Daten vor —
+  und es ist kein valider State für 'Germany' beobachtbar.
+- Entscheidung (Empfehlung 24885, Entscheidung bei Developer): Fixture-
+  Kombination (United States, California) für Mailing- UND Other-Adresse —
+  Werte mit Prod-Datenbeleg; Test-Org akzeptiert alles (gemessen); AK3-
+  Assertions (State vor Löschung ungleich null, danach null) UNVERAENDERT.
+  Geändert: 8 Zeilen — 4× Country 'Germany' → 'United States', 4× State
+  'Testbundesland'/'Testbundesland 2' → 'California'.
+- Caveat (aus 24885): Prod-Zeilen könnten älter sein als die Territory-
+  Validierung — das bindende Gate bleibt der nächtliche Drift-Lauf auf master
+  nach Merge. Kandidaten-Probing (10 Werte × ~50 min/Lauf) von DevOps als
+  unpraktikabel verworfen.
