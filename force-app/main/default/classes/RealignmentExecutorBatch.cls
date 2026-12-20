@@ -36,8 +36,12 @@
  * @author developer-agent
  * @date 2026-12-20
  */
-global without sharing class RealignmentExecutorBatch
-    implements Database.Batchable<Realignment_Move__c> {
+// House-Pattern (AccountLastContactRebuilder): Batchable<SObject> +
+// typisierter scope in execute — ein typisierter Batchable<T> verlangt
+// Iterable<T> von start, was der QueryLocator nicht liefert (gemessen:
+// "must implement the method System.Iterable<T> ... start").
+public without sharing class RealignmentExecutorBatch
+    implements Database.Batchable<SObject> {
 
     /** Deutscher Satz für D-6 (kein Stellvertreter) — House 483: Text(255). */
     public static final String ERR_KEIN_DEPUTY =
@@ -45,11 +49,11 @@ global without sharing class RealignmentExecutorBatch
 
     private final Id planId;
 
-    global RealignmentExecutorBatch(Id planId) {
+    public RealignmentExecutorBatch(Id planId) {
         this.planId = planId;
     }
 
-    global Database.QueryLocator start(Database.BatchableContext bc) {
+    public Database.QueryLocator start(Database.BatchableContext bc) {
         return Database.getQueryLocator([
             SELECT Id, Account__c, Previous_Owner__c, Target_Owner__c,
                    Status__c, Decision__c, Is_Key_Account__c
@@ -58,7 +62,7 @@ global without sharing class RealignmentExecutorBatch
         ]);
     }
 
-    global void execute(Database.BatchableContext bc,
+    public void execute(Database.BatchableContext bc,
                         List<Realignment_Move__c> scope) {
         if (scope == null || scope.isEmpty()) {
             return;
@@ -219,7 +223,7 @@ global without sharing class RealignmentExecutorBatch
             + rowUpdates.size() + ' Statusgeschrieben');
     }
 
-    global void finish(Database.BatchableContext bc) {
+    public void finish(Database.BatchableContext bc) {
         // Plan-Stempel + Abschlusszustand + Benachrichtigung (Design §2.3/2.8).
         // Effective_Date__c wird hier NICHT gelesen: der Runner-User trägt
         // das Feld nicht (Write-PS = Maschinen-Felder), und der Stempel

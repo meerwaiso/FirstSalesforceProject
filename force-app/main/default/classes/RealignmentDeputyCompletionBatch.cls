@@ -20,10 +20,10 @@
  * @author developer-agent
  * @date 2026-12-20
  */
-// public statt global: Apex verlangt für Batchable-Implementierungen
-// public/without sharing (Compile-Messung 2026-12-20).
+// public statt global + Batchable<SObject>: House-Pattern
+// AccountLastContactRebuilder (gemessen 2026-12-20).
 public without sharing class RealignmentDeputyCompletionBatch
-    implements Database.Batchable<Realignment_Move__c> {
+    implements Database.Batchable<SObject> {
 
     public Database.QueryLocator start(Database.BatchableContext bc) {
         return Database.getQueryLocator([
