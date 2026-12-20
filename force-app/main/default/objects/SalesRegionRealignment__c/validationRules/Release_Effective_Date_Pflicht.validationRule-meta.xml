@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Release_Effective_Date_Pflicht</fullName>
+    <active>true</active>
+    <description>SCRUM-547 VR-1 (Release gate): Ein Plan kann nur mit Wirksamkeitsdatum auf 'Freigegeben' gesetzt werden. ISCHANGED-Wrapper, damit bestehende Entwürfe ohne Datum nicht nachträglich rot werden (House-Form: LockReason_PflichtBeiGesperrt, SCRUM-384).</description>
+    <errorConditionFormula>AND(
+    ISCHANGED(Status__c),
+    ISPICKVAL(Status__c, "Freigegeben"),
+    ISBLANK(Effective_Date__c)
+)</errorConditionFormula>
+    <errorMessage>Freigegeben braucht ein Wirksamkeitsdatum. Bitte zuerst „Wirksam ab" setzen.</errorMessage>
+</ValidationRule>

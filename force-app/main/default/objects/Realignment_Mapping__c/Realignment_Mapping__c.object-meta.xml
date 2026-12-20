@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <label>Regionsumplanung-Zuordnung</label>
+    <pluralLabel>Regionsumplanung-Zuordnungen</pluralLabel>
+    <sharingModel>Private</sharingModel>
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>SCRUM-547: Zuordnungszeile eines Plans (Master-Detail → SalesRegionRealignment__c): PLZ-Präfixe und/oder Länder → Region → Zuständlicher Verantwortlicher. Matching-Semantik identisch zum Live-Mechanismus SalesRegionAssignment__c (SCRUM-487/536: kommagetrennte Werte, trim+upper, längster PLZ-Präfix gewinnt, Länder zuerst); die Live-Tabelle bleibt unangetastet (ADR-5), bis die neue Karte separat übernommen wird.</description>
+</CustomObject>

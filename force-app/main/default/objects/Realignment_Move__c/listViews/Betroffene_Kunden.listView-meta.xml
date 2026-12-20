@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ListView xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Betroffene_Kunden</fullName>
+    <columns>Status__c</columns>
+    <columns>Previous_Owner__c</columns>
+    <columns>Target_Owner__c</columns>
+    <columns>Final_Owner__c</columns>
+    <columns>Open_Opportunities__c</columns>
+    <columns>Open_Cases__c</columns>
+    <columns>Open_Tasks__c</columns>
+    <filterScope>Everything</filterScope>
+    <label>Betroffene Kunden</label>
+</ListView>

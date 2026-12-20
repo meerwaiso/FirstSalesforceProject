@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Deputy__c</fullName>
+    <label>Stellvertreter</label>
+    <description>SCRUM-547: Stellvertreter des Ziel-Owners aus Absence__c (Deputy__c der laufenden Abwesenheit, Winner-Regel wie AbsenceSyncHandler), dem der Kunde vorübergehend zugewiesen wurde. System-write durch die Engine.</description>
+    <referenceTo>User</referenceTo>
+    <relationshipLabel>Betroffene Kunden (Stellvertreter)</relationshipLabel>
+    <relationshipName>RealignmentMoveDeputy</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

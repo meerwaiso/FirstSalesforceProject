@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Error_Detail__c</fullName>
+    <label>Fehlerdetail</label>
+    <description>SCRUM-547: Deutscher Satz, warum die Zeile im Fehler landed (House: SCRUM-483 Error_Detail__c Text(255)); wird vom Manager-„Wiederholen" geleert. System-write durch die Engine.</description>
+    <unique>false</unique>
+    <length>255</length>
+    <required>false</required>
+    <type>Text</type>
+</CustomField>

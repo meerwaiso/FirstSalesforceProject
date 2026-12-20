@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Final_Owner__c</fullName>
+    <label>Tatsächlicher Owner nach Umzug</label>
+    <description>SCRUM-547: Wer den Kunden nach der Ausführung tatsächlich hat — = Target_Owner__c bei anwesendem Ziel, = Stellvertreter bei Status 'Stellvertretung'. System-write durch RealignmentExecutorBatch/RealignmentDeputyCompletionBatch.</description>
+    <referenceTo>User</referenceTo>
+    <relationshipLabel>Betroffene Kunden (tatsächlicher Owner)</relationshipLabel>
+    <relationshipName>RealignmentMoveFinalOwner</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

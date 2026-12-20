@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Mapping_Mergebiet_Pflicht</fullName>
+    <active>true</active>
+    <description>SCRUM-547 VR-2: Jede Zuordnungszeile braucht mindestens eines der beiden Mergebiete — sonst Could-Matching-Semantik (weder PLZ-Präfix noch Land) und die Zeile wäre tot.</description>
+    <errorConditionFormula>AND(
+    ISBLANK(Postal_Prefixes__c),
+    ISBLANK(Countries__c)
+)</errorConditionFormula>
+    <errorMessage>Je Zeile PLZ-Präfixe oder Länder nötig — eine Zeile ohne Mergebiet kann keinen Kunden zuordnen.</errorMessage>
+</ValidationRule>

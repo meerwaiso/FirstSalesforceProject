@@ -1,0 +1,44 @@
+# SCRUM-547 Notizen (Developer-Implementierung, ab 2026-12-20)
+
+Arbeits-Worktree: `/home/fino/Desktop/SoftwareProjects/Salesforce/wt-547`
+Branch: `feature/SCRUM-547-realignment` (frisch von `origin/master @ 1076ca6`,
+Architect-Design-Commit `8e52ebd` per Cherry-Pick übernommen → `17a4407`).
+Shared Checkout NICHT anfassen (steht auf feature/SCRUM-424, fremde Dateien!).
+
+## Spec
+Autoritative Build-Spec: `docs/SCRUM-547-design.md` (Commit 17a4407).
+Architect-Survey-Befunde: `docs/SCRUM-547-notizen.md`.
+
+## House-Formen (gemessen in origin/master, 2026-12-20)
+- Object-Meta: `objects/CustomerTransfer__c/CustomerTransfer__c.object-meta.xml`
+  (Private + AutoNumber `TRANSFER-{0000}`) bzw. `SalesRegionAssignment__c` (REGION-{0000}).
+- Feld-Formen: Text `SalesRegionAssignment__c/fields/Postal_Areas__c`, Picklist
+  `CustomerTransfer__c/fields/Status__c`, DateTime `.../Transferred_At__c`,
+  User-Lookup `.../To_User__c`, MasterDetail
+  `OpenOpportunityHistory__c/fields/AccountId__c`, Number
+  `Account/fields/Customer_Since_Days__c`, Date `Account/fields/Last_Contact_Date__c`,
+  Checkbox `Account/fields/Is_Group_Root__c` (defaultValue false).
+- VR-Form: `Account/validationRules/LockReason_PflichtBeiGesperrt.validationRule-meta.xml`.
+- ListView-Form mit Filtern: `Case/listViews/Eskalierte_Faelle.listView-meta.xml`
+  (`<filters><field/><operation>equals</operation><value>`; Mehrfachfilter = mehrere
+  `<filters>`-Blöcke ODER kommagetrennte Werte in einem — Eskalierte nutzt
+  `Kritisch,Erhöht` in einem Filter).
+- PS-Form: `permissionsets/SCRUM545_Finance_Credit.permissionset-meta.xml`
+  (fieldPermissions + hasActivationRequired + label + description).
+- LWC-Meta: `lwc/betreuungsuebergabe/betreuungsuebergabe.js-meta.xml`
+  (apiVersion 67.0, RecordAction ScreenAction).
+- Related-List-Präzedenz auf Account-Layouts: `OpenOpportunityHistory__c.AccountId__c`
+  steht in `layouts/Account-Account Layout.layout-meta.xml` UND
+  `layouts/Account-Account %28Sales%29 Layout.layout-meta.xml` → Umzugszeilen-Delta
+  in beide.
+
+## Build-Reihenfolge (aus Design §Build-Reihenfolge)
+1. [ ] Objekte+Felder+VRs+ListViews+Layout-Delta → check-only validate → Deploy
+2. [ ] 3 PS + Test-Org-Zuweisung + Read-back
+3. [ ] Apex (Service→Batches→Trigger→Controller→Notify) + LWC
+4. [ ] 3 Testklassen + RunSpecifiedTests-Deploy
+5. [ ] Scheduler scheduln (Org-Schritt), Evidence AsyncApexJob
+6. [ ] PR + Manifest `manifest/scr547-phase*.xml`
+
+## Befunde / Entscheidungen
+- (leer — hier jeden hart erkämpften Befund mit Befehl nachtragen)

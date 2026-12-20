@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Countries__c</fullName>
+    <label>Länder</label>
+    <description>SCRUM-547: kommagetrennte LänderNamen — identische Semantik wie SalesRegionAssignment__c.Countries__c (SCRUM-536): Werte exakt wie gespeichert (z. B. 'United States'), Matching trim+upper-case, Länder-first vor dem PLZ-Präfix-Fallback.</description>
+    <unique>false</unique>
+    <length>255</length>
+    <required>false</required>
+    <type>Text</type>
+</CustomField>

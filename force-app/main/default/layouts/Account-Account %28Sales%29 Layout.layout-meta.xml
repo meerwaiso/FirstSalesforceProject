@@ -318,6 +318,15 @@
         <fields>Open_Value__c</fields>
         <relatedList>OpenOpportunityHistory__c.AccountId__c</relatedList>
     </relatedLists>
+    <!-- SCRUM-547: Umzugszeilen der Sales-Regionsumplanung (Traceability je Kunde) -->
+    <relatedLists>
+        <fields>Status__c</fields>
+        <fields>Previous_Owner__c</fields>
+        <fields>Target_Owner__c</fields>
+        <fields>Final_Owner__c</fields>
+        <fields>Moved_At__c</fields>
+        <relatedList>Realignment_Move__c.Account__c</relatedList>
+    </relatedLists>
     <relatedLists>
         <fields>CASES.CASE_NUMBER</fields>
         <fields>NAME</fields>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Target_Owner__c</fullName>
+    <label>Zuständlicher Verantwortlicher</label>
+    <description>SCRUM-547: Der Verantwortliche, der diese PLZ-Bereiche/Länder ab dem Wirksamkeitsdatum betreut. Pflichtfeld (required=true) — daher kein fieldPermissions-Eintrag in den PS-Files möglich (Deploy verweigert Pflichtfeld-FLS, gemessen SCRUM-505); Zugriff über Objekt-CRUD.</description>
+    <referenceTo>User</referenceTo>
+    <relationshipLabel>Regionsumplanung-Zuordnungen (Zuständlicher)</relationshipLabel>
+    <relationshipName>RealignmentMappingTargets</relationshipName>
+    <required>true</required>
+    <type>Lookup</type>
+</CustomField>
