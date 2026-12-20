@@ -161,10 +161,13 @@ private class SCRUM547RealignmentTest {
             insert opps;
             insert new Case(AccountId = f.accNorth, Origin = 'Web', Status = 'New',
                 Subject = 'Offener Fall', OwnerId = f.repOld);
-            insert new Task(WhatId = f.accNorth, OwnerId = f.repOld,
-                Subject = 'Offene Aufgabe', Status = 'Not Started',
-                ActivityDate = Date.today().addDays(3));
         }
+        // Task-Insert TOP-LEVEL (System-Kontext): kein PS im Repo gewährt
+        // Task-Objektzugriff (gemessen 2026-12-20), die Haus-Präzedenz 516
+        // deckt Fixture-DML als Test-Runner ab.
+        insert new Task(WhatId = f.accNorth, OwnerId = f.repOld,
+            Subject = 'Offene Aufgabe', Status = 'Not Started',
+            ActivityDate = Date.today().addDays(3));
         return f;
     }
 
@@ -441,7 +444,7 @@ private class SCRUM547RealignmentTest {
         // 'Behalten' -> überlebt) + unentschlossene Waise (fliegt raus).
         mkRow(f, f.accNorth, 'Ausgeschlossen', 'Offen', f.repNew);
         mkRow(f, f.accNoMatch, 'Vorgesehen', 'Behalten', f.repNew);
-        mkRow(f, f.accExtra, 'Vorgesehen', 'Offen', f.repNew);
+        mkRow(f, accExtra, 'Vorgesehen', 'Offen', f.repNew);
 
         Test.startTest();
         Database.executeBatch(new RealignmentPreviewBatch(f.planId), 25);
@@ -458,7 +461,7 @@ private class SCRUM547RealignmentTest {
             'T5: the decided orphan survives.');
         System.assertEquals(0, [SELECT COUNT(Id) cnt FROM Realignment_Move__c
                                 WHERE Realignment__c = :f.planId
-                                  AND Account__c = :f.accExtra][0].get('cnt'),
+                                  AND Account__c = :accExtra][0].get('cnt'),
             'T5: the undecided orphan is deleted.');
         // Kein Doppelt-Anlegen: Nord existiert genau einmal (Match ueber
         // Account__c), Total = excluded Nord + entschlossene Waise.

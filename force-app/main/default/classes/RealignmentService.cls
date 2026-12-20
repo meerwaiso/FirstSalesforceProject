@@ -40,7 +40,9 @@ public without sharing class RealignmentService {
             this.endDate = endDate;
         }
 
-        public static AbsenceState none() {
+        // KEIN `static` — Apex erlaubt static nur auf Methoden top-level
+        // Typen (Compile-Messung 2026-12-20,validate).
+        public AbsenceState none() {
             return new AbsenceState(false, null, null);
         }
     }
@@ -114,7 +116,9 @@ public without sharing class RealignmentService {
             return result;
         }
         for (Id uid : userIds) {
-            result.put(uid, AbsenceState.none());
+            // KEIN AbsenceState.none(): Apex erlaubt static-Methoden nur in
+            // top-level Typen (Compile-Messung 2026-12-20) — Konstruktor.
+            result.put(uid, new AbsenceState(false, null, null));
         }
         // SCRUM-488-Hausbefund: ein mit 'IN :set' gebundener Set-Ausdruck
         // wirft im Test-Kontext 'Variable does not exist: tmpVarN' — der

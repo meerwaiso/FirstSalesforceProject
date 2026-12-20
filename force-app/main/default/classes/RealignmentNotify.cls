@@ -66,11 +66,15 @@ public without sharing class RealignmentNotify {
             return;
         }
         // Deterministische Chunk-Reihenfolge (Id-Aufzählung ist unstabil).
+        // Apex hat KEIN List.subList — manueller Slice.
         List<Id> sorted = new List<Id>(ownerIds);
         sorted.sort();
         for (Integer i = 0; i < sorted.size(); i += OWNERS_PER_CHUNK) {
-            List<Id> chunk = sorted.subList(
-                i, Math.min(i + OWNERS_PER_CHUNK, sorted.size()));
+            List<Id> chunk = new List<Id>();
+            for (Integer j = i;
+                 j < Math.min(i + OWNERS_PER_CHUNK, sorted.size()); j++) {
+                chunk.add(sorted.get(j));
+            }
             System.enqueueJob(new NotifyJob(planId, chunk));
         }
     }
@@ -199,15 +203,15 @@ public without sharing class RealignmentNotify {
     }
 
     private static void addIfAbsent(
-        Map<Id, List<Realignment_Move__c>> map, Id ownerId,
+        Map<Id, List<Realignment_Move__c>> target, Id ownerId,
         Realignment_Move__c row) {
         if (ownerId == null) {
             return;
         }
-        if (!map.containsKey(ownerId)) {
-            map.put(ownerId, new List<Realignment_Move__c>());
+        if (!target.containsKey(ownerId)) {
+            target.put(ownerId, new List<Realignment_Move__c>());
         }
-        map.get(ownerId).add(row);
+        target.get(ownerId).add(row);
     }
 
     private static List<String> customerLines(

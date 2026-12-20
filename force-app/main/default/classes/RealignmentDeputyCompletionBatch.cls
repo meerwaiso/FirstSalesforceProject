@@ -20,10 +20,12 @@
  * @author developer-agent
  * @date 2026-12-20
  */
-global without sharing class RealignmentDeputyCompletionBatch
+// public statt global: Apex verlangt für Batchable-Implementierungen
+// public/without sharing (Compile-Messung 2026-12-20).
+public without sharing class RealignmentDeputyCompletionBatch
     implements Database.Batchable<Realignment_Move__c> {
 
-    global Database.QueryLocator start(Database.BatchableContext bc) {
+    public Database.QueryLocator start(Database.BatchableContext bc) {
         return Database.getQueryLocator([
             SELECT Id, Realignment__c, Account__c, Target_Owner__c,
                    Deputy__c, Previous_Owner__c
@@ -32,7 +34,7 @@ global without sharing class RealignmentDeputyCompletionBatch
         ]);
     }
 
-    global void execute(Database.BatchableContext bc,
+    public void execute(Database.BatchableContext bc,
                         List<Realignment_Move__c> scope) {
         if (scope == null || scope.isEmpty()) {
             return;
@@ -143,7 +145,7 @@ global without sharing class RealignmentDeputyCompletionBatch
             + ' geschrieben');
     }
 
-    global void finish(Database.BatchableContext bc) {
+    public void finish(Database.BatchableContext bc) {
         // Abschlusszustand der Pläne wird NICHT hier neu gestempelt: der
         // Executor hat den Plan bei execution abgeschlossen oder offen
         // gelassen; Stellvertretung blockiert 'Abgeschlossen' nicht (Design).

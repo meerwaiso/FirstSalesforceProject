@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
-    <description>SCRUM-547 Sales-Manager: voller CRUD-Zugriff auf die drei Umplanungs-Objekte plus Feld-Reads/-Edits (except required-Felder Region_Name__c/Target_Owner__c/Account__c — Deploy verweigert FLS auf Pflichtfeldern, gemessen SCRUM-505; diese sind über Objekt-CRUD abgedeckt). Zuweisen an die Sales-Manager-Persona (Test-Org: CLI-Target-User + menschliches Testkonto).</description>
+    <description>SCRUM-547 Sales-Manager: CRUD auf die drei Umplanungs-Objekte + Planpflege/Freigabe, Mapping-Pflege, Kunden-Entscheidungen. Required-Felder laufen über Objekt-CRUD (keine FLS-Einträge, Haus 505).</description>
     <hasActivationRequired>false</hasActivationRequired>
     <label>SCRUM547_Realignment_Manager</label>
     <objectPermissions>

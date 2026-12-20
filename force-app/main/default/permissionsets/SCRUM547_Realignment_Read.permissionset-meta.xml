@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
-    <description>SCRUM-547 Read-Zugriff für Sales-Management/Audit: Read auf die drei Umplanungs-Objekte + alle Feld-Reads (except required-Felder — keine FLS-Einträge auf Pflichtfeldern nötig, da Read über Objekt-CRUD; Einträge auf required-Feldern verweigert der Deploy, gemessen SCRUM-505). House-Muster: SCRUM487_Config_Read / SCRUM545_Sales_Credit_Read.</description>
+    <description>SCRUM-547 Read-Zugriff für Sales-Management/Audit: Read auf die drei Umplanungs-Objekte + alle Feld-Reads (required-Felder ohne FLS-Eintrag, Haus 505). House-Muster: SCRUM487_Config_Read / SCRUM545_Sales_Credit_Read.</description>
     <hasActivationRequired>false</hasActivationRequired>
     <label>SCRUM547_Realignment_Read</label>
     <objectPermissions>

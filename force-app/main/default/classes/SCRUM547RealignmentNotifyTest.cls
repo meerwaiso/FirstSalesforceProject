@@ -191,13 +191,6 @@ private class SCRUM547RealignmentNotifyTest {
                 OwnerId = repOld);
             insert acc;
             accId = acc.Id;
-            insert new Opportunity(AccountId = accId, Name = 'Offener Deal',
-                StageName = 'Prospecting',
-                CloseDate = Date.today().addMonths(2), Amount = 5000,
-                OwnerId = repOld);
-
-            // Zeile 1: verschoben (Verlust repOld, Gewinn repNew).
-            // Zeile 2: Stellvertretung (Deputy dep gewinnt zusätzlich).
             insert new List<Realignment_Move__c>{
                 new Realignment_Move__c(Realignment__c = planId,
                     Account__c = accId, Previous_Owner__c = repOld,
@@ -208,6 +201,13 @@ private class SCRUM547RealignmentNotifyTest {
                     Target_Owner__c = repNew, Final_Owner__c = dep,
                     Deputy__c = dep, Status__c = 'Stellvertretung') };
         }
+        // Opportunity TOP-LEVEL (System-Kontext): kein 442/547-PS im
+        // NotifyTest-Bundle gewährt Opp-Objektzugriff (gemessen 2026-12-20);
+        // Haus 516 deckt Fixture-DML als Test-Runner ab.
+        insert new Opportunity(AccountId = accId, Name = 'Offener Deal',
+            StageName = 'Prospecting',
+            CloseDate = Date.today().addMonths(2), Amount = 5000,
+            OwnerId = repOld);
 
         Test.startTest();
         Integer sent = RealignmentNotify.sendForOwners(planId,

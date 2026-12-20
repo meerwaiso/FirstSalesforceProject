@@ -28,6 +28,7 @@
         <members>SCRUM547_Realignment_Manager</members>
         <members>SCRUM547_Realignment_Read</members>
         <members>SCRUM547_Realignment_Write</members>
+        <members>Agent_Field_Access</members>
         <name>PermissionSet</name>
     </types>
 </Package>

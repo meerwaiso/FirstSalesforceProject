@@ -3,7 +3,7 @@
     <apiVersion>67.0</apiVersion>
     <isExposed>true</isExposed>
     <masterLabel>Sales-Regionsumplanung</masterLabel>
-    <description>SCRUM-547: Aktionen der Sales-Regionsumplanung auf dem Plan-Record — „Vorschau berechnen“ (nur im Entwurf) und „Fehler wiederholen“ (Fehler-Zeilen zurück auf Vorgesehen + Executor neu starten). Die Freigabe selbst ist bewusst kein Apex-Pfad: Status „Freigegeben“ wird über den Standard-Record gesetzt (VR-1 erzwingt das Wirksamkeitsdatum).</description>
+    <description>SCRUM-547: Aktionen der Regionsumplanung auf dem Plan-Record — Vorschau berechnen (nur Entwurf) und Fehler wiederholen. Freigabe ist bewusst kein Apex-Pfad: Status „Freigegeben" wird über den Standard-Record gesetzt (VR-1 erzwingt das Wirksamkeitsdatum).</description>
     <targets>
         <target>lightning__RecordAction</target>
         <target>lightning__RecordPage</target>

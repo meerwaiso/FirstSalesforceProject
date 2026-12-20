@@ -43,4 +43,8 @@
         <members>Realignment_Mapping__c.Mapping_TargetOwner_Pflicht</members>
         <name>ValidationRule</name>
     </types>
+    <types>
+        <members>Agent_Field_Access</members>
+        <name>PermissionSet</name>
+    </types>
 </Package>
