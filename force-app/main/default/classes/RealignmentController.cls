@@ -21,16 +21,22 @@ public without sharing class RealignmentController {
 
     @AuraEnabled
     public static String startPreview(Id planId) {
-        SalesRegionRealignment__c plan = [
+        // LIST-Query statt Einzel-Zuweisung: eine Einzel-Zuweisung mit
+        // LIMIT 1 wirft bei 0 Zeilen QueryException ('List has no rows'),
+        // bevor der null-Guard greift — der Pfad war damit unerreichbar
+        // (gemessen T12, Run 707WU00001bttB7). CI-Apex-Gate (Coverage)
+        // verlangt den belegbaren Guard.
+        List<SalesRegionRealignment__c> plans = [
             SELECT Id, Status__c
             FROM SalesRegionRealignment__c
             WHERE Id = :planId
             LIMIT 1
         ];
-        if (plan == null) {
+        if (plans.isEmpty()) {
             throw new AuraHandledException(
                 'Der Umplanungs-Plan wurde nicht gefunden.');
         }
+        SalesRegionRealignment__c plan = plans[0];
         if (plan.Status__c != 'Entwurf') {
             throw new AuraHandledException(
                 'Die Vorschau ist nur im Entwurf möglich — dieser Plan steht bereits auf „'

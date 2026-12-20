@@ -694,10 +694,13 @@ private class SCRUM547RealignmentTest {
         f.repOld = fixtureUser('RepOld').Id;
         f.repNew = fixtureUser('RepNew').Id;
         User mgr = fixtureUser('Mgr');
-        // Fixture IM Fenster (startTest = Limit-Reset): der Pre-Window-
-        // Bereich hat ein kumuliertes Sync-CPU-Limit (gemessen Runs
-        // 707WU00001bsK6v/bt9Xa/btDnX).
-        Test.startTest();
+        // Fixture VOR dem Fenster (eigenes Limit-Segment): der komplette
+        // Full-Window-Schnitt saß an der CPU-Grenze — btmkf (Einzel-Lauf)
+        // gruen, CI-Run bt0B7 (Kombinations-Scope) rot bei queryChunk,
+        // gleicher Code: CPU-Streuung. Pre-Window hat ein eigenes
+        // Sync-Segment (gemessen Runs bsK6v/bt9Xa/btDnX), das Fenster
+        // bekommt frische Limits (startTest-Reset); der Drive ist ein
+        // einzelner Chunk und damit klein.
         System.runAs(mgr) {
             SalesRegionRealignment__c plan = new SalesRegionRealignment__c(
                 Status__c = 'Entwurf',
@@ -740,6 +743,7 @@ private class SCRUM547RealignmentTest {
         // Executor — sonst explodiert der geflushte Folge-Job un-gefangen
         // bei seinem eigenen vollen Chunk). Der Chunk selbst ist mit dem
         // Sync-Drive abgeschlossen (rowUpdates-Update L241-246).
+        Test.startTest();
         RealignmentExecutorJob job = new RealignmentExecutorJob(f.planId, null);
         try {
             job.execute(null);
@@ -851,5 +855,70 @@ private class SCRUM547RealignmentTest {
             'T11: finishChain on the partial chunk completed the plan.');
         System.assert(plan.Executed_At__c != null,
             'T11: executed-at stamped by finishChain.');
+    }
+
+    // ---- T12-T14 (CI Apex Gate, Coverage-Regel >=75%): die drei
+    // AuraHandledException-Guards des Controllers — Stage 1 des Gates
+    // (Run 50683493765)maß RealignmentController bei 70,833% (L31-37,
+    // L51-52 unbelegt). Reine Guard-Pfade, kein Business-DML.
+
+    @isTest
+    static void testStartPreviewRejectsUnknownPlan() {
+        System.runAs(fixtureUser('Mgr')) {
+            SalesRegionRealignment__c plan = new SalesRegionRealignment__c(
+                Status__c = 'Entwurf',
+                Effective_Date__c = Date.today().addDays(1));
+            insert plan;
+            // Test-DML ist rollback-sicher: der Plan existiert nach dem
+            // Lauf nicht mehr, die Query findet ihn nicht (null-Pfad).
+            delete plan;
+            try {
+                RealignmentController.startPreview(plan.Id);
+                System.assert(false,
+                    'T12: unknown plan must throw AuraHandledException.');
+            } catch (AuraHandledException e) {
+                // Catch-Eintritt IST der Assert (failing branch = das
+                // assert(false) davor): ein geloeschter Plan trifft nur
+                // den isEmpty-Guard. Die Custom-Message ist im Apex-
+                // Kontext nicht lesbar (generisch 'Script-thrown
+                // exception', gemessen Run 707WU00001bttB7).
+            }
+        }
+    }
+
+    @isTest
+    static void testStartPreviewOnlyInDraft() {
+        System.runAs(fixtureUser('Mgr')) {
+            SalesRegionRealignment__c plan = new SalesRegionRealignment__c(
+                Status__c = 'Freigegeben',
+                Effective_Date__c = Date.today().addDays(1));
+            insert plan;
+            try {
+                RealignmentController.startPreview(plan.Id);
+                System.assert(false,
+                    'T13: preview on a released plan must throw.');
+            } catch (AuraHandledException e) {
+                // Catch-Eintritt IST der Assert (s. T12): der Plan
+                // existiert, trifft also nur den Status-Guard.
+            }
+        }
+    }
+
+    @isTest
+    static void testRetryErrorsWithoutErrorRows() {
+        System.runAs(fixtureUser('Mgr')) {
+            SalesRegionRealignment__c plan = new SalesRegionRealignment__c(
+                Status__c = 'Entwurf',
+                Effective_Date__c = Date.today().addDays(1));
+            insert plan;
+            try {
+                RealignmentController.retryErrors(plan.Id);
+                System.assert(false,
+                    'T14: retry without error rows must throw.');
+            } catch (AuraHandledException e) {
+                // Catch-Eintritt IST der Assert (s. T12): leere
+                // Fehlerzeilen-Liste trifft nur diesen Pfad.
+            }
+        }
     }
 }
