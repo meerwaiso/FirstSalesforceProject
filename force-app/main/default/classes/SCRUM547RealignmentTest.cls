@@ -114,8 +114,12 @@ private class SCRUM547RealignmentTest {
 
     // ---------------------------------------------------------------------
     // Fixture: Plan (Entwurf, Wirksamkeitsdatum morgen) + Mapping '2'->repNew
-    // und Kunden/Arbeit unter runAs(mgr). EIN Bulk-Insert je Objekttyp =
-    // EINE Trigger-Invokation (Haus-Regel).
+    // und Kunden/Arbeit. ALLES top-level (System-Kontext, Haus 516: "the
+    // fixture as the test runner") — gemessen 2026-12-20: ein Standard-User
+    // unter runAs bekommt selbst mit 442-TestObjectAccess (Objektzugriff
+    // OHNE Case-Feld-FLS) 'fields being inaccessible on Sobject Case';
+    // Haus 538 nimmt dafür runAs(admin()), Haus 516 den Test-Runner.
+    // EIN Bulk-Insert je Objekttyp = EINE Trigger-Invokation (Haus-Regel).
     // ---------------------------------------------------------------------
     private class Fixture {
         Id planId;
@@ -132,39 +136,34 @@ private class SCRUM547RealignmentTest {
         f.repOld = fixtureUser('RepOld').Id;
         f.repNew = fixtureUser('RepNew').Id;
         f.dep = fixtureUser('Dep').Id;
-        User mgr = fixtureUser('Mgr');
-        System.runAs(mgr) {
-            SalesRegionRealignment__c plan = new SalesRegionRealignment__c(
-                Status__c = 'Entwurf',
-                Effective_Date__c = Date.today().addDays(1));
-            insert plan;
-            f.planId = plan.Id;
 
-            insert new Realignment_Mapping__c(
-                Realignment__c = f.planId, Region_Name__c = 'Nord',
-                Postal_Prefixes__c = '2', Target_Owner__c = f.repNew);
+        SalesRegionRealignment__c plan = new SalesRegionRealignment__c(
+            Status__c = 'Entwurf',
+            Effective_Date__c = Date.today().addDays(1));
+        insert plan;
+        f.planId = plan.Id;
 
-            f.accNorth = mkAccount('Nord Kunde', '20097', f.repOld, false);
-            f.accNoMatch = mkAccount('Ohne Match', '10115', f.repOld, false);
-            if (withKeyAccount) {
-                f.accKey = mkAccount('Key Kunde', '20098', f.repOld, true);
-            }
+        insert new Realignment_Mapping__c(
+            Realignment__c = f.planId, Region_Name__c = 'Nord',
+            Postal_Prefixes__c = '2', Target_Owner__c = f.repNew);
 
-            // Offene + geschlossene Arbeit am Nord-Kunden (nur offene zaehlen).
-            List<Opportunity> opps = new List<Opportunity>();
-            opps.add(new Opportunity(AccountId = f.accNorth, Name = 'Offener Deal',
-                StageName = 'Prospecting', CloseDate = Date.today().addMonths(2),
-                Amount = 5000, OwnerId = f.repOld));
-            opps.add(new Opportunity(AccountId = f.accNorth, Name = 'Won Deal',
-                StageName = 'Closed Won', CloseDate = Date.today().addMonths(-1),
-                Amount = 7000, OwnerId = f.repOld));
-            insert opps;
-            insert new Case(AccountId = f.accNorth, Origin = 'Web', Status = 'New',
-                Subject = 'Offener Fall', OwnerId = f.repOld);
+        f.accNorth = mkAccount('Nord Kunde', '20097', f.repOld, false);
+        f.accNoMatch = mkAccount('Ohne Match', '10115', f.repOld, false);
+        if (withKeyAccount) {
+            f.accKey = mkAccount('Key Kunde', '20098', f.repOld, true);
         }
-        // Task-Insert TOP-LEVEL (System-Kontext): kein PS im Repo gewährt
-        // Task-Objektzugriff (gemessen 2026-12-20), die Haus-Präzedenz 516
-        // deckt Fixture-DML als Test-Runner ab.
+
+        // Offene + geschlossene Arbeit am Nord-Kunden (nur offene zaehlen).
+        List<Opportunity> opps = new List<Opportunity>();
+        opps.add(new Opportunity(AccountId = f.accNorth, Name = 'Offener Deal',
+            StageName = 'Prospecting', CloseDate = Date.today().addMonths(2),
+            Amount = 5000, OwnerId = f.repOld));
+        opps.add(new Opportunity(AccountId = f.accNorth, Name = 'Won Deal',
+            StageName = 'Closed Won', CloseDate = Date.today().addMonths(-1),
+            Amount = 7000, OwnerId = f.repOld));
+        insert opps;
+        insert new Case(AccountId = f.accNorth, Origin = 'Web', Status = 'New',
+            Subject = 'Offener Fall', OwnerId = f.repOld);
         insert new Task(WhatId = f.accNorth, OwnerId = f.repOld,
             Subject = 'Offene Aufgabe', Status = 'Not Started',
             ActivityDate = Date.today().addDays(3));
@@ -206,10 +205,13 @@ private class SCRUM547RealignmentTest {
     static void preview_materializesAffectedCustomersWithCounts() {
         Fixture f = seed(true);
         // '20097'+'20098' treffen Nord, '10115' nicht. Beide Treffer sind bei
-        // repOld, Ziel repNew -> 2 Zeilen.
+        // repOld, Ziel repNew -> 2 Zeilen. Der Lauf geht über den Controller
+        // (startPreview enqueued denselben Batch — deckt den Pfad ab;
+        // enqueued Jobs sind im Test deferred bis stopTest, Haus 367/527).
         Test.startTest();
-        Database.executeBatch(new RealignmentPreviewBatch(f.planId), 25);
+        String jobId = RealignmentController.startPreview(f.planId);
         Test.stopTest();
+        System.assert(jobId != null, 'T1: startPreview enqueues the batch.');
 
         System.assertEquals(2, countRows(f.planId, 'Vorgesehen'),
             'T1: 2 affected customers (2xx); no-match stays out.');
@@ -434,11 +436,7 @@ private class SCRUM547RealignmentTest {
     static void rePreview_preservesExclusionsAndDecisions() {
         Fixture f = seed(false);
         // Dritter Kunde, der das Mapping NICHT trifft (Waisen-Basis).
-        User mgr = fixtureUser('Mgr');
-        Id accExtra;
-        System.runAs(mgr) {
-            accExtra = mkAccount('Extra Kunde', '10116', f.repOld, false);
-        }
+        Id accExtra = mkAccount('Extra Kunde', '10116', f.repOld, false);
         // Handgesetzte Zwischenzustände (ein Fenster pro Methode):
         // excluded-Zeile (Nord, trifft) + entschlossene Waise (Decision
         // 'Behalten' -> überlebt) + unentschlossene Waise (fliegt raus).

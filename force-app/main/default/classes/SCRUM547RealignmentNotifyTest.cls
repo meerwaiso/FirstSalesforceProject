@@ -212,6 +212,10 @@ private class SCRUM547RealignmentNotifyTest {
         Test.startTest();
         Integer sent = RealignmentNotify.sendForOwners(planId,
             new List<Id>{repOld, repNew, dep});
+        // Enqueue-Pfad im GLEICHEN Fenster (Haus 538/527/436: EINE
+        // startTest/stopTest-Pair pro Methode — ein zweites Fenster wirft
+        // FinalException "Testing already started", gemessen 2026-12-20).
+        RealignmentNotify.enqueueForPlan(planId);
         Test.stopTest();
 
         // repOld: 1 Verlust-Mail; repNew: 1 Gewinn-Mail (Zeile 1);
@@ -219,13 +223,8 @@ private class SCRUM547RealignmentNotifyTest {
         System.assertEquals(3, sent,
             'N3: one mail per (owner, direction) — loss repOld, gain repNew, '
                 + 'gain deputy.');
-
-        // Enqueue-Pfad: Chunking über OWNERS_PER_CHUNK, keine Exception.
-        Test.startTest();
-        RealignmentNotify.enqueueForPlan(planId);
-        Test.stopTest();
-        // (Die enqueueden NotifyJobs laufen im Test-Kontext nicht bis zur
-        //  Fertigstellung — der Aufruf selbst ist der Nachweis, dass das
+        // (Die enqueueden NotifyJobs laufen im Test-Kontext deferred bis
+        //  stopTest — der Aufruf selbst ist der Nachweis, dass das
         //  Sammel- und Chunk-Segment nicht wirft.)
     }
 }
