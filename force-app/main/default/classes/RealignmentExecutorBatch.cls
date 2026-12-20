@@ -62,10 +62,18 @@ public without sharing class RealignmentExecutorBatch
         ]);
     }
 
-    public void execute(Database.BatchableContext bc,
-                        List<Realignment_Move__c> scope) {
-        if (scope == null || scope.isEmpty()) {
+    // WICHTIG: Signatur MUSS List<SObject> sein — bei Batchable<SObject>
+    // ist das eine Überladung, die die Plattform NIE aufruft (gemessen
+    // 2026-12-20: execute lief nie, Zeilen blieben 'Vorgesehen').
+    // Haus-Pattern AccountLastContactRebuilder: SObject + Cast im Loop.
+    public void execute(Database.BatchableContext bc, List<SObject> scopeRaw) {
+        if (scopeRaw == null || scopeRaw.isEmpty()) {
             return;
+        }
+        List<Realignment_Move__c> scope =
+            new List<Realignment_Move__c>();
+        for (SObject so : scopeRaw) {
+            scope.add((Realignment_Move__c) so);
         }
 
         // Kind-Arbeit der Charge VORAB gruppieren (keine SOQL im Loop).

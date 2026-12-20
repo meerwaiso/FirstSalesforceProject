@@ -34,10 +34,17 @@ public without sharing class RealignmentDeputyCompletionBatch
         ]);
     }
 
-    public void execute(Database.BatchableContext bc,
-                        List<Realignment_Move__c> scope) {
-        if (scope == null || scope.isEmpty()) {
+    // WICHTIG: Signatur MUSS List<SObject> sein — bei Batchable<SObject>
+    // ist das eine Überladung, die die Plattform NIE aufruft (gemessen
+    // 2026-12-20). Haus-Pattern AccountLastContactRebuilder.
+    public void execute(Database.BatchableContext bc, List<SObject> scopeRaw) {
+        if (scopeRaw == null || scopeRaw.isEmpty()) {
             return;
+        }
+        List<Realignment_Move__c> scope =
+            new List<Realignment_Move__c>();
+        for (SObject so : scopeRaw) {
+            scope.add((Realignment_Move__c) so);
         }
         Set<Id> targetOwners = new Set<Id>();
         Set<Id> accountIds = new Set<Id>();
