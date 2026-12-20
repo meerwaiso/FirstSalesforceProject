@@ -60,3 +60,34 @@ Architect-Survey-Befunde: `docs/SCRUM-547-notizen.md`.
 - `--manifest`-Deploy von CustomObject zieht die ListViews der Objekt-Dir mit
   rein (Phase-1-Manifest nennt keine ListView, Dry-run warf nonetheless
   ListView-Fehler auf) — Manifeste können also enger sein als die Datei-Dirs.
+## Phase 3 (Apex/Trigger/LWC/Tests) — Befunde 2026-12-20
+- Alle Phase-3-Quellen geschrieben: RealignmentService, PreviewBatch,
+  ExecutorBatch, DeputyCompletionBatch, Scheduler, Controller, Notify,
+  SalesRegionRealignmentTrigger, LWC salesRegionRealignment,
+  3 Testklassen (SCRUM547RealignmentTest / NotifyTest / FlsTest).
+- House-Regeln angewendet (gemessen in Repo-Kommentaren 538/527/436/367):
+  EINE startTest/stopTest-Pair pro Testmethode; enqueueden Batch/Queueable
+  im Test deferred bis stopTest → T8 (Retry + Executor-Wiederholungslauf)
+  passt in EIN Fenster.
+- Absence__c-Lesen nur via Service.loadAbsenceStates (WITH SYSTEM_MODE);
+  SCRUM-457-Komponente unverändert.
+- E-Mail-Limits gegen offizielle Doku geprüft (2026-12-20): sendEmail
+  10×/Transaktion, SingleEmailMessage bis 100 Empfänger → Chunking je
+  Owner-Chunk (OWNERS_PER_CHUNK) + Drip, kein Hard-Fail.
+- sendForOwners gibt Integer zurück (test-beobachtbar; Test-Kontext
+  versendet nicht).
+- Agent_Field_Access NEU generiert (scripts/agent-field-access.py):
+  393 Felder / 43 Objekte, +127 Zeilen für die 24 neuen Felder — Gate-Regel D.
+- fls-gate-Regeln aus scripts/fls-gate.py gelesen: A (fachliches PS),
+  B (Zuweisung an devops-agent UND Meerwais Osmani — nach Deploy!),
+  C (Testklassen mit neuen Feldern brauchen System.runAs — alle 3 haben es),
+  required-Felder werden übersprungen (Region_Name__c, Account__c — keine
+  FLS-Einträge darauf ✓).
+- LWC salesRegionRealignment.js: `node --check` EXIT 0 — der SyntaxError
+  aus dem Vor-Fenster war ein Linter-Fehlposix (Dekoratoren).
+- Deploy-Plan: validate (RunSpecifiedTests, 3 Testklassen) → real
+  --test-level NoTestRun (Memory-Lektion: Tests, die NEUE-PS-Metadaten
+  asserten, können im Deploy-mit-Tests rot) → `sf apex run test` separat
+  (--tests je Klasse wiederholt, Komma-Liste = EIN Name → Tests Ran 0).
+- NACH Deploy Pflicht: 3 SCRUM547-PS je an devops-agent@cline.test UND
+  Meerwais Osmani zuweisen (fls-gate B), Feld-Readback, dann PR/Handoff.

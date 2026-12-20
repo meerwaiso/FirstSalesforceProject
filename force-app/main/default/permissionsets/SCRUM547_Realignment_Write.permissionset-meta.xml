@@ -31,6 +31,11 @@
         <viewAllRecords>true</viewAllRecords>
     </objectPermissions>
     <fieldPermissions>
+        <editable>false</editable>
+        <field>SalesRegionRealignment__c.Effective_Date__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
         <editable>true</editable>
         <field>SalesRegionRealignment__c.Status__c</field>
         <readable>true</readable>

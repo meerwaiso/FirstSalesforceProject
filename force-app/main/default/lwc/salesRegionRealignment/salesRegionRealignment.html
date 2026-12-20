@@ -1,0 +1,37 @@
+<template>
+    <div class="realignment">
+        <template lwc:if={error}>
+            <p class="realignment__error" role="alert">{error}</p>
+        </template>
+        <template lwc:if={message}>
+            <p class="realignment__done">{message}</p>
+        </template>
+        <template lwc:if={hasRecord}>
+            <p class="realignment__intro">
+                Vorschau berechnet alle betroffenen Kunden des Plans
+                (von→nach, offene Deals/Fälle/Aufgaben). Fehler-Zeilen lassen
+                sich wiederholen, sobald die Ursache beseitigt ist. Die
+                Freigabe erfolgt über den Status „Freigegeben“ auf dem
+                Plan-Record.
+            </p>
+            <div class="realignment__actions">
+                <button
+                    class="slds-button slds-button_brand"
+                    onclick={handlePreview}
+                    disabled={busy}
+                >{busy ? 'Läuft …' : 'Vorschau berechnen'}</button>
+                <button
+                    class="slds-button slds-button_neutral"
+                    onclick={handleRetry}
+                    disabled={busy}
+                >Fehler wiederholen</button>
+            </div>
+        </template>
+        <template lwc:else>
+            <p class="realignment__error" role="alert">
+                Kein Plan-Record im Kontext — die Aktion muss auf dem Record
+                einer Sales-Regionsumplanung geöffnet werden.
+            </p>
+        </template>
+    </div>
+</template>

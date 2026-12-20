@@ -1,0 +1,60 @@
+/**
+ * [SCRUM-547] Controller für die LWC `salesRegionRealignment`
+ * (RecordAction auf SalesRegionRealignment__c). Zwei Aktionen, keine
+ * davon mit business-DML außerhalb der Engine:
+ *   - startPreview(planId): Guard Status='Entwurf' (Freigabe ist bewusst
+ *     KEIN Apex-Pfad — der Manager setzt Status__c über den Standard-Record,
+ *     VR-1 erzwingt das Datum), enqueued RealignmentPreviewBatch.
+ *   - retryErrors(planId): 'Fehler'-Zeilen des Plans zurück auf
+ *     'Vorgesehen' + Error_Detail geleert, enqueued RealignmentExecutorBatch.
+ *
+ * without sharing (Haus-Präzedenz 410/521): die Vorschau zählt die
+ * vollständige Lage — der auslösende Manager muss nicht selbst Read-Zugriff
+ * auf jeden einzelnen Kunden haben.
+ *
+ * @author developer-agent
+ * @date 2026-12-20
+ */
+public without sharing class RealignmentController {
+
+    @AuraEnabled
+    public static String startPreview(Id planId) {
+        SalesRegionRealignment__c plan = [
+            SELECT Id, Status__c
+            FROM SalesRegionRealignment__c
+            WHERE Id = :planId
+            LIMIT 1
+        ];
+        if (plan == null) {
+            throw new AuraHandledException(
+                'Der Umplanungs-Plan wurde nicht gefunden.');
+        }
+        if (plan.Status__c != 'Entwurf') {
+            throw new AuraHandledException(
+                'Die Vorschau ist nur im Entwurf möglich — dieser Plan steht bereits auf „'
+                + plan.Status__c + '“.');
+        }
+        return String.valueOf(
+            Database.executeBatch(new RealignmentPreviewBatch(planId), 25));
+    }
+
+    @AuraEnabled
+    public static String retryErrors(Id planId) {
+        List<Realignment_Move__c> errorRows = [
+            SELECT Id
+            FROM Realignment_Move__c
+            WHERE Realignment__c = :planId AND Status__c = 'Fehler'
+        ];
+        if (errorRows.isEmpty()) {
+            throw new AuraHandledException(
+                'Dieser Plan hat keine Fehlerzeilen — es ist nichts zu wiederholen.');
+        }
+        for (Realignment_Move__c row : errorRows) {
+            row.Status__c = 'Vorgesehen';
+            row.Error_Detail__c = null;
+        }
+        update errorRows;
+        return String.valueOf(
+            Database.executeBatch(new RealignmentExecutorBatch(planId), 20));
+    }
+}

@@ -72,6 +72,11 @@
     </fieldPermissions>
     <fieldPermissions>
         <editable>false</editable>
+        <field>Realignment_Mapping__c.Target_Owner__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
         <field>Realignment_Move__c.Previous_Owner__c</field>
         <readable>true</readable>
     </fieldPermissions>

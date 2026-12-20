@@ -1,0 +1,556 @@
+/**
+ * [SCRUM-547] Integrations-Tests der Sales-Regionsumplanung:
+ * Vorschau -> Freigabe -> Executor -> Stellvertreter-Kompletion -> Retry,
+ * plus Key-Account-Entscheidung, Exclusion, Atomarität (Fehlerliste),
+ * Trigger-Stempel, Scheduler und VR-1 (Release-Gate).
+ *
+ * House-Pattern SCRUM545CreditGateTest / SCRUM410CustomerTransferTest /
+ * SCRUM538_GroupCaseRollupTest (alle gemessen):
+ *   - User+PSA-Insert in @testSetup (eigene Transaktion, Setup-DML strikt
+ *     zuerst — MIXED-DML-Hauslehre SCRUM-442/449/521); Business-DML
+ *     ausschliesslich in System.runAs mit dem passenden PS-Bundle.
+ *   - BASE_PS = das bewaehrte SCRUM509/545-Trigger-Bundle (459-Monitor,
+ *     416-Rollup, 319/381/414, 440 Rueckruf, 442 Object-Access Account/Case);
+ *     dazu SCRUM471_KeyAccount_Set (Edit-FLS auf Is_Key_Account__c fuer die
+ *     Key-Account-Fixture) — test-lokale Zuweisung, freigegebene Scopes
+ *     bleiben unangetastet.
+ *   - EINE Test.startTest/stopTest-Pair pro Methode: ein zweites Fenster
+ *     wirft FinalException "Testing already started" (gemessen, Haus 538/
+ *     527/436). Tests, die zwei Batch-Läufe brauchen, nutzen einen
+ *     handgesetzten Zwischenzustand (Move-Zeile direkt angelegt) statt
+ *     zweier Fenster.
+ *   - Fixture-User entstehen im @testSetup; Queries laufen ueber LastName
+ *     (kein Username-Literal in einer Query — Test-Hygiene-Gate Hausregel B).
+ *   - Keine Contact-Inserts (Org-Drift ContactLeftGuardTrigger, 2026-12-06).
+ *
+ * Abgedeckt (Test-Plan Design SCRUM-547):
+ *   T1  /Vorschau materialisiert Zeilen (Zählstände nur OFFENE Arbeit)
+ *   T2  /Executor zieht Account+offene Arbeit; geschlossene bleibt beim
+ *       Bearbeiter; Trigger-Stempel; Plan-Status Abgeschlossen
+ *   T3a /Key Account ohne Entscheidung zieht NIE automatisch
+ *   T3b /Entscheidungen: Übertragen zieht, Behalten excluded
+ *   T4a /Stellvertretung: abwesender Ziel-Owner -> Deputy bekommt Kunde
+ *   T4b /abwesend OHNE Deputy -> Fehler-Zeile (D-6); Plan bleibt offen
+ *   T4c /Completion: Fenster geschlossen -> Rückführung zum Ziel
+ *   T5  /Re-Preview: Exclusion/Entscheidung überleben, Waisenzeile fliegt
+ *   T6  /VR-1 Release-Gate (exakte Meldung)
+ *   T7  /Scheduler feuert den Executor für fällige Pläne
+ *   T8  /Retry-Pfad: Fehler-Zeile -> wiederholen -> Zug zum Deputy
+ */
+@isTest
+private class SCRUM547RealignmentTest {
+
+    // Bewaehrtes Opp/Case-Trigger-Bundle aus SCRUM545CreditGateTest.
+    private static final String[] BASE_PS = new String[] {
+        'SCRUM445_Discount_Read', 'SCRUM445_Discount_Owner', 'SCRUM509_DiscountApproval_Rep',
+        'SCRUM445_DirectManager_Read', 'SCRUM445_Discount_System',
+        'SCRUM319_OverdueOpportunity', 'SCRUM381_LeadFollowUp', 'SCRUM414_CloseDateOverdue',
+        'SCRUM416_OpenOpportunities', 'SCRUM440_Rueckrufwunsch', 'SCRUM442_TestObjectAccess',
+        'SCRUM459_FollowupMonitoring_Read', 'SCRUM459_FollowupMonitoring_Write',
+        'SCRUM509_DiscountApproval_Write'
+    };
+
+    @testSetup
+    static void testSetup() {
+        Profile p = [SELECT Id FROM Profile WHERE Name = 'Standard User' LIMIT 1];
+        String ts = String.valueOf(DateTime.now().getTime());
+        // Index 0 = mgr, 1 = repOld, 2 = repNew, 3 = dep. IDs nach dem Insert
+        // direkt aus der Liste (kein Username-Literal in einer Query).
+        List<User> users = new List<User>();
+        users.add(mkUser(p, 'Mgr', ts, 's547mgr'));
+        users.add(mkUser(p, 'RepOld', ts, 's547old'));
+        users.add(mkUser(p, 'RepNew', ts, 's547new'));
+        users.add(mkUser(p, 'Dep', ts, 's547dep'));
+        insert users;
+
+        Map<String, Id> psIds = new Map<String, Id>();
+        for (PermissionSet ps : [SELECT Id, Name FROM PermissionSet]) {
+            psIds.put(ps.Name, ps.Id);
+        }
+        List<PermissionSetAssignment> psa = new List<PermissionSetAssignment>();
+        for (Integer i = 0; i < users.size(); i++) {
+            List<String> names = new List<String>(BASE_PS);
+            if (i == 0) {
+                names.add('SCRUM547_Realignment_Manager');
+                names.add('SCRUM547_Realignment_Write');
+                names.add('SCRUM471_KeyAccount_Set');
+            }
+            for (String n : names) {
+                psa.add(new PermissionSetAssignment(
+                    AssigneeId = users[i].Id, PermissionSetId = psIds.get(n)));
+            }
+        }
+        insert psa;
+    }
+
+    private static User mkUser(Profile p, String role, String ts, String alias) {
+        return new User(ProfileId = p.Id, LastName = 'Scr547' + role, Alias = alias,
+            Email = 'scr547_' + role.toLowerCase() + '_' + ts + '@example.invalid',
+            Username = 'scr547_' + role.toLowerCase() + '_' + ts + '@example.invalid',
+            EmailEncodingKey = 'UTF-8', LanguageLocaleKey = 'en_US',
+            LocaleSidKey = 'en_US', TimeZoneSidKey = 'America/Los_Angeles');
+    }
+
+    // LastName-Query: Fixture-User entstehen im @testSetup dieser Klasse —
+    // org-unabhaengig, kein Username-Literal (Hausregel B).
+    private static User fixtureUser(String role) {
+        return [SELECT Id FROM User
+                WHERE LastName = :('Scr547' + role) LIMIT 1];
+    }
+
+    private static Integer countRows(Id planId) {
+        return (Integer) [
+            SELECT COUNT(Id) cnt FROM Realignment_Move__c
+            WHERE Realignment__c = :planId
+        ][0].get('cnt');
+    }
+
+    private static Integer countRows(Id planId, String status) {
+        return (Integer) [
+            SELECT COUNT(Id) cnt FROM Realignment_Move__c
+            WHERE Realignment__c = :planId AND Status__c = :status
+        ][0].get('cnt');
+    }
+
+    // ---------------------------------------------------------------------
+    // Fixture: Plan (Entwurf, Wirksamkeitsdatum morgen) + Mapping '2'->repNew
+    // und Kunden/Arbeit unter runAs(mgr). EIN Bulk-Insert je Objekttyp =
+    // EINE Trigger-Invokation (Haus-Regel).
+    // ---------------------------------------------------------------------
+    private class Fixture {
+        Id planId;
+        Id repOld;
+        Id repNew;
+        Id dep;
+        Id accNorth;   // '20097' -> trifft, Owner wechselt
+        Id accKey;     // '20098' -> Key Account, trifft auch
+        Id accNoMatch; // '10115' -> kein Match -> keine Zeile
+    }
+
+    private static Fixture seed(Boolean withKeyAccount) {
+        Fixture f = new Fixture();
+        f.repOld = fixtureUser('RepOld').Id;
+        f.repNew = fixtureUser('RepNew').Id;
+        f.dep = fixtureUser('Dep').Id;
+        User mgr = fixtureUser('Mgr');
+        System.runAs(mgr) {
+            SalesRegionRealignment__c plan = new SalesRegionRealignment__c(
+                Status__c = 'Entwurf',
+                Effective_Date__c = Date.today().addDays(1));
+            insert plan;
+            f.planId = plan.Id;
+
+            insert new Realignment_Mapping__c(
+                Realignment__c = f.planId, Region_Name__c = 'Nord',
+                Postal_Prefixes__c = '2', Target_Owner__c = f.repNew);
+
+            f.accNorth = mkAccount('Nord Kunde', '20097', f.repOld, false);
+            f.accNoMatch = mkAccount('Ohne Match', '10115', f.repOld, false);
+            if (withKeyAccount) {
+                f.accKey = mkAccount('Key Kunde', '20098', f.repOld, true);
+            }
+
+            // Offene + geschlossene Arbeit am Nord-Kunden (nur offene zaehlen).
+            List<Opportunity> opps = new List<Opportunity>();
+            opps.add(new Opportunity(AccountId = f.accNorth, Name = 'Offener Deal',
+                StageName = 'Prospecting', CloseDate = Date.today().addMonths(2),
+                Amount = 5000, OwnerId = f.repOld));
+            opps.add(new Opportunity(AccountId = f.accNorth, Name = 'Won Deal',
+                StageName = 'Closed Won', CloseDate = Date.today().addMonths(-1),
+                Amount = 7000, OwnerId = f.repOld));
+            insert opps;
+            insert new Case(AccountId = f.accNorth, Origin = 'Web', Status = 'New',
+                Subject = 'Offener Fall', OwnerId = f.repOld);
+            insert new Task(WhatId = f.accNorth, OwnerId = f.repOld,
+                Subject = 'Offene Aufgabe', Status = 'Not Started',
+                ActivityDate = Date.today().addDays(3));
+        }
+        return f;
+    }
+
+    private static Id mkAccount(String name, String postal, Id owner, Boolean isKey) {
+        Account a = new Account(Name = name, BillingPostalCode = postal,
+            BillingCountry = 'Germany', OwnerId = owner,
+            Is_Key_Account__c = isKey);
+        insert a;
+        return a.Id;
+    }
+
+    private static void releasePlan(Id planId) {
+        User mgr = fixtureUser('Mgr');
+        System.runAs(mgr) {
+            update new List<SalesRegionRealignment__c>{
+                new SalesRegionRealignment__c(
+                    Id = planId, Status__c = 'Freigegeben') };
+        }
+    }
+
+    // Handgesetzte Move-Zeile (statt zweiter Batch-Fenster): Status/Decision
+    // direkt setzen, um den Executor-Zwischenzustand EINER Fenster-Methode
+    // bereitzustellen (Haus-Regel: ein startTest/stopTest pro Methode).
+    private static Id mkRow(Fixture f, Id accountId, String status,
+                            String decision, Id targetOwner) {
+        Realignment_Move__c row = new Realignment_Move__c(
+            Realignment__c = f.planId, Account__c = accountId,
+            Previous_Owner__c = f.repOld, Target_Owner__c = targetOwner,
+            Status__c = status, Decision__c = decision);
+        insert row;
+        return row.Id;
+    }
+
+    // ---- T1: Vorschau materialisiert die betroffenen Kunden -------------
+    @isTest
+    static void preview_materializesAffectedCustomersWithCounts() {
+        Fixture f = seed(true);
+        // '20097'+'20098' treffen Nord, '10115' nicht. Beide Treffer sind bei
+        // repOld, Ziel repNew -> 2 Zeilen.
+        Test.startTest();
+        Database.executeBatch(new RealignmentPreviewBatch(f.planId), 25);
+        Test.stopTest();
+
+        System.assertEquals(2, countRows(f.planId, 'Vorgesehen'),
+            'T1: 2 affected customers (2xx); no-match stays out.');
+        Realignment_Move__c row = [
+            SELECT Account__c, Previous_Owner__c, Target_Owner__c,
+                   Open_Opportunities__c, Open_Cases__c, Open_Tasks__c,
+                   Is_Key_Account__c, Decision__c, Status__c
+            FROM Realignment_Move__c
+            WHERE Realignment__c = :f.planId AND Account__c = :f.accNorth
+            LIMIT 1];
+        System.assertEquals(f.repOld, row.Previous_Owner__c, 'T1: previous owner');
+        System.assertEquals(f.repNew, row.Target_Owner__c, 'T1: target owner');
+        System.assertEquals(1, row.Open_Opportunities__c,
+            'T1: only the OPEN deal counts (the won one stays).');
+        System.assertEquals(1, row.Open_Cases__c, 'T1: open case counts.');
+        System.assertEquals(1, row.Open_Tasks__c, 'T1: open task counts.');
+        System.assertEquals(false, row.Is_Key_Account__c, 'T1: key flag copied.');
+        System.assertEquals('Offen', row.Decision__c, 'T1: decision starts Offen.');
+        System.assertEquals('Vorgesehen', row.Status__c, 'T1: status starts Vorgesehen.');
+        // Plan bleibt Entwurf — die Freigabe macht der Manager (ADR-6).
+        SalesRegionRealignment__c plan = [
+            SELECT Status__c FROM SalesRegionRealignment__c WHERE Id = :f.planId];
+        System.assertEquals('Entwurf', plan.Status__c, 'T1: preview never releases.');
+    }
+
+    // ---- T2: Executor zieht Account + offene Arbeit, geschlossene bleibt --
+    @isTest
+    static void executor_movesAccountAndOpenWork_closedStays() {
+        Fixture f = seed(false);
+        releasePlan(f.planId);
+        Test.startTest();
+        Database.executeBatch(new RealignmentPreviewBatch(f.planId), 25);
+        Database.executeBatch(new RealignmentExecutorBatch(f.planId), 20);
+        Test.stopTest();
+
+        Account north = [SELECT OwnerId FROM Account WHERE Id = :f.accNorth];
+        System.assertEquals(f.repNew, north.OwnerId,
+            'T2: the customer moves to the new owner.');
+        Opportunity openOpp = [SELECT OwnerId FROM Opportunity
+                               WHERE AccountId = :f.accNorth AND Name = 'Offener Deal'];
+        System.assertEquals(f.repNew, openOpp.OwnerId, 'T2: open deal travels.');
+        Opportunity wonOpp = [SELECT OwnerId FROM Opportunity
+                              WHERE AccountId = :f.accNorth AND Name = 'Won Deal'];
+        System.assertEquals(f.repOld, wonOpp.OwnerId,
+            'T2: the closed deal stays with its worker (commission/history).');
+        Case openCase = [SELECT OwnerId FROM Case
+                         WHERE AccountId = :f.accNorth AND IsClosed = false];
+        System.assertEquals(f.repNew, openCase.OwnerId, 'T2: open case travels (D-2).');
+        Task openTask = [SELECT OwnerId FROM Task
+                         WHERE WhatId = :f.accNorth AND IsClosed = false];
+        System.assertEquals(f.repNew, openTask.OwnerId, 'T2: open task travels.');
+
+        Realignment_Move__c row = [
+            SELECT Status__c, Final_Owner__c, Moved_At__c, Error_Detail__c
+            FROM Realignment_Move__c
+            WHERE Realignment__c = :f.planId AND Account__c = :f.accNorth];
+        System.assertEquals('Verschoben', row.Status__c, 'T2: row marked moved.');
+        System.assertEquals(f.repNew, row.Final_Owner__c, 'T2: final owner stamped.');
+        System.assert(row.Moved_At__c != null, 'T2: moved-at stamped.');
+        System.assertEquals(null, row.Error_Detail__c, 'T2: no error detail.');
+
+        // Plan-Stempel + Abschluss (keine Zeile in Vorgesehen/Fehler mehr).
+        SalesRegionRealignment__c plan = [
+            SELECT Status__c, Executed_At__c, Released_By__c, Released_At__c
+            FROM SalesRegionRealignment__c WHERE Id = :f.planId];
+        System.assertEquals('Abgeschlossen', plan.Status__c,
+            'T2: plan completes when no row is open anymore.');
+        System.assert(plan.Executed_At__c != null, 'T2: executed-at stamped.');
+        System.assertEquals(fixtureUser('Mgr').Id, plan.Released_By__c,
+            'T2: trigger stamps the releasing user.');
+        System.assert(plan.Released_At__c != null, 'T2: trigger stamps release time.');
+    }
+
+    // ---- T3a: Key Account ohne Entscheidung zieht NIE ---------------------
+    @isTest
+    static void keyAccount_withoutDecision_neverMoves() {
+        Fixture f = seed(true);
+        releasePlan(f.planId);
+        Test.startTest();
+        Database.executeBatch(new RealignmentPreviewBatch(f.planId), 25);
+        Database.executeBatch(new RealignmentExecutorBatch(f.planId), 20);
+        Test.stopTest();
+
+        Account key = [SELECT OwnerId FROM Account WHERE Id = :f.accKey];
+        System.assertEquals(f.repOld, key.OwnerId,
+            'T3a: a key account without decision never moves automatically.');
+        Realignment_Move__c keyRow = [
+            SELECT Status__c, Decision__c FROM Realignment_Move__c
+            WHERE Realignment__c = :f.planId AND Account__c = :f.accKey];
+        System.assertEquals('Vorgesehen', keyRow.Status__c,
+            'T3a: the key row waits for the decision (separate list).');
+        // Der Nicht-Key-Kunde ist trotzdem gezogen.
+        Account north = [SELECT OwnerId FROM Account WHERE Id = :f.accNorth];
+        System.assertEquals(f.repNew, north.OwnerId,
+            'T3a: the non-key customer moves normally.');
+    }
+
+    // ---- T3b: Entscheidungen — Übertragen zieht, Behalten excluded --------
+    // Ein Fenster: handgesetzte Zeilen (Vorgesehen) + Decision, dann Executor.
+    @isTest
+    static void decisions_transferMoves_keepExcludes() {
+        Fixture f = seed(false);
+        releasePlan(f.planId);
+        Id northRowId = mkRow(f, f.accNorth, 'Vorgesehen', 'Übertragen', f.repNew);
+        Id keepRowId = mkRow(f, f.accNoMatch, 'Vorgesehen', 'Behalten', f.repNew);
+
+        Test.startTest();
+        Database.executeBatch(new RealignmentExecutorBatch(f.planId), 20);
+        Test.stopTest();
+
+        Account north = [SELECT OwnerId FROM Account WHERE Id = :f.accNorth];
+        System.assertEquals(f.repNew, north.OwnerId,
+            'T3b: explicit transfer moves the customer.');
+        Realignment_Move__c northRow = [
+            SELECT Status__c FROM Realignment_Move__c WHERE Id = :northRowId];
+        System.assertEquals('Verschoben', northRow.Status__c,
+            'T3b: transferred row marked moved.');
+
+        Account kept = [SELECT OwnerId FROM Account WHERE Id = :f.accNoMatch];
+        System.assertEquals(f.repOld, kept.OwnerId,
+            'T3b: "Behalten" keeps the customer with the old owner.');
+        Realignment_Move__c keepRow = [
+            SELECT Status__c FROM Realignment_Move__c WHERE Id = :keepRowId];
+        System.assertEquals('Ausgeschlossen', keepRow.Status__c,
+            'T3b: "Behalten" excludes the row.');
+    }
+
+    // ---- T4a: Stellvertretung — abwesender Ziel-Owner -> Deputy -----------
+    @isTest
+    static void deputy_absentTarget_goesToDeputy() {
+        Fixture f = seed(false);
+        // repNew ist abwesend MIT Stellvertreter dep (Top-Level = System-
+        // Kontext, Absence-Fixture ist neutrale Daten; das Absence-Schema
+        // gehoert SCRUM-457 und wird hier NUR gelesen).
+        User repNew = fixtureUser('RepNew');
+        insert new Absence__c(Absent_User__c = repNew.Id, Deputy__c = f.dep,
+            Start__c = Date.today().addDays(-1), End__c = Date.today().addDays(5));
+
+        releasePlan(f.planId);
+        Test.startTest();
+        Database.executeBatch(new RealignmentPreviewBatch(f.planId), 25);
+        Database.executeBatch(new RealignmentExecutorBatch(f.planId), 20);
+        Test.stopTest();
+
+        Account north = [SELECT OwnerId FROM Account WHERE Id = :f.accNorth];
+        System.assertEquals(f.dep, north.OwnerId,
+            'T4a: absent target -> the customer goes to the deputy.');
+        Realignment_Move__c row = [
+            SELECT Status__c, Deputy__c, Final_Owner__c FROM Realignment_Move__c
+            WHERE Realignment__c = :f.planId AND Account__c = :f.accNorth];
+        System.assertEquals('Stellvertretung', row.Status__c, 'T4a: deputy status.');
+        System.assertEquals(f.dep, row.Deputy__c, 'T4a: deputy stamped.');
+        System.assertEquals(f.dep, row.Final_Owner__c,
+            'T4a: final owner = deputy while the absence runs (Design).');
+    }
+
+    // ---- T4b: abwesend OHNE Deputy -> Fehler-Zeile (D-6) ------------------
+    @isTest
+    static void absentWithoutDeputy_errorRowIsRetryable() {
+        Fixture f = seed(false);
+        User repNew = fixtureUser('RepNew');
+        insert new Absence__c(Absent_User__c = repNew.Id,
+            Start__c = Date.today().addDays(-1), End__c = Date.today().addDays(5));
+
+        releasePlan(f.planId);
+        Test.startTest();
+        Database.executeBatch(new RealignmentPreviewBatch(f.planId), 25);
+        Database.executeBatch(new RealignmentExecutorBatch(f.planId), 20);
+        Test.stopTest();
+
+        Account north = [SELECT OwnerId FROM Account WHERE Id = :f.accNorth];
+        System.assertEquals(f.repOld, north.OwnerId,
+            'T4b: without a deputy the customer stays as it was.');
+        Realignment_Move__c row = [
+            SELECT Status__c, Error_Detail__c FROM Realignment_Move__c
+            WHERE Realignment__c = :f.planId AND Account__c = :f.accNorth];
+        System.assertEquals('Fehler', row.Status__c, 'T4b: error row (D-6).');
+        System.assert(row.Error_Detail__c != null
+                && row.Error_Detail__c.contains('Stellvertreter'),
+            'T4b: error detail names the missing deputy, got: '
+                + row.Error_Detail__c);
+        // Plan bleibt offen (Fehler-Zaehlung blockiert 'Abgeschlossen').
+        SalesRegionRealignment__c plan = [
+            SELECT Status__c FROM SalesRegionRealignment__c WHERE Id = :f.planId];
+        System.assertEquals('Freigegeben', plan.Status__c,
+            'T4b: the plan stays open while error rows exist.');
+    }
+
+    // ---- T4c: Completion — Fenster geschlossen -> Rückführung zum Ziel ----
+    // Ein Fenster: Stellvertretungs-Zeile handgesetzt, Abwesenheitsfenster
+    // bereits geschlossen, Completion-Batch läuft.
+    @isTest
+    static void completion_afterWindowEnds_movesToRealTarget() {
+        Fixture f = seed(false);
+        User repNew = fixtureUser('RepNew');
+        // Fenster war offen (Deputy hat), ist jetzt geschlossen.
+        insert new Absence__c(Absent_User__c = repNew.Id, Deputy__c = f.dep,
+            Start__c = Date.today().addDays(-5), End__c = Date.today().addDays(-2));
+        // Kunde liegt bereits beim Deputy (Ergebnis des Executor-Laufs).
+        update new List<Account>{
+            new Account(Id = f.accNorth, OwnerId = f.dep) };
+        mkRow(f, f.accNorth, 'Stellvertretung', 'Offen', f.repNew);
+
+        Test.startTest();
+        Database.executeBatch(new RealignmentDeputyCompletionBatch(), 20);
+        Test.stopTest();
+
+        Account northAfter = [SELECT OwnerId FROM Account WHERE Id = :f.accNorth];
+        System.assertEquals(f.repNew, northAfter.OwnerId,
+            'T4c: absence ended -> completion moves to the real target.');
+        Realignment_Move__c row = [
+            SELECT Status__c, Final_Owner__c FROM Realignment_Move__c
+            WHERE Realignment__c = :f.planId AND Account__c = :f.accNorth];
+        System.assertEquals('Verschoben', row.Status__c,
+            'T4c: completion marks moved.');
+        System.assertEquals(f.repNew, row.Final_Owner__c,
+            'T4c: final owner = real target after completion.');
+    }
+
+    // ---- T5: Re-Preview erhält Exclusion/Entscheidung, löscht Waise -------
+    @isTest
+    static void rePreview_preservesExclusionsAndDecisions() {
+        Fixture f = seed(false);
+        // Dritter Kunde, der das Mapping NICHT trifft (Waisen-Basis).
+        User mgr = fixtureUser('Mgr');
+        Id accExtra;
+        System.runAs(mgr) {
+            accExtra = mkAccount('Extra Kunde', '10116', f.repOld, false);
+        }
+        // Handgesetzte Zwischenzustände (ein Fenster pro Methode):
+        // excluded-Zeile (Nord, trifft) + entschlossene Waise (Decision
+        // 'Behalten' -> überlebt) + unentschlossene Waise (fliegt raus).
+        mkRow(f, f.accNorth, 'Ausgeschlossen', 'Offen', f.repNew);
+        mkRow(f, f.accNoMatch, 'Vorgesehen', 'Behalten', f.repNew);
+        mkRow(f, f.accExtra, 'Vorgesehen', 'Offen', f.repNew);
+
+        Test.startTest();
+        Database.executeBatch(new RealignmentPreviewBatch(f.planId), 25);
+        Test.stopTest();
+
+        // Nord trifft -> excluded-Zeile überlebt mit frischen Vorschaudaten.
+        System.assertEquals(1, countRows(f.planId, 'Ausgeschlossen'),
+            'T5: an excluded row survives the re-preview.');
+        // Entschlossene Waise überlebt (Entscheidungs-Spur), unentschlossene
+        // Waisen-Zeile wird gelöscht.
+        System.assertEquals(1, [SELECT COUNT(Id) cnt FROM Realignment_Move__c
+                                WHERE Realignment__c = :f.planId
+                                  AND Account__c = :f.accNoMatch][0].get('cnt'),
+            'T5: the decided orphan survives.');
+        System.assertEquals(0, [SELECT COUNT(Id) cnt FROM Realignment_Move__c
+                                WHERE Realignment__c = :f.planId
+                                  AND Account__c = :f.accExtra][0].get('cnt'),
+            'T5: the undecided orphan is deleted.');
+        // Kein Doppelt-Anlegen: Nord existiert genau einmal (Match ueber
+        // Account__c), Total = excluded Nord + entschlossene Waise.
+        System.assertEquals(2, countRows(f.planId),
+            'T5: total = excluded north + decided orphan, no duplicates.');
+    }
+
+    // ---- T6: VR-1 Release-Gate --------------------------------------------
+    @isTest
+    static void releaseGate_validationRuleBlocksMissingDate() {
+        Fixture f = seed(false);
+        User mgr = fixtureUser('Mgr');
+        // Datum zuerst weg, dann Freigabeversuch -> VR-1.
+        System.runAs(mgr) {
+            update new List<SalesRegionRealignment__c>{
+                new SalesRegionRealignment__c(
+                    Id = f.planId, Effective_Date__c = null) };
+        }
+        Exception caught = null;
+        System.runAs(mgr) {
+            try {
+                update new List<SalesRegionRealignment__c>{
+                    new SalesRegionRealignment__c(
+                        Id = f.planId, Status__c = 'Freigegeben') };
+            } catch (DmlException e) {
+                caught = e;
+            }
+        }
+        System.assert(caught != null,
+            'T6/VR-1: releasing without an effective date must be blocked.');
+        System.assert(caught.getMessage().contains('Wirksamkeitsdatum'),
+            'T6/VR-1: exact house message, got: ' + caught.getMessage());
+    }
+
+    // ---- T7: Scheduler feuert den Executor für fällige Pläne --------------
+    @isTest
+    static void scheduler_runsExecutorForDuePlans() {
+        Fixture f = seed(false);
+        // Effective_Date HEUTE (faellig) statt morgen.
+        User mgr = fixtureUser('Mgr');
+        System.runAs(mgr) {
+            update new List<SalesRegionRealignment__c>{
+                new SalesRegionRealignment__c(
+                    Id = f.planId, Effective_Date__c = Date.today()) };
+        }
+        releasePlan(f.planId);
+        Test.startTest();
+        Database.executeBatch(new RealignmentPreviewBatch(f.planId), 25);
+        new RealignmentScheduler().execute(null);
+        Test.stopTest();
+
+        Account north = [SELECT OwnerId FROM Account WHERE Id = :f.accNorth];
+        System.assertEquals(f.repNew, north.OwnerId,
+            'T7: the nightly scheduler picks up due released plans.');
+    }
+
+    // ---- T8: Retry-Pfad — Fehler-Zeile wiederholen -> Zug zum Deputy ------
+    @isTest
+    static void retry_afterDeputyAssigned_movesToDeputy() {
+        Fixture f = seed(false);
+        User repNew = fixtureUser('RepNew');
+        // Abwesenheit OHNE Deputy (Fehlerzustand), Zeile handgesetzt; der
+        // Deputy wird VOR dem Fenster nachgetragen (Retry, sobald ein
+        // Stellvertreter zugeordnet ist — D-6).
+        insert new Absence__c(Absent_User__c = repNew.Id,
+            Start__c = Date.today().addDays(-1), End__c = Date.today().addDays(5));
+        Id rowId = mkRow(f, f.accNorth, 'Fehler', 'Offen', f.repNew);
+        update new List<Absence__c>{
+            new Absence__c(Id = [SELECT Id FROM Absence__c
+                                 WHERE Absent_User__c = :repNew.Id LIMIT 1].Id,
+                           Deputy__c = f.dep) };
+
+        // retryErrors setzt die Zeile auf 'Vorgesehen', leert das Detail und
+        // enqueued den Executor — executeBatch/enqueued Jobs sind im
+        // Test-Kontext deferred bis stopTest (Haus 367/527/538): der volle
+        // Wiederholungslauf passt in EIN Fenster.
+        Test.startTest();
+        String jobId = RealignmentController.retryErrors(f.planId);
+        Test.stopTest();
+        System.assert(jobId != null, 'T8: retry enqueues the executor.');
+
+        Account north = [SELECT OwnerId FROM Account WHERE Id = :f.accNorth];
+        System.assertEquals(f.dep, north.OwnerId,
+            'T8: the retry moves the customer to the now-assigned deputy.');
+        Realignment_Move__c row = [
+            SELECT Status__c, Error_Detail__c, Final_Owner__c
+            FROM Realignment_Move__c WHERE Id = :rowId];
+        System.assertEquals('Stellvertretung', row.Status__c,
+            'T8: the retried row ends as Stellvertretung (deputy holds it).');
+        System.assertEquals(null, row.Error_Detail__c,
+            'T8: retry cleared the error detail before the move.');
+        System.assertEquals(f.dep, row.Final_Owner__c,
+            'T8: final owner = deputy.');
+    }
+}
