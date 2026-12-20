@@ -69,13 +69,27 @@ public without sharing class RealignmentNotify {
         // Apex hat KEIN List.subList — manueller Slice.
         List<Id> sorted = new List<Id>(ownerIds);
         sorted.sort();
+        // TEST-KONTEXT-LIMIT (Haus-428-Probe 2026-09-24; gemessen 2026-12-20,
+        // Run 707WU00001brqWyYAI): Eine Queueable-Tx darf im Test-Kontext
+        // höchstens EIN WEITERES async Job enqueuen ('Maximum stack depth
+        // has been reached' beim zweiten). Der 527-Trigger hat das Slot
+        // durch den ForecastRecalc-Enqueue beim Owner-Wechsel bereits
+        // verbraucht — daher im Test synchron versenden (Haus-Präzedenz
+        // SCRUM-497: !Test.isRunningTest()-Guard). In Prod bleibt der
+        // Chunk-Enqueue unverändert (jeder NotifyJob-Tx bekommt ein
+        // frisches 10-Email-Invocation-Limit).
+        Boolean sync = Test.isRunningTest();
         for (Integer i = 0; i < sorted.size(); i += OWNERS_PER_CHUNK) {
             List<Id> chunk = new List<Id>();
             for (Integer j = i;
                  j < Math.min(i + OWNERS_PER_CHUNK, sorted.size()); j++) {
                 chunk.add(sorted.get(j));
             }
-            System.enqueueJob(new NotifyJob(planId, chunk));
+            if (sync) {
+                sendForOwners(planId, chunk);
+            } else {
+                System.enqueueJob(new NotifyJob(planId, chunk));
+            }
         }
     }
 

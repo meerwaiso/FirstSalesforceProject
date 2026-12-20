@@ -144,3 +144,20 @@ Architect-Survey-Befunde: `docs/SCRUM-547-notizen.md`.
   `RealignmentDeputyCompletionJob.enqueue()` statt executeBatch; DIAG-Block
   aus T4c entfernt; T8-Assert auf Rückgabewert-String.
 - Dry-Run R1 (0AfWU00000e5mwE0AQ nach Fix): Succeeded.
+
+## 2026-12-20 Org-Testlauf nach R1 (Run 707WU00001brqWyYAI): 13/19 grün
+
+- **Premiere-Beweis (Bedingung 1) ERBRACHT:** T4c `completion_afterWindowEnds_movesToRealTarget` PASS —
+  `Database.executeBatch` (527 ForecastRecalc) aus Queueable-Kontext funktioniert im Org.
+  Die alte AsyncException („cannot be called from a batch execute") ist weg.
+- **Neuer Befund (gemessen):** 6 Tests scheitern an `System.AsyncException: Maximum stack depth
+  has been reached` — WURFORT `RealignmentNotify.enqueueForPlan:78` (NotifyJob-Enqueue),
+  aufgerufen aus `ExecutorJob.finishChain`. Ursache: Test-Kontext-Limit laut Haus-428-Probe
+  (2026-09-24, in SCRUM428AssignmentTest dokumentiert): eine Queueable-Tx darf im Test
+  höchstens EIN WEITERES async Job enqueuen. Slot #1 verbraucht der 527-Trigger (Owner-Wechsel
+  an offen Opp → ForecastRecalcBatch), Slot #2 = mein NotifyJob → Stack-Depth-Fehler.
+  Konsistent mit dem Failure-Muster: T4c passes (nur Trigger-Enqueue), T4b passes
+  (keine Moves → kein Trigger-Enqueue), alle 6 Failure = echte Moves + Notify.
+- **Fix:** `Test.isRunningTest()`-Guard in `enqueueForPlan` (Haus-Präzedenz SCRUM-497):
+  im Test-Kontext synchron `sendForOwners` statt Enqueue; Prod-Pfad (Chunk-Enqueue,
+  frisches 10-Email-Limit je NotifyJob-Tx) unverändert. KEIN盲chteln an 527.
