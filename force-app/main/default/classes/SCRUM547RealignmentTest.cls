@@ -57,13 +57,20 @@ private class SCRUM547RealignmentTest {
     static void testSetup() {
         Profile p = [SELECT Id FROM Profile WHERE Name = 'Standard User' LIMIT 1];
         String ts = String.valueOf(DateTime.now().getTime());
-        // Index 0 = mgr, 1 = repOld, 2 = repNew, 3 = dep. IDs nach dem Insert
-        // direkt aus der Liste (kein Username-Literal in einer Query).
+        // Index 0 = mgr, 1 = repOld, 2 = repNew, 3 = dep, 4 = dead (T9).
+        // IDs nach dem Insert direkt aus der Liste (kein Username-Literal
+        // in einer Query). 'Dead' wird als IsActive=false geboren: T9 braucht
+        // einen inaktiven Ziel-Owner, und User-DML ist im Test-Method-Body
+        // mit Account-DML nicht mischbar (MIXED_DML_OPERATION, gemessen
+        // Run 707WU00001bsK6v + 707WU00001bt9Xa — beide Richtungen).
+        // testSetup ist eine EIGENE Transaktion => hier legbar (Haus 483).
         List<User> users = new List<User>();
         users.add(mkUser(p, 'Mgr', ts, 's547mgr'));
         users.add(mkUser(p, 'RepOld', ts, 's547old'));
         users.add(mkUser(p, 'RepNew', ts, 's547new'));
         users.add(mkUser(p, 'Dep', ts, 's547dep'));
+        users.add(mkUser(p, 'Dead', ts, 's547dead'));
+        users[4].IsActive = false;
         insert users;
 
         Map<String, Id> psIds = new Map<String, Id>();
@@ -603,17 +610,11 @@ private class SCRUM547RealignmentTest {
     // gehört der Kunde nicht, der Plan bleibtFreigegeben (Fehler-Zeile offen).
     @isTest
     static void testAtomicityForcedFailure_midChunkRowFailsOthersMove() {
-        // Haus-Muster testSetup: User ueber mkUser(Profile, role, ts, alias)
-        // anlegen, dann deaktivieren (483-Präzedenz: INACTIVE_OWNER_OR_USER).
-        // MIXED-DML-Hausregel (gemessen Run 707WU00001bsK6v): Setup-DML (User)
-        // muss VOR jeder Nicht-Setup-DML (Account/Zeile) stehen — sonst
-        // MIXED_DML_OPERATION.
-        Profile p = [SELECT Id FROM Profile WHERE Name = 'Standard User' LIMIT 1];
-        User deadTarget = mkUser(p, 'Dead',
-            String.valueOf(DateTime.now().getTime()), 's547dead');
-        insert deadTarget;
-        deadTarget.IsActive = false;
-        update deadTarget;
+        // Inaktiver Ziel-Owner kommt aus dem @testSetup ('Dead', IsActive
+        // =false) — reiner Lookup, KEIN User-DML im Method-Body: Setup- und
+        // Nicht-Setup-DML sind in einer Transaktion nicht mischbar
+        // (MIXED_DML_OPERATION, beide Richtungen, gemessen 707WU00001bsK6v).
+        User deadTarget = fixtureUser('Dead');
         Fixture f = seed(false);
         releasePlan(f.planId);
         // Dritt- + Viert-Kunde im selben Chunk: Zeile 1 (ok), Zeile 2
@@ -672,6 +673,17 @@ private class SCRUM547RealignmentTest {
         f.repOld = fixtureUser('RepOld').Id;
         f.repNew = fixtureUser('RepNew').Id;
         User mgr = fixtureUser('Mgr');
+        // Haus-Regel "EIN Fenster pro Methode": ALLE Fixtures + die Kette
+        // laufen in EINEM startTest/stopTest. Grund (gemessen Runs
+        // 707WU00001bsK6v / 707WU00001bt9Xa): 2001 Case-Inserts mit SLA-
+        // Bootstrap sprengen das CPU-Limit VOR dem Fenster — initSLA ruft
+        // estimateDeadline (Binärsuche, bis 60 BusinessHours.diff-Läufe)
+        // UNBEDINGT auf (SLAService L158), danach setEscalation (L160);
+        // ein vorgesetzter SLA_Zielzeit__c wird dabei überschrieben.
+        // Der isRunning-Seam (SLAService L39, public — Haus-419/436-Reentry-
+        // Guard) macht den SLA-Trigger beim Bulk-Insert inert; kein Assert
+        // dieses Tests liest SLA-Felder.
+        Test.startTest();
         System.runAs(mgr) {
             SalesRegionRealignment__c plan = new SalesRegionRealignment__c(
                 Status__c = 'Entwurf',
@@ -696,22 +708,17 @@ private class SCRUM547RealignmentTest {
         // das SendEmail-Limit sprengen. Die ZUTEILUNG selbst ist inert:
         // assign() filtert auf Queue-Owner (Haus 428 L85-95), unsere Owner
         // sind User.
-        // SLA_Zielzeit__c VORGESETZT (gemessen Run 707WU00001bsK6v: CPU-Limit
-        // im CaseSLATrigger): initSLA schätzt die Zielzeit per Binärsuche
-        // (bis 60 BusinessHours.diff-Läufe) NUR wenn sie null ist — 2001
-        // frische Cases => ~120k BusinessHours-Berechnungen. Der vorge-setzte
-        // Wert lässt den SLA-Trigger die teure Schätzung überspringen; die
-        // Realignment-Asserts berühren keine SLA-Felder.
         for (Account a : accounts) {
             cases.add(new Case(AccountId = a.Id, Origin = 'Web',
                 Status = 'New', Subject = 'Bulk Fall ' + a.Name,
-                OwnerId = f.repOld, Dedupliziert__c = true,
-                SLA_Zielzeit__c = Datetime.now().addDays(30)));
+                OwnerId = f.repOld, Dedupliziert__c = true));
             tasks.add(new Task(WhatId = a.Id, OwnerId = f.repOld,
                 Subject = 'Bulk Aufgabe ' + a.Name, Status = 'Not Started',
                 ActivityDate = Date.today().addDays(3)));
         }
+        SLAService.isRunning = true;
         insert cases;
+        SLAService.isRunning = false;
         insert tasks;
         // Offener Deal NUR auf dem letzten Kunden (Zeile 2001 => unvoller
         // letzter Chunk => finishChain, kein zweites async-Kind).
@@ -736,7 +743,6 @@ private class SCRUM547RealignmentTest {
                 new SalesRegionRealignment__c(
                     Id = f.planId, Status__c = 'Freigegeben') };
         }
-        Test.startTest();
         RealignmentExecutorJob.enqueue(f.planId);
         Test.stopTest();
         // Ende der Kette: alle 2001 Zeilen verarbeitet.
