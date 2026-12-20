@@ -382,3 +382,29 @@ DeveloperName/Label/DataType mit EntityDefinition-Filter, wenn noetig.
   Validierung — das bindende Gate bleibt der nächtliche Drift-Lauf auf master
   nach Merge. Kandidaten-Probing (10 Werte × ~50 min/Lauf) von DevOps als
   unpraktikabel verworfen.
+
+## Bulk-Methode DUPLICATES_DETECTED (CI #1251) — Fix via DuplicateRuleHeader (20.12., 3. Runde)
+
+- Befund (User, 20.12., Bezug CI #1251 = Run 50646862916 auf master ddfb3c9):
+  Prod-Validierung abgebrochen nach 945/1045 Tests (Timeout, siehe 24891); von den
+  gelaufenen 544-Methoden: 12 passed, 1 Fehler — ContactErasureBatchTest.
+  bulk_270Contacts_chunkedExactly: DUPLICATES_DETECTED, row 200.
+- Ursache (Builder gemessen): piiContact() seedet 270 Zeilen mit IDENTISCHEM
+  FirstName, sechs Telefonnummern, beiden Adressblöcken (Straße/Ort/State/PLZ/
+  Country), Birthdate, Title, Description — nur LastName/Email variieren. Die
+  Prod-Fuzzy-Duplicate-Rule matcht auf den gemeinsamen Feldern (Haus-Muster
+  SCRUM-526: Test-Org grün ≠ Prod-Validate grün).
+- Fix (Haus-Muster SCRUM-497/523/526/538, Commit 305c7e9 in
+  GroupRollupServiceTest): NICHT `Database.insert(..., new
+  Database.DuplicateRuleHeader(...))` — dieser Typ existiert in Apex NICHT
+  (Deploy-Fehler „Invalid type", gemessen). Richtig ist `Database.DMLOptions`
+  mit `dml.DuplicateRuleHeader.allowSave = true` (Helper `allowSaveOptions()`),
+  dann `Database.insert(contacts, allowSaveOptions())`. Bleibt EIN Bulk-Insert
+  (Haus-Bulk-Regel: eine Trigger-Invocation unverändert); Assertions
+  unverändert. SCRUM-538 hatte exakt denselben Fehler („DUPLICATES_DETECTED,
+  first exception on row 200") bei einem 2000-Blatt-Bulk-Insert.
+- Verifikation: Test-Org-Deploy + RunSpecifiedTests (Ergebnis in PR/CI). Prod-
+  Nachweis per User-Anweisung über scripts/release-deploy.py-Validierung
+  (RunSpecifiedTests, gescope — gemessen 538: 60 Tests in 5 min), NICHT über
+  einen neuen Drift-Gate-Lauf; das Script deployt nur von origin/master, der
+  Nachweis erfolgt also nach dem Merge.
