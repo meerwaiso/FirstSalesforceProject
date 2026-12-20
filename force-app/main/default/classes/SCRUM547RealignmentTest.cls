@@ -682,9 +682,9 @@ private class SCRUM547RealignmentTest {
     // (ein Chunk = exakt ein Produktions-Transaktions-Footprint); die
     // Ketten-End-Semantik beweist T11 separat.
     // Fixture wie gehabt: Test-Org haelt nur 268 Accounts (gemessen
-    // SCRUM-483) => Factory-Zeilen; Cases nur auf den ersten 150 Kunden
-    // (SLA-Bootstrap-Binaersuche je Case ist der CPU-Treiber — gemessen
-    // Runs 707WU00001bsK6v/bt9Xa/btDnX).
+    // SCRUM-483) => Factory-Zeilen; Cases nur auf Chunk-1-Kunden (20),
+    // Tasks auf 150 Kunden — SLA-Bootstrap + sync-Chunk-Rechnung im
+    // selben Fenster sind die CPU-Bremse (Runs bt9Xa/btDnX/bt8Ms).
     @isTest
     static void testBulkTwoThousandAccounts() {
         Fixture f = new Fixture();
@@ -712,6 +712,16 @@ private class SCRUM547RealignmentTest {
                 OwnerId = f.repOld));
         }
         insert accounts;
+        // Offene Arbeit: Cases nur auf Chunk-1-Kunden (0-19), Tasks auf
+        // 150 Kunden. BEFUNDE zur CPU: (1) SLA-Bootstrap (Binärsuche je
+        // frischem Case) ist der teuerste Fixture-Anteil — 150 Cases
+        // sprengten das Limit gleich mehrfach (Runs bt9Xa/btDnX);
+        // (2) ein EIN-genieter Chunk rechnet SYNCHRON ins Fenster
+        // (gleiches CPU-Budget wie die Fixture), ein enqueuter Job lief
+        // im Flush mit eigenem Budget (Run btOdv: Fixture+Chunk passten
+        // getrennt, Run bt8Ms: zusammen ueber). Also: Cases 150->20,
+        // Tasks 2001->150; der 2001-Zeilen-NACHWEIS bleibt (Zeilen +
+        // Kunden ungeschaeltzt), Chunk 1 traegt weiter Cases+Tasks.
         List<Case> cases = new List<Case>();
         List<Task> tasks = new List<Task>();
         List<Opportunity> openOpps = new List<Opportunity>();
@@ -719,11 +729,10 @@ private class SCRUM547RealignmentTest {
         // Bestaetigungs-E-Mails (sendAll) werden uebersprungen (428-Handler:
         // "die Confirmation überspringt Dup intern"). Die ZUTEILUNG selbst
         // ist inert: assign() filtert auf Queue-Owner (Haus 428 L85-95),
-        // unsere Owner sind User. Cases nur auf den ersten 150 Kunden
-        // (SLA-Trigger-CPU, s. Methoden-Header).
-        for (Integer i = 0; i < accounts.size(); i++) {
+        // unsere Owner sind User.
+        for (Integer i = 0; i < 150; i++) {
             Account a = accounts[i];
-            if (i < 150) {
+            if (i < 20) {
                 cases.add(new Case(AccountId = a.Id, Origin = 'Web',
                     Status = 'New', Subject = 'Bulk Fall ' + a.Name,
                     OwnerId = f.repOld, Dedupliziert__c = true));
