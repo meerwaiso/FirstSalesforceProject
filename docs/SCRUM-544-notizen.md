@@ -329,3 +329,56 @@ DeveloperName/Label/DataType mit EntityDefinition-Filter, wenn noetig.
   Rückzug.
 - Edge-Fall Handler: Anfrage+Rückzug in EINER Transaktion → Restore aus
   `preConsent` (Old-Wert), nicht aus dem noch leeren Speicher-Feld.
+
+## Prod-Release-Halt 20.12.2026 — Fix: Fixture-Länderwerte (DevOps 24877)
+
+- Befund (24877): nächtliches Prod-Drift-Gate (Run 50596664965, master@33de303,
+  20.12. 08:21 UTC) — Check-only-Validierung gegen Prod-Org komponenten-seitig
+  sauber (1138 Komponenten, 0 Fehler), aber 13 Apex-Testfehler, alle aus 544:
+  ContactErasureBatchTest (8 Methoden) + SCRUM544LoeschanfrageRegressionTest
+  (5 Methoden). Identisch: FIELD_INTEGRITY_EXCEPTION „There's a problem with
+  this country … Please select a country/territory from the list of valid
+  countries“ beim Contact-Insert der Fixtures — Wert 'Deutschland'.
+- Messungen (20.12., Developer):
+  - Test-Org akzeptiert JEDE Zeichenkette für MailingCountry/OtherCountry
+    (anonyme Sonde: 'Deutschland', 'DE', 'Germany', 'XYZInvalid' — alle
+    ACCEPTED, je Contact insert+delete). → In Test-Org ist keine Länder-
+    validierung aktiv; Test-Org kann den Wert nicht differenzieren.
+  - Repo-Konvention: 9 Fixtures in master-Testklassen nutzen
+    Country/BillingCountry = 'Germany' (SCRUM536RedistributionTest x4+x2 'Italy'
+    , SCRUM536AbsenceSkipTest, SCRUM536FairDistributionFlsTest x2,
+    SCRUM529AccountDataQualityTest BillingCountry); 12 SCRUM536/529-Klassen
+    existierten auf dem Run-Commit 33de303 (git ls-tree).
+  - Fehlerliste des Drift-Runs 50596664965 = exakt 13, alle 544/'Deutschland'
+    → alle 'Germany'-Fixtures haben das Prod-Validate PASST → 'Germany' ist
+    Prod-gemesser (nicht nur convention).
+- Fix (Branch fix/SCRUM-544-prod-country-values, Basis origin/master ea88bf6):
+  4 Zeilen — ContactErasureBatchTest Z89/Z94, SCRUM544LoeschanfrageRegressionTest
+  Z90/Z95: 'Deutschland' → 'Germany' (MailingCountry + OtherCountry).
+  Anonymisierungs-Assertions (AK3: Felder bei Löschung geleert, assertEquals
+  null) UNVERAENDERT — nur der eingetragene Fixture-Wert ändert sich (auflage
+  aus 24877 eingehalten).
+- Verifikation: beide Klassen in Test-Org (Ergebnis im PR-Kommentar/CI).
+- Prod-ReMessung: nächster nächtlicher Drift-Gate-Lauf auf master nach Merge —
+  24877 verlangt ihn vor dem gebündelten Release (541+542+544) ohnehin.
+
+## State-Ebene: Prod-Messung 24885 + Kombinations-Entscheidung (20.12., 2. Runde)
+
+- Messung (DevOps 24885, read-only gegen Prod 00Dg500000DkTtzEAF):
+  MailingCountry/MailingState/OtherCountry/OtherState durchgängig `string`,
+  picklist: false, Werteliste 0 — die Validierung stammt aus dem Plattform-
+  Territory-Modell und ist über Metadaten nicht enumerierbar. Prod-Live-Daten:
+  US-Staaten im Einsatz (Contact-Zeilen: (United States, North Carolina),
+  (United States, Kansas, United States, Kansas), (United States, California);
+  Account Billing: 8 US-Staaten). 'Germany' kommt in keinen Prod-Daten vor —
+  und es ist kein valider State für 'Germany' beobachtbar.
+- Entscheidung (Empfehlung 24885, Entscheidung bei Developer): Fixture-
+  Kombination (United States, California) für Mailing- UND Other-Adresse —
+  Werte mit Prod-Datenbeleg; Test-Org akzeptiert alles (gemessen); AK3-
+  Assertions (State vor Löschung ungleich null, danach null) UNVERAENDERT.
+  Geändert: 8 Zeilen — 4× Country 'Germany' → 'United States', 4× State
+  'Testbundesland'/'Testbundesland 2' → 'California'.
+- Caveat (aus 24885): Prod-Zeilen könnten älter sein als die Territory-
+  Validierung — das bindende Gate bleibt der nächtliche Drift-Lauf auf master
+  nach Merge. Kandidaten-Probing (10 Werte × ~50 min/Lauf) von DevOps als
+  unpraktikabel verworfen.
