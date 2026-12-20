@@ -181,8 +181,7 @@ private class SCRUM547RealignmentTest {
         // 428-Ingest überspringt IsClosed in der Zuteilung (gemessen:
         // SCRUM428AssignmentQueueable L49 'c.IsClosed != true').
         insert new Case(AccountId = f.accNorth, Origin = 'Web',
-            Status = 'Closed', IsClosed = true,
-            ClosedDate = Datetime.now().addDays(-2),
+            Status = 'Closed',
             Subject = 'Geschlossener Fall', OwnerId = f.repOld,
             Ursache__c = 'TechnischerFehler',
             Customer_Satisfaction__c = 'Score_5');
