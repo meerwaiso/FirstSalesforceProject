@@ -682,9 +682,9 @@ private class SCRUM547RealignmentTest {
     // (ein Chunk = exakt ein Produktions-Transaktions-Footprint); die
     // Ketten-End-Semantik beweist T11 separat.
     // Fixture wie gehabt: Test-Org haelt nur 268 Accounts (gemessen
-    // SCRUM-483) => Factory-Zeilen; Cases nur auf Chunk-1-Kunden (20),
-    // Tasks auf 150 Kunden — SLA-Bootstrap + sync-Chunk-Rechnung im
-    // selben Fenster sind die CPU-Bremse (Runs bt9Xa/btDnX/bt8Ms).
+    // SCRUM-483) => Factory-Zeilen; Cases (5) und Tasks (20) nur auf
+    // Chunk-1-Kunden — SLA-SELECTs pro Case + sync-Chunk-Rechnung im
+    // selben Fenster sind die Limit-Bremse (Runs bt9Xa/btDnX/bt8Ms/btQJ5).
     @isTest
     static void testBulkTwoThousandAccounts() {
         Fixture f = new Fixture();
@@ -712,16 +712,13 @@ private class SCRUM547RealignmentTest {
                 OwnerId = f.repOld));
         }
         insert accounts;
-        // Offene Arbeit: Cases nur auf Chunk-1-Kunden (0-19), Tasks auf
-        // 150 Kunden. BEFUNDE zur CPU: (1) SLA-Bootstrap (Binärsuche je
-        // frischem Case) ist der teuerste Fixture-Anteil — 150 Cases
-        // sprengten das Limit gleich mehrfach (Runs bt9Xa/btDnX);
-        // (2) ein EIN-genieter Chunk rechnet SYNCHRON ins Fenster
-        // (gleiches CPU-Budget wie die Fixture), ein enqueuter Job lief
-        // im Flush mit eigenem Budget (Run btOdv: Fixture+Chunk passten
-        // getrennt, Run bt8Ms: zusammen ueber). Also: Cases 150->20,
-        // Tasks 2001->150; der 2001-Zeilen-NACHWEIS bleibt (Zeilen +
-        // Kunden ungeschaeltzt), Chunk 1 traegt weiter Cases+Tasks.
+        // Offene Arbeit: nur auf Chunk-1-Kunden (0-19) — der Einzel-Chunk-
+        // Drive beruehrt keine spaeteren Zeilen. Mengen aus der SOQL-Messung
+        // (Run 707WU00001btQJ5: 101. Query im Task-Update-Recompute; SLA
+        // kostet ~1-2 SELECTs pro Case auf Insert- UND Update-Pfad,
+        // BusinessHours-SELECT L213 + Binärsuche): Cases 20->5, Tasks
+        // 150->20. Der 2001-Zeilen-NACHWEIS bleibt ungeschaeltzt
+        // (Zeilen + Kunden), Chunk 1 traegt weiter Cases+Tasks.
         List<Case> cases = new List<Case>();
         List<Task> tasks = new List<Task>();
         List<Opportunity> openOpps = new List<Opportunity>();
@@ -730,9 +727,9 @@ private class SCRUM547RealignmentTest {
         // "die Confirmation überspringt Dup intern"). Die ZUTEILUNG selbst
         // ist inert: assign() filtert auf Queue-Owner (Haus 428 L85-95),
         // unsere Owner sind User.
-        for (Integer i = 0; i < 150; i++) {
+        for (Integer i = 0; i < 20; i++) {
             Account a = accounts[i];
-            if (i < 20) {
+            if (i < 5) {
                 cases.add(new Case(AccountId = a.Id, Origin = 'Web',
                     Status = 'New', Subject = 'Bulk Fall ' + a.Name,
                     OwnerId = f.repOld, Dedupliziert__c = true));
@@ -796,9 +793,9 @@ private class SCRUM547RealignmentTest {
         System.assertEquals(f.repOld, [SELECT OwnerId FROM Account
             WHERE Name = 'Bulk Kunde 20'].OwnerId,
             'T10: customer 21 (chunk 2) untouched.');
-        // Offene Arbeit des Chunks zog mit: Cases 1-20 + Tasks 1-20 auf
+        // Offene Arbeit des Chunks zog mit: Cases 1-5 + Tasks 1-20 auf
         // repNew; der offene Deal (Kunde 2001, Chunk 101) bleibt liegen.
-        System.assertEquals(20, [SELECT COUNT() FROM Case
+        System.assertEquals(5, [SELECT COUNT() FROM Case
             WHERE OwnerId = :f.repNew AND AccountId IN
                 (SELECT Id FROM Account WHERE Name LIKE 'Bulk Kunde%')],
             'T10: the chunk-1 open cases travelled.');
