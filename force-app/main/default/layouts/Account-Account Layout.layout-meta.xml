@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Layout xmlns="http://soap.sforce.com/2006/04/metadata">
+    <customButtons>Open_Duplicate_Check_Page</customButtons>
+    <customButtons>Open_Kunden_Dublettes_Uebersicht</customButtons>
     <excludeButtons>DataDotComClean</excludeButtons>
     <excludeButtons>OpenSlackRecordChannel</excludeButtons>
     <excludeButtons>Submit</excludeButtons>
-    <customButtons>Open_Duplicate_Check_Page</customButtons>
-    <customButtons>Open_Kunden_Dublettes_Uebersicht</customButtons>
     <layoutSections>
         <customLabel>false</customLabel>
         <detailHeading>false</detailHeading>
@@ -208,6 +208,14 @@
             <layoutItems>
                 <behavior>Readonly</behavior>
                 <field>Customer_Since_Days__c</field>
+            </layoutItems>
+            <layoutItems>
+                <behavior>Edit</behavior>
+                <field>Credit_Limit__c</field>
+            </layoutItems>
+            <layoutItems>
+                <behavior>Edit</behavior>
+                <field>Outstanding_Balance__c</field>
             </layoutItems>
         </layoutColumns>
         <style>TwoColumnsLeftToRight</style>
