@@ -91,3 +91,32 @@ Architect-Survey-Befunde: `docs/SCRUM-547-notizen.md`.
   (--tests je Klasse wiederholt, Komma-Liste = EIN Name → Tests Ran 0).
 - NACH Deploy Pflicht: 3 SCRUM547-PS je an devops-agent@cline.test UND
   Meerwais Osmani zuweisen (fls-gate B), Feld-Readback, dann PR/Handoff.
+
+## 2026-12-20 Batch-Diagnose (validate #4-6 + Org-Test)
+
+1. **releasePlan/INSUFFICIENT_ACCESS_ON_CROSS_REFERENCE**: OWD Private —
+   Plan unter runAs(mgr) inserted (Owner=mgr), sonst kann mgr nicht upden.
+   Fix in Test (seed): Plan+Mapping unter runAs(mgr).
+2. **Haus 459 verschärft**: alle Batch-Zeilen-Updates als FRISCHE Teil-SObjects
+   (Executor/Completion/Preview) — Mutation gequeryter Instanzen schreibt
+   ungewählte Felder.
+3. **PHANTOM-OVERLOAD (gemessen)**: bei `Database.Batchable<SObject>` ist
+   `execute(bc, List<Realignment_Move__c>)` eine Überladung, die die
+   Plattform NIE aufruft → start+finish liefen, execute NICHT (Zeilen
+   blieben 'Vorgesehen', planExecutedAt gesetzt). Signatur MUSS
+   `List<SObject>` sein + Cast im Loop (Haus AccountLastContactRebuilder).
+4. **Chaining-Artefakt (gemessen, validate-6 DIAG)**: preview+executor in
+   EINEM Fenster → Executor-scope LEBER (finish sah die Zeilen, start
+   praktisch nicht). Zuverlässiges Haus-Muster: Zeilen per mkRow VOR dem
+   Fenster anlegen, nur EIN Batch pro Fenster (T4c/T8-Muster). T1/T5
+   testen Preview separat.
+5. **OpportunityForecastTrigger (SCRUM-527)**: Owner-Wechsel an offener Opp
+   im Batch → Trigger enqueued ForecastRecalcBatch → im VALIDATE-Kontext
+   System.AsyncException ("CANNOT_INSERT_UPDATE_ACTIVATE_ENTITY ... caused
+   by: System.AsyncException") → Zeile 'Fehler', Rollback. 410 (Queueable,
+   gleiche Owner-Wanderung) ist im PLAIN-ORG grün (8/8, Run 707WU00001brzN5)
+   → Differenz Batch-vs-Queueable oder validate-Staging; Org-Test läuft.
+6. **Master-CI rot (VOREXISTEND)**: Apex gate timeout (35 min,
+   RunAllTestsInOrg full suite) am 2026-12-20 — nicht meine Ursache.
+7. Validate-Deploy staged Agent_Field_Access (393 Felder) — describe-Verhalten
+   im Test-Kontext kann sich dadurch ändern (These, unbelegt).
