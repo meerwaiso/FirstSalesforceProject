@@ -130,17 +130,4 @@
         <field>Realignment_Move__c.Moved_At__c</field>
         <readable>true</readable>
     </fieldPermissions>
-    <!-- MD-Parent-Felder (FLS-Gate Regel A, gemessen Head 60994fc): die
-         Relationship-Felder der Master-Detail-Beziehungen brauchen eigene
-         Einträge — Agent_Field_Access zählt für Regel A nicht. -->
-    <fieldPermissions>
-        <editable>true</editable>
-        <field>Realignment_Mapping__c.Realignment__c</field>
-        <readable>true</readable>
-    </fieldPermissions>
-    <fieldPermissions>
-        <editable>true</editable>
-        <field>Realignment_Move__c.Realignment__c</field>
-        <readable>true</readable>
-    </fieldPermissions>
 </PermissionSet>
