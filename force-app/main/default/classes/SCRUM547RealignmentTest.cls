@@ -736,9 +736,10 @@ private class SCRUM547RealignmentTest {
                     Id = f.planId, Status__c = 'Freigegeben') };
         }
         // Chunk 1 DIREKT ein-nieten (Haus-483-Muster, s. Header): der
-        // Ketten-Enqueue am Ende eines vollen Chunks wirft im Test
-        // (Befund (a)) — der Chunk selbst ist vorher schon abgeschlossen
-        // (rowUpdates-Update L241-246 steht VOR dem Ketten-Zweig L253).
+        // Ketten-Enqueue ist im Test-Kontext geskippt (Haus-497-Guard im
+        // Executor — sonst explodiert der geflushte Folge-Job un-gefangen
+        // bei seinem eigenen vollen Chunk). Der Chunk selbst ist mit dem
+        // Sync-Drive abgeschlossen (rowUpdates-Update L241-246).
         RealignmentExecutorJob job = new RealignmentExecutorJob(f.planId, null);
         try {
             job.execute(null);

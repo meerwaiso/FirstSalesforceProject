@@ -253,7 +253,23 @@ public without sharing class RealignmentExecutorJob implements Queueable {
         if (moveRows.size() == CHUNK) {
             // Mögliche Restliste — nächsten Chunk ketten (Cursor hinter
             // diesem Chunk; bewusst Zurückgelassenes fällt nicht erneut an).
-            System.enqueueJob(new RealignmentExecutorJob(planId, maxId));
+            // Guard Haus 497 (Notify-Präzedenz, vom Architekten in R1
+            // anerkannt): Gemessen (Sonde Run 707WU00001btP6l + Run
+            // 707WU00001btJqD): Ein Enqueue AUS der Test-Tx klappt (Job
+            // wird queued und im stopTest-Flush ausgefuehrt), aber der
+            // geflushte Job darf selbst NICHT mehr enqueuen — async->async
+            // wirft 'Maximum stack depth', un-gefangen IM FLUSH (T10 starb
+            // genau daran: Drive enqueute Chunk 2, der Flush-Job processste
+            // ihn voll und explodierte bei L256). Deshalb: Test-Kontext
+            // ueberspringt den Ketten-Enqueue komplett; Tests treiben
+            // jeden Chunk direkt (Haus-483-Muster). PROD-Pfad unverändert.
+            if (!Test.isRunningTest()) {
+                System.enqueueJob(new RealignmentExecutorJob(planId, maxId));
+            } else {
+                System.debug('SCRUM-547 EXEC plan ' + planId
+                    + ': Test-Kontext — Ketten-Enqueue uebersprungen '
+                    + '(Haus-497-Guard).');
+            }
         } else {
             finishChain();
         }
