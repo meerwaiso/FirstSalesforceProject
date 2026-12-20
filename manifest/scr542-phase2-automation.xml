@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Package xmlns="http://soap.sforce.com/2006/04/metadata">
     <!-- SCRUM-542 Phase 2: Automation (2 Trigger + Handler + 2 Testklassen) + PS.
-         Test-Level: RunSpecifiedTests --tests SCRUM542MissedCallStreak*
+         Test-Level: RunSpecifiedTests (Tests-Flag: SCRUM542MissedCallStreak*)
          (nur eigene Klassen — Org-Regel: ein breiter Lauf zur Zeit). -->
     <types>
         <members>MissedCallStreakTrigger</members>

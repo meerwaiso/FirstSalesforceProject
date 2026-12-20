@@ -15,7 +15,7 @@
         <members>Activity.Missed_Call_Counted__c</members>
         <name>CustomField</name>
     </types>
-    <!-- Haus-Regel (agent-field-access.py --check): Jedes Manifest, das Felder
+    <!-- Haus-Regel (agent-field-access.py Check-Flag): Jedes Manifest, das Felder
          verschickt, muss Agent_Field_Access mitverschicken — der Set macht die
          Felder für die Tool-User sichtbar (pro Org EINMAL zugewiesen an
          devops-agent + Meerwais Osmani). Ohne ihn: "No such column" auf Feldern,
