@@ -201,3 +201,33 @@ Architect-Survey-Befunde: `docs/SCRUM-547-notizen.md`.
   428-Assignment überspringt IsClosed (Queueable L49).
 - mkUser-Signatur: (Profile, role, ts, alias) — gibt UNGEINSERTEN User zurück;
   testSetup-User werden per Bulk-Insert angelegt, Alias/Username-Muster 's547…'/'scr547_…'.
+
+### Runde 2 — Sonden-Befunde + finaler Schnitt (2026-12-20, Nachmittagslauf)
+- **Sonde Probe547ChainTest** (Org, neutralisiert; nie eingecheckt — Haus: `git ls-files`
+  zeigt keine Probe*.cls): (a) async→async-Enqueue im Test-Kontext wirft
+  `System.AsyncException: Maximum stack depth` (Run 707WU00001btP6l, failedAt=0);
+  (b) ENQUEUE AUS der Test-Tx klappt (Job queued, läuft im stopTest-Flush) — aber der
+  geflushte Job darf selbst nicht mehr enqueuen. T10 (Run 707WU00001btJqD) starb
+  un-gefangen IM FLUSH: Sync-Drive enqueute Chunk 2, Flush-Job processste ihn voll.
+  (c) genau EIN startTest/stopTest-Paar pro Methode (FinalException 'Testing already
+  started', Run 707WU00001bt0Et) ⇒ Design L360-363 ('Fenster pro Ketten-Glied') ist
+  plattformseitig unmöglich — an Architekten eskaliert.
+- **Fix: Haus-497-Guard im Executor** (Commit 1d138b4, L253-269): `if
+  (!Test.isRunningTest())` um den Ketten-Enqueue; Prod-Pfad unverändert.
+- **SOQL-Budget-Messung** (Sonden probeFixture/ChunkQueries, Run 707WU00001btTXR):
+  Fixture 2001 Accounts+Zeilen ≈ 33 Queries (accounts=+23, cases=+5, opp=+5);
+  Task-Owner-Wechsel feuert AccountLastContactTaskTrigger → Recompute ≈ 3-4 SELECTs
+  pro EINZEL-Update (20 Zeilen = 60-80 Queries) — Hauptverbraucher der 101-Limit-
+  Fehler (bt8Ms CPU, btQJ5/btAu7 SOQL). Cases/Tasks-Senkung allein reicht nicht.
+- **T10 final** (Commit a55df7a): 2001 Zeilen/Kunden, reiner Account-Pfad (KEINE
+  Arbeits-Posten auf Chunk-1-Kunden — Arbeits-Zug bleibt T2/T9-Beweis), Chunk 1
+  direkt eingenietet; Asserts 20/1981/0, Kunde 21 + Deal (Zeile 2001) unveraendert,
+  Plan 'Freigegeben', Executed_At null. **T11 testChainEndCompletesPlan**: 25 Zeilen,
+  zwei Sync-Drives (voller Chunk → Guard; unvoller Rest → finishChain), Asserts
+  25/0, 'Abgeschlossen', Executed_At gesetzt.
+- **Endergebnis Org: Run 707WU00001btmkf — 15/15 (100%).**
+- Commits a55df7a + 1d138b4 gepusht (60994fc..1d138b4); CI-Run 50683429163 auf
+  Head 1d138b4. **Punkt 1 bleibt STOP** (Plattform verweigert fieldPermissions auf
+  MD-Parent-Feldern: 'You cannot deploy to a required field') — FLS-Gate rot, und da
+  FLS-Gate (ci.yml L270) VOR dem Apex-Gate (L292) im selben Job laeuft, skippt das
+  Apex-Gate erneut ⇒ CI-Test-Evidenz erst nach Architekten-Entscheidung zu Punkt 1.
