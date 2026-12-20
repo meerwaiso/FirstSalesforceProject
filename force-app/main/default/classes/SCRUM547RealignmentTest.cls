@@ -664,38 +664,39 @@ private class SCRUM547RealignmentTest {
             'T9: the chain ran to its end even with an error row open.');
     }
 
-    // ---- T10 (Reviewer-Punkt 3, Runde 2): Bulk — 2001 Zeilen.
-    // NEUER SCHNITT nach Sonden-Messung (Probe547ChainTest, Run
-    // 707WU00001btP6l):
+    // ---- T10 (Reviewer-Punkt 3, Runde 2): Bulk — 2001 Zeilen (reiner
+    // Account-Pfad). NEUER SCHNITT nach Sonden-Messungen (Probe547ChainTest
+    // Run 707WU00001btP6l; probeFixture/ChunkQueries Run 707WU00001btTXR):
     // (a) Ein Queueable-Job darf im Test-Kontext KEIN Folger-Async-Job
     //     enqueuen ('Maximum stack depth' schon beim ERSTEN Sprung,
     //     failedAt=0) — die echte 101-Jobs-Kette laesst sich in Apex-
-    //     Tests daher nie durchlaufen;
+    //     Tests nie durchlaufen;
     // (b) ein zweites startTest/stopTest-Paar wirft FinalException
     //     'Testing already started' — genau EIN Fenster pro Methode
     //     (Haus 483 L565-568 gleiches Bild).
     // Das Design-Muster 'pro Ketten-Glied ein Fenster' (Design L360-363)
     // ist damit plattformseitig unmöglich — Befund an den Architekten
     // eskaliert. Haus-Standard (483 L570-572): Job-Koerper direkt
-    // ein-nieten statt enqueuen. T10 beweist deshalb, was beweisbar ist:
-    // Materialisierung + EIN voller Chunk Arbeit im 2001-Zeilen-Massstab
-    // (ein Chunk = exakt ein Produktions-Transaktions-Footprint); die
-    // Ketten-End-Semantik beweist T11 separat.
-    // Fixture wie gehabt: Test-Org haelt nur 268 Accounts (gemessen
-    // SCRUM-483) => Factory-Zeilen; Cases (5) und Tasks (20) nur auf
-    // Chunk-1-Kunden — SLA-SELECTs pro Case + sync-Chunk-Rechnung im
-    // selben Fenster sind die Limit-Bremse (Runs bt9Xa/btDnX/bt8Ms/btQJ5).
+    // ein-nieten statt enqueuen.
+    // SOQL-Budget (gemessen): Fixture 2001 Accounts+Zeilen ≈ 33 Queries;
+    // ein Task-Owner-Wechsel feuert AccountLastContactTaskTrigger ->
+    // Recompute ≈ 3-4 SELECTs pro Einzel-Update (20 Zeilen = 60-80 Queries
+    // — der Hauptverbraucher; Runs bt8Ms/btQJ5/btAu7 starben bei 101).
+    // Chunk 1 laeuft deshalb OHNE Arbeits-Posten: Arbeits-Zug wird in T2
+    // (Fall+Aufgabe+Deal) und T9 bereits bewiesen; T10 prueft den
+    // 2000-Zeilen-Massstab (Materialisierung + Chunk-Footprint), die
+    // Ketten-End-Semantik beweist T11. Die echte Kette ueber 101
+    // Transaktionen = E2E-Beweis (echtes Release in der Test-Org,
+    // Test-Phase), kein Apex-Test-Preis.
     @isTest
     static void testBulkTwoThousandAccounts() {
         Fixture f = new Fixture();
         f.repOld = fixtureUser('RepOld').Id;
         f.repNew = fixtureUser('RepNew').Id;
         User mgr = fixtureUser('Mgr');
-        // Fixture IM Fenster (startTest = Limit-Reset): gemessen Runs
-        // 707WU00001bsK6v/bt9Xa/btDnX — der Pre-Window-Bereich hat ein
-        // kumuliertes Sync-CPU-Limit; 2001 Accounts (DQ-Scoring) + Cases
-        // (SLA-Bootstrap) + 2001 Tasks sprengen es, bevor das erste
-        // startTest kommt. Cases auf 150 gesenkt (SLA-Binärsuche je Case).
+        // Fixture IM Fenster (startTest = Limit-Reset): der Pre-Window-
+        // Bereich hat ein kumuliertes Sync-CPU-Limit (gemessen Runs
+        // 707WU00001bsK6v/bt9Xa/btDnX).
         Test.startTest();
         System.runAs(mgr) {
             SalesRegionRealignment__c plan = new SalesRegionRealignment__c(
@@ -712,41 +713,12 @@ private class SCRUM547RealignmentTest {
                 OwnerId = f.repOld));
         }
         insert accounts;
-        // Offene Arbeit: nur auf Chunk-1-Kunden (0-19) — der Einzel-Chunk-
-        // Drive beruehrt keine spaeteren Zeilen. Mengen aus der SOQL-Messung
-        // (Run 707WU00001btQJ5: 101. Query im Task-Update-Recompute; SLA
-        // kostet ~1-2 SELECTs pro Case auf Insert- UND Update-Pfad,
-        // BusinessHours-SELECT L213 + Binärsuche): Cases 20->5, Tasks
-        // 150->20. Der 2001-Zeilen-NACHWEIS bleibt ungeschaeltzt
-        // (Zeilen + Kunden), Chunk 1 traegt weiter Cases+Tasks.
-        List<Case> cases = new List<Case>();
-        List<Task> tasks = new List<Task>();
-        List<Opportunity> openOpps = new List<Opportunity>();
-        // Dedupliziert__c=true markiert die Bulk-Faelle als 428-Dup: die
-        // Bestaetigungs-E-Mails (sendAll) werden uebersprungen (428-Handler:
-        // "die Confirmation überspringt Dup intern"). Die ZUTEILUNG selbst
-        // ist inert: assign() filtert auf Queue-Owner (Haus 428 L85-95),
-        // unsere Owner sind User.
-        for (Integer i = 0; i < 20; i++) {
-            Account a = accounts[i];
-            if (i < 5) {
-                cases.add(new Case(AccountId = a.Id, Origin = 'Web',
-                    Status = 'New', Subject = 'Bulk Fall ' + a.Name,
-                    OwnerId = f.repOld, Dedupliziert__c = true));
-            }
-            tasks.add(new Task(WhatId = a.Id, OwnerId = f.repOld,
-                Subject = 'Bulk Aufgabe ' + a.Name, Status = 'Not Started',
-                ActivityDate = Date.today().addDays(3)));
-        }
-        insert cases;
-        insert tasks;
-        // Offener Deal NUR auf dem letzten Kunden (Zeile 2001 => unvoller
-        // letzter Chunk => finishChain, kein zweites async-Kind).
-        openOpps.add(new Opportunity(AccountId = accounts[2000].Id,
+        // Offener Deal NUR auf dem letzten Kunden (Zeile 2001): bleibt
+        // liegen, bis sein Chunk kommt — Assert unterhalb.
+        insert new Opportunity(AccountId = accounts[2000].Id,
             Name = 'Bulk Offener Deal', StageName = 'Prospecting',
             CloseDate = Date.today().addMonths(2), Amount = 1000,
-            OwnerId = f.repOld));
-        insert openOpps;
+            OwnerId = f.repOld);
         // 2001 Move-Zeilen in EINER Bulk-Insert.
         List<Realignment_Move__c> rows = new List<Realignment_Move__c>();
         for (Account a : accounts) {
@@ -793,16 +765,7 @@ private class SCRUM547RealignmentTest {
         System.assertEquals(f.repOld, [SELECT OwnerId FROM Account
             WHERE Name = 'Bulk Kunde 20'].OwnerId,
             'T10: customer 21 (chunk 2) untouched.');
-        // Offene Arbeit des Chunks zog mit: Cases 1-5 + Tasks 1-20 auf
-        // repNew; der offene Deal (Kunde 2001, Chunk 101) bleibt liegen.
-        System.assertEquals(5, [SELECT COUNT() FROM Case
-            WHERE OwnerId = :f.repNew AND AccountId IN
-                (SELECT Id FROM Account WHERE Name LIKE 'Bulk Kunde%')],
-            'T10: the chunk-1 open cases travelled.');
-        System.assertEquals(20, [SELECT COUNT() FROM Task
-            WHERE OwnerId = :f.repNew AND WhatId IN
-                (SELECT Id FROM Account WHERE Name LIKE 'Bulk Kunde%')],
-            'T10: the chunk-1 open tasks travelled.');
+        // Der offene Deal (Kunde 2001, Chunk 101) bleibt auf Alt-Owner.
         System.assertEquals(f.repOld, [SELECT OwnerId FROM Opportunity
             WHERE Name = 'Bulk Offener Deal'].OwnerId,
             'T10: the deal on the last chunk waits for its chunk.');
