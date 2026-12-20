@@ -120,3 +120,27 @@ Architect-Survey-Befunde: `docs/SCRUM-547-notizen.md`.
    RunAllTestsInOrg full suite) am 2026-12-20 — nicht meine Ursache.
 7. Validate-Deploy staged Agent_Field_Access (393 Felder) — describe-Verhalten
    im Test-Kontext kann sich dadurch ändern (These, unbelegt).
+
+## 2026-12-20 R1-Umstellung: Queueable-Ketten (Architekt-Entscheidung Option B)
+
+- `RealignmentExecutorJob` / `RealignmentDeputyCompletionJob` ersetzen die
+  Batchables; alter Batches gelöscht, Deletion-Manifest `manifest/scr547-phase3-r1-delete/`.
+  Ein Job = ein Chunk (20 Zeilen, Id-Cursor `ORDER BY Id LIMIT 20`);
+  Restliste → `System.enqueueJob` (Queueable→Queueable); letztes Glied
+  stempelt Plan (`Executed_At__c`, ggf. `Abgeschlossen`) + `RealignmentNotify.enqueueForPlan`.
+- Scheduler enqueuet jetzt `RealignmentExecutorJob(planId)` / `RealignmentDeputyCompletionJob()`
+  statt `Database.executeBatch`; `RealignmentController.retryErrors` enqueuet den Erst-Job.
+- **GEMESSENE APEX-FALLE (Probe 547, Dry-Runs 0AfWU00000e5nsH0AQ/0AfWU00000e5mwE0AQ):**
+  `chunk.size() == CHUNK` mit lokalem `List<...> chunk` und Konstante `CHUNK`
+  wirft „Illegal assignment from List<...> to Integer" / „Comparison arguments
+  must be compatible types" — der Compiler lost `chunk` und `CHUNK` als
+  DENSELBE Identifier auf (case-insensitive Kollision). Probe A (lokales
+  `chunk`) rot, Probe B/C (lokales `rows`) grün. Fix: lokale Variable
+  `moveRows`. NIEMALS lokale Variablen wählen, die case-insistent mit einer
+  Konstante kollidieren.
+- `Database.query()` liefert `List<SObject>` — KEIN impliziter Downcast auf
+  `List<Realignment_Move__c>`; expliziter Cast je Zeile in `queryChunk()`.
+- Test-Klassen umgestellt: `RealignmentExecutorJob.enqueue(planId)` /
+  `RealignmentDeputyCompletionJob.enqueue()` statt executeBatch; DIAG-Block
+  aus T4c entfernt; T8-Assert auf Rückgabewert-String.
+- Dry-Run R1 (0AfWU00000e5mwE0AQ nach Fix): Succeeded.

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Leeres package fuer die Deletion der beiden alten Batch-Klassen
+     (RealignmentExecutorBatch/RealignmentDeputyCompletionBatch) aus der
+     Test-Org — ersetzt durch die Queueable-Jobs (Revision R1). -->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <version>67.0</version>
+    <types>
+        <name>ApexClass</name>
+    </types>
+</Package>

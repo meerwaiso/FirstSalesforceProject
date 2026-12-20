@@ -50,14 +50,14 @@ public without sharing class RealignmentDeputyCompletionJob implements Queueable
     }
 
     public void execute(QueueableContext ctx) {
-        List<Realignment_Move__c> chunk = queryChunk();
-        if (chunk.isEmpty()) {
+        List<Realignment_Move__c> moveRows = queryChunk();
+        if (moveRows.isEmpty()) {
             return; // Kettenende — der Completion-Job stempelt keinen Plan.
         }
 
         Set<Id> targetOwners = new Set<Id>();
         Set<Id> accountIds = new Set<Id>();
-        for (Realignment_Move__c row : chunk) {
+        for (Realignment_Move__c row : moveRows) {
             if (row.Target_Owner__c != null) {
                 targetOwners.add(row.Target_Owner__c);
             }
@@ -104,7 +104,7 @@ public without sharing class RealignmentDeputyCompletionJob implements Queueable
         List<Realignment_Move__c> rowUpdates = new List<Realignment_Move__c>();
         Id maxId = null;
 
-        for (Realignment_Move__c row : chunk) {
+        for (Realignment_Move__c row : moveRows) {
             maxId = row.Id; // ORDER BY Id => letzte Zeile = Max-Id
             RealignmentService.AbsenceState state = absence.get(row.Target_Owner__c);
             if (state != null && state.absent) {
@@ -159,11 +159,14 @@ public without sharing class RealignmentDeputyCompletionJob implements Queueable
         if (!rowUpdates.isEmpty()) {
             update rowUpdates;
         }
-        System.debug('SCRUM-547 COMPLETION: ' + chunk.size()
+        System.debug('SCRUM-547 COMPLETION: ' + moveRows.size()
             + ' Stellvertretungs-Zeilen geprüft, ' + rowUpdates.size()
             + ' geschrieben');
 
-        if (chunk.size() == CHUNK) {
+        // ACHTUNG Haus-Falle (gemessen 2026-12-20, Probe 547): ein lokales
+        // 'chunk' kollidiert mit der Konstante 'CHUNK' — Apex lost beide
+        // als denselben Bezeichner auf. Lokale Variable heißt 'moveRows'.
+        if (moveRows.size() == CHUNK) {
             // Mögliche Restliste — nächsten Chunk ketten.
             System.enqueueJob(new RealignmentDeputyCompletionJob(maxId));
         }
@@ -178,7 +181,13 @@ public without sharing class RealignmentDeputyCompletionJob implements Queueable
             sql += ' AND Id > :lastId';
         }
         sql += ' ORDER BY Id LIMIT ' + CHUNK;
-        return Database.query(sql);
+        // Database.query liefert List<SObject> — expliziter Cast je Zeile
+        // (kein impliziter Downcast, gemessen 2026-12-20).
+        List<Realignment_Move__c> result = new List<Realignment_Move__c>();
+        for (SObject so : Database.query(sql)) {
+            result.add((Realignment_Move__c) so);
+        }
+        return result;
     }
 
     private static String truncate(String text) {

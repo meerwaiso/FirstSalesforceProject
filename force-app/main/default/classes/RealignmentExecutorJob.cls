@@ -87,8 +87,8 @@ public without sharing class RealignmentExecutorJob implements Queueable {
     }
 
     public void execute(QueueableContext ctx) {
-        List<Realignment_Move__c> chunk = queryChunk();
-        if (chunk.isEmpty()) {
+        List<Realignment_Move__c> moveRows = queryChunk();
+        if (moveRows.isEmpty()) {
             // Restliste leer: war der letzte Chunk voll, ist DIESER Job das
             // Kettenende — Plan-Stempel + Benachrichtigung gehören hierher.
             finishChain();
@@ -99,7 +99,7 @@ public without sharing class RealignmentExecutorJob implements Queueable {
         // Abgeschlossene Records werden nie geladen -> bleiben beim Bearbeiter.
         Set<Id> accountIds = new Set<Id>();
         Set<Id> targetOwners = new Set<Id>();
-        for (Realignment_Move__c row : chunk) {
+        for (Realignment_Move__c row : moveRows) {
             if (row.Account__c != null) {
                 accountIds.add(row.Account__c);
             }
@@ -147,7 +147,7 @@ public without sharing class RealignmentExecutorJob implements Queueable {
         List<Realignment_Move__c> rowUpdates = new List<Realignment_Move__c>();
         Id maxId = null;
 
-        for (Realignment_Move__c row : chunk) {
+        for (Realignment_Move__c row : moveRows) {
             maxId = row.Id; // ORDER BY Id => letzte Zeile = Max-Id
             // 'Behalten' ist eine Manager-Entscheidung: kein Umzug, der
             // Status wird hier auf 'Ausgeschlossen' gezogen.
@@ -242,10 +242,15 @@ public without sharing class RealignmentExecutorJob implements Queueable {
             update rowUpdates;
         }
         System.debug('SCRUM-547 EXEC plan ' + planId + ': '
-            + chunk.size() + ' Zeilen verarbeitet, '
+            + moveRows.size() + ' Zeilen verarbeitet, '
             + rowUpdates.size() + ' Statusgeschrieben');
 
-        if (chunk.size() == CHUNK) {
+        // ACHTUNG Haus-Falle (gemessen 2026-12-20, Probe 547): ein lokales
+        // 'chunk' kollidiert mit der Konstante 'CHUNK' — der Compiler lost
+        // beide Bezeichner gleich auf (Probe A: 'Illegal assignment from
+        // List<Account> to Integer'; Proben B/C ohne lokales 'chunk': grün).
+        // Lokale Variable heißt deshalb 'moveRows'.
+        if (moveRows.size() == CHUNK) {
             // Mögliche Restliste — nächsten Chunk ketten (Cursor hinter
             // diesem Chunk; bewusst Zurückgelassenes fällt nicht erneut an).
             System.enqueueJob(new RealignmentExecutorJob(planId, maxId));
@@ -263,7 +268,14 @@ public without sharing class RealignmentExecutorJob implements Queueable {
             sql += ' AND Id > :lastId';
         }
         sql += ' ORDER BY Id LIMIT ' + CHUNK;
-        return Database.query(sql);
+        // Database.query liefert List<SObject> — KEIN impliziter Downcast
+        // auf List<Realignment_Move__c> (Compile-Fehler gemessen
+        // 2026-12-20, Dry-Run 0AfWU00000e5nsH0AQ). Expliziter Cast je Zeile.
+        List<Realignment_Move__c> result = new List<Realignment_Move__c>();
+        for (SObject so : Database.query(sql)) {
+            result.add((Realignment_Move__c) so);
+        }
+        return result;
     }
 
     private void finishChain() {
