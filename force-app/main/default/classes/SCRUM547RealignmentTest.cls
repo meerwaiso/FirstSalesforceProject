@@ -664,18 +664,27 @@ private class SCRUM547RealignmentTest {
             'T9: the chain ran to its end even with an error row open.');
     }
 
-    // ---- T10 (Reviewer-Punkt 3, Runde 2): Bulk — 2000 Zeilen = 100
-    // gekettete Queueable-Jobs. Test-Org hält nur 268 Accounts (gemessen
-    // SCRUM-483) => Factory-Zeilen im Test-Kontext. Offene Aufgaben ziehen
-    // je Kunde mit (2001 Tasks); CASES nur auf den ersten 150 Kunden:
-    // der CaseSLATrigger bootstrapped jeden frischen Case mit estimateDeadline
-    // (Binärsuche, bis 60 BusinessHours.diff-Läufen, SLAService L158 — gemessen
-    // Runs 707WU00001bsK6v/bt9Xa/btDnX: CPU-Limit; der isRunning-Seam schützt
-    // NUR den Update-Pfad, Trigger L50 steht hinter dem Insert-Branch).
-    // Ein offener Deal sitzt auf der letzten (unvollen) Zeile: ein voller
-    // Chunk darf NUR EIN async-Kind enqueuen (Kette ODER 527-Recalc, gemessen
-    // Haus 428 "Maximum stack depth"), die letzte Zeile nimmt finishChain
-    // statt Kette => der Deal-Pfad bleibt testbar.
+    // ---- T10 (Reviewer-Punkt 3, Runde 2): Bulk — 2001 Zeilen.
+    // NEUER SCHNITT nach Sonden-Messung (Probe547ChainTest, Run
+    // 707WU00001btP6l):
+    // (a) Ein Queueable-Job darf im Test-Kontext KEIN Folger-Async-Job
+    //     enqueuen ('Maximum stack depth' schon beim ERSTEN Sprung,
+    //     failedAt=0) — die echte 101-Jobs-Kette laesst sich in Apex-
+    //     Tests daher nie durchlaufen;
+    // (b) ein zweites startTest/stopTest-Paar wirft FinalException
+    //     'Testing already started' — genau EIN Fenster pro Methode
+    //     (Haus 483 L565-568 gleiches Bild).
+    // Das Design-Muster 'pro Ketten-Glied ein Fenster' (Design L360-363)
+    // ist damit plattformseitig unmöglich — Befund an den Architekten
+    // eskaliert. Haus-Standard (483 L570-572): Job-Koerper direkt
+    // ein-nieten statt enqueuen. T10 beweist deshalb, was beweisbar ist:
+    // Materialisierung + EIN voller Chunk Arbeit im 2001-Zeilen-Massstab
+    // (ein Chunk = exakt ein Produktions-Transaktions-Footprint); die
+    // Ketten-End-Semantik beweist T11 separat.
+    // Fixture wie gehabt: Test-Org haelt nur 268 Accounts (gemessen
+    // SCRUM-483) => Factory-Zeilen; Cases nur auf den ersten 150 Kunden
+    // (SLA-Bootstrap-Binaersuche je Case ist der CPU-Treiber — gemessen
+    // Runs 707WU00001bsK6v/bt9Xa/btDnX).
     @isTest
     static void testBulkTwoThousandAccounts() {
         Fixture f = new Fixture();
@@ -748,37 +757,129 @@ private class SCRUM547RealignmentTest {
                 new SalesRegionRealignment__c(
                     Id = f.planId, Status__c = 'Freigegeben') };
         }
-        RealignmentExecutorJob.enqueue(f.planId);
+        // Chunk 1 DIREKT ein-nieten (Haus-483-Muster, s. Header): der
+        // Ketten-Enqueue am Ende eines vollen Chunks wirft im Test
+        // (Befund (a)) — der Chunk selbst ist vorher schon abgeschlossen
+        // (rowUpdates-Update L241-246 steht VOR dem Ketten-Zweig L253).
+        RealignmentExecutorJob job = new RealignmentExecutorJob(f.planId, null);
+        try {
+            job.execute(null);
+        } catch (System.AsyncException e) {
+            System.assert(e.getMessage().contains('stack depth'),
+                'T10: unexpected error during chunk drive: '
+                    + e.getMessage());
+        }
         Test.stopTest();
-        // Ende der Kette: alle 2001 Zeilen verarbeitet.
-        System.assertEquals(0, [SELECT COUNT() FROM Realignment_Move__c
-            WHERE Realignment__c = :f.planId
-            AND Status__c IN ('Vorgesehen', 'Fehler')],
-            'T10: no row left open after the 101-job chain.');
-        System.assertEquals(2001, [SELECT COUNT() FROM Realignment_Move__c
-            WHERE Realignment__c = :f.planId AND Status__c = 'Verschoben'],
-            'T10: every row moved.');
-        // Kunden: alle auf repNew (Stichprobe über die Bulk-Menge).
-        System.assertEquals(2001, [SELECT COUNT() FROM Account
+
+        // Chunk 1 (Zeilen 1-20) ist gezogen; die KETTE fuer den Rest ist
+        // im Test-Kontext nicht darstellbar (Befund (a)) — der Plan
+        // bleibt ehrlicherweise 'Freigegeben', nicht 'Abgeschlossen'.
+        System.assertEquals(20, countRows(f.planId, 'Verschoben'),
+            'T10: chunk 1 = exactly 20 rows moved.');
+        System.assertEquals(1981, countRows(f.planId, 'Vorgesehen'),
+            'T10: the remaining 1981 rows wait untouched for the chain.');
+        System.assertEquals(0, countRows(f.planId, 'Fehler'),
+            'T10: no error row in chunk 1.');
+        // Nur Chunk-1-Kunden gezogen; Kunde 21 (Chunk 2) unveraendert.
+        System.assertEquals(20, [SELECT COUNT() FROM Account
             WHERE OwnerId = :f.repNew AND Name LIKE 'Bulk Kunde%'],
-            'T10: all 2001 customers moved to the new owner.');
-        // Offene Arbeit zog mit; der letzte Deal auch (527-Pfad).
-        System.assertEquals(150, [SELECT COUNT() FROM Case
-            WHERE AccountId IN (SELECT Id FROM Account
-                WHERE Name LIKE 'Bulk Kunde%') AND OwnerId = :f.repNew],
-            'T10: all 150 open cases travelled.');
-        System.assertEquals(2001, [SELECT COUNT() FROM Task
-            WHERE WhatId IN (SELECT Id FROM Account
-                WHERE Name LIKE 'Bulk Kunde%') AND OwnerId = :f.repNew],
-            'T10: all open tasks travelled.');
-        System.assertEquals(f.repNew, [SELECT OwnerId FROM Opportunity
+            'T10: only the chunk-1 customers moved.');
+        System.assertEquals(f.repOld, [SELECT OwnerId FROM Account
+            WHERE Name = 'Bulk Kunde 20'].OwnerId,
+            'T10: customer 21 (chunk 2) untouched.');
+        // Offene Arbeit des Chunks zog mit: Cases 1-20 + Tasks 1-20 auf
+        // repNew; der offene Deal (Kunde 2001, Chunk 101) bleibt liegen.
+        System.assertEquals(20, [SELECT COUNT() FROM Case
+            WHERE OwnerId = :f.repNew AND AccountId IN
+                (SELECT Id FROM Account WHERE Name LIKE 'Bulk Kunde%')],
+            'T10: the chunk-1 open cases travelled.');
+        System.assertEquals(20, [SELECT COUNT() FROM Task
+            WHERE OwnerId = :f.repNew AND WhatId IN
+                (SELECT Id FROM Account WHERE Name LIKE 'Bulk Kunde%')],
+            'T10: the chunk-1 open tasks travelled.');
+        System.assertEquals(f.repOld, [SELECT OwnerId FROM Opportunity
             WHERE Name = 'Bulk Offener Deal'].OwnerId,
-            'T10: the open deal on the last chunk travelled too.');
+            'T10: the deal on the last chunk waits for its chunk.');
+        SalesRegionRealignment__c plan = [
+            SELECT Status__c, Executed_At__c
+            FROM SalesRegionRealignment__c WHERE Id = :f.planId];
+        System.assertEquals('Freigegeben', plan.Status__c,
+            'T10: plan open — the chain (unrepresentable in tests, Befund (a)) '
+                + 'has not run to its end.');
+        System.assert(plan.Executed_At__c == null,
+            'T10: finishChain not reached — no executed-at yet.');
+    }
+
+    // ---- T11 (Reviewer-Punkt 3, Runde 2): Ketten-ENDE — finishChain auf
+    // dem unvollen letzten Chunk stempelt den Plan ('Abgeschlossen' +
+    // Executed_At__c) und schliesst alle Zeilen ab. Kleiner Massstab
+    // (25 Zeilen = 1 voller + 1 unvoller Chunk), weil die echte Kette im
+    // Test-Kontext nicht enqueuet (Befund (a), Probe547ChainTest Run
+    // 707WU00001btP6l): gegengeprueft wird die Abschluss-Logik, nicht die
+    // Async-Tiefe. DML-Budget: 21 + 6 Statements — weit unter 150.
+    @isTest
+    static void testChainEndCompletesPlan() {
+        Fixture f = new Fixture();
+        f.repOld = fixtureUser('RepOld').Id;
+        f.repNew = fixtureUser('RepNew').Id;
+        User mgr = fixtureUser('Mgr');
+        Test.startTest();
+        System.runAs(mgr) {
+            SalesRegionRealignment__c plan = new SalesRegionRealignment__c(
+                Status__c = 'Entwurf',
+                Effective_Date__c = Date.today().addDays(1));
+            insert plan;
+            f.planId = plan.Id;
+        }
+        // 25 Kunden (keine Arbeits-Pflichten — rein Zeilen-Driver) +
+        // 25 handgesetzte Zeilen (Bulk-Insert, ein Trigger-Durchlauf).
+        List<Account> accounts = new List<Account>();
+        for (Integer i = 0; i < 25; i++) {
+            accounts.add(new Account(Name = 'Ketten Kunde ' + i,
+                BillingPostalCode = '20097', BillingCountry = 'Germany',
+                OwnerId = f.repOld));
+        }
+        insert accounts;
+        List<Realignment_Move__c> rows = new List<Realignment_Move__c>();
+        for (Account a : accounts) {
+            rows.add(new Realignment_Move__c(
+                Realignment__c = f.planId, Account__c = a.Id,
+                Previous_Owner__c = f.repOld, Target_Owner__c = f.repNew,
+                Status__c = 'Vorgesehen', Decision__c = 'Offen',
+                Is_Key_Account__c = false));
+        }
+        insert rows;
+        System.runAs(mgr) {
+            update new List<SalesRegionRealignment__c>{
+                new SalesRegionRealignment__c(
+                    Id = f.planId, Status__c = 'Freigegeben') };
+        }
+        // Drive 1: voller Chunk (20 Zeilen) -> Ketten-Enqueue wirft im
+        // Test (Befund (a)); der Chunk ist vorher schon geschrieben.
+        try {
+            new RealignmentExecutorJob(f.planId, null).execute(null);
+        } catch (System.AsyncException e) {
+            System.assert(e.getMessage().contains('stack depth'),
+                'T11: unexpected error during drive 1: ' + e.getMessage());
+        }
+        // Drive 2: frischer Job (Cursor von vorn), Restliste = 5 Zeilen
+        // (unvoll) -> finishChain: Plan-Stempel + Notify (Test-Guard).
+        new RealignmentExecutorJob(f.planId, null).execute(null);
+        Test.stopTest();
+
+        System.assertEquals(25, countRows(f.planId, 'Verschoben'),
+            'T11: every row moved across the two chunks.');
+        System.assertEquals(0, countRows(f.planId, 'Vorgesehen'),
+            'T11: no row left open.');
+        System.assertEquals(25, [SELECT COUNT() FROM Account
+            WHERE OwnerId = :f.repNew AND Name LIKE 'Ketten Kunde%'],
+            'T11: all customers moved.');
         SalesRegionRealignment__c plan = [
             SELECT Status__c, Executed_At__c
             FROM SalesRegionRealignment__c WHERE Id = :f.planId];
         System.assertEquals('Abgeschlossen', plan.Status__c,
-            'T10: the chain completed the plan.');
-        System.assert(plan.Executed_At__c != null, 'T10: executed-at stamped.');
+            'T11: finishChain on the partial chunk completed the plan.');
+        System.assert(plan.Executed_At__c != null,
+            'T11: executed-at stamped by finishChain.');
     }
 }
