@@ -603,16 +603,19 @@ private class SCRUM547RealignmentTest {
     // gehört der Kunde nicht, der Plan bleibtFreigegeben (Fehler-Zeile offen).
     @isTest
     static void testAtomicityForcedFailure_midChunkRowFailsOthersMove() {
-        Fixture f = seed(false);
-        releasePlan(f.planId);
         // Haus-Muster testSetup: User ueber mkUser(Profile, role, ts, alias)
         // anlegen, dann deaktivieren (483-Präzedenz: INACTIVE_OWNER_OR_USER).
+        // MIXED-DML-Hausregel (gemessen Run 707WU00001bsK6v): Setup-DML (User)
+        // muss VOR jeder Nicht-Setup-DML (Account/Zeile) stehen — sonst
+        // MIXED_DML_OPERATION.
         Profile p = [SELECT Id FROM Profile WHERE Name = 'Standard User' LIMIT 1];
         User deadTarget = mkUser(p, 'Dead',
             String.valueOf(DateTime.now().getTime()), 's547dead');
         insert deadTarget;
         deadTarget.IsActive = false;
         update deadTarget;
+        Fixture f = seed(false);
+        releasePlan(f.planId);
         // Dritt- + Viert-Kunde im selben Chunk: Zeile 1 (ok), Zeile 2
         // (scheitert), Zeile 3+4 (ok) — "Fehler mitten im Chunk".
         Id accMid = mkAccount('Mitte Kunde', '20096', f.repOld, false);
@@ -693,10 +696,17 @@ private class SCRUM547RealignmentTest {
         // das SendEmail-Limit sprengen. Die ZUTEILUNG selbst ist inert:
         // assign() filtert auf Queue-Owner (Haus 428 L85-95), unsere Owner
         // sind User.
+        // SLA_Zielzeit__c VORGESETZT (gemessen Run 707WU00001bsK6v: CPU-Limit
+        // im CaseSLATrigger): initSLA schätzt die Zielzeit per Binärsuche
+        // (bis 60 BusinessHours.diff-Läufe) NUR wenn sie null ist — 2001
+        // frische Cases => ~120k BusinessHours-Berechnungen. Der vorge-setzte
+        // Wert lässt den SLA-Trigger die teure Schätzung überspringen; die
+        // Realignment-Asserts berühren keine SLA-Felder.
         for (Account a : accounts) {
             cases.add(new Case(AccountId = a.Id, Origin = 'Web',
                 Status = 'New', Subject = 'Bulk Fall ' + a.Name,
-                OwnerId = f.repOld, Dedupliziert__c = true));
+                OwnerId = f.repOld, Dedupliziert__c = true,
+                SLA_Zielzeit__c = Datetime.now().addDays(30)));
             tasks.add(new Task(WhatId = a.Id, OwnerId = f.repOld,
                 Subject = 'Bulk Aufgabe ' + a.Name, Status = 'Not Started',
                 ActivityDate = Date.today().addDays(3)));
