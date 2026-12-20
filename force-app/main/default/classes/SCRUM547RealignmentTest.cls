@@ -174,6 +174,18 @@ private class SCRUM547RealignmentTest {
         insert opps;
         insert new Case(AccountId = f.accNorth, Origin = 'Web', Status = 'New',
             Subject = 'Offener Fall', OwnerId = f.repOld);
+        // Geschlossener Fall am selben Kunden (Reviewer-Punkt 3, Runde 2):
+        // "closed work stays with its worker". VR-horizont: Ursache__c +
+        // Customer_Satisfaction__c sind bei IsClosed Pflicht (VR 434/442);
+        // Score_5 (hoch) => CaseSatisfactionTrigger legt keine Folge-Task an.
+        // 428-Ingest überspringt IsClosed in der Zuteilung (gemessen:
+        // SCRUM428AssignmentQueueable L49 'c.IsClosed != true').
+        insert new Case(AccountId = f.accNorth, Origin = 'Web',
+            Status = 'Closed', IsClosed = true,
+            ClosedDate = Datetime.now().addDays(-2),
+            Subject = 'Geschlossener Fall', OwnerId = f.repOld,
+            Ursache__c = 'TechnischerFehler',
+            Customer_Satisfaction__c = 'Score_5');
         insert new Task(WhatId = f.accNorth, OwnerId = f.repOld,
             Subject = 'Offene Aufgabe', Status = 'Not Started',
             ActivityDate = Date.today().addDays(3));
@@ -280,6 +292,10 @@ private class SCRUM547RealignmentTest {
         Case openCase = [SELECT OwnerId FROM Case
                          WHERE AccountId = :f.accNorth AND IsClosed = false];
         System.assertEquals(f.repNew, openCase.OwnerId, 'T2: open case travels (D-2).');
+        Case closedCase = [SELECT OwnerId FROM Case
+                           WHERE AccountId = :f.accNorth AND IsClosed = true];
+        System.assertEquals(f.repOld, closedCase.OwnerId,
+            'T2: the closed case stays with its worker (closed work does not move).');
         Task openTask = [SELECT OwnerId FROM Task
                          WHERE WhatId = :f.accNorth AND IsClosed = false];
         System.assertEquals(f.repNew, openTask.OwnerId, 'T2: open task travels.');
@@ -579,5 +595,170 @@ private class SCRUM547RealignmentTest {
             'T8: retry cleared the error detail before the move.');
         System.assertEquals(f.dep, row.Final_Owner__c,
             'T8: final owner = deputy.');
+    }
+
+    // ---- T9 (Reviewer-Punkt 3, Runde 2): Atomarität — Fehler mitten im
+    // Chunk. Ein Kunde scheitert (Ziel-Owner deaktiviert => Plattform wirft
+    // INACTIVE_OWNER_OR_USER beim Account-Update), die NACHBARN im selben
+    // Chunk ziehen weiter (Savepoint pro Zeile, ADR-2), der Fehlerzeile
+    // gehört der Kunde nicht, der Plan bleibtFreigegeben (Fehler-Zeile offen).
+    @isTest
+    static void testAtomicityForcedFailure_midChunkRowFailsOthersMove() {
+        Fixture f = seed(false);
+        releasePlan(f.planId);
+        // Haus-Muster testSetup: User ueber mkUser(Profile, role, ts, alias)
+        // anlegen, dann deaktivieren (483-Präzedenz: INACTIVE_OWNER_OR_USER).
+        Profile p = [SELECT Id FROM Profile WHERE Name = 'Standard User' LIMIT 1];
+        User deadTarget = mkUser(p, 'Dead',
+            String.valueOf(DateTime.now().getTime()), 's547dead');
+        insert deadTarget;
+        deadTarget.IsActive = false;
+        update deadTarget;
+        // Dritt- + Viert-Kunde im selben Chunk: Zeile 1 (ok), Zeile 2
+        // (scheitert), Zeile 3+4 (ok) — "Fehler mitten im Chunk".
+        Id accMid = mkAccount('Mitte Kunde', '20096', f.repOld, false);
+        Id accOk2 = mkAccount('Ok Zwei Kunde', '20095', f.repOld, false);
+        mkRow(f, f.accNorth, 'Vorgesehen', 'Offen', f.repNew);
+        Id rowFail = mkRow(f, accMid, 'Vorgesehen', 'Offen', deadTarget.Id);
+        mkRow(f, accOk2, 'Vorgesehen', 'Offen', f.repNew);
+        Test.startTest();
+        RealignmentExecutorJob.enqueue(f.planId);
+        Test.stopTest();
+
+        // Zeile 1 + 3: gezogen.
+        System.assertEquals(f.repNew,
+            [SELECT OwnerId FROM Account WHERE Id = :f.accNorth].OwnerId,
+            'T9: row before the failure moved.');
+        Account mid = [SELECT OwnerId FROM Account WHERE Id = :accMid];
+        System.assertEquals(f.repOld, mid.OwnerId,
+            'T9: the failing customer stayed EXACTLY as it was (savepoint).');
+        Realignment_Move__c failRow = [
+            SELECT Status__c, Error_Detail__c, Final_Owner__c, Moved_At__c
+            FROM Realignment_Move__c WHERE Id = :rowFail];
+        System.assertEquals('Fehler', failRow.Status__c,
+            'T9: the failing row is in the error list.');
+        System.assert(failRow.Error_Detail__c != null
+            && failRow.Error_Detail__c.contains('Umzug fehlgeschlagen'),
+            'T9: error detail names the platform failure.');
+        System.assertEquals(null, failRow.Final_Owner__c,
+            'T9: no final owner stamped on the failed row.');
+        System.assertEquals(null, failRow.Moved_At__c,
+            'T9: no moved-at stamped on the failed row.');
+        // Der dritte Kunde (Zeile 3) — wenn accKey existiert hat, sonst
+        // zweiter Ok-Row auf accMid wäre doppelt; hier nur absichern, dass
+        // die Kette bis zum Ende lief (finishChain) und der Plan NICHT
+        // abgeschlossen ist (offene Fehler-Zeile).
+        SalesRegionRealignment__c plan = [
+            SELECT Status__c, Executed_At__c
+            FROM SalesRegionRealignment__c WHERE Id = :f.planId];
+        System.assertEquals('Freigegeben', plan.Status__c,
+            'T9: plan is NOT complete while an error row is open.');
+        System.assertEquals(null, plan.Executed_At__c,
+            'T9: no executed-at while the chain still has errors.');
+    }
+
+    // ---- T10 (Reviewer-Punkt 3, Runde 2): Bulk — 2000 Zeilen = 100
+    // gekettete Queueable-Jobs. Test-Org hält nur 268 Accounts (gemessen
+    // SCRUM-483) => Factory-Zeilen im Test-Kontext. Offene Cases + Aufgaben
+    // ziehen je Kunde mit; ein offener Deal sitzt auf der letzten (unvollen)
+    // Zeile: ein voller Chunk darf NUR EIN async-Kind enqueuen (Kette ODER
+    // 527-Recalc, gemessen Haus 428 "Maximum stack depth"), die letzte
+    // Zeile nimmt finishChain statt Kette => der Deal-Pfad bleibt testbar.
+    @isTest
+    static void testBulkTwoThousandAccounts() {
+        Fixture f = new Fixture();
+        f.repOld = fixtureUser('RepOld').Id;
+        f.repNew = fixtureUser('RepNew').Id;
+        User mgr = fixtureUser('Mgr');
+        System.runAs(mgr) {
+            SalesRegionRealignment__c plan = new SalesRegionRealignment__c(
+                Status__c = 'Entwurf',
+                Effective_Date__c = Date.today().addDays(1));
+            insert plan;
+            f.planId = plan.Id;
+        }
+        // 2001 Kunden in EINER Bulk-Insert (ein Trigger-Durchlauf, Haus-Regel).
+        List<Account> accounts = new List<Account>();
+        for (Integer i = 0; i < 2001; i++) {
+            accounts.add(new Account(Name = 'Bulk Kunde ' + i,
+                BillingPostalCode = '20097', BillingCountry = 'Germany',
+                OwnerId = f.repOld));
+        }
+        insert accounts;
+        List<Case> cases = new List<Case>();
+        List<Task> tasks = new List<Task>();
+        List<Opportunity> openOpps = new List<Opportunity>();
+        // Dedupliziert__c=true markiert die Bulk-Faelle als 428-Dup: die
+        // Bestaetigungs-E-Mails (sendAll) werden uebersprungen (428-Handler:
+        // "die Confirmation überspringt Dup intern") — 2001 E-Mails wuerden
+        // das SendEmail-Limit sprengen. Die ZUTEILUNG selbst ist inert:
+        // assign() filtert auf Queue-Owner (Haus 428 L85-95), unsere Owner
+        // sind User.
+        for (Account a : accounts) {
+            cases.add(new Case(AccountId = a.Id, Origin = 'Web',
+                Status = 'New', Subject = 'Bulk Fall ' + a.Name,
+                OwnerId = f.repOld, Dedupliziert__c = true));
+            tasks.add(new Task(WhatId = a.Id, OwnerId = f.repOld,
+                Subject = 'Bulk Aufgabe ' + a.Name, Status = 'Not Started',
+                ActivityDate = Date.today().addDays(3)));
+        }
+        insert cases;
+        insert tasks;
+        // Offener Deal NUR auf dem letzten Kunden (Zeile 2001 => unvoller
+        // letzter Chunk => finishChain, kein zweites async-Kind).
+        openOpps.add(new Opportunity(AccountId = accounts[2000].Id,
+            Name = 'Bulk Offener Deal', StageName = 'Prospecting',
+            CloseDate = Date.today().addMonths(2), Amount = 1000,
+            OwnerId = f.repOld));
+        insert openOpps;
+        // 2001 Move-Zeilen in EINER Bulk-Insert.
+        List<Realignment_Move__c> rows = new List<Realignment_Move__c>();
+        for (Account a : accounts) {
+            rows.add(new Realignment_Move__c(
+                Realignment__c = f.planId, Account__c = a.Id,
+                Previous_Owner__c = f.repOld, Target_Owner__c = f.repNew,
+                Status__c = 'Vorgesehen', Decision__c = 'Offen',
+                Is_Key_Account__c = false));
+        }
+        insert rows;
+        // Freigabe UNTER runAs(mgr) (OWD Private, Haus-Muster seed()).
+        System.runAs(mgr) {
+            update new List<SalesRegionRealignment__c>{
+                new SalesRegionRealignment__c(
+                    Id = f.planId, Status__c = 'Freigegeben') };
+        }
+        Test.startTest();
+        RealignmentExecutorJob.enqueue(f.planId);
+        Test.stopTest();
+        // Ende der Kette: alle 2001 Zeilen verarbeitet.
+        System.assertEquals(0, [SELECT COUNT() FROM Realignment_Move__c
+            WHERE Realignment__c = :f.planId
+            AND Status__c IN ('Vorgesehen', 'Fehler')],
+            'T10: no row left open after the 101-job chain.');
+        System.assertEquals(2001, [SELECT COUNT() FROM Realignment_Move__c
+            WHERE Realignment__c = :f.planId AND Status__c = 'Verschoben'],
+            'T10: every row moved.');
+        // Kunden: alle auf repNew (Stichprobe über die Bulk-Menge).
+        System.assertEquals(2001, [SELECT COUNT() FROM Account
+            WHERE OwnerId = :f.repNew AND Name LIKE 'Bulk Kunde%'],
+            'T10: all 2001 customers moved to the new owner.');
+        // Offene Arbeit zog mit; der letzte Deal auch (527-Pfad).
+        System.assertEquals(2001, [SELECT COUNT() FROM Case
+            WHERE AccountId IN (SELECT Id FROM Account
+                WHERE Name LIKE 'Bulk Kunde%') AND OwnerId = :f.repNew],
+            'T10: all open cases travelled.');
+        System.assertEquals(2001, [SELECT COUNT() FROM Task
+            WHERE WhatId IN (SELECT Id FROM Account
+                WHERE Name LIKE 'Bulk Kunde%') AND OwnerId = :f.repNew],
+            'T10: all open tasks travelled.');
+        System.assertEquals(f.repNew, [SELECT OwnerId FROM Opportunity
+            WHERE Name = 'Bulk Offener Deal'].OwnerId,
+            'T10: the open deal on the last chunk travelled too.');
+        SalesRegionRealignment__c plan = [
+            SELECT Status__c, Executed_At__c
+            FROM SalesRegionRealignment__c WHERE Id = :f.planId];
+        System.assertEquals('Abgeschlossen', plan.Status__c,
+            'T10: the chain completed the plan.');
+        System.assert(plan.Executed_At__c != null, 'T10: executed-at stamped.');
     }
 }

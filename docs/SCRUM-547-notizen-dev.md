@@ -180,3 +180,24 @@ Architect-Survey-Befunde: `docs/SCRUM-547-notizen.md`.
 - Alt-Klassen RealignmentExecutorBatch/DeputyCompletionBatch: aus dem Repo gelöscht,
   aber die DESTRUKTIVE Org-Löschung ist durch User-Deny-Regel gesperrt — liegen als
   ungenutzter Dead Code in Test-Org (nichts enqueuet sie mehr). Repo ist Source of Truth.
+
+## Runde 2 (Reviewer-Ablehnung 24910, 2026-12-20)
+- FLS-Gate Regel A (Head 60994fc, Run 50674157814): `Realignment_Mapping__c.Realignment__c`
+  + `Realignment_Move__c.Realignment__c` (MD-Parent) brauchen fieldPermissions im
+  Manager-PS — Agent_Field_Access zählt für Regel A NICHT (fls-gate.py L247-249).
+  Account__c (Lookup) wird vom Gate übersprungen (required=true).
+- 483-Präzedenz für erzwungenen Fehler: Target-User deaktivieren =>
+  INACTIVE_OWNER_OR_USER beim Account-Update => Savepoint-Rollback => Zeile 'Fehler'.
+  Kein Trigger auf Account/Case/Task wirft addError beim Owner-Wechsel (grep-messbar).
+- Test-Kontext-Regel (kritisch für Bulk-Test): pro Queueable-Tx nur EIN async-Kind
+  (Haus 428: "Maximum stack depth"). Volle Chunks ketten WEITER => 527-Recalc-Trigger
+  (Opp-Owner-Wechsel => ForecastRecalcBatch) darf NUR im unvollen letzten Chunk laufen.
+  Bulk-Test deshalb: 2001 Zeilen, offener Deal NUR auf der letzten Zeile.
+- 428-Ingest: Bestätigung (sendAll) wird bei Dedupliziert__c=true übersprungen
+  (Handler: "Confirmation überspringt Dup intern"); Zuteilung inert bei User-Owner
+  (assign() filtert auf Queue-Owner, L85-95). Bulk-Fälle daher mit Dedupliziert__c=true.
+- Geschlossene Case fixturebar: VR 434 (Ursache__c) + VR 442 (Customer_Satisfaction__c,
+  Escape via Dedupliziert__c) — Score_5 => kein Satisfaction-Folge-Task;
+  428-Assignment überspringt IsClosed (Queueable L49).
+- mkUser-Signatur: (Profile, role, ts, alias) — gibt UNGEINSERTEN User zurück;
+  testSetup-User werden per Bulk-Insert angelegt, Alias/Username-Muster 's547…'/'scr547_…'.
