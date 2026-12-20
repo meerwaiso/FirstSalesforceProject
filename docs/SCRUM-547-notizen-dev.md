@@ -260,3 +260,13 @@ Architect-Survey-Befunde: `docs/SCRUM-547-notizen.md`.
   AccountLastContactTaskTrigger-Recompute ≈ 3-4 SELECTs pro Einzel-Update (btTXR).
   Runde-3-Versuch (e3c5c6d): Fixture VOR das startTest-Fenster verschoben —
   Einzel-Lauf btKix 17/17 grün; Kombinations-Scope = CI nach Push.
+- **T10-Nachlauf (23:44–23:58, Run 50689581340 + Rerun)**: Erstlauf auf f93ad83:
+  T10 „Internal Salesforce Error: 1294117465"; Rerun: T10 wieder
+  `System.LimitException: Apex CPU time limit exceeded` (wie Run 50683493765 auf
+  8f871f0) — die Internal-Fehler sind eine einmalige Fehlermanifestation, die
+  Plattformgrenze selbst ist der **CPU-Limit im Kombinations-Scope**. Einzel-Lauf
+  bleibt grün (btKix, 34,4 s). Coverage: RealignmentController **100 %** stabil
+  über beide Läufe (vorher 70,833 %; Regel ≥75 % erfüllt — Stages 1+2 grün,
+  nur Stage 3 „run" rot wegen T10). Die übrigen 16 Methoden grün im
+  Kombinations-Scope. Eskalation an @architect-agent gemäss User-Anweisung
+  (nicht weiter zuschneiden) — Entscheidung ausstehend.
