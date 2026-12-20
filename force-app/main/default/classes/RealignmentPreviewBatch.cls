@@ -122,22 +122,23 @@ global without sharing class RealignmentPreviewBatch
             Account acc = matched.get(accId);
             Realignment_Move__c existing = existingByAccount.remove(accId);
             if (existing != null) {
+                // FRISCHES Teil-SObject statt Mutation der gequeryten
+                // Instanz (Haus 459: update schreibt auch ungewählte Felder
+                // als null — Final/Moved/Deputy würden verloren).
+                Realignment_Move__c fresh = new Realignment_Move__c(
+                    Id = existing.Id);
+                applyPreviewFields(fresh, acc, targetByAccount.get(accId),
+                    openOpps, openCases, openTasks);
                 boolean survives = existing.Status__c == 'Ausgeschlossen'
                     || (existing.Decision__c != null
                         && existing.Decision__c != 'Offen');
-                if (survives) {
-                    // Exclusion/Entscheidung überlebt; Vorschaudaten frisch.
-                    applyPreviewFields(existing, acc, targetByAccount.get(accId),
-                        openOpps, openCases, openTasks);
-                    toUpdate.add(existing);
-                } else {
-                    // Zurückbau auf 'Vorgesehen', Fehlerdetail raus.
-                    applyPreviewFields(existing, acc, targetByAccount.get(accId),
-                        openOpps, openCases, openTasks);
-                    existing.Status__c = 'Vorgesehen';
-                    existing.Error_Detail__c = null;
-                    toUpdate.add(existing);
+                if (!survives) {
+                    // Zurückbau auf 'Vorgesehen', Fehlerdetail raus;
+                    // Status/Decision bleiben sonst wie (ausgewählt).
+                    fresh.Status__c = 'Vorgesehen';
+                    fresh.Error_Detail__c = null;
                 }
+                toUpdate.add(fresh);
                 continue;
             }
             toInsert.add(new Realignment_Move__c(

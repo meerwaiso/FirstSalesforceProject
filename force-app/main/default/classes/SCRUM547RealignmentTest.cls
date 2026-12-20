@@ -136,16 +136,23 @@ private class SCRUM547RealignmentTest {
         f.repOld = fixtureUser('RepOld').Id;
         f.repNew = fixtureUser('RepNew').Id;
         f.dep = fixtureUser('Dep').Id;
+        // Plan + Mapping UNTER runAs(mgr): OWD Private — wer nichtOwner ist,
+        // kann den Plan nicht upden (gemessen 2026-12-20:
+        // INSUFFICIENT_ACCESS_ON_CROSS_REFERENCE_ENTITY in releasePlan).
+        // runAs(mgr) => Owner = mgr. Kunden/Arbeit bleiben top-level
+        // (Case-Feld-FLS messbar nur als Test-Runner zulaessig, Haus 516).
+        User mgr = fixtureUser('Mgr');
+        System.runAs(mgr) {
+            SalesRegionRealignment__c plan = new SalesRegionRealignment__c(
+                Status__c = 'Entwurf',
+                Effective_Date__c = Date.today().addDays(1));
+            insert plan;
+            f.planId = plan.Id;
 
-        SalesRegionRealignment__c plan = new SalesRegionRealignment__c(
-            Status__c = 'Entwurf',
-            Effective_Date__c = Date.today().addDays(1));
-        insert plan;
-        f.planId = plan.Id;
-
-        insert new Realignment_Mapping__c(
-            Realignment__c = f.planId, Region_Name__c = 'Nord',
-            Postal_Prefixes__c = '2', Target_Owner__c = f.repNew);
+            insert new Realignment_Mapping__c(
+                Realignment__c = f.planId, Region_Name__c = 'Nord',
+                Postal_Prefixes__c = '2', Target_Owner__c = f.repNew);
+        }
 
         f.accNorth = mkAccount('Nord Kunde', '20097', f.repOld, false);
         f.accNoMatch = mkAccount('Ohne Match', '10115', f.repOld, false);

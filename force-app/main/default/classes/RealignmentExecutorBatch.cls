@@ -120,12 +120,15 @@ public without sharing class RealignmentExecutorBatch
         List<Realignment_Move__c> rowUpdates = new List<Realignment_Move__c>();
 
         for (Realignment_Move__c row : scope) {
+            // FRISCHE Teil-SObjects für alle Zeilen-Schreibpfade (Haus 459:
+            // update auf einer QueryLocator-Instanz schreibt JEDES Feld —
+            // auch ungewählte — und löscht sie damit ungewollt; gemessen
+            // 2026-12-20).
             // 'Behalten' ist eine Manager-Entscheidung: kein Umzug, der
             // Status wird hier auf 'Ausgeschlossen' gezogen.
             if (row.Decision__c == 'Behalten') {
-                row.Status__c = 'Ausgeschlossen';
-                row.Error_Detail__c = null;
-                rowUpdates.add(row);
+                rowUpdates.add(new Realignment_Move__c(Id = row.Id,
+                    Status__c = 'Ausgeschlossen', Error_Detail__c = null));
                 continue;
             }
             // Key Account ohne Entscheidung zieht NIE automatisch.
@@ -133,10 +136,10 @@ public without sharing class RealignmentExecutorBatch
                 continue;
             }
             if (row.Target_Owner__c == null || row.Account__c == null) {
-                row.Status__c = 'Fehler';
-                row.Error_Detail__c = truncate(
-                    'Zeile unvollständig: Kunde oder Zielverantwortlicher fehlt.');
-                rowUpdates.add(row);
+                rowUpdates.add(new Realignment_Move__c(Id = row.Id,
+                    Status__c = 'Fehler',
+                    Error_Detail__c = truncate(
+                        'Zeile unvollständig: Kunde oder Zielverantwortlicher fehlt.')));
                 continue;
             }
 
@@ -145,25 +148,22 @@ public without sharing class RealignmentExecutorBatch
                 RealignmentService.AbsenceState state = absence.get(row.Target_Owner__c);
                 Id finalOwner = row.Target_Owner__c;
                 String rowStatus = 'Verschoben';
+                Id deputyStamp = null;
                 if (state != null && state.absent) {
                     if (state.deputyId == null) {
                         // D-6: kein Stellvertreter -> Fehler (retryable),
                         // Kunde bleibt, wie er ist.
-                        row.Status__c = 'Fehler';
-                        row.Error_Detail__c = truncate(ERR_KEIN_DEPUTY);
-                        rowUpdates.add(row);
+                        rowUpdates.add(new Realignment_Move__c(Id = row.Id,
+                            Status__c = 'Fehler',
+                            Error_Detail__c = truncate(ERR_KEIN_DEPUTY)));
                         continue;
                     }
                     finalOwner = state.deputyId;
                     rowStatus = 'Stellvertretung';
-                    row.Deputy__c = state.deputyId;
-                } else {
-                    row.Deputy__c = null;
+                    deputyStamp = state.deputyId;
                 }
 
-                // 1) Account-Owner — frisches Teil-SObject (Haus 459: ein
-                //    update schreibt JEDE gecachte Feld; Trigger.new trägt
-                //    für fehlende Felder die DB-Werte).
+                // 1) Account-Owner — frisches Teil-SObject (Haus 459).
                 update new Account(Id = row.Account__c, OwnerId = finalOwner);
 
                 // 2) Offene Opportunities der Zeile — je 1 Bulk-Update.
@@ -196,22 +196,20 @@ public without sharing class RealignmentExecutorBatch
                     update fresh;
                 }
 
-                row.Status__c = rowStatus;
-                row.Final_Owner__c = finalOwner;
-                row.Moved_At__c = Datetime.now();
-                row.Error_Detail__c = null;
-                rowUpdates.add(row);
+                rowUpdates.add(new Realignment_Move__c(Id = row.Id,
+                    Status__c = rowStatus, Final_Owner__c = finalOwner,
+                    Moved_At__c = Datetime.now(), Error_Detail__c = null,
+                    Deputy__c = deputyStamp));
             } catch (Exception ex) {
                 // Atomarität je Kunde (ADR-2): der Kunde bleibt EXAKT wie er
                 // war, die Zeile wandert in die Fehlerliste.
                 Database.rollback(sp);
-                row.Status__c = 'Fehler';
-                row.Error_Detail__c = truncate('Umzug fehlgeschlagen: '
-                    + ex.getMessage());
-                row.Final_Owner__c = null;
-                row.Deputy__c = null;
-                row.Moved_At__c = null;
-                rowUpdates.add(row);
+                rowUpdates.add(new Realignment_Move__c(Id = row.Id,
+                    Status__c = 'Fehler',
+                    Error_Detail__c = truncate('Umzug fehlgeschlagen: '
+                        + ex.getMessage()),
+                    Final_Owner__c = null, Deputy__c = null,
+                    Moved_At__c = null));
             }
         }
 

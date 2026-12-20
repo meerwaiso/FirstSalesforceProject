@@ -123,17 +123,20 @@ public without sharing class RealignmentDeputyCompletionBatch
                     }
                     update fresh;
                 }
-                row.Status__c = 'Verschoben';
-                row.Final_Owner__c = finalOwner;
-                row.Moved_At__c = Datetime.now();
-                row.Error_Detail__c = null;
-                rowUpdates.add(row);
+                // FRISCHES Teil-SObject statt Mutation der gequeryten
+                // Instanz (Haus 459: update auf einer QueryLocator-Instanz
+                // schreibt JEDES Feld — auch ungewählte — und löscht sie
+                // damit ungewollt; gemessen 2026-12-20).
+                rowUpdates.add(new Realignment_Move__c(Id = row.Id,
+                    Status__c = 'Verschoben', Final_Owner__c = finalOwner,
+                    Moved_At__c = Datetime.now(), Error_Detail__c = null));
             } catch (Exception ex) {
                 Database.rollback(sp);
-                row.Status__c = 'Fehler';
-                row.Error_Detail__c = truncate('Rückführung zum Zielverantwortlichen '
-                    + 'fehlgeschlagen: ' + ex.getMessage());
-                rowUpdates.add(row);
+                rowUpdates.add(new Realignment_Move__c(Id = row.Id,
+                    Status__c = 'Fehler',
+                    Error_Detail__c = truncate(
+                        'Rückführung zum Zielverantwortlichen fehlgeschlagen: '
+                        + ex.getMessage())));
             }
         }
 
