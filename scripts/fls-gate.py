@@ -154,12 +154,16 @@ def is_fls_relevant(obj):
 
 
 def is_fls_settable(path):
-    """Pflichtfelder sind nicht FLS-steuerbar — Salesforce erzwingt Lesezugriff."""
+    """Pflichtfelder sind nicht FLS-steuerbar — Salesforce erzwingt Lesezugriff.
+    Master-Detail-Felder ebenso: sie sind immer Pflicht, tragen aber kein
+    <required>-Tag, und ein fieldPermissions-Eintrag fuer sie wird beim Deploy
+    abgelehnt; der Zugriff folgt dem Master-Datensatz. Gemessen am 20.12.2026
+    (SCRUM-547, PR #297, Lauf 50674157814): zwei MD-Felder als Befund A gemeldet."""
     try:
         xml = pathlib.Path(path).read_text(encoding="utf-8")
     except OSError:
         return True
-    return "<required>true</required>" not in xml
+    return "<required>true</required>" not in xml and "<type>MasterDetail</type>" not in xml
 
 
 def granting_permsets(obj, fld, include_agent=False):
@@ -233,7 +237,7 @@ def main():
             continue
 
         if not is_fls_settable(path):
-            print(f"  {label:<44} übersprungen (required=true, FLS nicht steuerbar)")
+            print(f"  {label:<44} übersprungen (Pflicht- oder Master-Detail-Feld, FLS nicht steuerbar)")
             continue
 
         if "<type>MasterDetail</type>" not in pathlib.Path(path).read_text(encoding="utf-8") \
