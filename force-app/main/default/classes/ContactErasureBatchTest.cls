@@ -101,6 +101,17 @@ private class ContactErasureBatchTest {
         );
     }
 
+    /** Haus-Muster SCRUM-497/523/526/538 (GroupRollupServiceTest): die aktive
+     *  Prod-Fuzzy-Duplicate-Rule (Test-Org hat keine) blockiert Fixture-Bulk-
+     *  Inserts mit ähnlichen Zeilen — "DUPLICATES_DETECTED, row 200". Haus-
+     *  Muster: jedes Fixture-DML trägt Database.DMLOptions mit
+     *  DuplicateRuleHeader.allowSave = true. Assertions bleiben unverändert. */
+    private static Database.DMLOptions allowSaveOptions() {
+        Database.DMLOptions dml = new Database.DMLOptions();
+        dml.DuplicateRuleHeader.allowSave = true;
+        return dml;
+    }
+
     /** Scope-Query mit denselben Feldern wie der QueryLocator des Batches
      *  (Rev 2: 25 PII-Felder — 5 ergänzte mitgfahren, sonst wäre das
      *  Leeren der Freitext-Felder gegen nicht-geladene Werte nicht
@@ -715,7 +726,7 @@ private class ContactErasureBatchTest {
             }
             contacts.add(c);
         }
-        insert contacts; // EIN Bulk-Insert (Haus-Bulk-Regel: eine Trigger-Invocation)
+        Database.insert(contacts, allowSaveOptions()); // EIN Bulk-Insert (Haus-Bulk-Regel: eine Trigger-Invocation); allowSave gegen die Prod-Fuzzy-Duplicate-Rule (SCRUM-538-Muster — 270 Zeilen mit ähnlichem Namen + identischen Telefon-/Adressblöcken)
 
         List<Case> blockerCases = new List<Case>();
         for (Integer i = 0; i < 10; i++) {
