@@ -202,10 +202,16 @@ private class SCRUM547RealignmentTest {
     // bereitzustellen (Haus-Regel: ein startTest/stopTest pro Methode).
     private static Id mkRow(Fixture f, Id accountId, String status,
                             String decision, Id targetOwner) {
+        // Haus-Treue zur Preview: der Batch kopiert Is_Key_Account__c vom
+        // Account auf die Zeile (T1 assertiert das). Handgesetzte Zeilen
+        // müssen denselben Flag tragen — sonst läuft der Key-Account-Guard
+        // im Executor ins Leere (gemessen 2026-12-20, T3a-Fail).
+        Account a = [SELECT Is_Key_Account__c FROM Account WHERE Id = :accountId];
         Realignment_Move__c row = new Realignment_Move__c(
             Realignment__c = f.planId, Account__c = accountId,
             Previous_Owner__c = f.repOld, Target_Owner__c = targetOwner,
-            Status__c = status, Decision__c = decision);
+            Status__c = status, Decision__c = decision,
+            Is_Key_Account__c = a.Is_Key_Account__c);
         insert row;
         return row.Id;
     }
