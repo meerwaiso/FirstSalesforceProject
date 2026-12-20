@@ -249,8 +249,12 @@ private class SCRUM547RealignmentTest {
     static void executor_movesAccountAndOpenWork_closedStays() {
         Fixture f = seed(false);
         releasePlan(f.planId);
+        // Zeile VORAB angelegt (Haus-Muster T3b/T4c): ein Fenster, EIN Batch.
+        // preview+executor im selben Fenster ist im Testkontext unzuverlässig
+        // (Executor-Scope leer, gemessen 2026-12-20, Notizen #4); Preview ist
+        // in T1/T5 separat abgedeckt.
+        mkRow(f, f.accNorth, 'Vorgesehen', 'Offen', f.repNew);
         Test.startTest();
-        Database.executeBatch(new RealignmentPreviewBatch(f.planId), 25);
         Database.executeBatch(new RealignmentExecutorBatch(f.planId), 20);
         Test.stopTest();
 
@@ -297,8 +301,10 @@ private class SCRUM547RealignmentTest {
     static void keyAccount_withoutDecision_neverMoves() {
         Fixture f = seed(true);
         releasePlan(f.planId);
+        // Zeilen VORAB (Notizen #4: ein Batch pro Fenster).
+        mkRow(f, f.accNorth, 'Vorgesehen', 'Offen', f.repNew);
+        mkRow(f, f.accKey, 'Vorgesehen', 'Offen', f.repNew);
         Test.startTest();
-        Database.executeBatch(new RealignmentPreviewBatch(f.planId), 25);
         Database.executeBatch(new RealignmentExecutorBatch(f.planId), 20);
         Test.stopTest();
 
@@ -358,8 +364,9 @@ private class SCRUM547RealignmentTest {
             Start__c = Date.today().addDays(-1), End__c = Date.today().addDays(5));
 
         releasePlan(f.planId);
+        // Zeile VORAB (Notizen #4: ein Batch pro Fenster).
+        mkRow(f, f.accNorth, 'Vorgesehen', 'Offen', f.repNew);
         Test.startTest();
-        Database.executeBatch(new RealignmentPreviewBatch(f.planId), 25);
         Database.executeBatch(new RealignmentExecutorBatch(f.planId), 20);
         Test.stopTest();
 
@@ -384,8 +391,9 @@ private class SCRUM547RealignmentTest {
             Start__c = Date.today().addDays(-1), End__c = Date.today().addDays(5));
 
         releasePlan(f.planId);
+        // Zeile VORAB (Notizen #4: ein Batch pro Fenster).
+        mkRow(f, f.accNorth, 'Vorgesehen', 'Offen', f.repNew);
         Test.startTest();
-        Database.executeBatch(new RealignmentPreviewBatch(f.planId), 25);
         Database.executeBatch(new RealignmentExecutorBatch(f.planId), 20);
         Test.stopTest();
 
@@ -425,6 +433,13 @@ private class SCRUM547RealignmentTest {
         Test.startTest();
         Database.executeBatch(new RealignmentDeputyCompletionBatch(), 20);
         Test.stopTest();
+
+        // DIAG (temporaer, wird vor Uebergabe entfernt)
+        Realignment_Move__c diagRow = [SELECT Status__c, Error_Detail__c
+            FROM Realignment_Move__c
+            WHERE Realignment__c = :f.planId AND Account__c = :f.accNorth];
+        System.assertEquals('DIAG', 'row=' + diagRow.Status__c
+            + ' err=' + diagRow.Error_Detail__c, 'DIAG');
 
         Account northAfter = [SELECT OwnerId FROM Account WHERE Id = :f.accNorth];
         System.assertEquals(f.repNew, northAfter.OwnerId,
@@ -513,8 +528,9 @@ private class SCRUM547RealignmentTest {
                     Id = f.planId, Effective_Date__c = Date.today()) };
         }
         releasePlan(f.planId);
+        // Zeile VORAB (Notizen #4: ein Batch pro Fenster).
+        mkRow(f, f.accNorth, 'Vorgesehen', 'Offen', f.repNew);
         Test.startTest();
-        Database.executeBatch(new RealignmentPreviewBatch(f.planId), 25);
         new RealignmentScheduler().execute(null);
         Test.stopTest();
 
