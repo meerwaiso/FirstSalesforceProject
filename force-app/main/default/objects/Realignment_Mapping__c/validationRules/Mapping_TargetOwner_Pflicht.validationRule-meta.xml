@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Mapping_TargetOwner_Pflicht</fullName>
+    <active>true</active>
+    <description>SCRUM-547 VR-3: Pflicht-Semantik für Target_Owner__c — die Plattform verbietet required-User-Lookups (Dry-run gemessen 2026-12-20), die Pflicht trägt diese Regel: jede Zuordnungszeile braucht einen Zuständigen.</description>
+    <errorConditionFormula>ISBLANK(Target_Owner__c)</errorConditionFormula>
+    <errorMessage>Jede Zuordnungszeile braucht einen zuständlichen Verantwortlichen (Zielverantwortlicher).</errorMessage>
+</ValidationRule>

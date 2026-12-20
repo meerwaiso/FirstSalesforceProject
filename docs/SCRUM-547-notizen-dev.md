@@ -41,4 +41,22 @@ Architect-Survey-Befunde: `docs/SCRUM-547-notizen.md`.
 6. [ ] PR + Manifest `manifest/scr547-phase*.xml`
 
 ## Befunde / Entscheidungen
-- (leer — hier jeden hart erkämpften Befund mit Befehl nachtragen)
+- 2026-12-20 Dry-run Phase 1: MD-Kinder DÜRFEN kein `sharingModel=Private` —
+  `ControlledByParent` + AutoNumber-nameField Pflicht ("Must specify a nameField
+  of type Text or AutoNumber"; Haus-Präzedenz `OpenOpportunityHistory__c`).
+  Design-Formulierung "alle Private" gilt damit nur für den Plan.
+- Required-Lookups brauchen explizite Delete-Semantik ("must specify either
+  cascade delete or restrict delete"); das Metadata-API-Element heißt
+  `deleteConstraint` (Restrict|Cascade|SetNull) — NICHT `onDelete` (Parser
+  verwirft es: "invalid at this location").
+- **Required-USER-Lookup ist plattformseitig unmöglich** (Dry-run-Messung
+  2026-12-20): required=true erzwingt Cascade/Restrict, an User sind beide
+  verboten ("Cannot add a lookup relationship child with cascade or restrict
+  options to User"), SetNull wird als required-Feld verworfen. Konsequenz:
+  `Target_Owner__c` → required=false + VR-3 `Mapping_TargetOwner_Pflicht`
+  (ISBLANK → Fehler) trägt die Design-Pflichtsemantik. `Account__c` bleibt
+  required=true + `deleteConstraint=Cascade` (Account ist kein User-Feld;
+  SCRUM-544-Lösch-Flow blockieren war nicht gewollt).
+- `--manifest`-Deploy von CustomObject zieht die ListViews der Objekt-Dir mit
+  rein (Phase-1-Manifest nennt keine ListView, Dry-run warf nonetheless
+  ListView-Fehler auf) — Manifeste können also enger sein als die Datei-Dirs.

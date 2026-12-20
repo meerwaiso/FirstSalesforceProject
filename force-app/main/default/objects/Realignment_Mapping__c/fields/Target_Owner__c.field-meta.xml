@@ -6,6 +6,6 @@
     <referenceTo>User</referenceTo>
     <relationshipLabel>Regionsumplanung-Zuordnungen (Zuständlicher)</relationshipLabel>
     <relationshipName>RealignmentMappingTargets</relationshipName>
-    <required>true</required>
+    <required>false</required>
     <type>Lookup</type>
 </CustomField>
