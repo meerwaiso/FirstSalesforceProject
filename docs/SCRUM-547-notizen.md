@@ -53,3 +53,31 @@ Hart erkämpfte Befunde mit Befehl. Survey-Basis: `origin/master @ 1076ca6`.
 - Offene PO-Bestätigungen: D-2 (offene Cases ziehen mit; AC-Wortlaut B3),
   D-3 (Population), D-4 (E-Mail-Zustellung), D-5 (Timing Execution), D-6 (kein
   Deputy → Fehler+Retry).
+
+## R1-Entscheidung 2026-12-20: Batchable -> gekettete Queueable (Option B)
+
+- Konflikt (Developer-Messung, Ticket-Kommentar 24907): `OpportunityForecastTrigger`
+  (SCRUM-527, Opportunity-Trigger) ruft bei Owner-Wechsel `ForecastRecalcBatch.enqueue`
+  -> `Database.executeBatch` auf (ForecastRecalcBatch.cls L41) — aus Batch-Execute-
+  Kontext verboten (System.AsyncException, zweimal gemessen). Meine Executor-/
+  Completion-Batches bewegen Owner offener Opportunities (offene Deals ziehen mit, D-2/AC).
+- Verbotene Kontexte laut Plattform-Exception selbst: batch start, batch execute,
+  future — Queueable fehlt in der Enumerierung -> erlaubt. Haus-Beleg fuer
+  Schedulable->executeBatch: fuenf released Scheduler (AccountLastContactScheduler
+  L25, AccountReactivationScheduler L24, CaseReminderScheduler L27,
+  ContactErasureScheduler L25, DiscountApprovalEscalationScheduler L9).
+- Ablehnung A (Trigger-Guard): touching a released component (527 auf master,
+  Merge #256) + aendert still die Recalc-Semantik fuer released Batch-Owner-Pfade
+  (483 `moveOpenOpportunitiesChunk` L100-127 bewegt opp-Owner in Batch-Kontext —
+  latent, UNVERIFIZIERT im Org, FLS-Gate moeglicherweise No-op). Guardrail: kein einseitiges
+  Ueberschreiben einer fremden, bereits releases Architektur.
+- B amendert nur die eigene Engine (noch nicht gemergt); Atomizitaet unveraendert
+  (Savepoint pro Zeile in der Chunk-Transaktion); Kettenlaenge 3000/20=150 Jobs
+  ohne Plattformgrenze.
+- FLS-Gate (OpportunityForecastTrigger L22-31): Enqueue nur wenn der agierende
+  User FLS auf Is_Committed__c hat -> Engine-Runner braucht SCRUM527_Forecast_Read,
+  damit der Recompute real feuert (Org-Schritt Test-Org + Prod-Release).
+- 410-Präzedenz eingegrenzt: CustomerTransferJob (Queueable) bewegt opp-Owner,
+  aber sein Testlauf nach 527-Merge beweist den Enqueue-Pfad nicht zwingend
+  (FLS-Gate koennte im Test-Kontext frueh returnen) — Premiere-Beweiss ist der
+  erste konvertierte Chunk-Lauf gegen das T4c-Fixture (Pflicht im Handoff).

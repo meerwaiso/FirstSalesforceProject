@@ -1,6 +1,9 @@
 # SCRUM-547 — Sales-Regionsumplanung: Bestandskunden bei Regionswechsel zum neuen Verantwortlichen ziehen
 
-Architect-Agent · Design-Stand 2026-12-20 · surveyed `origin/master` @ `1076ca6`
+Architect-Agent · Design-Stand 2026-12-20 (Revision R1 2026-12-20) · surveyed `origin/master` @ `1076ca6`
+**Revision R1:** ADR-2 revidiert — Executor/Completion von Batchable auf gekettete Queueable-Jobs
+umgestellt (SCRUM-527-Trigger-Konflikt, Entscheidung im Ticket vom 20.12.2026). Das
+Atomizitäts-Modell (Savepoint pro Zeile) bleibt unverändert.
 Dieses Dokument ist die autoritative Build-Spec — bei Namens-Exaktheit gilt die
 Datei, nicht der Jira-Kommentar (Jira rendert `__c`/XML kaputt). Repo-Dateien sind
 die Quelle der Wahrheit.
@@ -152,12 +155,15 @@ Org-retrieved Layout committen). Lightning = Org-Schritt.
    **Re-Preview-Erhalt:** bestehende Zeilen mit `Status=Ausgeschlossen` ODER
    `Decision__c != Offen` überleben (Match über `Account__c`); alle anderen werden
    neu aufgebaut. Vorschau nur bei `Status=Entwurf` (Controller-Guard).
-3. **`RealignmentExecutorBatch.cls`** — `Database.Batchable`, **Scope 20** über
-   `Realignment_Move__c` (Input = Plan-Id; nur `Status=Vorgesehen`-Zeilen +
+3. **`RealignmentExecutorJob.cls`** — gekettete Queueable-Jobs (Revision R1, ADR-2):
+   ein Job = eine Transaktion = **ein Chunk von 20 Zeilen** (`Realignment_Move__c`;
+   Input = Plan-Id + Chunk-Start; nur `Status=Vorgesehen`-Zeilen +
    `Decision=Übertragen`-Key-Account-Zeilen; `Ausgeschlossen`/`Offen`/`Fehler`/
    `Stellvertretung`/`Verschoben` werden nicht angefasst — nächtlicher Wiederauflauf
-   kann keine Zeile doppelt ziehen). Pro Charge: Child-Records der Charge
-   (offene Opps/Tasks/Cases) vorab in Maps gruppieren (**keine SOQL im Loop**).
+   kann keine Zeile doppelt ziehen). Pro Chunk: Child-Records (offene
+   Opps/Tasks/Cases) vorab in Maps gruppieren (**keine SOQL im Loop**). Bleibt
+   Restliste, enqueuet der Job den nächsten Chunk (`System.enqueueJob`,
+   Queueable→Queueable).
    Pro Zeile: `Database.setSavepoint()` → Ziel-Owner-Abwesenheit prüfen
    (`RealignmentService.absenceState(Target_Owner__c)`):
    - abwesend + `Deputy__c` gesetzt ⇒ Owner = Stellvertreter, Zeile `Stellvertretung`,
@@ -171,11 +177,12 @@ Org-retrieved Layout committen). Lightning = Org-Schritt.
    Exception ⇒ `Database.rollback(savepoint)` + Zeile `Fehler` + `Error_Detail__c`
    (deutscher Satz, 255 gezeichnet). **Nur `OwnerId` wird geschrieben** (House
    SCRUM-410/483: keine Status-/Frist-Felder — Construct-by-Construction).
-   `finish()`: Plan-`Status=Abgeschlossen` wenn keine Zeile in
+   Letzter Chunk (Restliste leer): Plan-`Status=Abgeschlossen` wenn keine Zeile in
    (`Vorgesehen`,`Fehler`) mehr; Stempel `Executed_At__c`; dann
    `RealignmentNotify` (Chunking siehe Governor).
-4. **`RealignmentDeputyCompletionBatch.cls`** — Scope 20 über Zeilen
-   `Status=Stellvertretung` (alle Pläne): `absenceState(Target_Owner__c)` erneut
+4. **`RealignmentDeputyCompletionJob.cls`** — gekettete Queueable-Jobs à 20 Zeilen
+   (Revision R1, gleicher Grund wie ADR-2) über Zeilen `Status=Stellvertretung`
+   (alle Pläne): `absenceState(Target_Owner__c)` erneut
    (stateless — wie `AbsenceSyncHandler`: Storno/Länger/weniger folgt aus Neulesen):
    - Fenster geschlossen ⇒ Umzug auf `Target_Owner__c` (savepoint je Zeile, gleiches
      Fehlerhandling) ⇒ `Verschoben`;
@@ -183,8 +190,10 @@ Org-retrieved Layout committen). Lightning = Org-Schritt.
    Ein Wechsel des Stellvertreters mitten im Fenster ändert die bereits zugewiesene
    Zeile nicht (bewusst einfach; notiert in D-6).
 5. **`RealignmentScheduler.cls`** — `implements Schedulable` (House-Form), nightly:
-   (a) Pläne `Status=Freigegeben AND Effective_Date__c <= TODAY` ⇒ je Plan ein
-   `RealignmentExecutorBatch`; (b) `RealignmentDeputyCompletionBatch`.
+   (a) Pläne `Status=Freigegeben AND Effective_Date__c <= TODAY` ⇒ je Plan der erste
+   `RealignmentExecutorJob` (`System.enqueueJob` — aus Schedulable-Kontext erlaubt,
+   Haus-Beleg: fünf released Scheduler rufen dort `Database.executeBatch` auf);
+   (b) `RealignmentDeputyCompletionJob`.
    Evidence-Regel House: `System.schedule` akzeptiert + `AsyncApexJob` nach erstem
    Feuer — `CronTrigger` ist im Test-Org nicht querybar (gemessenes Haus-Faktum).
 6. **`RealignmentController.cls`** — `@AuraEnabled`, `without sharing` (House 410-Präzedenz),
@@ -192,7 +201,8 @@ Org-retrieved Layout committen). Lightning = Org-Schritt.
    - `startPreview(Id planId)`: Guard `Status=Entwurf` sonst Exception (deutsche
      Meldung); enqueue `RealignmentPreviewBatch`; gibt Job-Id zurück.
    - `retryErrors(Id planId)`: setzt `Fehler`-Zeilen des Plans auf `Vorgesehen`
-     + leert `Error_Detail__c`; enqueue `RealignmentExecutorBatch`; gibt Job-Id zurück.
+     + leert `Error_Detail__c`; enqueue den ersten `RealignmentExecutorJob`
+     (`System.enqueueJob`); gibt Job-Id zurück.
    Freigabe bewusst **kein** Apex-Pfad: Manager pflegt `Status__c` = `Freigegeben`
    über den Standard-Record (VR-1 erzwingt das Datum).
 7. **`SalesRegionRealignmentTrigger.trigger`** (before update, auf Plan — House
@@ -239,12 +249,14 @@ echte Session, die die PS trägt — die Read-back gehört in den Developer-Hand
 
 - **Preview** (Scope 25): ~4 SELECT/Charge (1 Account + 3 Aggregate), 1 Insert/Update
   — konstant je Charge, keine SOQL im Loop.
-- **Execution** (Scope 20): 4 SELECT/Charge + ≤ 4 DML-Statements/Zeile × 20 = ≤ 80
-  DML-Statements/Charge + Savepoints — unter 150 (DML-Statement-Limit) mit Margin;
-  Limits zählen Versuche, Rollback setzt sie **nicht** zurück.
-- **Volumen:** „mehrere tausend Kunden" ⇒ 3.000/20 = 150 Chargrößen — Async-10-Minuten-Limit
-  bei Bulk-DML je Zeile im Sekundenbereich; House-Präzedenz SCRUM-410 (300 Kunden,
-  „einige tausend Child-Records") dokumentiert denselben Rahmen.
+- **Execution** (Queueable-Job = 1 Transaktion = 20 Zeilen): 4 SELECT/Chunk +
+  ≤ 4 DML-Statements/Zeile × 20 = ≤ 80 DML-Statements/Chunk + Savepoints — unter
+  150 (DML-Statement-Limit) mit Margin; Limits zählen Versuche, Rollback setzt sie
+  **nicht** zurück. Die 10-Minuten-Grenze gilt pro Chunk-Transaktion, nicht über
+  die Kette; jeder Chunk ist eine frische Transaktion mit frischen Limits.
+- **Volumen:** „mehrere tausend Kunden" ⇒ 3.000/20 = 150 gekettete Jobs — keine
+  Plattform-Grenze für Kettenlänge; House-Präzedenz SCRUM-410 (300 Kunden,
+  „einige tausend Child-Records") dokumentiert denselben Rahmen im Queueable.
 - **E-Mail:** Chunking je 10 Owner (siehe `RealignmentNotify`).
 - **Trigger-Nebenwirkungen:** viele Account-Trigger lauschen auf Owner-Wechsel
   (Data-Quality/Group-Rollups) — Recomputes sind Bulk-fähig (Haus);
@@ -260,12 +272,25 @@ echte Session, die die PS trägt — die Read-back gehört in den Developer-Hand
    Scheduler, Async-E-Mail, zustandslose Abwesenheits-Auflösung über Tausende Kunden —
    Flow kann Kernpunkte (per-record Savepoint-Isolation, Async-Orchestrierung,
    Fehlerlisten-Retry) nicht sauber.
-2. **ADR-2 — Atomizität pro Kunde via Savepoint im Batchable, NICHT die
-   SCRUM-410-Ein-Transaktion-Modell.** Das Ticket verlangt explizit: „either a customer
+2. **ADR-2 — Atomizität pro Kunde via Savepoint, orchestriert über GECKETTETE
+   QUEUEABLE-JOBS (Revision R1).** Das Ticket verlangt explizit: „either a customer
    moves completely … or it stays exactly as it was and shows up in an error list" —
    ein alles-oder-nichts-Queueable (House 410) kann eine Fehlerliste pro Kunde nicht
    produzieren. `Database.setSavepoint()`/`rollback` je Zeile gibt genau diese
    Halb-Atomizität; die Zeile selbst ist der FehlerEintrag.
+   **Ursprünglich Batchable — in R1 verworfen, gemessen (Developer, Ticket 20.12.):**
+   `OpportunityForecastTrigger` (SCRUM-527) ruft bei Owner-Wechsel von Opportunities
+   `ForecastRecalcBatch.enqueue` → `Database.executeBatch` auf; aus Batch-Execute-
+   Kontext verboten (`System.AsyncException`, zweimal in Test-Org gemessen: Validate
+   + Org nach echtem Deploy). Die Engine wird zu geketteten Queueable-Jobs (ein Job
+   = eine Transaktion = ein Chunk; Savepoint je Zeile bleibt — Atomizität unverändert),
+   der Scheduler enqueuet den ersten Job. Queueable-Kontext erlaubt den Trigger-Enqueue:
+   die Plattform-Exception enumeriert die verbotenen Kontexte (batch start / batch
+   execute / future) — Queueable fehlt; Haus-Beleg für Schedulable→executeBatch:
+   fünf released Scheduler (u. a. `AccountLastContactScheduler` L25).
+   **Vorbedingung-Beweis bleibt Pflicht:** erster konvertierter Chunk-Lauf gegen das
+   T4c-Fixture; erscheint dort AsyncException in Queueable-Kontext → STOP und
+   Eskalation an den Architekten, nicht blind auf den Trigger-Guard wechseln.
 3. **ADR-3 — Materialisierte Vorschau-Zeilen statt Live-Berechnung.** Ein Objekt
    (`Realignment_Move__c`) trägt Vorschau, Exclusion, Key-Account-Entscheidung,
    Fehlerliste und Traceability; Standard-List-Views genügen dem Manager; Re-Preview
@@ -332,6 +357,23 @@ Test-Deploy-Hausregel: `RunSpecifiedTests --tests` für die eigenen Klassen; die
 Suite gehört CI. Mixed-DML-Regel (Haus 438/442/483): Setup-DML (PSA, User,
 Absence-Fixtures) nicht in derselben Transaktion wie Business-DML der Beweise —
 Beweise splitten.
+**Ketten-Test-Pattern:** Queueable-Ketten deterministisch fahren (`Test.startTest()`/
+`stopTest()` pro Ketten-Glied, bis die Restliste leer ist); `SCRUM410CustomerTransferTest`
+ist die Referenz für einen einzelnen Queueable-Job, nicht für eine Kette.
+**FLS-Gate-Note (gemessen, `OpportunityForecastTrigger` L22-31):** Der Trigger enqueued
+den Forecast-Recompute NUR, wenn der agierende User FLS auf `Is_Committed__c` hat —
+sonst ist er ein stiller No-op (Haus-Kommentar dort: Konvergenz über den
+Rebuilder-WebLink). Damit der Recompute aus der Engine tatsächlich feuert, muss der
+Engine-Runner (Test-Org: CLI-/Scheduler-User; Prod: Automation-User beim Release)
+das `SCRUM527_Forecast_Read`-PS tragen — gehört in die PS-Zuweisungs-Org-Schritte.
+Ohne: Moves funktionieren, Recompute wird übersprungen, Konvergenz manuell.
+**Latenter Befund 483 (Code-Lesung 20.12.2026, UNVERIFIZIERT im Org):**
+`SalesDepartureHandoverBatch.moveOpenOpportunitiesChunk` (L100-127) bewegt Owner
+offener Opportunities in Batch-Kontext — der 527-Trigger würde dort auf denselben
+AsyncException-Pfad laufen, sofern der Runner FLS auf `Is_Committed__c` trägt
+(heute vermutlich nicht → Gate-Skip). Falls ein Prod-Runner dieses FLS trägt, ist
+SCRUM-483 auf diesem Pfad latent defekt — dann eigener Bug-Ticket (Haus-Regel),
+nicht Scope von 547.
 
 ## Org-Schritte
 
@@ -365,7 +407,7 @@ Beweise splitten.
    (Skill `metadata-shape-oracle`: check-only `deploy validate --async` + `deploy
    report`, nie `RunLocalTests` — 24-h-Budget).
 2. PS-Files + Test-Org-Zuweisung + Read-back.
-3. Apex (Service → Batches → Trigger → Controller → Notify) + LWC + Classic-Layout-Delta.
+3. Apex (Service → Jobs → Trigger → Controller → Notify) + LWC + Classic-Layout-Delta.
 4. Tests (drei Klassen oben) + `RunSpecifiedTests`-Deploy.
 5. Scheduler scheduln, Fixtures, Read-backs.
 6. PR (ein PR pro Ticket, Branch `feature/SCRUM-547-…` frisch von master, Ticket-Nummer
