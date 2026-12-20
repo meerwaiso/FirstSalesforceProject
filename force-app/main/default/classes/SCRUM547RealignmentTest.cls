@@ -662,28 +662,23 @@ private class SCRUM547RealignmentTest {
 
     // ---- T10 (Reviewer-Punkt 3, Runde 2): Bulk — 2000 Zeilen = 100
     // gekettete Queueable-Jobs. Test-Org hält nur 268 Accounts (gemessen
-    // SCRUM-483) => Factory-Zeilen im Test-Kontext. Offene Cases + Aufgaben
-    // ziehen je Kunde mit; ein offener Deal sitzt auf der letzten (unvollen)
-    // Zeile: ein voller Chunk darf NUR EIN async-Kind enqueuen (Kette ODER
-    // 527-Recalc, gemessen Haus 428 "Maximum stack depth"), die letzte
-    // Zeile nimmt finishChain statt Kette => der Deal-Pfad bleibt testbar.
+    // SCRUM-483) => Factory-Zeilen im Test-Kontext. Offene Aufgaben ziehen
+    // je Kunde mit (2001 Tasks); CASES nur auf den ersten 300 Kunden:
+    // der CaseSLATrigger bootstrapped jeden frischen Case mit estimateDeadline
+    // (Binärsuche, bis 60 BusinessHours.diff-Läufe, SLAService L158 — gemessen
+    // Runs 707WU00001bsK6v/bt9Xa: CPU-Limit bei 2001 frischen Cases; der
+    // isRunning-Seam schützt NUR den Update-Pfad, Trigger L50 steht hinter
+    // dem Insert-Branch). 300 ist die haus-bewiesene Groesse (483).
+    // Ein offener Deal sitzt auf der letzten (unvollen) Zeile: ein voller
+    // Chunk darf NUR EIN async-Kind enqueuen (Kette ODER 527-Recalc, gemessen
+    // Haus 428 "Maximum stack depth"), die letzte Zeile nimmt finishChain
+    // statt Kette => der Deal-Pfad bleibt testbar.
     @isTest
     static void testBulkTwoThousandAccounts() {
         Fixture f = new Fixture();
         f.repOld = fixtureUser('RepOld').Id;
         f.repNew = fixtureUser('RepNew').Id;
         User mgr = fixtureUser('Mgr');
-        // Haus-Regel "EIN Fenster pro Methode": ALLE Fixtures + die Kette
-        // laufen in EINEM startTest/stopTest. Grund (gemessen Runs
-        // 707WU00001bsK6v / 707WU00001bt9Xa): 2001 Case-Inserts mit SLA-
-        // Bootstrap sprengen das CPU-Limit VOR dem Fenster — initSLA ruft
-        // estimateDeadline (Binärsuche, bis 60 BusinessHours.diff-Läufe)
-        // UNBEDINGT auf (SLAService L158), danach setEscalation (L160);
-        // ein vorgesetzter SLA_Zielzeit__c wird dabei überschrieben.
-        // Der isRunning-Seam (SLAService L39, public — Haus-419/436-Reentry-
-        // Guard) macht den SLA-Trigger beim Bulk-Insert inert; kein Assert
-        // dieses Tests liest SLA-Felder.
-        Test.startTest();
         System.runAs(mgr) {
             SalesRegionRealignment__c plan = new SalesRegionRealignment__c(
                 Status__c = 'Entwurf',
@@ -704,21 +699,22 @@ private class SCRUM547RealignmentTest {
         List<Opportunity> openOpps = new List<Opportunity>();
         // Dedupliziert__c=true markiert die Bulk-Faelle als 428-Dup: die
         // Bestaetigungs-E-Mails (sendAll) werden uebersprungen (428-Handler:
-        // "die Confirmation überspringt Dup intern") — 2001 E-Mails wuerden
-        // das SendEmail-Limit sprengen. Die ZUTEILUNG selbst ist inert:
-        // assign() filtert auf Queue-Owner (Haus 428 L85-95), unsere Owner
-        // sind User.
-        for (Account a : accounts) {
-            cases.add(new Case(AccountId = a.Id, Origin = 'Web',
-                Status = 'New', Subject = 'Bulk Fall ' + a.Name,
-                OwnerId = f.repOld, Dedupliziert__c = true));
+        // "die Confirmation überspringt Dup intern"). Die ZUTEILUNG selbst
+        // ist inert: assign() filtert auf Queue-Owner (Haus 428 L85-95),
+        // unsere Owner sind User. Cases nur auf den ersten 300 Kunden
+        // (SLA-Trigger-CPU, s. Methoden-Header).
+        for (Integer i = 0; i < accounts.size(); i++) {
+            Account a = accounts[i];
+            if (i < 300) {
+                cases.add(new Case(AccountId = a.Id, Origin = 'Web',
+                    Status = 'New', Subject = 'Bulk Fall ' + a.Name,
+                    OwnerId = f.repOld, Dedupliziert__c = true));
+            }
             tasks.add(new Task(WhatId = a.Id, OwnerId = f.repOld,
                 Subject = 'Bulk Aufgabe ' + a.Name, Status = 'Not Started',
                 ActivityDate = Date.today().addDays(3)));
         }
-        SLAService.isRunning = true;
         insert cases;
-        SLAService.isRunning = false;
         insert tasks;
         // Offener Deal NUR auf dem letzten Kunden (Zeile 2001 => unvoller
         // letzter Chunk => finishChain, kein zweites async-Kind).
@@ -743,6 +739,7 @@ private class SCRUM547RealignmentTest {
                 new SalesRegionRealignment__c(
                     Id = f.planId, Status__c = 'Freigegeben') };
         }
+        Test.startTest();
         RealignmentExecutorJob.enqueue(f.planId);
         Test.stopTest();
         // Ende der Kette: alle 2001 Zeilen verarbeitet.
@@ -758,10 +755,10 @@ private class SCRUM547RealignmentTest {
             WHERE OwnerId = :f.repNew AND Name LIKE 'Bulk Kunde%'],
             'T10: all 2001 customers moved to the new owner.');
         // Offene Arbeit zog mit; der letzte Deal auch (527-Pfad).
-        System.assertEquals(2001, [SELECT COUNT() FROM Case
+        System.assertEquals(300, [SELECT COUNT() FROM Case
             WHERE AccountId IN (SELECT Id FROM Account
                 WHERE Name LIKE 'Bulk Kunde%') AND OwnerId = :f.repNew],
-            'T10: all open cases travelled.');
+            'T10: all 300 open cases travelled.');
         System.assertEquals(2001, [SELECT COUNT() FROM Task
             WHERE WhatId IN (SELECT Id FROM Account
                 WHERE Name LIKE 'Bulk Kunde%') AND OwnerId = :f.repNew],
