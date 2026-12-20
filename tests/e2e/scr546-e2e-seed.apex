@@ -1,4 +1,3 @@
-Account;
 List<Account> sweep = [SELECT Id FROM Account WHERE Name LIKE 'AAA-SCRUM546%'];
 if (!sweep.isEmpty()) delete sweep;
 Account a = new Account(Name = 'AAA-SCRUM546-E2E-HIST');
