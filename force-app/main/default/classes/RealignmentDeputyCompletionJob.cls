@@ -1,7 +1,14 @@
 /**
- * [SCRUM-547] Stellvertreter-Kompletion (ADR-4): der Nightly-Lauf, der
- * Zeilen in Status 'Stellvertretung' zum eigentlichen Zielverantwortlicher
- * zurückführt, dessen Abwesenheitsfenster geschlossen ist.
+ * [SCRUM-547] Stellvertreter-Kompletion als gekettete Queueable-Jobs
+ * (Revision R1, ADR-2 — gleicher Grund wie der Executor: der 527-Trigger
+ * enqueued bei Owner-Wechsel offener Opportunities einen Batch, und
+ * Database.executeBatch ist aus Batch-Execute verboten; Queueable fehlt in
+ * der Verbots-Enumerierung, gemessen 2026-12-20).
+ *
+ * Der Nightly-Lauf führt Zeilen in Status 'Stellvertretung' zum eigentlichen
+ * Zielverantwortlicher zurück, dessen Abwesenheitsfenster geschlossen ist.
+ * Ein Job = eine Transaktion = ein Chunk von 20 Zeilen (Id-Cursor, ORDER BY
+ * Id); bleibt eine Restliste, wird der nächste Chunk gekettet.
  *
  * STATELESS wie AbsenceSyncHandler (SCRUM-457): bei jedem Lauf wird
  * Absence__c neu gelesen (Winner-Regel über RealignmentService.
@@ -13,6 +20,7 @@
  * Fenster noch offen => Zeile unverändert (Warten). Fenster geschlossen =>
  * Umzug auf Target_Owner__c mit Savepoint je Zeile und gleichem
  * Fehlerhandling wie der Executor (Zeile -> 'Fehler', retryable).
+ * Zeilen-Updates als frische Teil-SObjects (Haus 459).
  *
  * Die SCRUM-457-Komponente selbst wird HIER NICHT geändert (deren
  * AC7-Hardrule: dort wird nie ein Owner geschrieben).
@@ -20,35 +28,36 @@
  * @author developer-agent
  * @date 2026-12-20
  */
-// public statt global + Batchable<SObject>: House-Pattern
-// AccountLastContactRebuilder (gemessen 2026-12-20).
-public without sharing class RealignmentDeputyCompletionBatch
-    implements Database.Batchable<SObject> {
+public without sharing class RealignmentDeputyCompletionJob implements Queueable {
 
-    public Database.QueryLocator start(Database.BatchableContext bc) {
-        return Database.getQueryLocator([
-            SELECT Id, Realignment__c, Account__c, Target_Owner__c,
-                   Deputy__c, Previous_Owner__c
-            FROM Realignment_Move__c
-            WHERE Status__c = 'Stellvertretung'
-        ]);
+    /** Chunk-Größe — wie der Executor (Design §5). */
+    public static final Integer CHUNK = 20;
+
+    /** null = erster Job der Kette; sonst Max-Id des vorherigen Chunks. */
+    private final Id lastId;
+
+    public RealignmentDeputyCompletionJob() {
+        this.lastId = null;
     }
 
-    // WICHTIG: Signatur MUSS List<SObject> sein — bei Batchable<SObject>
-    // ist das eine Überladung, die die Plattform NIE aufruft (gemessen
-    // 2026-12-20). Haus-Pattern AccountLastContactRebuilder.
-    public void execute(Database.BatchableContext bc, List<SObject> scopeRaw) {
-        if (scopeRaw == null || scopeRaw.isEmpty()) {
-            return;
+    private RealignmentDeputyCompletionJob(Id lastId) {
+        this.lastId = lastId;
+    }
+
+    /** Einstieg für den Scheduler (Haus-Form CampaignRollupJob.enqueue). */
+    public static void enqueue() {
+        System.enqueueJob(new RealignmentDeputyCompletionJob());
+    }
+
+    public void execute(QueueableContext ctx) {
+        List<Realignment_Move__c> chunk = queryChunk();
+        if (chunk.isEmpty()) {
+            return; // Kettenende — der Completion-Job stempelt keinen Plan.
         }
-        List<Realignment_Move__c> scope =
-            new List<Realignment_Move__c>();
-        for (SObject so : scopeRaw) {
-            scope.add((Realignment_Move__c) so);
-        }
+
         Set<Id> targetOwners = new Set<Id>();
         Set<Id> accountIds = new Set<Id>();
-        for (Realignment_Move__c row : scope) {
+        for (Realignment_Move__c row : chunk) {
             if (row.Target_Owner__c != null) {
                 targetOwners.add(row.Target_Owner__c);
             }
@@ -59,7 +68,7 @@ public without sharing class RealignmentDeputyCompletionBatch
         Map<Id, RealignmentService.AbsenceState> absence =
             RealignmentService.loadAbsenceStates(targetOwners);
 
-        // Offene Arbeit der Zeilen VORAB gruppieren (keine SOQL im Loop).
+        // Offene Arbeit des Chunks VORAB gruppieren (keine SOQL im Loop).
         Map<Id, List<Opportunity>> oppsByAccount = new Map<Id, List<Opportunity>>();
         for (Opportunity o : [
                 SELECT Id, AccountId, OwnerId
@@ -93,8 +102,10 @@ public without sharing class RealignmentDeputyCompletionBatch
         }
 
         List<Realignment_Move__c> rowUpdates = new List<Realignment_Move__c>();
+        Id maxId = null;
 
-        for (Realignment_Move__c row : scope) {
+        for (Realignment_Move__c row : chunk) {
+            maxId = row.Id; // ORDER BY Id => letzte Zeile = Max-Id
             RealignmentService.AbsenceState state = absence.get(row.Target_Owner__c);
             if (state != null && state.absent) {
                 continue; // Fenster noch offen — warten (stateless neu gelesen)
@@ -131,9 +142,7 @@ public without sharing class RealignmentDeputyCompletionBatch
                     update fresh;
                 }
                 // FRISCHES Teil-SObject statt Mutation der gequeryten
-                // Instanz (Haus 459: update auf einer QueryLocator-Instanz
-                // schreibt JEDES Feld — auch ungewählte — und löscht sie
-                // damit ungewollt; gemessen 2026-12-20).
+                // Instanz (Haus 459).
                 rowUpdates.add(new Realignment_Move__c(Id = row.Id,
                     Status__c = 'Verschoben', Final_Owner__c = finalOwner,
                     Moved_At__c = Datetime.now(), Error_Detail__c = null));
@@ -150,15 +159,26 @@ public without sharing class RealignmentDeputyCompletionBatch
         if (!rowUpdates.isEmpty()) {
             update rowUpdates;
         }
-        System.debug('SCRUM-547 COMPLETION: ' + scope.size()
+        System.debug('SCRUM-547 COMPLETION: ' + chunk.size()
             + ' Stellvertretungs-Zeilen geprüft, ' + rowUpdates.size()
             + ' geschrieben');
+
+        if (chunk.size() == CHUNK) {
+            // Mögliche Restliste — nächsten Chunk ketten.
+            System.enqueueJob(new RealignmentDeputyCompletionJob(maxId));
+        }
     }
 
-    public void finish(Database.BatchableContext bc) {
-        // Abschlusszustand der Pläne wird NICHT hier neu gestempelt: der
-        // Executor hat den Plan bei execution abgeschlossen oder offen
-        // gelassen; Stellvertretung blockiert 'Abgeschlossen' nicht (Design).
+    private List<Realignment_Move__c> queryChunk() {
+        String sql = 'SELECT Id, Realignment__c, Account__c, Target_Owner__c, '
+            + 'Deputy__c, Previous_Owner__c '
+            + 'FROM Realignment_Move__c '
+            + 'WHERE Status__c = \'Stellvertretung\'';
+        if (lastId != null) {
+            sql += ' AND Id > :lastId';
+        }
+        sql += ' ORDER BY Id LIMIT ' + CHUNK;
+        return Database.query(sql);
     }
 
     private static String truncate(String text) {

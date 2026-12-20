@@ -2,7 +2,7 @@
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Executed_At__c</fullName>
     <label>Ausgeführt am</label>
-    <description>SCRUM-547: Zeitpunkt, zu dem RealignmentExecutorBatch den Plan ausgeführt hat (finish()), systemgestempelt — Traceability „wann wurde umgezogen" auf Plan-Ebene.</description>
+    <description>SCRUM-547: Zeitpunkt, zu dem RealignmentExecutorJob den Plan ausgeführt hat (letztes Kettenglied), systemgestempelt — Traceability „wann wurde umgezogen" auf Plan-Ebene.</description>
     <externalId>false</externalId>
     <required>false</required>
     <trackHistory>false</trackHistory>

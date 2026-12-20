@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- SCRUM-547 Phase 3: Apex (Service/Batches/Trigger/Controller/Notify + Tests),
+<!-- SCRUM-547 Phase 3: Apex (Service/Jobs/Trigger/Controller/Notify + Tests),
      LWC-RecordAction und die drei Permission Sets. PS zuletzt (FLS auf Phase-1-Felder). -->
 <Package xmlns="http://soap.sforce.com/2006/04/metadata">
     <version>67.0</version>
     <types>
         <members>RealignmentService</members>
         <members>RealignmentPreviewBatch</members>
-        <members>RealignmentExecutorBatch</members>
-        <members>RealignmentDeputyCompletionBatch</members>
+        <members>RealignmentExecutorJob</members>
+        <members>RealignmentDeputyCompletionJob</members>
         <members>RealignmentScheduler</members>
         <members>RealignmentController</members>
         <members>RealignmentNotify</members>

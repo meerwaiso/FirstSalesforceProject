@@ -5,9 +5,17 @@
  * nach erstem Feuer; CronTrigger ist im Test-Org nicht querybar).
  *
  * (a) Pläne mit Status 'Freigegeben' und Effective_Date__c <= heute
- *     erhalten je einen RealignmentExecutorBatch.
- * (b) RealignmentDeputyCompletionBatch über ALLE Pläne (Zeilen in
- *     'Stellvertretung', deren Abwesenheitsfenster geschlossen ist).
+ *     erhalten den ersten Queueable-Job der Kette
+ *     (RealignmentExecutorJob — Revision R1: der Executor ist gekettet,
+ *     ein Job = ein Chunk; der Scheduler ruft nur den Erst-Job auf).
+ * (b) RealignmentDeputyCompletionJob (geketttete Completion-Kette über
+ *     ALLE Pläne — Zeilen in 'Stellvertretung', deren Abwesenheitsfenster
+ *     geschlossen ist).
+ *
+ * Schedulable-Kontext ist KEIN verbotener Kontext für System.enqueueJob
+ * (Haus-Beleg: fünf released Scheduler rufen Database.executeBatch aus
+ * Schedulable-Kontext auf — Architekt 20.12.2026); hier steht bewusst
+ * enqueueJob, damit die Engine-Kette (Queueable→Queueable) durchläuft.
  *
  * @author developer-agent
  * @date 2026-12-20
@@ -20,8 +28,8 @@ global class RealignmentScheduler implements Schedulable {
                 FROM SalesRegionRealignment__c
                 WHERE Status__c = 'Freigegeben'
                   AND Effective_Date__c <= :today]) {
-            Database.executeBatch(new RealignmentExecutorBatch(plan.Id), 20);
+            System.enqueueJob(new RealignmentExecutorJob(plan.Id));
         }
-        Database.executeBatch(new RealignmentDeputyCompletionBatch(), 20);
+        System.enqueueJob(new RealignmentDeputyCompletionJob());
     }
 }

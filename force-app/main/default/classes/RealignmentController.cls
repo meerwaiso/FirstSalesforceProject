@@ -6,7 +6,9 @@
  *     KEIN Apex-Pfad — der Manager setzt Status__c über den Standard-Record,
  *     VR-1 erzwingt das Datum), enqueued RealignmentPreviewBatch.
  *   - retryErrors(planId): 'Fehler'-Zeilen des Plans zurück auf
- *     'Vorgesehen' + Error_Detail geleert, enqueued RealignmentExecutorBatch.
+ *     'Vorgesehen' + Error_Detail geleert, enqueuet den ersten
+ *     Executor-Job der Kette (RealignmentExecutorJob, Revision R1 —
+ *     Retry ist KEIN Batch-Pfad mehr; Aura-Kontext darf enqueueJob).
  *
  * without sharing (Haus-Präzedenz 410/521): die Vorschau zählt die
  * vollständige Lage — der auslösende Manager muss nicht selbst Read-Zugriff
@@ -54,7 +56,10 @@ public without sharing class RealignmentController {
             row.Error_Detail__c = null;
         }
         update errorRows;
-        return String.valueOf(
-            Database.executeBatch(new RealignmentExecutorBatch(planId), 20));
+        // Retry über die Queueable-Kette (Revision R1): der erste Job
+        // zieht alle 'Vorgesehen'-Zeilen des Plans, die Kette läuft von
+        // selbst bis die Restliste leer ist.
+        RealignmentExecutorJob.enqueue(planId);
+        return 'Wiederholung gestartet.';
     }
 }

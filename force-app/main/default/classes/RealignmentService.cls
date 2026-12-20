@@ -4,7 +4,7 @@
  * House-Muster LeadOwnerDistributionService (SCRUM-487/536): diese Klasse
  * entscheidet NUR "wer nimmt diesen Kunden, und warum" — kein DML, keine
  * Seiteneffekte. Die Batches (RealignmentPreviewBatch /
- * RealignmentExecutorBatch / RealignmentDeputyCompletionBatch) schreiben.
+ * RealignmentExecutorJob / RealignmentDeputyCompletionJob) schreiben.
  *
  * Matching-Semantik ist IDENTISCH zum Live-Mechanismus
  * SalesRegionAssignment__c (ADR-5): Laender-first (wenn gesetzt, exakt wie

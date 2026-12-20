@@ -41,7 +41,7 @@ public without sharing class RealignmentNotify {
     }
 
     /**
-     * Aufruf aus RealignmentExecutorBatch.finish(): betroffene Owner
+     * Aufruf aus RealignmentExecutorJob (letztes Kettenglied, finishChain()): betroffene Owner
      * (Previous/Final/Deputy) sammeln, in Chunks ≤ OWNERS_PER_CHUNK
      * aufteilen, je Chunk einen Async-Job enqueued.
      */

@@ -16,9 +16,12 @@
  *     bleiben unangetastet.
  *   - EINE Test.startTest/stopTest-Pair pro Methode: ein zweites Fenster
  *     wirft FinalException "Testing already started" (gemessen, Haus 538/
- *     527/436). Tests, die zwei Batch-Läufe brauchen, nutzen einen
- *     handgesetzten Zwischenzustand (Move-Zeile direkt angelegt) statt
- *     zweier Fenster.
+ *     527/436). Tests, die zwei Läufe brauchen, nutzen einen handgesetzten
+ *     Zwischenzustand (Move-Zeile direkt angelegt) statt zweier Fenster.
+ *   - Revision R1 (ADR-2): Executor/Completion sind GECKETTETE Queueable-
+ *     Jobs (ein Job = ein Chunk à 20 Zeilen). Ketten-Test-Pattern: pro
+ *     Ketten-Glied ein eigenes Fenster — hier passt jeder Testlauf in EIN
+ *     Fenster (≤ 20 Zeilen = EIN Chunk, die Kette endet im selben Fenster).
  *   - Fixture-User entstehen im @testSetup; Queries laufen ueber LastName
  *     (kein Username-Literal in einer Query — Test-Hygiene-Gate Hausregel B).
  *   - Keine Contact-Inserts (Org-Drift ContactLeftGuardTrigger, 2026-12-06).
@@ -255,7 +258,7 @@ private class SCRUM547RealignmentTest {
         // in T1/T5 separat abgedeckt.
         mkRow(f, f.accNorth, 'Vorgesehen', 'Offen', f.repNew);
         Test.startTest();
-        Database.executeBatch(new RealignmentExecutorBatch(f.planId), 20);
+        RealignmentExecutorJob.enqueue(f.planId);
         Test.stopTest();
 
         Account north = [SELECT OwnerId FROM Account WHERE Id = :f.accNorth];
@@ -305,7 +308,7 @@ private class SCRUM547RealignmentTest {
         mkRow(f, f.accNorth, 'Vorgesehen', 'Offen', f.repNew);
         mkRow(f, f.accKey, 'Vorgesehen', 'Offen', f.repNew);
         Test.startTest();
-        Database.executeBatch(new RealignmentExecutorBatch(f.planId), 20);
+        RealignmentExecutorJob.enqueue(f.planId);
         Test.stopTest();
 
         Account key = [SELECT OwnerId FROM Account WHERE Id = :f.accKey];
@@ -332,7 +335,7 @@ private class SCRUM547RealignmentTest {
         Id keepRowId = mkRow(f, f.accNoMatch, 'Vorgesehen', 'Behalten', f.repNew);
 
         Test.startTest();
-        Database.executeBatch(new RealignmentExecutorBatch(f.planId), 20);
+        RealignmentExecutorJob.enqueue(f.planId);
         Test.stopTest();
 
         Account north = [SELECT OwnerId FROM Account WHERE Id = :f.accNorth];
@@ -367,7 +370,7 @@ private class SCRUM547RealignmentTest {
         // Zeile VORAB (Notizen #4: ein Batch pro Fenster).
         mkRow(f, f.accNorth, 'Vorgesehen', 'Offen', f.repNew);
         Test.startTest();
-        Database.executeBatch(new RealignmentExecutorBatch(f.planId), 20);
+        RealignmentExecutorJob.enqueue(f.planId);
         Test.stopTest();
 
         Account north = [SELECT OwnerId FROM Account WHERE Id = :f.accNorth];
@@ -394,7 +397,7 @@ private class SCRUM547RealignmentTest {
         // Zeile VORAB (Notizen #4: ein Batch pro Fenster).
         mkRow(f, f.accNorth, 'Vorgesehen', 'Offen', f.repNew);
         Test.startTest();
-        Database.executeBatch(new RealignmentExecutorBatch(f.planId), 20);
+        RealignmentExecutorJob.enqueue(f.planId);
         Test.stopTest();
 
         Account north = [SELECT OwnerId FROM Account WHERE Id = :f.accNorth];
@@ -431,15 +434,8 @@ private class SCRUM547RealignmentTest {
         mkRow(f, f.accNorth, 'Stellvertretung', 'Offen', f.repNew);
 
         Test.startTest();
-        Database.executeBatch(new RealignmentDeputyCompletionBatch(), 20);
+        RealignmentDeputyCompletionJob.enqueue();
         Test.stopTest();
-
-        // DIAG (temporaer, wird vor Uebergabe entfernt)
-        Realignment_Move__c diagRow = [SELECT Status__c, Error_Detail__c
-            FROM Realignment_Move__c
-            WHERE Realignment__c = :f.planId AND Account__c = :f.accNorth];
-        System.assertEquals('DIAG', 'row=' + diagRow.Status__c
-            + ' err=' + diagRow.Error_Detail__c, 'DIAG');
 
         Account northAfter = [SELECT OwnerId FROM Account WHERE Id = :f.accNorth];
         System.assertEquals(f.repNew, northAfter.OwnerId,
@@ -556,13 +552,14 @@ private class SCRUM547RealignmentTest {
                            Deputy__c = f.dep) };
 
         // retryErrors setzt die Zeile auf 'Vorgesehen', leert das Detail und
-        // enqueued den Executor — executeBatch/enqueued Jobs sind im
+        // enqueuet den ersten Executor-Job der Kette — enqueued Jobs sind im
         // Test-Kontext deferred bis stopTest (Haus 367/527/538): der volle
-        // Wiederholungslauf passt in EIN Fenster.
+        // Wiederholungslauf passt in EIN Fenster (≤ 20 Zeilen = EIN Chunk,
+        // die Kette endet im selben Fenster).
         Test.startTest();
-        String jobId = RealignmentController.retryErrors(f.planId);
+        String result = RealignmentController.retryErrors(f.planId);
         Test.stopTest();
-        System.assert(jobId != null, 'T8: retry enqueues the executor.');
+        System.assertNotEquals(null, result, 'T8: retry starts the job chain.');
 
         Account north = [SELECT OwnerId FROM Account WHERE Id = :f.accNorth];
         System.assertEquals(f.dep, north.OwnerId,

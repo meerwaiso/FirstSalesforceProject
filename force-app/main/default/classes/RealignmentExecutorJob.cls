@@ -1,8 +1,18 @@
 /**
- * [SCRUM-547] Executor-Batch: zieht die affected Kunden zum Wirksamkeits-
- * datum — pro Kunde ATOMAR (ADR-2: Savepoint je Zeile, nicht das
- * SCRUM-410-Ein-Transaktions-Modell; die Fehlerliste verlangt
+ * [SCRUM-547] Executor als GECKETTETE Queueable-Jobs (Revision R1, ADR-2):
+ * ein Job = eine Transaktion = ein Chunk von 20 Zeilen. Zieht die affected
+ * Kunden zum Wirksamkeitsdatum — pro Kunde ATOMAR (Savepoint je Zeile,
+ * nicht das SCRUM-410-Ein-Transaktions-Modell; die Fehlerliste verlangt
  * Pro-Kunden-Isolation).
+ *
+ * Warum NICHT Batchable (gemessen 2026-12-20, Ticket-Kommentar 24907):
+ * OpportunityForecastTrigger (SCRUM-527) enqueued bei Owner-Wechsel
+ * offener Opportunities ForecastRecalcBatch über Database.executeBatch —
+ * aus Batch-Execute-Kontext verboten (System.AsyncException, zweimal in
+ * Test-Org gemessen). Queueable fehlt in der Enumeration verbotener
+ * Kontexte der Plattform (batch start / batch execute / future); Haus-
+ * Präzedenz SCRUM-410 CustomerTransferJob (Queueable, gleiche Owner-
+ * Wanderung).
  *
  * Auswahl: nur Zeilen mit Status 'Vorgesehen' (der nächtliche Wiederauflauf
  * kann so keine Zeile doppelt ziehen). Darin:
@@ -11,12 +21,14 @@
  *     'Vorgesehen', Entscheidungsliste ist der Manager-Pflichtpfad)
  *   - Decision 'Übertragen'                 -> zieht (explizite Entscheidung)
  *   - Decision 'Behalten'                   -> kein Umzug, Engine setzt
- *     Status 'Ausgeschlossen' (Design: Behalten => beim nächsten Lauf
- *     excluded)
+ *     Status 'Ausgeschlossen'
+ * Pagination: Id-Cursor (ORDER BY Id, LIMIT 20) — bewusst zurückgelassene
+ * Zeilen (Key+Offen) fallen hinter den Cursor und werden nicht erneut
+ * gezogen. Bleibt eine Restliste (Chunk voll), enqueuet der Job den
+ * nächsten Chunk (System.enqueueJob, Queueable→Queueable).
  *
- * Pro Zeile: Savepoint -> Abwesenheit des Ziel-Owners prüfen
- * (RealignmentService.loadAbsenceStates, EIN SELECT je Charge, Winner-Regel
- * wie AbsenceSyncHandler):
+ * Pro Zeile: Savepoint -> Abwesenheit des Ziel-Owners prüfen (EIN
+ * Absence-SELECT je Chunk, Winner-Regel wie AbsenceSyncHandler):
  *   - anwesend            => Owner = Target_Owner__c, Status 'Verschoben'
  *   - abwesend + Deputy   => Owner = Stellvertreter, Status 'Stellvertretung'
  *   - abwesend + kein Deputy => Zeile 'Fehler' (D-6, retryable), Kunde bleibt
@@ -25,62 +37,69 @@
  * Geschrieben wird AUSSCHLIESSLICH OwnerId auf Account/Opportunity/Case/Task
  * (Haus 410/483: keine Status-/Frist-Felder — Construct-by-Construction);
  * abgeschlossene Arbeit wird nie geladen und bleibt beim Bearbeiter.
+ * Zeilen-Updates als FRISCHE Teil-SObjects (Haus 459: ein update auf
+ * gequeryten Instanzen schreibt auch ungewählte Felder).
  *
- * Governor (Design §5): Scope 20. Pro Charge: 3 Child-SELECTs + 1
- * Absence-SELECT + ≤ 5 DML-Statements/Zeile × 20 = ≤ 100 — unter dem
- * DML-Statement-Limit 150 mit Margin (Rollback setzt Limits NICHT zurück).
+ * Governor (Design §5): Chunk 20 => 4 SELECT/Chunk + ≤ 4 DML-Statements/
+ * Zeile × 20 = ≤ 80 DML je Chunk-Transaktion + Savepoints — unter dem
+ * Limit 150 mit Margin (Limits zählen Versuche, Rollback setzt sie nicht
+ * zurück). Die 10-Minuten-Grenze gilt pro Chunk-Transaktion, nicht über
+ * die Kette; 3.000 Kunden = 150 gekettete Jobs, keine Plattform-Grenze.
  *
- * finish(): Plan-Stempel Executed_At__c; 'Abgeschlossen' nur wenn keine
- * Zeile in (Vorgesehen, Fehler) mehr steht; dann RealignmentNotify.
+ * Letzter Chunk (Restliste leer): Plan-Stempel Executed_At__c;
+ * 'Abgeschlossen' nur wenn keine Zeile in (Vorgesehen, Fehler) mehr steht;
+ * dann RealignmentNotify (ADR-7/D-5: was tatsächlich bewegt wurde).
+ *
+ * FLS-Gate-Note (OpportunityForecastTrigger L22-31): Der 527-Trigger
+ * enqueued den Recompute nur, wenn der agierende User FLS auf
+ * Is_Committed__c hat — der Engine-Runner braucht SCRUM527_Forecast_Read
+ * (Org-Schritt), sonst bleibt der Recompute ein stiller No-op (Konvergenz
+ * über den Rebuilder-WebLink; Moves funktionieren trotzdem).
  *
  * @author developer-agent
  * @date 2026-12-20
  */
-// House-Pattern (AccountLastContactRebuilder): Batchable<SObject> +
-// typisierter scope in execute — ein typisierter Batchable<T> verlangt
-// Iterable<T> von start, was der QueryLocator nicht liefert (gemessen:
-// "must implement the method System.Iterable<T> ... start").
-public without sharing class RealignmentExecutorBatch
-    implements Database.Batchable<SObject> {
+public without sharing class RealignmentExecutorJob implements Queueable {
 
     /** Deutscher Satz für D-6 (kein Stellvertreter) — House 483: Text(255). */
     public static final String ERR_KEIN_DEPUTY =
         'Zielverantwortlicher abwesend, kein Stellvertreter hinterlegt';
 
+    /** Chunk-Größe (Design §5): ein Job = eine Transaktion = ≤ 80 DML. */
+    public static final Integer CHUNK = 20;
+
     private final Id planId;
+    /** null = erster Job der Kette; sonst Max-Id des vorherigen Chunks. */
+    private final Id lastId;
 
-    public RealignmentExecutorBatch(Id planId) {
+    public RealignmentExecutorJob(Id planId) {
+        this(planId, null);
+    }
+
+    public RealignmentExecutorJob(Id planId, Id lastId) {
         this.planId = planId;
+        this.lastId = lastId;
     }
 
-    public Database.QueryLocator start(Database.BatchableContext bc) {
-        return Database.getQueryLocator([
-            SELECT Id, Account__c, Previous_Owner__c, Target_Owner__c,
-                   Status__c, Decision__c, Is_Key_Account__c
-            FROM Realignment_Move__c
-            WHERE Realignment__c = :planId AND Status__c = 'Vorgesehen'
-        ]);
+    /** Einstieg für Scheduler/Controller (Haus-Form CampaignRollupJob). */
+    public static void enqueue(Id planId) {
+        System.enqueueJob(new RealignmentExecutorJob(planId));
     }
 
-    // WICHTIG: Signatur MUSS List<SObject> sein — bei Batchable<SObject>
-    // ist das eine Überladung, die die Plattform NIE aufruft (gemessen
-    // 2026-12-20: execute lief nie, Zeilen blieben 'Vorgesehen').
-    // Haus-Pattern AccountLastContactRebuilder: SObject + Cast im Loop.
-    public void execute(Database.BatchableContext bc, List<SObject> scopeRaw) {
-        if (scopeRaw == null || scopeRaw.isEmpty()) {
+    public void execute(QueueableContext ctx) {
+        List<Realignment_Move__c> chunk = queryChunk();
+        if (chunk.isEmpty()) {
+            // Restliste leer: war der letzte Chunk voll, ist DIESER Job das
+            // Kettenende — Plan-Stempel + Benachrichtigung gehören hierher.
+            finishChain();
             return;
         }
-        List<Realignment_Move__c> scope =
-            new List<Realignment_Move__c>();
-        for (SObject so : scopeRaw) {
-            scope.add((Realignment_Move__c) so);
-        }
 
-        // Kind-Arbeit der Charge VORAB gruppieren (keine SOQL im Loop).
+        // Kind-Arbeit des Chunks VORAB gruppieren (keine SOQL im Loop).
         // Abgeschlossene Records werden nie geladen -> bleiben beim Bearbeiter.
         Set<Id> accountIds = new Set<Id>();
         Set<Id> targetOwners = new Set<Id>();
-        for (Realignment_Move__c row : scope) {
+        for (Realignment_Move__c row : chunk) {
             if (row.Account__c != null) {
                 accountIds.add(row.Account__c);
             }
@@ -120,18 +139,16 @@ public without sharing class RealignmentExecutorBatch
             tasksByAccount.get(t.WhatId).add(t);
         }
 
-        // Abwesenheit je Ziel-Owner: EIN SELECT je Charge (SYSTEM_MODE —
+        // Abwesenheit je Ziel-Owner: EIN SELECT je Chunk (SYSTEM_MODE —
         // das Absence-Schema gehört SCRUM-457/487, nicht diesem Ticket).
         Map<Id, RealignmentService.AbsenceState> absence =
             RealignmentService.loadAbsenceStates(targetOwners);
 
         List<Realignment_Move__c> rowUpdates = new List<Realignment_Move__c>();
+        Id maxId = null;
 
-        for (Realignment_Move__c row : scope) {
-            // FRISCHE Teil-SObjects für alle Zeilen-Schreibpfade (Haus 459:
-            // update auf einer QueryLocator-Instanz schreibt JEDES Feld —
-            // auch ungewählte — und löscht sie damit ungewollt; gemessen
-            // 2026-12-20).
+        for (Realignment_Move__c row : chunk) {
+            maxId = row.Id; // ORDER BY Id => letzte Zeile = Max-Id
             // 'Behalten' ist eine Manager-Entscheidung: kein Umzug, der
             // Status wird hier auf 'Ausgeschlossen' gezogen.
             if (row.Decision__c == 'Behalten') {
@@ -174,7 +191,7 @@ public without sharing class RealignmentExecutorBatch
                 // 1) Account-Owner — frisches Teil-SObject (Haus 459).
                 update new Account(Id = row.Account__c, OwnerId = finalOwner);
 
-                // 2) Offene Opportunities der Zeile — je 1 Bulk-Update.
+                // 2) Offene Opportunities des Chunks — je 1 Bulk-Update.
                 List<Opportunity> opps = oppsByAccount.get(row.Account__c);
                 if (opps != null && !opps.isEmpty()) {
                     List<Opportunity> fresh = new List<Opportunity>();
@@ -184,7 +201,7 @@ public without sharing class RealignmentExecutorBatch
                     update fresh;
                 }
 
-                // 3) Offene Cases der Zeile (D-2: ziehen mit).
+                // 3) Offene Cases des Chunks (D-2: ziehen mit).
                 List<Case> cases = casesByAccount.get(row.Account__c);
                 if (cases != null && !cases.isEmpty()) {
                     List<Case> fresh = new List<Case>();
@@ -194,7 +211,7 @@ public without sharing class RealignmentExecutorBatch
                     update fresh;
                 }
 
-                // 4) Offene Aufgaben der Zeile (WhatId = Kunde).
+                // 4) Offene Aufgaben des Chunks (WhatId = Kunde).
                 List<Task> tasks = tasksByAccount.get(row.Account__c);
                 if (tasks != null && !tasks.isEmpty()) {
                     List<Task> fresh = new List<Task>();
@@ -225,11 +242,31 @@ public without sharing class RealignmentExecutorBatch
             update rowUpdates;
         }
         System.debug('SCRUM-547 EXEC plan ' + planId + ': '
-            + scope.size() + ' Zeilen verarbeitet, '
+            + chunk.size() + ' Zeilen verarbeitet, '
             + rowUpdates.size() + ' Statusgeschrieben');
+
+        if (chunk.size() == CHUNK) {
+            // Mögliche Restliste — nächsten Chunk ketten (Cursor hinter
+            // diesem Chunk; bewusst Zurückgelassenes fällt nicht erneut an).
+            System.enqueueJob(new RealignmentExecutorJob(planId, maxId));
+        } else {
+            finishChain();
+        }
     }
 
-    public void finish(Database.BatchableContext bc) {
+    private List<Realignment_Move__c> queryChunk() {
+        String sql = 'SELECT Id, Account__c, Previous_Owner__c, Target_Owner__c, '
+            + 'Status__c, Decision__c, Is_Key_Account__c '
+            + 'FROM Realignment_Move__c '
+            + 'WHERE Realignment__c = :planId AND Status__c = \'Vorgesehen\'';
+        if (lastId != null) {
+            sql += ' AND Id > :lastId';
+        }
+        sql += ' ORDER BY Id LIMIT ' + CHUNK;
+        return Database.query(sql);
+    }
+
+    private void finishChain() {
         // Plan-Stempel + Abschlusszustand + Benachrichtigung (Design §2.3/2.8).
         // Effective_Date__c wird hier NICHT gelesen: der Runner-User trägt
         // das Feld nicht (Write-PS = Maschinen-Felder), und der Stempel
