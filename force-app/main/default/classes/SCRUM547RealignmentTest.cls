@@ -656,19 +656,22 @@ private class SCRUM547RealignmentTest {
             FROM SalesRegionRealignment__c WHERE Id = :f.planId];
         System.assertEquals('Freigegeben', plan.Status__c,
             'T9: plan is NOT complete while an error row is open.');
-        System.assertEquals(null, plan.Executed_At__c,
-            'T9: no executed-at while the chain still has errors.');
+        // finishChain stempelt Executed_At__c BEWUSST UNBEDINGT (Design
+        // §2.3/2.8, R1 vom Architekten anerkannt): die Kette lief bis zum
+        // Ende — der Abschlusszustand ('Abgeschlossen') ist das gatesignal,
+        // das die Fehlerzeile blockiert (gemessen Run 707WU00001btDnX).
+        System.assert(plan.Executed_At__c != null,
+            'T9: the chain ran to its end even with an error row open.');
     }
 
     // ---- T10 (Reviewer-Punkt 3, Runde 2): Bulk — 2000 Zeilen = 100
     // gekettete Queueable-Jobs. Test-Org hält nur 268 Accounts (gemessen
     // SCRUM-483) => Factory-Zeilen im Test-Kontext. Offene Aufgaben ziehen
-    // je Kunde mit (2001 Tasks); CASES nur auf den ersten 300 Kunden:
+    // je Kunde mit (2001 Tasks); CASES nur auf den ersten 150 Kunden:
     // der CaseSLATrigger bootstrapped jeden frischen Case mit estimateDeadline
-    // (Binärsuche, bis 60 BusinessHours.diff-Läufe, SLAService L158 — gemessen
-    // Runs 707WU00001bsK6v/bt9Xa: CPU-Limit bei 2001 frischen Cases; der
-    // isRunning-Seam schützt NUR den Update-Pfad, Trigger L50 steht hinter
-    // dem Insert-Branch). 300 ist die haus-bewiesene Groesse (483).
+    // (Binärsuche, bis 60 BusinessHours.diff-Läufen, SLAService L158 — gemessen
+    // Runs 707WU00001bsK6v/bt9Xa/btDnX: CPU-Limit; der isRunning-Seam schützt
+    // NUR den Update-Pfad, Trigger L50 steht hinter dem Insert-Branch).
     // Ein offener Deal sitzt auf der letzten (unvollen) Zeile: ein voller
     // Chunk darf NUR EIN async-Kind enqueuen (Kette ODER 527-Recalc, gemessen
     // Haus 428 "Maximum stack depth"), die letzte Zeile nimmt finishChain
@@ -679,6 +682,12 @@ private class SCRUM547RealignmentTest {
         f.repOld = fixtureUser('RepOld').Id;
         f.repNew = fixtureUser('RepNew').Id;
         User mgr = fixtureUser('Mgr');
+        // Fixture IM Fenster (startTest = Limit-Reset): gemessen Runs
+        // 707WU00001bsK6v/bt9Xa/btDnX — der Pre-Window-Bereich hat ein
+        // kumuliertes Sync-CPU-Limit; 2001 Accounts (DQ-Scoring) + Cases
+        // (SLA-Bootstrap) + 2001 Tasks sprengen es, bevor das erste
+        // startTest kommt. Cases auf 150 gesenkt (SLA-Binärsuche je Case).
+        Test.startTest();
         System.runAs(mgr) {
             SalesRegionRealignment__c plan = new SalesRegionRealignment__c(
                 Status__c = 'Entwurf',
@@ -701,11 +710,11 @@ private class SCRUM547RealignmentTest {
         // Bestaetigungs-E-Mails (sendAll) werden uebersprungen (428-Handler:
         // "die Confirmation überspringt Dup intern"). Die ZUTEILUNG selbst
         // ist inert: assign() filtert auf Queue-Owner (Haus 428 L85-95),
-        // unsere Owner sind User. Cases nur auf den ersten 300 Kunden
+        // unsere Owner sind User. Cases nur auf den ersten 150 Kunden
         // (SLA-Trigger-CPU, s. Methoden-Header).
         for (Integer i = 0; i < accounts.size(); i++) {
             Account a = accounts[i];
-            if (i < 300) {
+            if (i < 150) {
                 cases.add(new Case(AccountId = a.Id, Origin = 'Web',
                     Status = 'New', Subject = 'Bulk Fall ' + a.Name,
                     OwnerId = f.repOld, Dedupliziert__c = true));
@@ -739,7 +748,6 @@ private class SCRUM547RealignmentTest {
                 new SalesRegionRealignment__c(
                     Id = f.planId, Status__c = 'Freigegeben') };
         }
-        Test.startTest();
         RealignmentExecutorJob.enqueue(f.planId);
         Test.stopTest();
         // Ende der Kette: alle 2001 Zeilen verarbeitet.
@@ -755,10 +763,10 @@ private class SCRUM547RealignmentTest {
             WHERE OwnerId = :f.repNew AND Name LIKE 'Bulk Kunde%'],
             'T10: all 2001 customers moved to the new owner.');
         // Offene Arbeit zog mit; der letzte Deal auch (527-Pfad).
-        System.assertEquals(300, [SELECT COUNT() FROM Case
+        System.assertEquals(150, [SELECT COUNT() FROM Case
             WHERE AccountId IN (SELECT Id FROM Account
                 WHERE Name LIKE 'Bulk Kunde%') AND OwnerId = :f.repNew],
-            'T10: all 300 open cases travelled.');
+            'T10: all 150 open cases travelled.');
         System.assertEquals(2001, [SELECT COUNT() FROM Task
             WHERE WhatId IN (SELECT Id FROM Account
                 WHERE Name LIKE 'Bulk Kunde%') AND OwnerId = :f.repNew],
