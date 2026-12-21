@@ -145,3 +145,28 @@ Harterkämpfte Befunde. Wer dieses Dokument liest, erspart sich Stunden.
   Preview/Retry über echten Controller-Apex-Pfad; Explicit-Bestätigung im Handoff gefragt.
 - Fixtures aus den fehlgeschlagenen Läufen lagen in der Org (Plan REALIGNMENT-0004,
   6 Accounts, 6 Zeilen, 2 Absences) — Sweep bei Test-Start räumt sie ab (re-run-fähig).
+
+## Befund 21.12. (dritter Lauf): STORAGE-LIMIT — 2000er-Massstab strukturell unmöglich
+
+- Suite-Lauf 09:10: beide Tests fehl — Maßstab bei seed-planA, Feature-Seed bei
+  seed-feature: `System.DmlException: STORAGE_LIMIT_EXCEEDED`.
+- Manuelle Sonde 09:17-09:18 (Org nahe Baseline, eigene Fixtures gesweept):
+  Slice 2/3/4 = 250/250, **Slice 5 = 200/250 (Wand), Slice 6-8 = 0/250**, planA
+  fehl. Org absorbierte ~1466 Records vom Stand ~09:15 an — dann voll.
+- Ursache (gemacht): **Developer Edition = 5 MB Data Storage** ( Mehrfachquelle +
+  StackExchange 110222: 'Free Developer Org has very limited storage of 5 MB').
+  Baseline des Orgs (~1900 live Records: 783 Cases, 695 Contacts, 185 Accounts,
+  176 Opps, …) fraß ~2.8 MB; frei waren ~2.2 MB ≈ 1400 Records.
+- Konsequenz: Maßstab 2000 Accounts + 250 Kinder ≈ 2250 Records ≈ 3.4 MB —
+  **passt strukturell nicht** (fehlen ~800 Records). Entscheidung 24914
+  ('Maßstab darf nicht zugeschnitten werden; Test behält alle 2000 Kunden')
+  setzt voraus, dass die Test-Org 2000 Kunden halten kann — sie kann es nicht.
+  Das ist eine Escalation an Architect/User, kein Spec-Defekt und kein Kürzen
+  durch den Tester.
+- Recycle-Bin zählt nach dieser Messung NICHT gegen die 5 MB (sonst wären die
+  ~3200 heute gesweepten Records schon früher voll gewesen) — Purge bringt also
+  nichts; die Live-Baseline ist der Verbrauch.
+- Was delivered wurde stattdessen: Feature-Pfad (6 Accounts — passt locker)
+  beweist Regeln 2/3/5/6/7/8/9/10 in echten Transaktionen; Regel 10-Skalenseitig
+  bleibt der Apex-Test testBulkFiveHundredAccountsMaterialize (Test-Kontext,
+  500 Zeilen, grün) + diese Messung als Org-Grenze.

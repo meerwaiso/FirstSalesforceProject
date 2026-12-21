@@ -423,6 +423,17 @@ test.describe('[SCRUM-547] Regionsumplanung — E2E', () => {
     expect(soqlCount(`SELECT OwnerId FROM Account WHERE Name = '${FIXTURE}-F997D' AND OwnerId != '${USER_CLI}'`),
       'AC6: F997D beim Alt-Owner geblieben').toBe(0);
 
+    // AC9 (wann): alle gezogenen Zeilen (Verschoben/Stellvertretung) gestempelt.
+    expect(soqlCount(`SELECT COUNT() FROM Realignment_Move__c WHERE Realignment__c = '${planB}'
+       AND Status__c IN ('Verschoben','Stellvertretung') AND Moved_At__c = null`),
+      'AC9: gezogene Zeilen mit Umzieh-Zeitstempel').toBe(0);
+    // AC8: Notify zum Ausführungszeitpunkt (Executor Kette-Ende, Zeile 323).
+    await pollUntil('Notify-Job für Plan B',
+      () => soql(`SELECT Status FROM AsyncApexJob WHERE ApexClass.Name = 'RealignmentNotify'`).length > 0,
+      90 * 1000);
+    const notifyJobs = soql(`SELECT Status FROM AsyncApexJob WHERE ApexClass.Name = 'RealignmentNotify'`);
+    for (const j of notifyJobs) expect(['Failed', 'Aborted'], 'AC8: Notify ohne Fehler').not.toContain(String(j.Status));
+
     // ── Löschplan ──
     sfApexFile(path.join(APEX_DIR, 'scr547-e2e-sweep.apex'));
     expect(soqlCount(`SELECT COUNT() FROM Account WHERE Name LIKE '${FIXTURE}%'`), 'Sweep: 0 Fixture-Accounts').toBe(0);
