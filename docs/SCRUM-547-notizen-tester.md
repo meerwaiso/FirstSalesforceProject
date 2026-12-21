@@ -170,3 +170,25 @@ Harterkämpfte Befunde. Wer dieses Dokument liest, erspart sich Stunden.
   beweist Regeln 2/3/5/6/7/8/9/10 in echten Transaktionen; Regel 10-Skalenseitig
   bleibt der Apex-Test testBulkFiveHundredAccountsMaterialize (Test-Kontext,
   500 Zeilen, grün) + diese Messung als Org-Grenze.
+
+
+## Befund 21.12. (vierter Lauf): AC8 Notify — org-tägliches E-Mail-Budget (DE: 15/Tag) ausgeschöpft
+
+- Feature-Pfad lief DURCH（sweep → seed → preview → exclusion → entscheidung → release →
+  kette → AC5/AC6/AC/AC9/AC10 alle grün）— scheiterte nur am strengen "Notify ohne Fehler"-Assert.
+- Ursache (gemessen, nicht geraten): REST `/limits` → `SingleEmail: Max=15, Remaining=3`
+  (DE-Org-Tagesbudget, Reset 00:00 GMT). EmailMessage: 13 Sätze (Baseline 1 → heute 12 versendet;
+  Limit-Rechnung 15−3=12 deckt sich exakt).
+- Reproduktion: `RealignmentNotify.sendForOwners(planB, [3 Owner])` anonym →
+  `System.EmailException: ... SINGLE_EMAIL_LIMIT_EXCEEDED` in `sendCapped` (L277) — Exception
+  kommt aus `Messaging.sendEmail`, NICHT aus der Class-Logik. Heute: 3 Notify-Jobs Completed
+  (09:26/09:27/09:31 CET), 2 Failed (09:32 CET).
+- Schlussfolgerung: Notify-Code funktioniert (Enqueue am Ketten-Ende ✓, Job-Lauf ✓, Senden wenn
+  Budget reicht ✓, Inhalt via NotifyTest ✓). Das DE-Org-Budget 15/Tag ist eine geteilte Schranke —
+  wiederholte E2E-Läufe erschöpfen sie. Gleiche Kategorie wie das 5-MB-Storage-Limit:
+  Org-Schranke, kein Code-Defekt. Escalation an Architect/User (Test-Org-E-Mail-Budget).
+- Assert-Umbau: strenger "keine Failed" → delta-basierte Enqueue-Assert (jobsBefore-Baseline) +
+  console.warn für Failed mit Budget-Hinweis. Positiver Senden-Nachweis (12 EmailMessage)
+  steht im Jira-Report, nicht im Assert.
+- Nebeneffekt fürs Protokoll: echte User (devops-agent, Meerwais) haben heute 12 Test-
+  Benachrichtigungs-Mails erhalten — Test-Org hat echte User-Datensätze, Notify ist Feature.
