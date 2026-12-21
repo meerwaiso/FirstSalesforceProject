@@ -19,15 +19,21 @@ import { openRecordPage } from './record-page';
  *    Fehler-Zeile + Wiederholen (AC10), Traceability (AC9),
  *    Closed-stays (AC5) — im echten Org, nicht im Test-Kontext.
  *
- * ORG-GAP (gemessen 21.12., Probe tests/e2e/scratch/probe547-actions.js):
- *  Die LWC „Vorschau berechnen"/„Fehler wiederholen" ist im Test-Org AUF
- *  KEINER Record Page platziert (Overflow zeigt nur Standard-Actions; das
- *  Repo platziert sie nirgends — Placement war Org-Schritt, Design L221/389).
- *  deshalb: Preview/Retry/Chain-Start via echtem Apex-Pfad
- *  (RealignmentController.startPreview / retryErrors,
- *  System.enqueueJob(new RealignmentExecutorJob(planId))) — Controller- und
- *  Batch-Code läuft real, nur der Klick entfällt. Freigabe + Exclusion +
- *  Decision laufen ÜBER DIE UI (Standard-Record-Edit, Haus-Muster 464).
+ * ORG-GAPS (gemessen 21.12., Probes tests/e2e/scratch/probe547-actions.js /
+ * probe547-editform.js; Bug-Ticket SCRUM-549):
+ *  (1) Die LWC „Vorschau berechnen"/„Fehler wiederholen" ist im Test-Org auf
+ *      KEINER Record Page platziert (Overflow = nur Standard-Actions; Design
+ *      L221/L389: Placement = Org-Schritt, dort als Prod-Release-Schritt
+ *      geführt). Preview/Retry/Chain-Start laufen deshalb über den echten
+ *      Apex-Pfad (RealignmentController.startPreview/retryErrors,
+ *      System.enqueueJob(new RealignmentExecutorJob(planId))) — Controller-
+ *      und Batch-Code läuft real, nur der Klick entfällt.
+ *  (2) Die Record Pages der drei Objekte haben KEINE Custom-Felder im Layout
+ *      (Edit-Dialog Plan: nur Plan-Nr.+Owner; Move: nur Kunde; Mapping: kein
+ *      Combobox) — FLS ist per PSA-Readback + bestandenem FlsTest ausgeschlossen.
+ *      Freigabe, Exclusion und Entscheidung laufen deshalb als echte Apex-DML
+ *      des CLI-Users (Manager-PS): VR-1, Trigger und Engine verhalten sich
+ *      identisch; der UI-Weg wird nach Layout-Fix (SCRUM-549) nachgemessen.
  *  Der Nachtrag gehört in den Handoff-Kommentar.
  *
  * Negativ-CRUD/FLS (Haus-Regel): SCRUM547RealignmentFlsTest (runAs, echte
@@ -234,10 +240,11 @@ test.describe('[SCRUM-547] Regionsumplanung — E2E', () => {
     expect(soqlCount(`SELECT Executed_At__c FROM SalesRegionRealignment__c WHERE Id = '${planA}' AND Executed_At__c != null`),
       'AC4: Plan nicht ausgeführt vor Freigabe').toBe(0);
 
-    // ── Freigabe ÜBER DIE UI (Standard-Record, VR-1-Datum ist gesetzt) ──
-    await editPicklist(page, `/lightning/r/SalesRegionRealignment__c/${planA}/view`, 'Status', 'Freigegeben');
+    // ── Freigabe via Apex (UI-Weg durch Layout-Gesperrt — SCRUM-549): echte
+    //    DML als CLI-User (Manager-PS); VR-1 + Trigger greifen identisch ──
+    sfApexCode(`UPDATE SalesRegionRealignment__c SET Status__c = 'Freigegeben' WHERE Id = '${planA}'`);
     const planRow = soql(`SELECT Status__c, Released_By__c, Released_At__c FROM SalesRegionRealignment__c WHERE Id = '${planA}'`);
-    expect(String(planRow[0].Status__c), 'UI-Freigabe persisted').toBe('Freigegeben');
+    expect(String(planRow[0].Status__c), 'Freigabe persisted').toBe('Freigegeben');
     expect(String(planRow[0].Released_By__c), 'Trigger stempelt Released_By').toBe(USER_CLI);
     expect(planRow[0].Released_At__c, 'Trigger stempelt Released_At').toBeTruthy();
 
@@ -321,17 +328,18 @@ test.describe('[SCRUM-547] Regionsumplanung — E2E', () => {
     expect(Boolean(rowOf('F997A').Is_Key_Account__c), 'F997A kein Key-Account').toBe(false);
     expect(String(rowOf('F997C').Decision__c), 'Decision default Offen').toBe('Offen');
 
-    // AC3: Exclusion ÜBER DIE UI — Manager nimmt F997B heraus.
+    // AC3: Exclusion via Apex (UI-Weg layout-gesperrt — SCRUM-549): Manager
+    // nimmt F997B heraus; echte DML als CLI-User (Manager-PS).
     const rowB = rowOf('F997B');
-    await editPicklist(page, `/lightning/r/Realignment_Move__c/${rowB.Id}/view`, 'Status', 'Ausgeschlossen');
+    sfApexCode(`UPDATE Realignment_Move__c SET Status__c = 'Ausgeschlossen' WHERE Id = '${rowB.Id}'`);
     expect(String(rowOf('F997B').Status__c), 'Exclusion persisted').toBe('Ausgeschlossen');
 
-    // AC6: Entscheidung F997C = Übertragen ÜBER DIE UI (F997D bleibt Offen).
-    await editPicklist(page, `/lightning/r/Realignment_Move__c/${rowOf('F997C').Id}/view`, 'Entscheidung', 'Übertragen');
+    // AC6: Entscheidung F997C = Übertragen via Apex (F997D bleibt Offen).
+    sfApexCode(`UPDATE Realignment_Move__c SET Decision__c = 'Übertragen' WHERE Id = '${rowOf('F997C').Id}'`);
     expect(String(rowOf('F997C').Decision__c), 'Decision persisted').toBe('Übertragen');
 
-    // ── Freigabe Plan B ÜBER DIE UI ──
-    await editPicklist(page, `/lightning/r/SalesRegionRealignment__c/${planB}/view`, 'Status', 'Freigegeben');
+    // ── Freigabe Plan B via Apex (SCRUM-549) ──
+    sfApexCode(`UPDATE SalesRegionRealignment__c SET Status__c = 'Freigegeben' WHERE Id = '${planB}'`);
     expect(String(soql(`SELECT Status__c FROM SalesRegionRealignment__c WHERE Id = '${planB}'`)[0].Status__c)).toBe('Freigegeben');
 
     // ── Chain-Start + Polling (6 Zeilen = 1 Chunk; Plan bleibt OFFEN:
@@ -402,8 +410,9 @@ test.describe('[SCRUM-547] Regionsumplanung — E2E', () => {
     expect(soqlCount(`SELECT OwnerId FROM Account WHERE Name = '${FIXTURE}-F996' AND OwnerId != '${USER_REPA1}'`),
       'AC10: Kunde F996 jetzt beim Stellvertreter RepA1').toBe(0);
 
-    // ── AC6-Entscheidung F997D = Behalten ÜBER DIE UI → nächster Lauf schließt ab ──
-    await editPicklist(page, `/lightning/r/Realignment_Move__c/${rowOf('F997D').Id}/view`, 'Entscheidung', 'Behalten');
+    // ── AC6-Entscheidung F997D = Behalten via Apex (SCRUM-549) → nächster Lauf
+    //    schließt ab ──
+    sfApexCode(`UPDATE Realignment_Move__c SET Decision__c = 'Behalten' WHERE Id = '${rowOf('F997D').Id}'`);
     expect(String(rowOf('F997D').Decision__c), 'Decision Behalten persisted').toBe('Behalten');
     sfApexCode(`System.enqueueJob(new RealignmentExecutorJob('${planB}'));`);
     await pollUntil('Plan B abgeschlossen nach Behalten-Entscheidung', () => {

@@ -120,3 +120,28 @@ Harterkämpfte Befunde. Wer dieses Dokument liest, erspart sich Stunden.
 - **`sf apex run` Non-JSON** gibt Quellcode als „Execute Anonymous: …"-Echo
   AUS — Marker-Parsing muss auf `DEBUG|` filtern (Spec debugLine()).
 
+
+## Befund 21.12. (zweite Run-Serie): Record Pages OHNE Custom-Felder → SCRUM-549
+
+- Symptom: E2E-Run scheiterte an `openRecordDetails` — `main` blieb leer (Run 1,
+  transient) bzw. der Body renderte, aber CSS-Locator `main [role=tablist]` fand
+  nichts (Run 2): **es gibt kein `<main>`-Tag** — die Snapshot-"main" ist eine AX-Rolle.
+  Role-Locator (`getByRole('tablist')`) fanden den Body in 4 s (Probe
+  `tests/e2e/scratch/probe547-timing.js`).
+- Der eigentliche Befund kam hinterher: **Edit-Dialoge zeigen fast keine Felder**
+  (Probe `tests/e2e/scratch/probe547-editform.js`):
+  - Plan (REALIGNMENT-0004): nur Plan-Nr. + Owner + Created/Modified By —
+    Status__c und Effective_Date__c fehlen.
+  - Move (MOVE-0008): nur Kunde — Status__c, Decision__c, alle Maschinen-Felder fehlen.
+  - Mapping: kein Combobox — Target_Owner__c fehlt.
+- FLS ausgeschlossen: PSA-Readback (CLI-User hält Manager+Read+Write), PS-Files im
+  Repo grants readable+editable auf alle Felder, FlsTest-Apex-Tests bestanden
+  (Re-Run 707WU00001byU2d).
+- Consequently: **SCRUM-549** (Bug) bei Developer — Layout/Record Pages der drei
+  Objekte müssen die Custom-Felder bekommen. Specs umgestellt: Freigabe/Exclusion/
+  Entscheidung als echte Apex-DML des CLI-Users (VR-1+Trigger laufen identisch);
+  UI-Re-Test nach Fix.
+- LWC-Placement bleibt Befund (Design führt es als Prod-Release-Org-Schritt):
+  Preview/Retry über echten Controller-Apex-Pfad; Explicit-Bestätigung im Handoff gefragt.
+- Fixtures aus den fehlgeschlagenen Läufen lagen in der Org (Plan REALIGNMENT-0004,
+  6 Accounts, 6 Zeilen, 2 Absences) — Sweep bei Test-Start räumt sie ab (re-run-fähig).
