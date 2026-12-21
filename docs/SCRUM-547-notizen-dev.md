@@ -363,3 +363,59 @@ Architect-Survey-Befunde: `docs/SCRUM-547-notizen.md`.
 - **Umsetzung:** `14b4e6b`→Runde-4-Commit auf `feature/SCRUM-547-realignment`;
   Verifikation (Einzelklassen-Lauf + Coverage) vor Push gemessen — Ergebnis
   unten im Abschnitt „Verifikation Runde 4".
+
+### Verifikation Runde 4 (T10@500) — GRÜN
+
+- Commit `cc52363` (T10@500: 500 Accounts/Zeilen, allowSave, Token-Namen,
+  GROUP-BY-Asserts, Methode `testBulkFiveHundredAccountsMaterialize`) +
+  `3f9cbf3` (Notizen/Design 24914).
+- Einzelklassen-Lauf (`sf apex run test --synchronous --code-coverage`):
+  17 Methoden, Fail Rate 0 %, Bulk-Methode **6,3 s** (vorher 36,6 s bei 2001).
+- Coverage gemessen: Controller 100 %, Scheduler 100 %, PreviewBatch 95 %,
+  ExecutorJob 92 %, Notify 89 %, Trigger 89 %, Service 85 %,
+  DeputyCompletionJob 82 % — alle ≥ 75 % (Org Wide 69 % ist Einzel-Klassen-
+  Scope, keine Regelverletzung).
+- CI #1260 auf `3f9cbf3`: **SUCCESS** — Smoke grün, Apex-Gate grün
+  (T10@500 kombinations-scope; Stopp-Regel 24914 nicht ausgelöst), Lint+README grün.
+- Drift-Gate: skipped — strukturell, nicht wegen Smoke: ci.yml L351
+  (`if: github.event_name != 'pull_request'`) + Workflow hat keinen push-Trigger
+  (seit 16.10 per User-Wunsch entfernt; nur pull_request[master] +
+  workflow_dispatch). Gate läuft nur per manuellem Dispatch (auf master).
+  allowSave-Absicherung verbaut, men wird von PR-CI nicht gefahren;
+  Prod-Verifikation wie bei 544 über den Release-Pfad. In Jira 24915 protokollt.
+
+### SCRUM-549 Layout-Fix (2026-12-21, nach Test-Phase des Tester-Agent)
+
+- **Befund bestätigt:** die Default-Layouts der drei Objekte wurden vor dem
+  Anlegen der Custom-Felder erzeugt und nie aktualisiert (Tester 24918/24919;
+  Repo trackete keine Layout-Dateien für die drei Objekte).
+- **Discovery-Pfade (Haus-Gedächtnis, gemessen):**
+  - Tooling-`Layout` hat KEIN `DeveloperName`-Feld: `Name` = Label,
+    `FullName` = „<ApiName>-<LayoutLabel>". `FullName` ist nur bei Ein-Zeilen-
+    Filter querybar; Semi-Join auf `ObjectDefinition` nicht supported
+    („sObject type not supported"). Weg: `SELECT Name, TableEnumOrId FROM
+    Layout LIMIT 2000` → clientseitig filtern → `SELECT FullName FROM Layout
+    WHERE TableEnumOrId='<01B-Id>'` pro Objekt.
+  - Layout-Labels sind DEUtsch und irreführend: Plan = „Sales-Regionsumplanung
+    Layout", **Move = „Betroffener Kunde Layout"**, Mapping =
+    „Regionsumplanung-Zuordnung Layout". FullNames:
+    `SalesRegionRealignment__c-Sales-Regionsumplanung Layout`,
+    `Realignment_Move__c-Betroffener Kunde Layout`,
+    `Realignment_Mapping__c-Regionsumplanung-Zuordnung Layout`.
+  - FlexiPage-Query: **0 Record Pages** für die drei Objekte (15 im Org, alle
+    fremd) ⇒ die „Record Pages" des Testers sind die Standard-Seite, die das
+    Page Layout rendelt — Layout-Fix wirkt auf Edit-Dialog UND Details-Tab.
+- **Fix:** alle Custom-Felder der drei Objekte ins (Information-)Layout.
+  Behavior nach Design: Nutzerfelder `Edit` (Plan: Status__c,
+  Effective_Date__c; Move: Status__c, Decision__c, Deputy__c; Mapping:
+  Postal_Prefixes__c, Countries__c, Target_Owner__c), Maschinen-/
+  Traceability-Felder `Readonly` (Executed/Released_At/By, Previous_Owner,
+  Is_Key_Account, Target_Owner[Move], Moved_At, Final_Owner, Error_Detail,
+  Open_*-Zähler). Retrieve → patchen → Deploy (NoTestRun, Manifest-Version
+  61.0 aus `manifest/package.xml`) → **Re-Retrieve als Org-Readback**: alle
+  Felder present (4/4, 6/6, 3/3 Stichproben; Vollständigkeit vor Deploy per
+  XML-Check: 9/17/8 Felder, keine Duplikate).
+- **LWC-Placement (549-Zusatzbefund):** Design L221/L389 führt Placement als
+  Org-Schritt beim Prod-Release („DevOps, Prod — nicht jetzt"); E2E deckt
+  Preview/Retry über den echten Controller-Apex-Pfad ab. Bestätigung an den
+  Tester in Jira; Placement bleibt Release-Schritt.
