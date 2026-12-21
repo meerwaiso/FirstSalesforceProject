@@ -410,7 +410,8 @@ test.describe('[SCRUM-547] Regionsumplanung — E2E', () => {
       () => String(rowOf('F996').Status__c) === 'Stellvertretung', 5 * 60 * 1000);
     const r996b = rowOf('F996');
     expect(String(r996b.Final_Owner__c), 'AC10: Final_Owner = neu hinterlegter Deputy RepA1').toBe(USER_REPA1);
-    expect(String(r996b.Error_Detail__c), 'AC10: Fehlerdetail geleert').toBeFalsy();
+    // Nicht String()-wrappen: String(null) === 'null' ist truthy (gemessen 21.12.).
+    expect(r996b.Error_Detail__c, 'AC10: Fehlerdetail geleert').toBeFalsy();
     expect(soqlCount(`SELECT OwnerId FROM Account WHERE Name = '${FIXTURE}-F996' AND OwnerId != '${USER_REPA1}'`),
       'AC10: Kunde F996 jetzt beim Stellvertreter RepA1').toBe(0);
 
