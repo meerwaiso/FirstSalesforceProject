@@ -412,3 +412,37 @@ nicht Scope von 547.
 5. Scheduler scheduln, Fixtures, Read-backs.
 6. PR (ein PR pro Ticket, Branch `feature/SCRUM-547-…` frisch von master, Ticket-Nummer
    im Namen) + Manifest (House-Form `manifest/scr547-phase*.xml`).
+
+## Entscheidung 24912 (Architect, 2026-12-21) — T10-Beweisträger-Aufteilung (nachtragend)
+
+Die technische AC „Bulk ~2000 Zeilen je Schicht" wird durch die Entscheidung
+**Option (a)(c)** (Ticket-Kommentar 24912, final) getragen — Maßstab bleibt
+voll, der Beweisträger teilt sich:
+
+- **T10 (Apex, CI-stabil)**: volle 2001 Zeilen (Fixture unverändert: 2001
+  Accounts + 2001 Move-Zeilen je EIN Bulk-Insert, offener Deal auf Zeile 2001,
+  Plan-Freigabe unter runAs(mgr)) — **ohne Executor-Fenster** (startTest/
+  stopTest, job.execute, AsyncException-Catch entfallen). Begründung: über 6
+  CI-Heads kombinations-scope instabil (4x LimitException im Fensterbereich,
+  2x Internal Salesforce Error 1294117465); das Fixture-Segment durchlief
+  alle 6 Läufe. Asserts: 2001 Zeilen „Vorgesehen", 0 „Verschoben", 0 „Fehler",
+  alle Kunden auf Alt-Owner, Deal Zeile 2001 auf Alt-Owner, Plan
+  „Freigegeben", Executed_At__c == null.
+- **Chunk-Semantik**: T2 (Drive), T9 (Atomarität/Savepoint), T11 (Ketten-Ende)
+  — kombinations-scope-grün.
+- **Drive bei Maßstab, Arbeits-Posten, volle Kette**: **E2E in der Test-Phase**
+  (echte 101-Job-Kette in echten Async-Transaktionen: 2000 Kunden seeden,
+  davon 50 mit offenen Arbeits-Posten gemäß D-2; echter Pfad anlegen +
+  freigeben; asynchrones Polling auf Abschluss, Minutenbereich; Verifizierung:
+  Plan „Abgeschlossen" + Executed_At__c, alle Zeilen rechnungsfähig, Kunden
+  auf Ziel-Owner, offene Arbeit nach D-2, keine Governor-Fehler; danach
+  Löschplan für die geseedeten Kunden).
+- **Plattform-Grenze (gemessen, Haus-Register)**: ein startTest/stopTest-Paar
+  pro Methode; async→async-Enqueue im Test-Kontext = Maximum stack depth;
+  geflushter Job kann nicht erneut enqueuen ⇒ die volle 101er-Kette ist im
+  Apex-Test prinzipbedingt nicht darstellbar — das Design hatte ihr den
+  E2E-Beweis bereits zugewiesen (§Test-Strategie).
+- **Ehrliche Grenze**: die Internal-Error-Läufe nennen keine Fehlerposition;
+  sollte der Internal-Fehler jeden Segment treffen (nicht nur das Fenster),
+  ist T10 ohne Fenster nicht mathematisch grün garantiert — Abhilfe CI-Rerun;
+  die Evidenz-Träger bleiben Einzel-Lauf grün + E2E.

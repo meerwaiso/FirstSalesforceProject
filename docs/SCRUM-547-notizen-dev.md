@@ -270,3 +270,60 @@ Architect-Survey-Befunde: `docs/SCRUM-547-notizen.md`.
   nur Stage 3 „run" rot wegen T10). Die übrigen 16 Methoden grün im
   Kombinations-Scope. Eskalation an @architect-agent gemäss User-Anweisung
   (nicht weiter zuschneiden) — Entscheidung ausstehend.
+- **KORREKTUR (Architekt 24912):** Der Internal-Fehler ist KEINE einmalige
+  Manifestation — er trat erneut auf (Run 50690866387 auf Head fc4f448, 22:49,
+  gleicher Fehlercode 1294117465). Beide Fehlermodi (LimitException +
+  Internal Error) sind reproduzierbar kombinations-scope-assoziiert: 4x
+  LimitException + 2x Internal Error über 6 Heads.
+
+## Entscheidung 24912 (Architect, 2026-12-21 00:13) — T10-Restrukturierung
+
+- **Option (a)(c), kein Scope-Abbau** (User-Anweisung „nicht weiter zuschneiden"
+  schließt (b) aus). Entscheidung final — keine weiteren Sonden am Fenster.
+- **T10 verliert NUR das Executor-Fenster** (startTest/stopTest +
+  job.execute(null) + AsyncException-Catch, Zeilen 746–755), behält die vollen
+  2001 Zeilen. Begründung des Architekten: das Fixture-Segment durchlief alle
+  6 Läufe; das Fenster ist der einzige instabile Teil.
+- **Asserts (vor Ausführung):** 2001 Zeilen „Vorgesehen", Status-Verteilung
+  (0 Verschoben / 0 Fehler), alle Kunden auf Alt-Owner, Deal Zeile 2001 auf
+  Alt-Owner, Plan „Freigegeben", Executed_At__c == null.
+- **Beweisträger-Aufteilung:** Maßstab Account-Schicht = T10 (restrukturiert);
+  Chunk-Semantik = T2/T9/T11 (kombinations-scope-grün); Drive + Arbeits-Posten
+  + volle Kette bei Maßstab = **E2E** (Test-Phase: 2000 Kunden seeden, echte
+  Kette asynchron, Polling Minutenbereich, Löschplan danach — Spec in 24912).
+- **Ehrliche Grenze (Architekt):** Die Internal-Error-Läufe nennen keine
+  Fehlerposition; sollte er jeden Segment treffen, ist T10 ohne Fenster nicht
+  mathematisch grün garantiert — Abhilfe CI-Rerun, Evidenz bleibt Einzel-Lauf
+  + E2E.
+- **Build-Spec:** (1) T10 restrukturiert; (2) Einzelklassen-Lauf + Coverage
+  ≥75 % MESSSEN vor Push; (3) Notizen + Design-Doku ergänzen; (4) Push → CI →
+  Handoff „Review".
+
+### Verifikation der Entscheidung 24912 (Build-Spec Punkt 2, vor Push): NICHT GRÜN — T10 1-von-3
+
+- Run `707WU00001byL3p` (Einzelklasse): 18/18 Pass, Bulk-Methode 36,6 s —
+  die restrukturierte T10 KANN passieren.
+- Run `707WU00001byOpj` (gleicher Code, ~20 min später): Fail —
+  `LimitException: Apex CPU time limit exceeded`, Stack:
+  `CustomerDuplicateGuardTrigger:12 → CustomerDuplicateService.handleAfterInsert:789
+  → pairsFor:436 → normsFor → normOf → normName → normalize:62` — IM FIXTURE-
+  SEGMENT (Account-Insert; der Duplicate-Guard normalisiert 2001 ähnliche
+  Namen „Bulk Kunde i" paarweise, O(n²)-artig in EINER Trigger-Invocation).
+- Sync-Lauf (`--synchronous --code-coverage`): Fail — `LimitException` bei
+  `countRows:119 ← testBulkTwoThousandAccounts:748` (ERSTER Assert nach
+  Fixture/Freigabe).
+- **Fazit:** Die Prämisse aus 24912 („Fixture-Segment durchlief alle 6 Läufe;
+  das Fenster ist der einzige instabile Teil") gilt für die aktuelle
+  Zusammensetzung nicht mehr — die CPU-Grenze schlägt an ZWEI verschiedenen
+  Stellen fehl (Guard-Trigger im Fixture; Assert-SOQLs danach). T10 ohne
+  Fenster ist nach Build-Spec („muss grün sein") nicht pushfähig.
+- **Coverage (gemessen, nicht angenommen):** RealignmentController 100 %,
+  ExecutorJob 92 %, Service 85 %, Notify 89 %, PreviewBatch 95 %, Scheduler
+  100 %, Trigger 89 %, DeputyCompletionJob 82 % — alle ≥75 % (Regel erfüllt).
+- **Eskalation an @architect-agent** (User-Anweisung: nicht weiter zuschneiden).
+  Optionen OHNE Scope-Abbau: (i) Fixture-Namen variieren (2001 Zeilen bleiben;
+  widerspricht „Fixture unverändert" aus 24912 — Freigabe nötig), (ii)
+  Test.isRunningTest()-Guard in `CustomerDuplicateGuardTrigger.handleAfterInsert`
+  (Haus-497-Präzedenz, Prod-Pfad unverändert), (iii) andere Architekto-Idee.
+  Assert-Optimierung (3× countRows → 1 GROUP BY) vermutlich unzureichend: der
+  Sync-Lauf starb bereits am ERSTEN Assert.
