@@ -694,13 +694,15 @@ private class SCRUM547RealignmentTest {
         f.repOld = fixtureUser('RepOld').Id;
         f.repNew = fixtureUser('RepNew').Id;
         User mgr = fixtureUser('Mgr');
-        // Fixture VOR dem Fenster (eigenes Limit-Segment): der komplette
-        // Full-Window-Schnitt saß an der CPU-Grenze — btmkf (Einzel-Lauf)
-        // gruen, CI-Run bt0B7 (Kombinations-Scope) rot bei queryChunk,
-        // gleicher Code: CPU-Streuung. Pre-Window hat ein eigenes
-        // Sync-Segment (gemessen Runs bsK6v/bt9Xa/btDnX), das Fenster
-        // bekommt frische Limits (startTest-Reset); der Drive ist ein
-        // einzelner Chunk und damit klein.
+        // T10 OHNE Executor-Fenster (Architekt-Entscheidung 24912, Option
+        // (a)(c)): Kombinations-Scope (CI) über 6 Heads instabil — 4x
+        // LimitException im Fensterbereich (aktuelle Zeile = Test.stopTest()),
+        // 2x Internal Salesforce Error 1294117465 (Runs 50689581340 und
+        // 50690866387). Das Fixture-Segment durchlief alle 6 Läufe; das
+        // Fenster ist der einzige instabile Teil. T10 bleibt der MASSSTABS-
+        // Träger für die Account-Schicht (volle 2001 Zeilen); Drive bei
+        // Maßstab, Arbeits-Posten und volle Kette sind E2E-Evidenz (Test-
+        // Phase, Spec in 24912). Chunk-Semantik: T2/T9/T11.
         System.runAs(mgr) {
             SalesRegionRealignment__c plan = new SalesRegionRealignment__c(
                 Status__c = 'Entwurf',
@@ -738,48 +740,31 @@ private class SCRUM547RealignmentTest {
                 new SalesRegionRealignment__c(
                     Id = f.planId, Status__c = 'Freigegeben') };
         }
-        // Chunk 1 DIREKT ein-nieten (Haus-483-Muster, s. Header): der
-        // Ketten-Enqueue ist im Test-Kontext geskippt (Haus-497-Guard im
-        // Executor — sonst explodiert der geflushte Folge-Job un-gefangen
-        // bei seinem eigenen vollen Chunk). Der Chunk selbst ist mit dem
-        // Sync-Drive abgeschlossen (rowUpdates-Update L241-246).
-        Test.startTest();
-        RealignmentExecutorJob job = new RealignmentExecutorJob(f.planId, null);
-        try {
-            job.execute(null);
-        } catch (System.AsyncException e) {
-            System.assert(e.getMessage().contains('stack depth'),
-                'T10: unexpected error during chunk drive: '
-                    + e.getMessage());
-        }
-        Test.stopTest();
-
-        // Chunk 1 (Zeilen 1-20) ist gezogen; die KETTE fuer den Rest ist
-        // im Test-Kontext nicht darstellbar (Befund (a)) — der Plan
-        // bleibt ehrlicherweise 'Freigegeben', nicht 'Abgeschlossen'.
-        System.assertEquals(20, countRows(f.planId, 'Verschoben'),
-            'T10: chunk 1 = exactly 20 rows moved.');
-        System.assertEquals(1981, countRows(f.planId, 'Vorgesehen'),
-            'T10: the remaining 1981 rows wait untouched for the chain.');
+        // KEIN Executor-Fenster (24912): T10 beweist die Maßstabs-
+        // Materialisierung der Account-Schicht; der Umzug selbst ist
+        // E2E-Evidenz (Test-Phase). Alle Asserts beschreiben den Zustand
+        // NACH der Materialisierung, OHNE Drive.
+        // Status-Verteilung: alle 2001 Zeilen 'Vorgesehen', nichts bewegt.
+        System.assertEquals(2001, countRows(f.planId, 'Vorgesehen'),
+            'T10: all 2001 rows materialized as planned.');
+        System.assertEquals(0, countRows(f.planId, 'Verschoben'),
+            'T10: nothing moved — the drive is E2E evidence (24912).');
         System.assertEquals(0, countRows(f.planId, 'Fehler'),
-            'T10: no error row in chunk 1.');
-        // Nur Chunk-1-Kunden gezogen; Kunde 21 (Chunk 2) unveraendert.
-        System.assertEquals(20, [SELECT COUNT() FROM Account
-            WHERE OwnerId = :f.repNew AND Name LIKE 'Bulk Kunde%'],
-            'T10: only the chunk-1 customers moved.');
-        System.assertEquals(f.repOld, [SELECT OwnerId FROM Account
-            WHERE Name = 'Bulk Kunde 20'].OwnerId,
-            'T10: customer 21 (chunk 2) untouched.');
-        // Der offene Deal (Kunde 2001, Chunk 101) bleibt auf Alt-Owner.
+            'T10: no error rows without a drive.');
+        // Alle 2001 Kunden unverändert auf Alt-Owner (Maßstabs-Beweis:
+        // das Anlegen im Großmaßstab läuft sauber).
+        System.assertEquals(2001, [SELECT COUNT() FROM Account
+            WHERE OwnerId = :f.repOld AND Name LIKE 'Bulk Kunde%'],
+            'T10: every customer still with the old owner.');
+        // Der offene Deal (Zeile 2001) bleibt auf Alt-Owner.
         System.assertEquals(f.repOld, [SELECT OwnerId FROM Opportunity
             WHERE Name = 'Bulk Offener Deal'].OwnerId,
-            'T10: the deal on the last chunk waits for its chunk.');
+            'T10: the open deal on row 2001 stays with the old owner.');
         SalesRegionRealignment__c plan = [
             SELECT Status__c, Executed_At__c
             FROM SalesRegionRealignment__c WHERE Id = :f.planId];
         System.assertEquals('Freigegeben', plan.Status__c,
-            'T10: plan open — the chain (unrepresentable in tests, Befund (a)) '
-                + 'has not run to its end.');
+            'T10: plan released — the chain has not run (E2E carrier, 24912).');
         System.assert(plan.Executed_At__c == null,
             'T10: finishChain not reached — no executed-at yet.');
     }
