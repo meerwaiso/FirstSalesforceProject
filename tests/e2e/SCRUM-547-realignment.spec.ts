@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { execSync } from 'node:child_process';
 import path from 'node:path';
 import fs from 'node:fs';
-import { openRecordDetails } from './record-page';
+import { openRecordPage } from './record-page';
 
 /**
  * [SCRUM-547] Sales-Regionsumplanung — E2E-Maßstabsträger + Feature-Pfad.
@@ -132,9 +132,29 @@ async function pickOption(page: Page, comboName: string, optionName: string) {
 }
 
 /** Edit-Formular öffnen, Picklist setzen, speichern. Save-Wording wird NICHT
- *  geraten — die Persistenz wird per SOQL gegen die Org geprüft (Haus 502). */
+ *  geraten — die Persistenz wird per SOQL gegen die Org geprüft (Haus 502).
+ *  Navigation mit Body-Render-Retry: gemessen 21.12. blieb `main` bei einem
+ *  Lauf leer (Chrome-render, kein Tab, kein Spinner, 30 s) — ein zweiter
+ *  goto lud dieselbe Record-Page direkt (Probe 9 s). */
 async function editPicklist(page: Page, recordPath: string, comboName: string, optionName: string) {
-  await openRecordDetails(page, recordPath);
+  let landed = false;
+  let lastErr: unknown = null;
+  for (let attempt = 0; attempt < 3 && !landed; attempt++) {
+    try {
+      await openRecordPage(page, recordPath);
+      // Body-Render prüfen: Tablist ODER Record-Header im main-Bereich.
+      await page
+        .locator('main [role=tablist], main h1, main [role=tabpanel]')
+        .first()
+        .waitFor({ state: 'attached', timeout: 20000 });
+      landed = true;
+      break;
+    } catch (e) {
+      lastErr = e;
+      await page.waitForTimeout(3000);
+    }
+  }
+  if (!landed) throw new Error(`Record-Page ${recordPath} renderte keinen Body nach 3 Versuchen: ${lastErr}`);
   await dismissGuidance(page);
   const edit = page.getByRole('button', { name: 'Edit', exact: true }).first();
   await expect(edit, `${recordPath} offers no Edit button`).toBeVisible({ timeout: 20000 });
@@ -275,6 +295,9 @@ test.describe('[SCRUM-547] Regionsumplanung — E2E', () => {
   });
 
   test('Feature-Pfad: Exclusion, Key-Accounts, Stellvertretung, Fehler+Retry, Traceability', async ({ page }) => {
+    // ── Sweep zuerst: Re-run-Fähigkeit (ein fehlgeschlagener Lauf lässt
+    //    Fixtures zurück — gemessen 21.12., erster Lauf scheiterte mitten drin) ──
+    sfApexFile(path.join(APEX_DIR, 'scr547-e2e-sweep.apex'));
     // ── Feature-Seed + Absences (eigene Tx, Mixed-DML-Schutz) ──
     const featOut = sfApexFile(path.join(APEX_DIR, 'scr547-e2e-seed-feature.apex'));
     const planB = debugLine(featOut, 'SCR547-PLAN-B').split(' ').pop()!;
