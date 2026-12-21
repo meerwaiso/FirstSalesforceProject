@@ -192,3 +192,25 @@ Harterkämpfte Befunde. Wer dieses Dokument liest, erspart sich Stunden.
   steht im Jira-Report, nicht im Assert.
 - Nebeneffekt fürs Protokoll: echte User (devops-agent, Meerwais) haben heute 12 Test-
   Benachrichtigungs-Mails erhalten — Test-Org hat echte User-Datensätze, Notify ist Feature.
+
+## Re-Test-Welle 21.12. (549-Layoutfix verifiziert, UI-Pfade wiederhergestellt)
+
+- UI-Probe: Plan-Dialog hat jetzt Combobox "Status" (Plan a0cWU000002b9RNYAY);
+  Mapping-Dialog hat "Zuständlicher Verantwortlicher" (Mapping a0aWU00000QTblBYAT).
+  Der 549-Fix wirkt in der UI — vorher: keine Custom-Felder in den Dialogen.
+- 5 editPicklist-Aufrufe wieder aktiv (Commit 08e7851): Status->Freigegeben
+  (Plan A + Plan B), Status->Ausgeschlossen (F997B), Entscheidung->Übertragen
+  (F997C), Entscheidung->Behalten (F997D). damit Regeln 3/4/6 wieder UI-belegt.
+- Neuer Mapping-UI-Schritt (Regel 1): Inline-Edit "Länder" (Countries__c) auf
+  der 998er-Mapping + SOQL-Persistenz-Assert. Lookup-Felder (Target_Owner__c)
+  bleiben Apex-seitig (Haus-Notiz: kein role=option, UI nicht assertierbar).
+- editPicklist Body-Render-Check repariert: CSS-Selector 'main [role=tablist]…'
+  -> getByRole('tablist'). Es gibt kein <main>-Tag in Lightning (gemessen);
+  der alte Check lief nie warm — Ursache der 6ffc4d191956-Timeouts.
+- E2E Feature-Pfad: 1 passed (2.7 min) bei Head 08e7851. AC8-Hinweis: 8
+  Notify-Jobs heute Failed/Aborted (E-Mail-Budget 15/Tag, Eskalation B);
+  Enqueue-Nachweis (Delta > jobsBefore) gruen.
+- Org nach dem Lauf sauber: Sweep am Spec-Ende (L470-474) — 0 Pläne, 0
+  Mappings, 0 Moves, 0 Fixture-Accounts (Asserts im gruenen Run).
+- CI Head 08e7851: Apex-Gate rot (E-Mail-Budget bis 01:00 CET, Eskalation B) —
+  Umweltursache, kein Code-Defekt; gruen ab dem naechsten Tag-Lauf.
