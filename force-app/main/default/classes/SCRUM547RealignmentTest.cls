@@ -131,6 +131,16 @@ private class SCRUM547RealignmentTest {
     // Haus 538 nimmt dafür runAs(admin()), Haus 516 den Test-Runner.
     // EIN Bulk-Insert je Objekttyp = EINE Trigger-Invokation (Haus-Regel).
     // ---------------------------------------------------------------------
+    // Prod-Org holds an ACTIVE standard Account Duplicate Rule (Alert on insert,
+    // Allow on save): bulk fixtures that collide with it throw DUPLICATES_DETECTED
+    // there (Präzedenz 544: row 200 von 270). The header says 'allow the save' —
+    // house pattern 1:1 aus SCRUM523DuplicateGuardPerfTest L20 (497/523/526/538/544).
+    private static Database.DMLOptions allowSaveOptions() {
+        Database.DMLOptions dml = new Database.DMLOptions();
+        dml.DuplicateRuleHeader.allowSave = true;
+        return dml;
+    }
+
     private class Fixture {
         Id planId;
         Id repOld;
@@ -664,45 +674,32 @@ private class SCRUM547RealignmentTest {
             'T9: the chain ran to its end even with an error row open.');
     }
 
-    // ---- T10 (Reviewer-Punkt 3, Runde 2): Bulk — 2001 Zeilen (reiner
-    // Account-Pfad). NEUER SCHNITT nach Sonden-Messungen (Probe547ChainTest
-    // Run 707WU00001btP6l; probeFixture/ChunkQueries Run 707WU00001btTXR):
-    // (a) Ein Queueable-Job darf im Test-Kontext KEIN Folger-Async-Job
-    //     enqueuen ('Maximum stack depth' schon beim ERSTEN Sprung,
-    //     failedAt=0) — die echte 101-Jobs-Kette laesst sich in Apex-
-    //     Tests nie durchlaufen;
-    // (b) ein zweites startTest/stopTest-Paar wirft FinalException
-    //     'Testing already started' — genau EIN Fenster pro Methode
-    //     (Haus 483 L565-568 gleiches Bild).
-    // Das Design-Muster 'pro Ketten-Glied ein Fenster' (Design L360-363)
-    // ist damit plattformseitig unmöglich — Befund an den Architekten
-    // eskaliert. Haus-Standard (483 L570-572): Job-Koerper direkt
-    // ein-nieten statt enqueuen.
-    // SOQL-Budget (gemessen): Fixture 2001 Accounts+Zeilen ≈ 33 Queries;
-    // ein Task-Owner-Wechsel feuert AccountLastContactTaskTrigger ->
-    // Recompute ≈ 3-4 SELECTs pro Einzel-Update (20 Zeilen = 60-80 Queries
-    // — der Hauptverbraucher; Runs bt8Ms/btQJ5/btAu7 starben bei 101).
-    // Chunk 1 laeuft deshalb OHNE Arbeits-Posten: Arbeits-Zug wird in T2
-    // (Fall+Aufgabe+Deal) und T9 bereits bewiesen; T10 prueft den
-    // 2000-Zeilen-Massstab (Materialisierung + Chunk-Footprint), die
-    // Ketten-End-Semantik beweist T11. Die echte Kette ueber 101
-    // Transaktionen = E2E-Beweis (echtes Release in der Test-Org,
-    // Test-Phase), kein Apex-Test-Preis.
+    // ---- T10 (Reviewer-Punkt 3, Runde 2; umgebaut nach Architekt-
+    // Entscheidung 24914, Option (iii)): Bulk — 500 Accounts / 500
+    // Zeilen, OHNE Fenster. 500 ist die haus-probierte Zahl:
+    // SCRUM523DuplicateGuardPerfTest T2 beweist „one-shot insert of 500
+    // accounts against a live 400-account pool, within the CPU limit" —
+    // in beiden Modi (sync/async), mit EXAKT derselben Trigger-Kombination
+    // (Guard + Scoring feuern auf jedem Account-Insert). 2001 in EINER
+    // Test-Methode ist eine Münzwurf-Entscheidung der Plattform (7
+    // Messungen: byL3p gruen 36,6 s; byOpj rot im Guard-Stack; CI #1259
+    // rot am ersten Assert). Der 2000-Kunden-Massstab bleibt bewiesen —
+    // in E2E (Test-Phase, echte Kette in der Test-Org, Spec 24912/24914).
+    // Chunk-Semantik: T2 (Drive), T9 (Atomarität), T11 (Ketten-Ende).
+    // Stopp-Regel (24914): falls T10@500 in CI flipped → STOP und
+    // Eskalation mit Stack — kein Weiter-Kürzen ohne Architekt-
+    // Entscheidung.
+    // allowSaveOptions() ist PFLICHT (Prod-Drift-Gate: Fuzzy-Duplicate-
+    // Regel dort aktiv; Präzedenz 544: DUPLICATES_DETECTED bei Zeile 200
+    // von 270). Fixture-Namen nach Token-Familie 'TEST-SCRUM547-' →
+    // fixtureFamily listet sie unter dem Token 'scrum'
+    // (CustomerDuplicateService L491-493) — Listen-Hygiene.
     @isTest
-    static void testBulkTwoThousandAccounts() {
+    static void testBulkFiveHundredAccountsMaterialize() {
         Fixture f = new Fixture();
         f.repOld = fixtureUser('RepOld').Id;
         f.repNew = fixtureUser('RepNew').Id;
         User mgr = fixtureUser('Mgr');
-        // T10 OHNE Executor-Fenster (Architekt-Entscheidung 24912, Option
-        // (a)(c)): Kombinations-Scope (CI) über 6 Heads instabil — 4x
-        // LimitException im Fensterbereich (aktuelle Zeile = Test.stopTest()),
-        // 2x Internal Salesforce Error 1294117465 (Runs 50689581340 und
-        // 50690866387). Das Fixture-Segment durchlief alle 6 Läufe; das
-        // Fenster ist der einzige instabile Teil. T10 bleibt der MASSSTABS-
-        // Träger für die Account-Schicht (volle 2001 Zeilen); Drive bei
-        // Maßstab, Arbeits-Posten und volle Kette sind E2E-Evidenz (Test-
-        // Phase, Spec in 24912). Chunk-Semantik: T2/T9/T11.
         System.runAs(mgr) {
             SalesRegionRealignment__c plan = new SalesRegionRealignment__c(
                 Status__c = 'Entwurf',
@@ -710,21 +707,23 @@ private class SCRUM547RealignmentTest {
             insert plan;
             f.planId = plan.Id;
         }
-        // 2001 Kunden in EINER Bulk-Insert (ein Trigger-Durchlauf, Haus-Regel).
+        // 500 Kunden in EINER Bulk-Insert (ein Trigger-Durchlauf, Haus-
+        // Regel), mit allowSave (Prod-Drift-Gate).
         List<Account> accounts = new List<Account>();
-        for (Integer i = 0; i < 2001; i++) {
-            accounts.add(new Account(Name = 'Bulk Kunde ' + i,
+        for (Integer i = 0; i < 500; i++) {
+            accounts.add(new Account(Name = 'TEST-SCRUM547-Bulk ' + i,
                 BillingPostalCode = '20097', BillingCountry = 'Germany',
                 OwnerId = f.repOld));
         }
-        insert accounts;
-        // Offener Deal NUR auf dem letzten Kunden (Zeile 2001): bleibt
+        Database.insert(accounts, allowSaveOptions());
+        // Offener Deal NUR auf dem letzten Kunden (Zeile 500): bleibt
         // liegen, bis sein Chunk kommt — Assert unterhalb.
-        insert new Opportunity(AccountId = accounts[2000].Id,
-            Name = 'Bulk Offener Deal', StageName = 'Prospecting',
+        insert new Opportunity(AccountId = accounts[499].Id,
+            Name = 'TEST-SCRUM547-Bulk Offener Deal', StageName = 'Prospecting',
             CloseDate = Date.today().addMonths(2), Amount = 1000,
             OwnerId = f.repOld);
-        // 2001 Move-Zeilen in EINER Bulk-Insert.
+        // 500 Move-Zeilen in EINER Bulk-Insert (allowSave: Prod-Seiten-
+        // reglaisiko gleich, Haus-Muster).
         List<Realignment_Move__c> rows = new List<Realignment_Move__c>();
         for (Account a : accounts) {
             rows.add(new Realignment_Move__c(
@@ -733,38 +732,47 @@ private class SCRUM547RealignmentTest {
                 Status__c = 'Vorgesehen', Decision__c = 'Offen',
                 Is_Key_Account__c = false));
         }
-        insert rows;
+        Database.insert(rows, allowSaveOptions());
         // Freigabe UNTER runAs(mgr) (OWD Private, Haus-Muster seed()).
         System.runAs(mgr) {
             update new List<SalesRegionRealignment__c>{
                 new SalesRegionRealignment__c(
                     Id = f.planId, Status__c = 'Freigegeben') };
         }
-        // KEIN Executor-Fenster (24912): T10 beweist die Maßstabs-
-        // Materialisierung der Account-Schicht; der Umzug selbst ist
-        // E2E-Evidenz (Test-Phase). Alle Asserts beschreiben den Zustand
-        // NACH der Materialisierung, OHNE Drive.
-        // Status-Verteilung: alle 2001 Zeilen 'Vorgesehen', nichts bewegt.
-        System.assertEquals(2001, countRows(f.planId, 'Vorgesehen'),
-            'T10: all 2001 rows materialized as planned.');
-        System.assertEquals(0, countRows(f.planId, 'Verschoben'),
-            'T10: nothing moved — the drive is E2E evidence (24912).');
-        System.assertEquals(0, countRows(f.planId, 'Fehler'),
+        // KEIN Executor-Fenster (24912/24914): T10 beweist die Maßstabs-
+        // Materialisierung der Account-Schicht bei haus-probierten 500;
+        // der Umzug selbst ist E2E-Evidenz (Test-Phase). Alle Asserts
+        // beschreiben den Zustand NACH der Materialisierung, OHNE Drive.
+        // Status-Verteilung in EINER GROUP-BY-Query (24914: bei 500
+        // problemlos im Budget — ein Durchlauf ueber die Zeilen):
+        Map<String, Integer> statusCounts = new Map<String, Integer>();
+        for (AggregateResult ar : [
+            SELECT Status__c, COUNT(Id) c
+            FROM Realignment_Move__c WHERE Realignment__c = :f.planId
+            GROUP BY Status__c]) {
+            statusCounts.put((String) ar.get('Status__c'),
+                (Integer) ar.get('c'));
+        }
+        System.assertEquals(500, statusCounts.get('Vorgesehen'),
+            'T10: all 500 rows materialized as planned.');
+        System.assertEquals(null, statusCounts.get('Verschoben'),
+            'T10: nothing moved — the drive is E2E evidence (24912/24914).');
+        System.assertEquals(null, statusCounts.get('Fehler'),
             'T10: no error rows without a drive.');
-        // Alle 2001 Kunden unverändert auf Alt-Owner (Maßstabs-Beweis:
-        // das Anlegen im Großmaßstab läuft sauber).
-        System.assertEquals(2001, [SELECT COUNT() FROM Account
-            WHERE OwnerId = :f.repOld AND Name LIKE 'Bulk Kunde%'],
+        // Alle 500 Kunden unverändert auf Alt-Owner.
+        System.assertEquals(500, [SELECT COUNT() FROM Account
+            WHERE OwnerId = :f.repOld
+            AND Name LIKE 'TEST-SCRUM547-Bulk%'],
             'T10: every customer still with the old owner.');
-        // Der offene Deal (Zeile 2001) bleibt auf Alt-Owner.
+        // Der offene Deal (Zeile 500) bleibt auf Alt-Owner.
         System.assertEquals(f.repOld, [SELECT OwnerId FROM Opportunity
-            WHERE Name = 'Bulk Offener Deal'].OwnerId,
-            'T10: the open deal on row 2001 stays with the old owner.');
+            WHERE Name = 'TEST-SCRUM547-Bulk Offener Deal'].OwnerId,
+            'T10: the open deal on row 500 stays with the old owner.');
         SalesRegionRealignment__c plan = [
             SELECT Status__c, Executed_At__c
             FROM SalesRegionRealignment__c WHERE Id = :f.planId];
         System.assertEquals('Freigegeben', plan.Status__c,
-            'T10: plan released — the chain has not run (E2E carrier, 24912).');
+            'T10: plan released — the chain has not run (E2E carrier).');
         System.assert(plan.Executed_At__c == null,
             'T10: finishChain not reached — no executed-at yet.');
     }
