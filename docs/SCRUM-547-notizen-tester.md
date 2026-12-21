@@ -74,7 +74,49 @@ Harterkämpfte Befunde. Wer dieses Dokument liest, erspart sich Stunden.
 
 ## Offene Fragen (beantworten, bevor Specfinal)
 
-- [ ] Hat der Plan-Object einen Tab / Record Page mit Quick Action (Org-Probe)?
-- [ ] Org-Timezone für den One-Shot-Cron?
-- [ ] LWC-Message-Text exakt (für UI-Assert): „Vorschau gestartet. Die
-      betroffenen Kunden erscheinen im verwandten Listen-Tab …" (aus LWC-Quellcode).
+- [x] Hat der Plan-Object einen Tab / Record Page mit Quick Action? — **NEIN**:
+      TabDefinition 0; Probe 21.12. (tests/e2e/scratch/probe547-actions.js):
+      Record-Page rendert (Classic-Layout, Edit-Button da), aber die LWC ist
+      ÜBERALL NICHT platziert — Overflow „Show more actions" zeigt nur
+      Standard-Actions (New Case/Lead, Delete, Clone, …). Repo platziert sie
+      nirgends (kein Layout/FlexiPage referenziert salesRegionRealignment).
+      → Preview/Retry/Chain-Start in der Spec über echten Apex-Pfad
+      (Controller.startPreview/retryErrors, enqueueJob(ExecutorJob));
+      Freigabe/Exclusion/Decision über UI (Haus-464 Edit-Muster). BEFUND für
+      den Handoff: Org-Schritt „LWC-Placement Test-Org" nie ausgeführt.
+- [x] Org-Timezone für One-Shot-Cron? — MIGNIERT: Chain-Start via direkt
+      System.enqueueJob(new RealignmentExecutorJob(planId)) — echter
+      Async-Pfad, timezone-frei. Scheduler-Logik selbst ist Apex-getestet
+      (scheduler_runsExecutorForDuePlans). Befund: **nightly ist im Test-Org
+      NICHT geschedt** (AsyncApexJob 0 Zeilen Realignment* über 7-Tage-Fenster,
+      gemessen 21.12.) — Org-Schritt Developer-step 1 unausgeführt.
+- [x] LWC-Message-Text exakt: „Vorschau gestartet. …" (aus LWC-Quellcode) —
+      entfällt, da Button im Test-Org nicht platziert.
+
+## Weitere Befunde der Spec-Phase (21.12.)
+
+- **IsClosed ist abgeleitet, nicht schreibbar** (gemessen: Compile-Fehler
+  „Field is not writeable: Opportunity.IsClosed"): Closed-Werkzeuge über
+  StageName='Closed Won' / Case Status='Closed' anlegen — IsClosed leitet
+  die Stage-Kategorie ab. **Geschlossener Case braucht Ursache__c =
+  'TechnischerFehler' + Customer_Satisfaction__c = 'Score_5'** (VR 434/442,
+  Haus-Kommentar in SCRUM547RealignmentTest L~190; Score_5 ⇒ kein Folge-Task).
+- **Worktree-Setup:** node_modules fehlt im Worktree → Symlink auf das
+  Shared-Checkout (`ln -sfn ../FirstSalesforceProject/node_modules node_modules`);
+  `.gitignore` hat `node_modules/` (Slash) — matcht keinen SYMLINK, deshalb
+  `$(git rev-parse --git-common-dir)/info/exclude` benutzt. package.json-Diff
+  zum Shared Checkout = nur `prepare`-Skript, lockfile identisch.
+- **Smoke grün** 2/2 (22,7 s) vor dem ersten Spec-Lauf — Session-Lage ok.
+- **Haus-Edit-Muster (SCRUM-464, verifiziert):** openRecordDetails →
+  dismissGuidance → `getByRole('button',{name:'Edit',exact:true})` → Save
+  sichtbar → Picklist = combobox nach Feld-LABEL, Options via
+  `page.locator('[role=option]')` + ariaSnapshot-Match + force-click.
+  Spec-Helper: editPicklist() in SCRUM-547-realignment.spec.ts.
+- **Apex-Seed verifiziert (21.12.):** Slice 250 Accounts = 3,3 s anon-Apex
+  (CPU-Portio ok); 8×250-Slices genügen. Feature-Seed: 6 Accounts + 6 Opps +
+  2 Cases + 2 Tasks, IDs per USER_DEBUG Marker. Sweep löscht alles in EINER
+  Tx (Reihenfolge: Pläne→Kinder→Accounts→Absences; plans=2 opps=106
+  cases=102 tasks=52 accounts=256 absences=2 gemessen).
+- **`sf apex run` Non-JSON** gibt Quellcode als „Execute Anonymous: …"-Echo
+  AUS — Marker-Parsing muss auf `DEBUG|` filtern (Spec debugLine()).
+
