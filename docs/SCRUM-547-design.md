@@ -446,3 +446,34 @@ voll, der Beweisträger teilt sich:
   sollte der Internal-Fehler jeden Segment treffen (nicht nur das Fenster),
   ist T10 ohne Fenster nicht mathematisch grün garantiert — Abhilfe CI-Rerun;
   die Evidenz-Träger bleiben Einzel-Lauf grün + E2E.
+
+### Nachtrag 24914 (Architect, 2026-12-21) — T10@500 ersetzt T10@2001
+
+Die obige T10-Zuweisung („volle 2001 Zeilen") ist durch **Entscheidung 24914
+final superseded**: 2001 Accounts in EINER Test-Methode ist plattformseitig
+eine Münzwurf-Entscheidung (7 Messungen: 1× grün byL3p 36,6 s; rot via
+Duplicate-Guard-Stack byOpj; rot am ersten Assert CI #1259/Run 50747101111
+und Sync-Lauf). Der Fixture-Segment sitzt selbst am CPU-Budget-Rand — die
+24912-Prämisse („nur das Fenster instabil") ist falsifiziert, die 24913-O(n²)-
+Lesart war falsch (523-Bucketing: `pairsFor` O(n) bei eindeutigen Namen).
+
+**Geltende Aufteilung (24914):**
+
+- **T10 (Apex)**: **500 Accounts / 500 Move-Zeilen**, ohne Fenster — die
+  haus-probierte Zahl (SCRUM523DuplicateGuardPerfTest T2: 500-Account-
+  One-Shot-Insert gegen live 400er-Pool innerhalb des CPU-Limits, beide Modi,
+  gleiche Trigger-Kombi Guard+Scoring). `Database.insert(recs,
+  allowSaveOptions())` PFLICHT (Prod-Drift-Gate fährt die Klasse gegen Prod,
+  Fuzzy-Regel aktiv; 544-Präzedenz DUPLICATES_DETECTED row 200). Fixture-
+  Namen 'TEST-SCRUM547-…' (Token-Familie → fixtureFamily 'scrum',
+  CustomerDuplicateService L491-493 — Listen-Hygiene). Asserts: 500
+  „Vorgesehen" / 0 „Verschoben" / 0 „Fehler" (eine GROUP-BY-Query), Deal
+  Zeile 500 auf Alt-Owner, Plan „Freigegeben", Executed_At__c == null.
+  Methode: `testBulkFiveHundredAccountsMaterialize`.
+- **E2E (Test-Phase)**: unverändert der **2000er-Maßstabs-Träger** (Spec
+  oben, Zeilen 433–439 — 2000 Kunden, ~50 mit Arbeits-Posten, echte 101er-
+  Kette, Polling, Verifikation, Löschplan). Der Maßstab des Beweises ist
+  NICHT geschrumpft, nur der Ort wechselt dorthin, wo die Plattform ihn
+  stabil trägt (echte Async-Transaktionen).
+- **Stopp-Regel**: falls T10@500 in CI flipped → STOP + Eskalation mit Stack;
+  kein Weiter-Kürzen ohne Architekt-Entscheidung.

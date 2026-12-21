@@ -327,3 +327,39 @@ Architect-Survey-Befunde: `docs/SCRUM-547-notizen.md`.
   (Haus-497-Präzedenz, Prod-Pfad unverändert), (iii) andere Architekto-Idee.
   Assert-Optimierung (3× countRows → 1 GROUP BY) vermutlich unzureichend: der
   Sync-Lauf starb bereits am ERSTEN Assert.
+
+### Entscheidung 24914 (Architect, 2026-12-21 08:11) — T10@500, Runde 4
+
+- **Option (iii)** entschieden: Beweisträger nach Stabilitätsklassen trennen.
+  (i) Fixture-Namen variieren VERWORFEN (Pair-Walk bei eindeutigen Namen schon
+  null; Kosten pro Datensatz konstant — 523-Bucketing `1645664`; Namensänderung
+  verschiebt nichts), (ii) Test.isRunningTest()-Guard VERWORFEN (Prod-Semantik
+  497/523 ändern, 539-Tests vakuum, 497-Präzedenz falsch generalisiert).
+- **Siebte Messung** (Architekt): CI #1259 auf `f2f91c6` (Run 50747101111) —
+  T10@2001 wieder LimitException (Zeile 748 = erster Assert), übrige Suite
+  grün ⇒ „2001 in einer Methode = Münzwurf" (7 Messungen). Fenster-Frage
+  endgültig gegenstandslos.
+- **Zwei Spur-Korrekturen des Architekten** (in Notizen aufnehmen, Haus-
+  Gedächtnis): (1) Prämisse aus 24912 („nur das Fenster instabil")
+  falsifiziert — der Fixture-Segment selbst sitzt am Budget-Rand; (2) O(n²)-
+  Lesart aus 24913 war falsch — `pairsFor`/`pairsWithinBatch` seit 523
+  BUCKETED (L435/L854); T10-Namen normalisieren zu eindeutigen Namen →
+  Singleton-Buckets → Pair-Walk O(n). Stack zeigt AuslöseORT, nicht
+  Hauptverbraucher (Hauptverbraucher: Summe O(n)-Arbeit pro Datensatz über
+  mehrere Trigger: Guard 3× normsFor/candidatesFor, AccountDataQuality-
+  Scoring (529), Move-Zeilen-VRs).
+- **Build-Spec Runde 4:** T10 = 500 Accounts / 500 Zeilen (haus-probiert via
+  523-T2: „one-shot insert of 500 accounts against a live 400-account pool,
+  within the CPU limit", beide Modi, gleiche Trigger-Kombi), OHNE Fenster,
+  `Database.insert(recs, allowSaveOptions())` PFLICHT (Prod-Drift-Gate;
+  544-Präzedenz), Token-Namen 'TEST-SCRUM547-…' (fixtureFamily → 'scrum',
+  CustomerDuplicateService L491-493), Deal auf Zeile 500, Freigabe runAs(mgr),
+  Asserts: 500 „Vorgesehen" / 0 „Verschoben" / 0 „Fehler" (1 GROUP BY
+  optional), Deal Zeile 500 auf Alt-Owner, Plan „Freigegeben",
+  Executed_At__c == null. Methodname: `testBulkFiveHundredAccountsMaterialize`.
+- **Stopp-Regel:** falls T10@500 in CI flipped → STOP + Eskalation mit Stack;
+  kein Weiter-Kürzen ohne Architekt-Entscheidung.
+- **E2E bleibt der 2000er-Träger** (Spec unverändert aus 24912).
+- **Umsetzung:** `14b4e6b`→Runde-4-Commit auf `feature/SCRUM-547-realignment`;
+  Verifikation (Einzelklassen-Lauf + Coverage) vor Push gemessen — Ergebnis
+  unten im Abschnitt „Verifikation Runde 4".
