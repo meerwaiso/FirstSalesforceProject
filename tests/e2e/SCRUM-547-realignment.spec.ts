@@ -242,7 +242,8 @@ test.describe('[SCRUM-547] Regionsumplanung — E2E', () => {
 
     // ── Freigabe via Apex (UI-Weg durch Layout-Gesperrt — SCRUM-549): echte
     //    DML als CLI-User (Manager-PS); VR-1 + Trigger greifen identisch ──
-    sfApexCode(`UPDATE SalesRegionRealignment__c SET Status__c = 'Freigegeben' WHERE Id = '${planA}'`);
+    sfApexCode(`SalesRegionRealignment__c p = [SELECT Id FROM SalesRegionRealignment__c WHERE Id = '${planA}'];
+      p.Status__c = 'Freigegeben'; update p;`);
     const planRow = soql(`SELECT Status__c, Released_By__c, Released_At__c FROM SalesRegionRealignment__c WHERE Id = '${planA}'`);
     expect(String(planRow[0].Status__c), 'Freigabe persisted').toBe('Freigegeben');
     expect(String(planRow[0].Released_By__c), 'Trigger stempelt Released_By').toBe(USER_CLI);
@@ -331,15 +332,18 @@ test.describe('[SCRUM-547] Regionsumplanung — E2E', () => {
     // AC3: Exclusion via Apex (UI-Weg layout-gesperrt — SCRUM-549): Manager
     // nimmt F997B heraus; echte DML als CLI-User (Manager-PS).
     const rowB = rowOf('F997B');
-    sfApexCode(`UPDATE Realignment_Move__c SET Status__c = 'Ausgeschlossen' WHERE Id = '${rowB.Id}'`);
+    sfApexCode(`Realignment_Move__c r = [SELECT Id FROM Realignment_Move__c WHERE Id = '${rowB.Id}'];
+      r.Status__c = 'Ausgeschlossen'; update r;`);
     expect(String(rowOf('F997B').Status__c), 'Exclusion persisted').toBe('Ausgeschlossen');
 
     // AC6: Entscheidung F997C = Übertragen via Apex (F997D bleibt Offen).
-    sfApexCode(`UPDATE Realignment_Move__c SET Decision__c = 'Übertragen' WHERE Id = '${rowOf('F997C').Id}'`);
+    sfApexCode(`Realignment_Move__c r = [SELECT Id FROM Realignment_Move__c WHERE Id = '${rowOf('F997C').Id}'];
+      r.Decision__c = 'Übertragen'; update r;`);
     expect(String(rowOf('F997C').Decision__c), 'Decision persisted').toBe('Übertragen');
 
     // ── Freigabe Plan B via Apex (SCRUM-549) ──
-    sfApexCode(`UPDATE SalesRegionRealignment__c SET Status__c = 'Freigegeben' WHERE Id = '${planB}'`);
+    sfApexCode(`SalesRegionRealignment__c p = [SELECT Id FROM SalesRegionRealignment__c WHERE Id = '${planB}'];
+      p.Status__c = 'Freigegeben'; update p;`);
     expect(String(soql(`SELECT Status__c FROM SalesRegionRealignment__c WHERE Id = '${planB}'`)[0].Status__c)).toBe('Freigegeben');
 
     // ── Chain-Start + Polling (6 Zeilen = 1 Chunk; Plan bleibt OFFEN:
@@ -412,7 +416,8 @@ test.describe('[SCRUM-547] Regionsumplanung — E2E', () => {
 
     // ── AC6-Entscheidung F997D = Behalten via Apex (SCRUM-549) → nächster Lauf
     //    schließt ab ──
-    sfApexCode(`UPDATE Realignment_Move__c SET Decision__c = 'Behalten' WHERE Id = '${rowOf('F997D').Id}'`);
+    sfApexCode(`Realignment_Move__c r = [SELECT Id FROM Realignment_Move__c WHERE Id = '${rowOf('F997D').Id}'];
+      r.Decision__c = 'Behalten'; update r;`);
     expect(String(rowOf('F997D').Decision__c), 'Decision Behalten persisted').toBe('Behalten');
     sfApexCode(`System.enqueueJob(new RealignmentExecutorJob('${planB}'));`);
     await pollUntil('Plan B abgeschlossen nach Behalten-Entscheidung', () => {
