@@ -362,4 +362,12 @@ private class SCRUM550NotifyTest {
             KontingentNotifyJob.buildMessage('   ', 'N', 'A', 'S', 'B'),
             'Leer-Adresse -> null');
     }
+
+    /** Scheduler hat keine eigene Logik (nur Batch-Start) — Haus-Muster
+     *  execute(null) direkt aufrufen (ContactErasureBatchTest:675,
+     *  GroupRollupServiceTest:945). Deckt KontingentNotifyScheduler ab. */
+    @isTest
+    static void scheduler_startetBatchOhneFehler() {
+        new KontingentNotifyScheduler().execute(null);
+    }
 }
