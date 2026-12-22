@@ -177,6 +177,7 @@ test.describe('[SCRUM-550] Kontingent E2E', () => {
 
   // ---------------------------------------------------------------- AC1+AC2 Buchung
   test('[SCRUM-550][AC1/AC2] Buchung 8 h über UI: früher ablaufender Block zuerst, Buchung läuft über zwei Blöcke', async ({ page }) => {
+    test.setTimeout(300000); // Poll-Budget der Engine (async Queueable) + UI-Waits
     const dateStr = deDate(isoOf(bookDate));
 
     await page.goto(`${recordBase}/lightning/o/Zeitbuchung__c/list`, { waitUntil: 'domcontentloaded', timeout: 60000 });
@@ -196,7 +197,7 @@ test.describe('[SCRUM-550] Kontingent E2E', () => {
     // Fall-Lookup: tippen + Option wählen (geprobt: input[aria-label="Fall"] role=combobox)
     const lookup = dialog.locator('input[aria-label="Fall"]');
     await lookup.click();
-    await lookup.fill(`${caseNumber} ${caseId}`);
+    await lookup.fill(caseNumber); // Sonde 550b: nur CaseNumber — Id-Token liefert keine Treffer;
     const option = page.getByRole('option').filter({ hasText: caseNumber }).first();
     await option.waitFor({ state: 'visible', timeout: 20000 });
     await option.click();
@@ -238,6 +239,7 @@ test.describe('[SCRUM-550] Kontingent E2E', () => {
 
   // ---------------------------------------------------------------- AC5 Überzug
   test('[SCRUM-550][AC5] Buchung 50 h über UI: Rest wird Überzug, Zeile mit Ist Überzug sichtbar', async ({ page }) => {
+    test.setTimeout(300000); // Poll-Budget der Engine (async Queueable) + UI-Waits
     const dateStr = deDate(isoOf(bookDate));
 
     await page.goto(`${recordBase}/lightning/o/Zeitbuchung__c/list`, { waitUntil: 'domcontentloaded', timeout: 60000 });
@@ -253,7 +255,7 @@ test.describe('[SCRUM-550] Kontingent E2E', () => {
     await dialog.locator('input[name="Buchungsdatum__c"]').fill(dateStr);
     const lookup = dialog.locator('input[aria-label="Fall"]');
     await lookup.click();
-    await lookup.fill(`${caseNumber} ${caseId}`);
+    await lookup.fill(caseNumber); // Sonde 550b: nur CaseNumber — Id-Token liefert keine Treffer;
     const option = page.getByRole('option').filter({ hasText: caseNumber }).first();
     await option.waitFor({ state: 'visible', timeout: 20000 });
     await option.click();
@@ -281,6 +283,7 @@ test.describe('[SCRUM-550] Kontingent E2E', () => {
 
   // ---------------------------------------------------------------- AC7 Close
   test('[SCRUM-550][AC7] Monatsabschluss über UI: Snapshot-Werte + Buchung im geschlossenen Monat abgewiesen', async ({ page }) => {
+    test.setTimeout(300000); // Poll-Budget der Engine (async Queueable) + UI-Waits
     // Closing anlegen (Objekt-Listview, New-Modal)
     await page.goto(`${recordBase}/lightning/o/Monatsabschluss__c/list`, { waitUntil: 'domcontentloaded', timeout: 60000 });
     await page.locator('div.slds-global-header, one-appnav').first().waitFor({ state: 'visible', timeout: 60000 });
@@ -337,7 +340,7 @@ test.describe('[SCRUM-550] Kontingent E2E', () => {
       deDate(isoOf(new Date(bookDate.getFullYear(), bookDate.getMonth(), 15))));
     const lookup2 = dialog2.locator('input[aria-label="Fall"]');
     await lookup2.click();
-    await lookup2.fill(`${caseNumber} ${caseId}`);
+    await lookup2.fill(caseNumber);
     const option2 = page.getByRole('option').filter({ hasText: caseNumber }).first();
     await option2.waitFor({ state: 'visible', timeout: 20000 });
     await option2.click();
