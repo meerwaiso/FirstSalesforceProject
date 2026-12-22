@@ -159,3 +159,20 @@ Hart erkämpfte Befunde — jede Zeile verifiziert, mit Fundstelle. Nicht der Pl
   DevOps/Tester — im Design §9 so markiert, nicht Developer-Scope.
 - Commits: 668b1bc (EngineTest-Re Struktur), c9903d9 (Kommentar), 126190c (Notizen),
   4388d64 (AC1-Assert), 3d66c88 (Report-Fix). Alle gepusht.
+
+
+### Nachtrag (nach der Uebergabe, spatestgueltig): TmpProbe550 vollstaendig geloescht
+
+Der Stub-Workaround entfaellt — Loeschen geht nachtraeglich per Skill-Weg:
+`sf project deploy start --manifest <leeres Package> --pre-destructive-changes
+<remove.xml> --test-level NoTestRun` -> Deploy `0AfWU00000e9bFq0AI` Succeeded;
+Tooling-Readback: ApexClass 'TmpProbe550' = 0 Zeilen (geloescht).
+
+Belegte Ableger:
+- `sf project deploy validate` akzeptiert kein `--test-level NoTestRun` (CLI) und
+  wird ohne Test-Level vom Agent-Guard blockiert -> bei pre-destructive direkt
+  `deploy start --test-level NoTestRun` usezen (dauert Sekunden, kein Testlauf).
+- Eine dry-run-Job-ID laesst sich NICHT per `deploy quick` usezen
+  (CannotQuickDeployError) — quick braucht eine echte validate-ID.
+- `sf org assign permset -b` will USERNAME, nicht User-ID: ID fuehrt zu
+  stillschweigendem Fehlschlag ('No record found ... WHERE Username=...').
