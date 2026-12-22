@@ -151,6 +151,7 @@ private class SCRUM550KontingentEngineTest {
     static void ac1Ac2_bookingDeductsEarliestBlockFirst() {
         User u = mkUser('a1');
         assignAllPS(u);
+        Id acc0;
         System.runAs(u) {
             Account acc = new Account(Name = 'K550 AC1/AC2');
             insert acc;
@@ -162,24 +163,26 @@ private class SCRUM550KontingentEngineTest {
                 new List<Decimal>{ 20, 10 },
                 new List<Date>{ WEIT.addMonths(6), WEIT });
             insert blocks; // EIN Bulk-Insert (Trigger: Rest=Anfangs)
-
+            acc0 = acc.Id;
+        }
+        // Case-Insert ALS RUNNING USER (Trigger-FLS, siehe mkCase-Doku)
+        Case c1 = mkCase(acc0, 'K550 AC1');
+        insert c1;
+        System.runAs(u) {
             // Buchung am Montag, 4h -> alles vom fruehest ablaufenden.
-            // (Seed-Reihenfolge ist absichtlich UMDREHT: der fruehe
-            // Block wird ZWEIT inserted — die Engine sortiert selbst.)
-            Case c1 = mkCase(acc.Id, 'K550 AC1');
             Zeitbuchung__c zb = new Zeitbuchung__c(
-                Case__c = c1.Id, Account__c = acc.Id,
+                Case__c = c1.Id, Account__c = acc0,
                 Buchungsdatum__c = MO,
                 Dauer_Stunden__c = 4, Taetigkeit__c = 'Beratung');
             insert zb;
 
             Test.startTest();
-            KontingentService.recalcAccount(acc.Id);
+            KontingentService.recalcAccount(acc0);
             Test.stopTest();
 
             Stundenblock__c early = [SELECT Id, Rest_Stunden__c
                                      FROM Stundenblock__c
-                                     WHERE Account__c = :acc.Id
+                                     WHERE Account__c = :acc0
                                      AND Ablaufdatum__c = :WEIT
                                      WITH SYSTEM_MODE LIMIT 1];
             Stundenverbrauch__c line = onlyLine(zb.Id);
@@ -192,14 +195,17 @@ private class SCRUM550KontingentEngineTest {
                 'AC1: Rest 10-4=6');
 
             // Zweite Buchung 8h -> 6h vom fruehen + 2h vom spaeteren.
-            Case c2 = mkCase(acc.Id, 'K550 AC2');
+        }
+        Case c2 = mkCase(acc0, 'K550 AC2');
+        insert c2;
+        System.runAs(u) {
             Zeitbuchung__c zb2 = new Zeitbuchung__c(
-                Case__c = c2.Id, Account__c = acc.Id,
+                Case__c = c2.Id, Account__c = acc0,
                 Buchungsdatum__c = MO,
                 Dauer_Stunden__c = 8, Taetigkeit__c = 'Schulung');
             insert zb2;
             Test.startTest();
-            KontingentService.recalcAccount(acc.Id);
+            KontingentService.recalcAccount(acc0);
             Test.stopTest();
 
             List<Stundenverbrauch__c> lines2 = linesOf(zb2.Id);
@@ -211,7 +217,7 @@ private class SCRUM550KontingentEngineTest {
             System.assertEquals(0.00, blockRest(early.Id),
                 'AC2: frueher Block restlos verbraucht');
             // Account-Summe (AC8-Nebeneffekt): 30 initial - 12 = 18.
-            System.assertEquals(18.00, accountRest(acc.Id),
+            System.assertEquals(18.00, accountRest(acc0),
                 'AC8: Account-Rest = Summe nicht abgelaufener Blocke');
         }
     }
@@ -227,6 +233,7 @@ private class SCRUM550KontingentEngineTest {
     static void ac3_weekendAndHolidayFactor() {
         User u = mkUser('a3');
         assignAllPS(u);
+        Id acc0;
         System.runAs(u) {
             insert new Feiertag__c(Datum__c = FEIERTAG,
                                    Bezeichnung__c = 'Test-Feiertag');
@@ -234,33 +241,35 @@ private class SCRUM550KontingentEngineTest {
             insert acc;
             insert mkBlocks(acc.Id,
                 new List<Decimal>{ 100 }, new List<Date>{ WEIT });
-
-            List<Case> cases = new List<Case>{
-                mkCase(acc.Id, 'K550 AC3-SA'), mkCase(acc.Id, 'K550 AC3-SO'),
-                mkCase(acc.Id, 'K550 AC3-FEI'), mkCase(acc.Id, 'K550 AC3-MO')
-            };
-            // Hinweis: mkCase insertet einzeln (4 Cases) — fuer den
-            // Bulk-Test zaehlt nur die Zeitbuchung-Saat unten.
+            acc0 = acc.Id;
+        }
+        // Case-Insert ALS RUNNING USER (Trigger-FLS, siehe mkCase-Doku)
+        List<Case> cases = new List<Case>{
+            mkCase(acc0, 'K550 AC3-SA'), mkCase(acc0, 'K550 AC3-SO'),
+            mkCase(acc0, 'K550 AC3-FEI'), mkCase(acc0, 'K550 AC3-MO')
+        };
+        insert cases; // EIN Bulk-Insert (4 Cases)
+        System.runAs(u) {
             List<Zeitbuchung__c> seed = new List<Zeitbuchung__c>{
-                new Zeitbuchung__c(Case__c = cases[0].Id, Account__c = acc.Id,
+                new Zeitbuchung__c(Case__c = cases[0].Id, Account__c = acc0,
                     Buchungsdatum__c = SA, Dauer_Stunden__c = 2),
-                new Zeitbuchung__c(Case__c = cases[1].Id, Account__c = acc.Id,
+                new Zeitbuchung__c(Case__c = cases[1].Id, Account__c = acc0,
                     Buchungsdatum__c = SO, Dauer_Stunden__c = 2),
-                new Zeitbuchung__c(Case__c = cases[2].Id, Account__c = acc.Id,
+                new Zeitbuchung__c(Case__c = cases[2].Id, Account__c = acc0,
                     Buchungsdatum__c = FEIERTAG, Dauer_Stunden__c = 2),
-                new Zeitbuchung__c(Case__c = cases[3].Id, Account__c = acc.Id,
+                new Zeitbuchung__c(Case__c = cases[3].Id, Account__c = acc0,
                     Buchungsdatum__c = MO, Dauer_Stunden__c = 2)
             };
             insert seed; // EIN Bulk-Insert
 
             Test.startTest();
-            KontingentService.recalcAccount(acc.Id);
+            KontingentService.recalcAccount(acc0);
             Test.stopTest();
 
             Map<Date, Zeitbuchung__c> byDate = new Map<Date, Zeitbuchung__c>();
             for (Zeitbuchung__c b : [SELECT Id, Buchungsdatum__c, Faktor__c
                                      FROM Zeitbuchung__c
-                                     WHERE Account__c = :acc.Id
+                                     WHERE Account__c = :acc0
                                      WITH SYSTEM_MODE]) {
                 byDate.put(b.Buchungsdatum__c, b);
             }
@@ -278,7 +287,7 @@ private class SCRUM550KontingentEngineTest {
             System.assertEquals(3.00, saLines[0].Zugebuchte_Stunden__c,
                 'AC3: 2h * 1.5 = 3h wirksam');
             // Gesamtverbrauch 3+3+3+2 = 11h von 100h.
-            System.assertEquals(89.00, blockRest(firstBlockOf(acc.Id)),
+            System.assertEquals(89.00, blockRest(firstBlockOf(acc0)),
                 'AC3: 100-11=89');
         }
     }
@@ -294,6 +303,7 @@ private class SCRUM550KontingentEngineTest {
     static void ac4_parentBlockOnlyWithPermission() {
         User u = mkUser('a4');
         assignAllPS(u);
+        Id parent0, child0;
         System.runAs(u) {
             Account parent = new Account(Name = 'K550 Konzern Eltern');
             insert parent; // ParentId noetig: VOR dem Kind inserten
@@ -304,15 +314,20 @@ private class SCRUM550KontingentEngineTest {
             // Eltern-Block OHNE Erlaubnis, 50h, WEIT.
             insert mkBlocks(parent.Id,
                 new List<Decimal>{ 50 }, new List<Date>{ WEIT });
-            // Tochter ohne eigene Blocke.
-            Case cA4 = mkCase(child.Id, 'K550 AC4-a');
+            parent0 = parent.Id;
+            child0 = child.Id;
+        }
+        // Case-Insert ALS RUNNING USER (Trigger-FLS, siehe mkCase-Doku)
+        Case cA4 = mkCase(child0, 'K550 AC4-a');
+        insert cA4;
+        System.runAs(u) {
             Zeitbuchung__c zb = new Zeitbuchung__c(
-                Case__c = cA4.Id, Account__c = child.Id,
+                Case__c = cA4.Id, Account__c = child0,
                 Buchungsdatum__c = MO, Dauer_Stunden__c = 5);
             insert zb;
 
             Test.startTest();
-            KontingentService.recalcAccount(child.Id);
+            KontingentService.recalcAccount(child0);
             Test.stopTest();
 
             Stundenverbrauch__c line = onlyLine(zb.Id);
@@ -321,18 +336,18 @@ private class SCRUM550KontingentEngineTest {
             System.assertEquals(null, line.Stundenblock__c,
                 'AC4: Ueberzug-Zeile hat keinen Block');
             System.assertEquals(50.00,
-                blockRest(firstBlockOf(parent.Id)),
+                blockRest(firstBlockOf(parent0)),
                 'AC4: Eltern-Rest unveraendert');
 
             // Erlaubnis setzen (Innendienst-Pflege) -> Replay consumes.
             Stundenblock__c pBlock = [SELECT Id, Konzern_Erlaubnis__c
                                       FROM Stundenblock__c
-                                      WHERE Account__c = :parent.Id
+                                      WHERE Account__c = :parent0
                                       WITH SYSTEM_MODE];
             pBlock.Konzern_Erlaubnis__c = true;
             update pBlock;
             Test.startTest();
-            KontingentService.recalcAccount(child.Id);
+            KontingentService.recalcAccount(child0);
             Test.stopTest();
 
             line = onlyLine(zb.Id);
@@ -347,17 +362,20 @@ private class SCRUM550KontingentEngineTest {
             // ZUERST zb replays ( CreatedDate-frueher): zb zieht jetzt
             // 2h vom eigenen + 3h vom Eltern-Block; zb2 (4h) findet
             // beim eigenen Block Rest 0 vor -> alles vom Eltern-Block.
-            Stundenblock__c cBlock = mkBlocks(child.Id,
+            Stundenblock__c cBlock = mkBlocks(child0,
                 new List<Decimal>{ 2 },
                 new List<Date>{ WEIT.addMonths(6) })[0];
             insert cBlock;
-            Case cA4b = mkCase(child.Id, 'K550 AC4-b');
+        }
+        Case cA4b = mkCase(child0, 'K550 AC4-b');
+        insert cA4b;
+        System.runAs(u) {
             Zeitbuchung__c zb2 = new Zeitbuchung__c(
-                Case__c = cA4b.Id, Account__c = child.Id,
+                Case__c = cA4b.Id, Account__c = child0,
                 Buchungsdatum__c = MO, Dauer_Stunden__c = 4);
             insert zb2;
             Test.startTest();
-            KontingentService.recalcAccount(child.Id);
+            KontingentService.recalcAccount(child0);
             Test.stopTest();
 
             List<Stundenverbrauch__c> zbLines = linesOf(zb.Id);
@@ -399,33 +417,36 @@ private class SCRUM550KontingentEngineTest {
     static void ac5_overrunAndDecisions() {
         User u = mkUser('a5');
         assignAllPS(u);
+        Id acc0;
+        // Bookingstermin: naechster Montag relativ zu heute —
+        // IMMER Werktag (Faktor 1.0, deterministisch) und IMMER
+        // in der Zukunft (Replay-Block-Filter: Ablauf >= Buchung).
+        Date bookingDate = nextMonday(Date.today());
         System.runAs(u) {
-            // Bookingstermin: naechster Montag relativ zu heute —
-            // IMMER Werktag (Faktor 1.0, deterministisch) und IMMER
-            // in der Zukunft (Replay-Block-Filter: Ablauf >= Buchung).
-            Date bookingDate = nextMonday(Date.today());
             Account acc = new Account(Name = 'K550 AC5');
             insert acc;
             // Block A 5h, WEIT — wird von zb (8h) voll verbraucht.
             insert mkBlocks(acc.Id,
                 new List<Decimal>{ 5 }, new List<Date>{ WEIT });
-
-            // High-Priority-Case: Buchung ohne Kontingent bleibt zulaessig.
-            Case c = new Case(Origin = 'Web', Priority = 'High',
-                              Subject = 'K550 dringend', AccountId = acc.Id);
-            insert c;
+            acc0 = acc.Id;
+        }
+        // High-Priority-Case: INSERT ALS RUNNING USER (Trigger-FLS).
+        Case c = new Case(Origin = 'Web', Priority = 'High',
+                          Subject = 'K550 dringend', AccountId = acc0);
+        insert c;
+        System.runAs(u) {
             Zeitbuchung__c zb = new Zeitbuchung__c(
                 Case__c = c.Id, Buchungsdatum__c = bookingDate,
                 Dauer_Stunden__c = 8);
             insert zb; // Account__c kommt aus dem Case (Trigger, bulk)
 
             Test.startTest();
-            KontingentService.recalcAccount(acc.Id);
+            KontingentService.recalcAccount(acc0);
             Test.stopTest();
 
             Zeitbuchung__c reloaded = [SELECT Account__c FROM Zeitbuchung__c
                                        WHERE Id = :zb.Id WITH SYSTEM_MODE];
-            System.assertEquals(acc.Id, reloaded.Account__c,
+            System.assertEquals(acc0, reloaded.Account__c,
                 'Trigger fuellt Account__c aus Case');
 
             List<Stundenverbrauch__c> lines = linesOf(zb.Id);
@@ -444,7 +465,7 @@ private class SCRUM550KontingentEngineTest {
             update lines[1]; // User-DML (TL-PS) -> Audit via LastModifiedBy
 
             Test.startTest();
-            KontingentService.recalcAccount(acc.Id);
+            KontingentService.recalcAccount(acc0);
             Test.stopTest();
             List<Stundenverbrauch__c> entschieden = [
                 SELECT Id, Zugebuchte_Stunden__c
@@ -459,13 +480,16 @@ private class SCRUM550KontingentEngineTest {
                 'AC5: Entscheidungszeile unveraendert (3h)');
 
             // Zweite Buchung ohne Deckung -> frische Offen-Ueberzug-Zeile.
-            Case cA5b = mkCase(acc.Id, 'K550 AC5-b');
+        }
+        Case cA5b = mkCase(acc0, 'K550 AC5-b');
+        insert cA5b;
+        System.runAs(u) {
             Zeitbuchung__c zb2 = new Zeitbuchung__c(
-                Case__c = cA5b.Id, Account__c = acc.Id,
+                Case__c = cA5b.Id, Account__c = acc0,
                 Buchungsdatum__c = bookingDate, Dauer_Stunden__c = 3);
             insert zb2;
             Test.startTest();
-            KontingentService.recalcAccount(acc.Id);
+            KontingentService.recalcAccount(acc0);
             Test.stopTest();
             List<Stundenverbrauch__c> fresh = linesOf(zb2.Id);
             System.assertEquals(true, fresh[0].Ist_Ueberzug__c,
@@ -494,13 +518,13 @@ private class SCRUM550KontingentEngineTest {
             // Entscheidungs-Stunden von B (Rest 5-3=2).
             // Deterministisch, unabhaengig vom Ausfuehrungsdatum.
             Stundenblock__c bBlock = new Stundenblock__c(
-                Account__c = acc.Id, Anfangs_Stunden__c = 5,
+                Account__c = acc0, Anfangs_Stunden__c = 5,
                 Ablaufdatum__c = Date.today());
             insert bBlock;
             fresh[0].Ueberzug_Entscheidung__c = 'Vom_Block_abgezogen';
             update fresh[0]; // jetzt zulaessig (B aktiv, Rest 5)
             Test.startTest();
-            KontingentService.recalcAccount(acc.Id);
+            KontingentService.recalcAccount(acc0);
             Test.stopTest();
             System.assertEquals(2.00, blockRest(bBlock.Id),
                 'AC5: Entscheidung verrechnet 3h vom aktiven Block (5-3=2)');
@@ -539,12 +563,34 @@ private class SCRUM550KontingentEngineTest {
         return first.addDays(toMonday);
     }
 
-    /** Case fuer Zeitbuchung (Case__c ist required, Design § 2.2). */
+    /**
+     * Case fuer Zeitbuchung (Case__c ist required, Design § 2.2).
+     * INSERT ALS RUNNING USER — nicht unter runAs (Haus-Präzedenz
+     * SalesDepartureHandoverTest ~Z.337 + SCRUM442TestFixtures Cause A): ein Case-Insert
+     * federt ~10 Case-Trigger, die Case-Felder schreiben (Satisfaction, ProblemSerie,
+     * Reaction, QueueAssignment, Ingest, GroupRollup, LastCaseDate, ...). Gemessen
+     * (Validate 0AfWU00000e959V0AQ, alle 8 Methoden): 'fields being inaccessible on
+     * Sobject Case' — dem Fixture-User fehlt editierbare FLS auf genau diesen
+     * trigger-geschriebenen Feldern; SCRUM442_TestObjectAccess gibt nur Objekt-CRUD.
+     * Der Case ist reines Fixture für Zeitbuchung.Case__c und muss nicht unter der
+     * Fixture-User-FLS entstehen; die fachlichen DML bleiben unter runAs.
+     */
     private static Case mkCase(Id accId, String subject) {
-        Case c = new Case(Origin = 'Web', Status = 'New',
-                          Subject = subject, AccountId = accId);
-        insert c;
-        return c;
+        return new Case(Origin = 'Web', Status = 'New',
+                        Subject = subject, AccountId = accId);
+    }
+
+    /**
+     * Case-INSERT als RUNNING USER (nicht unter runAs) — Haus-Präzedenz
+     * SalesDepartureHandoverTest ~Z.337: der Running User sieht alle Felder,
+     * die die ~10 Case-Trigger beim Insert schreiben (Satisfaction, ProblemSerie,
+     * Reaction, QueueAssignment, Ingest, GroupRollup, LastCaseDate, ...).
+     * Gemessen (Validate 0AfWU00000e959V0AQ): unter runAs fehlt dem Fixture-User
+     * die editierbare FLS auf genau diesen Feldern ('fields being inaccessible
+     * on Sobject Case'); SCRUM442_TestObjectAccess gibt nur Objekt-CRUD.
+     */
+    private static void seedCasesAsRunningUser(List<Case> cases) {
+        insert cases;
     }
 
     // ------------------------------------------------------------- AC6
@@ -558,23 +604,29 @@ private class SCRUM550KontingentEngineTest {
     static void ac6_lateCorrectionRestoresBalance() {
         User u = mkUser('a6');
         assignAllPS(u);
+        Id acc0;
         System.runAs(u) {
             Account acc = new Account(Name = 'K550 AC6');
             insert acc;
             insert mkBlocks(acc.Id,
                 new List<Decimal>{ 10 }, new List<Date>{ WEIT });
-
+            acc0 = acc.Id;
+        }
+        // Case-Insert ALS RUNNING USER (Trigger-FLS, siehe mkCase-Doku)
+        Case cA6 = mkCase(acc0, 'K550 AC6-orig');
+        insert cA6;
+        Zeitbuchung__c orig; // Scope: wird im 3. runAs-Block gebraucht
+        System.runAs(u) {
             // Original: 6h am Montag (falsch erfasst).
-            Case cA6 = mkCase(acc.Id, 'K550 AC6-orig');
-            Zeitbuchung__c orig = new Zeitbuchung__c(
-                Case__c = cA6.Id, Account__c = acc.Id,
+            orig = new Zeitbuchung__c(
+                Case__c = cA6.Id, Account__c = acc0,
                 Buchungsdatum__c = MO,
                 Dauer_Stunden__c = 6, Taetigkeit__c = 'Falsch erfasst');
             insert orig;
             Test.startTest();
-            KontingentService.recalcAccount(acc.Id);
+            KontingentService.recalcAccount(acc0);
             Test.stopTest();
-            System.assertEquals(4.00, blockRest(firstBlockOf(acc.Id)),
+            System.assertEquals(4.00, blockRest(firstBlockOf(acc0)),
                 'AC6: nach Original 10-6=4');
 
             // Korrektur: Storno (System-Pfad, s. Klassenkopf) +
@@ -584,20 +636,23 @@ private class SCRUM550KontingentEngineTest {
             Database.update(new List<Zeitbuchung__c>{
                 new Zeitbuchung__c(Id = orig.Id, Storniert__c = true)
             }, false, AccessLevel.SYSTEM_MODE);
-            Case cA6b = mkCase(acc.Id, 'K550 AC6-korrektur');
+        }
+        Case cA6b = mkCase(acc0, 'K550 AC6-korrektur');
+        insert cA6b;
+        System.runAs(u) {
             Zeitbuchung__c korrr = new Zeitbuchung__c(
-                Case__c = cA6b.Id, Account__c = acc.Id,
+                Case__c = cA6b.Id, Account__c = acc0,
                 Buchungsdatum__c = MO,
                 Dauer_Stunden__c = 2, Korrektur_von__c = orig.Id,
                 Korrektur_Grund__c = 'Dauer war 6h statt 2h');
             insert korrr;
 
             Test.startTest();
-            KontingentService.recalcAccount(acc.Id);
+            KontingentService.recalcAccount(acc0);
             Test.stopTest();
 
             // Saldo: nur die Korrektur (2h) zaehlt -> Rest 8.
-            System.assertEquals(8.00, blockRest(firstBlockOf(acc.Id)),
+            System.assertEquals(8.00, blockRest(firstBlockOf(acc0)),
                 'AC6: Voll-Replay stellt Saldo her (10-2=8)');
             // Audit-Felder.
             Zeitbuchung__c origReload = [SELECT Storniert__c
@@ -633,28 +688,35 @@ private class SCRUM550KontingentEngineTest {
     static void ac7_closedMonthLocksBookings() {
         User u = mkUser('a7');
         assignAllPS(u);
+        Id acc0;
+        Date bookingDate;
         System.runAs(u) {
             Account acc = new Account(Name = 'K550 AC7');
             insert acc;
             insert mkBlocks(acc.Id,
                 new List<Decimal>{ 10 }, new List<Date>{ WEIT });
-
+            acc0 = acc.Id;
+        }
+        // Case-Insert ALS RUNNING USER (Trigger-FLS, siehe mkCase-Doku)
+        Case cA7 = mkCase(acc0, 'K550 AC7');
+        insert cA7;
+        Zeitbuchung__c zb; // Scope: wird im 3. runAs-Block gebraucht
+        System.runAs(u) {
             // Buchung im LAUFENDEN Monat (2h) + Close desselben Monats.
             // Erster Montag des Monats: immer Werktag (Faktor 1.0 ->
             // Verbraucht deterministisch 2.00) und immer im
             // Monatsfenster des Closes.
-            Date bookingDate = firstMondayOfMonth(Date.today());
-            Case cA7 = mkCase(acc.Id, 'K550 AC7');
-            Zeitbuchung__c zb = new Zeitbuchung__c(
-                Case__c = cA7.Id, Account__c = acc.Id,
+            bookingDate = firstMondayOfMonth(Date.today());
+            zb = new Zeitbuchung__c(
+                Case__c = cA7.Id, Account__c = acc0,
                 Buchungsdatum__c = bookingDate, Dauer_Stunden__c = 2);
             insert zb;
             Test.startTest();
-            KontingentService.recalcAccount(acc.Id);
+            KontingentService.recalcAccount(acc0);
             Test.stopTest();
 
             Monatsabschluss__c close = new Monatsabschluss__c(
-                Account__c = acc.Id,
+                Account__c = acc0,
                 Monat__c = ZeitbuchungHandler.firstOfMonth(Date.today()));
             insert close; // Trigger normalisiert + Queueable (laeuft nicht)
 
@@ -686,11 +748,14 @@ private class SCRUM550KontingentEngineTest {
                 '§2.6: Rest = Account-Rest am Close-Tag');
 
             // Neue inhaltliche Buchung im geschlossenen Monat -> Sperre.
+        }
+        Case cA7b = mkCase(acc0, 'K550 AC7-gesperrt');
+        insert cA7b;
+        System.runAs(u) {
             Boolean locked = false;
             try {
-                Case cA7b = mkCase(acc.Id, 'K550 AC7-gesperrt');
                 insert new Zeitbuchung__c(
-                    Case__c = cA7b.Id, Account__c = acc.Id,
+                    Case__c = cA7b.Id, Account__c = acc0,
                     Buchungsdatum__c = bookingDate, Dauer_Stunden__c = 1);
             } catch (DmlException e) {
                 locked = true;
@@ -705,7 +770,7 @@ private class SCRUM550KontingentEngineTest {
             Boolean dupBlocked = false;
             try {
                 insert new Monatsabschluss__c(
-                    Account__c = acc.Id,
+                    Account__c = acc0,
                     Monat__c = ZeitbuchungHandler.firstOfMonth(Date.today()));
             } catch (DmlException e) {
                 dupBlocked = true;
@@ -737,18 +802,24 @@ private class SCRUM550KontingentEngineTest {
     static void deleteGuardsBlockUserDeletion() {
         User u = mkUser('gd');
         assignAllPS(u);
+        Id acc0;
         System.runAs(u) {
             Account acc = new Account(Name = 'K550 Guards');
             insert acc;
             insert mkBlocks(acc.Id,
                 new List<Decimal>{ 10 }, new List<Date>{ WEIT });
-            Case cGd = mkCase(acc.Id, 'K550 Guards');
+            acc0 = acc.Id;
+        }
+        // Case-Insert ALS RUNNING USER (Trigger-FLS, siehe mkCase-Doku)
+        Case cGd = mkCase(acc0, 'K550 Guards');
+        insert cGd;
+        System.runAs(u) {
             Zeitbuchung__c zb = new Zeitbuchung__c(
-                Case__c = cGd.Id, Account__c = acc.Id,
+                Case__c = cGd.Id, Account__c = acc0,
                 Buchungsdatum__c = MO, Dauer_Stunden__c = 2);
             insert zb;
             Test.startTest();
-            KontingentService.recalcAccount(acc.Id);
+            KontingentService.recalcAccount(acc0);
             Test.stopTest();
 
             Boolean bookingGuard = false;
@@ -777,14 +848,20 @@ private class SCRUM550KontingentEngineTest {
     static void zeroDurationRejected() {
         User u = mkUser('zd');
         assignAllPS(u);
+        Id acc0;
         System.runAs(u) {
             Account acc = new Account(Name = 'K550 Dauer0');
             insert acc;
-            Case cZd = mkCase(acc.Id, 'K550 Dauer0');
+            acc0 = acc.Id;
+        }
+        // Case-Insert ALS RUNNING USER (Trigger-FLS, siehe mkCase-Doku)
+        Case cZd = mkCase(acc0, 'K550 Dauer0');
+        insert cZd;
+        System.runAs(u) {
             Boolean rejected = false;
             try {
                 insert new Zeitbuchung__c(
-                    Case__c = cZd.Id, Account__c = acc.Id,
+                    Case__c = cZd.Id, Account__c = acc0,
                     Buchungsdatum__c = MO, Dauer_Stunden__c = 0);
             } catch (DmlException e) {
                 rejected = true;
