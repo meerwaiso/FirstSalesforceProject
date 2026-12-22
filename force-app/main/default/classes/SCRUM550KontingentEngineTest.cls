@@ -171,11 +171,14 @@ private class SCRUM550KontingentEngineTest {
             insert blocks; // EIN Bulk-Insert (Trigger: Rest=Anfangs)
             acc0 = acc.Id;
         }
-        // Case-Insert ALS RUNNING USER (Trigger-FLS, siehe mkCase-Doku)
-        Case c1 = mkCase(acc0, 'K550 AC1');
-        insert c1;
-        Case c2 = mkCase(acc0, 'K550 AC2');
-        insert c2;
+        // Case-Seeds im EIGENEN Savepoint als Running User (siehe adminUser-Doku)
+        Case c1, c2;
+        System.runAs(adminUser()) {
+            c1 = mkCase(acc0, 'K550 AC1');
+            insert c1;
+            c2 = mkCase(acc0, 'K550 AC2');
+            insert c2;
+        }
         Stundenblock__c early; // Scope: Asserts nach dem EINEN Test-Fenster
         Zeitbuchung__c zb;
         Zeitbuchung__c zb2;
@@ -255,12 +258,15 @@ private class SCRUM550KontingentEngineTest {
                 new List<Decimal>{ 100 }, new List<Date>{ WEIT });
             acc0 = acc.Id;
         }
-        // Case-Insert ALS RUNNING USER (Trigger-FLS, siehe mkCase-Doku)
-        List<Case> cases = new List<Case>{
-            mkCase(acc0, 'K550 AC3-SA'), mkCase(acc0, 'K550 AC3-SO'),
-            mkCase(acc0, 'K550 AC3-FEI'), mkCase(acc0, 'K550 AC3-MO')
-        };
-        insert cases; // EIN Bulk-Insert (4 Cases)
+        // Case-Seeds im EIGENEN Savepoint als Running User (siehe adminUser-Doku)
+        List<Case> cases;
+        System.runAs(adminUser()) {
+            cases = new List<Case>{
+                mkCase(acc0, 'K550 AC3-SA'), mkCase(acc0, 'K550 AC3-SO'),
+                mkCase(acc0, 'K550 AC3-FEI'), mkCase(acc0, 'K550 AC3-MO')
+            };
+            insert cases; // EIN Bulk-Insert (4 Cases)
+        }
         System.runAs(u) {
             List<Zeitbuchung__c> seed = new List<Zeitbuchung__c>{
                 new Zeitbuchung__c(Case__c = cases[0].Id, Account__c = acc0,
@@ -327,9 +333,12 @@ private class SCRUM550KontingentEngineTest {
             parent0 = parent.Id;
             child0 = child.Id;
         }
-        // Case-Insert ALS RUNNING USER (Trigger-FLS, siehe mkCase-Doku)
-        Case cA4 = mkCase(child0, 'K550 AC4-a');
-        insert cA4;
+        // Case-Seed im EIGENEN Savepoint als Running User (siehe adminUser-Doku)
+        Case cA4;
+        System.runAs(adminUser()) {
+            cA4 = mkCase(child0, 'K550 AC4-a');
+            insert cA4;
+        }
         // Scope-Hoists: Block 2 (AC4-b) nutzt zb, pBlock, cBlock.
         Zeitbuchung__c zb;
         Stundenblock__c pBlock;
@@ -376,8 +385,11 @@ private class SCRUM550KontingentEngineTest {
                 new List<Date>{ WEIT.addMonths(6) })[0];
             insert cBlock;
         }
-        Case cA4b = mkCase(child0, 'K550 AC4-b');
-        insert cA4b;
+        Case cA4b;
+        System.runAs(adminUser()) {
+            cA4b = mkCase(child0, 'K550 AC4-b');
+            insert cA4b;
+        }
         System.runAs(u) {
             Zeitbuchung__c zb2 = new Zeitbuchung__c(
                 Case__c = cA4b.Id, Account__c = child0,
@@ -437,10 +449,14 @@ private class SCRUM550KontingentEngineTest {
                 new List<Decimal>{ 5 }, new List<Date>{ WEIT });
             acc0 = acc.Id;
         }
-        // High-Priority-Case: INSERT ALS RUNNING USER (Trigger-FLS).
-        Case c = new Case(Origin = 'Web', Priority = 'High',
-                          Subject = 'K550 dringend', AccountId = acc0);
-        insert c;
+        // High-Priority-Case: Seed im EIGENEN Savepoint als Running User
+        // (siehe adminUser-Doku).
+        Case c;
+        System.runAs(adminUser()) {
+            c = new Case(Origin = 'Web', Priority = 'High',
+                         Subject = 'K550 dringend', AccountId = acc0);
+            insert c;
+        }
         System.runAs(u) {
             Zeitbuchung__c zb = new Zeitbuchung__c(
                 Case__c = c.Id, Buchungsdatum__c = bookingDate,
@@ -490,8 +506,11 @@ private class SCRUM550KontingentEngineTest {
 
             // Zweite Buchung ohne Deckung -> frische Offen-Ueberzug-Zeile.
         }
-        Case cA5b = mkCase(acc0, 'K550 AC5-b');
-        insert cA5b;
+        Case cA5b;
+        System.runAs(adminUser()) {
+            cA5b = mkCase(acc0, 'K550 AC5-b');
+            insert cA5b;
+        }
         System.runAs(u) {
             Zeitbuchung__c zb2 = new Zeitbuchung__c(
                 Case__c = cA5b.Id, Account__c = acc0,
@@ -578,33 +597,31 @@ private class SCRUM550KontingentEngineTest {
     }
 
     /**
+     * Running-User-Referenz fuer Fixture-Case-Seeds (Haus-Präzedenz
+     * SalesDepartureHandoverTest ~Z.346): ein runAs auf den EIGENEN Running
+     * User ist ein eigener Savepoint — der Case-Seed folgt damit nie auf
+     * PermissionSetAssignment-DML im selben Savepoint (MIXED_DML) und sieht
+     * alle Felder, ohne dass der Fixture-User eine Case-FLS braucht.
+     */
+    private static User adminUser() {
+        return new User(Id = UserInfo.getUserId());
+    }
+
+    /**
      * Case fuer Zeitbuchung (Case__c ist required, Design § 2.2).
-     * INSERT ALS RUNNING USER — nicht unter runAs (Haus-Präzedenz
-     * SalesDepartureHandoverTest ~Z.337 + SCRUM442TestFixtures Cause A): ein Case-Insert
-     * federt ~10 Case-Trigger, die Case-Felder schreiben (Satisfaction, ProblemSerie,
-     * Reaction, QueueAssignment, Ingest, GroupRollup, LastCaseDate, ...). Gemessen
-     * (Validate 0AfWU00000e959V0AQ, alle 8 Methoden): 'fields being inaccessible on
-     * Sobject Case' — dem Fixture-User fehlt editierbare FLS auf genau diesen
-     * trigger-geschriebenen Feldern; SCRUM442_TestObjectAccess gibt nur Objekt-CRUD.
-     * Der Case ist reines Fixture für Zeitbuchung.Case__c und muss nicht unter der
-     * Fixture-User-FLS entstehen; die fachlichen DML bleiben unter runAs.
+     * Der Seed laeuft NICHT in runAs(fixtureUser): dem Fixture-User fehlt
+     * editierbare FLS auf Case.Origin/Status/Subject ('fields being
+     * inaccessible on Sobject Case', gemessen 22.12. TmpProbe550B p2 —
+     * SCRUM442_TestObjectAccess gibt nur Objekt-CRUD). Der Insert erfolgt
+     * deshalb in runAs(adminUser()) — eigener Savepoint, Running User sieht
+     * alle Felder (Haus-Präzedenz SalesDepartureHandoverTest ~Z.346).
+     * Die fruehere Begruendung "~10 Case-Trigger schreiben Case-Felder" war
+     * FALSCH: die Test-Org hat 0 Case-Trigger (gemessen 23.12. via
+     * TriggerDefinition-Query); die Inaccessibility war reine Fixture-FLS.
      */
     private static Case mkCase(Id accId, String subject) {
         return new Case(Origin = 'Web', Status = 'New',
                         Subject = subject, AccountId = accId);
-    }
-
-    /**
-     * Case-INSERT als RUNNING USER (nicht unter runAs) — Haus-Präzedenz
-     * SalesDepartureHandoverTest ~Z.337: der Running User sieht alle Felder,
-     * die die ~10 Case-Trigger beim Insert schreiben (Satisfaction, ProblemSerie,
-     * Reaction, QueueAssignment, Ingest, GroupRollup, LastCaseDate, ...).
-     * Gemessen (Validate 0AfWU00000e959V0AQ): unter runAs fehlt dem Fixture-User
-     * die editierbare FLS auf genau diesen Feldern ('fields being inaccessible
-     * on Sobject Case'); SCRUM442_TestObjectAccess gibt nur Objekt-CRUD.
-     */
-    private static void seedCasesAsRunningUser(List<Case> cases) {
-        insert cases;
     }
 
     // ------------------------------------------------------------- AC6
@@ -626,9 +643,12 @@ private class SCRUM550KontingentEngineTest {
                 new List<Decimal>{ 10 }, new List<Date>{ WEIT });
             acc0 = acc.Id;
         }
-        // Case-Insert ALS RUNNING USER (Trigger-FLS, siehe mkCase-Doku)
-        Case cA6 = mkCase(acc0, 'K550 AC6-orig');
-        insert cA6;
+        // Case-Seed im EIGENEN Savepoint als Running User (siehe adminUser-Doku)
+        Case cA6;
+        System.runAs(adminUser()) {
+            cA6 = mkCase(acc0, 'K550 AC6-orig');
+            insert cA6;
+        }
         Zeitbuchung__c orig; // Scope: wird im 3. runAs-Block gebraucht
         System.runAs(u) {
             // Original: 6h am Montag (falsch erfasst).
@@ -649,8 +669,11 @@ private class SCRUM550KontingentEngineTest {
                 new Zeitbuchung__c(Id = orig.Id, Storniert__c = true)
             }, false, AccessLevel.SYSTEM_MODE);
         }
-        Case cA6b = mkCase(acc0, 'K550 AC6-korrektur');
-        insert cA6b;
+        Case cA6b;
+        System.runAs(adminUser()) {
+            cA6b = mkCase(acc0, 'K550 AC6-korrektur');
+            insert cA6b;
+        }
         System.runAs(u) {
             // Korrektur_von__c ist in KEINER PS editierbar (ADR-8
             // Engine-Space; gemessen Validate #8 Z.653: 'fields being
@@ -714,9 +737,12 @@ private class SCRUM550KontingentEngineTest {
                 new List<Decimal>{ 10 }, new List<Date>{ WEIT });
             acc0 = acc.Id;
         }
-        // Case-Insert ALS RUNNING USER (Trigger-FLS, siehe mkCase-Doku)
-        Case cA7 = mkCase(acc0, 'K550 AC7');
-        insert cA7;
+        // Case-Seed im EIGENEN Savepoint als Running User (siehe adminUser-Doku)
+        Case cA7;
+        System.runAs(adminUser()) {
+            cA7 = mkCase(acc0, 'K550 AC7');
+            insert cA7;
+        }
         Zeitbuchung__c zb; // Scope: wird im 3. runAs-Block gebraucht
         System.runAs(u) {
             // Buchung im LAUFENDEN Monat (2h) + Close desselben Monats.
@@ -764,8 +790,11 @@ private class SCRUM550KontingentEngineTest {
 
             // Neue inhaltliche Buchung im geschlossenen Monat -> Sperre.
         }
-        Case cA7b = mkCase(acc0, 'K550 AC7-gesperrt');
-        insert cA7b;
+        Case cA7b;
+        System.runAs(adminUser()) {
+            cA7b = mkCase(acc0, 'K550 AC7-gesperrt');
+            insert cA7b;
+        }
         System.runAs(u) {
             Boolean locked = false;
             try {
@@ -825,9 +854,12 @@ private class SCRUM550KontingentEngineTest {
                 new List<Decimal>{ 10 }, new List<Date>{ WEIT });
             acc0 = acc.Id;
         }
-        // Case-Insert ALS RUNNING USER (Trigger-FLS, siehe mkCase-Doku)
-        Case cGd = mkCase(acc0, 'K550 Guards');
-        insert cGd;
+        // Case-Seed im EIGENEN Savepoint als Running User (siehe adminUser-Doku)
+        Case cGd;
+        System.runAs(adminUser()) {
+            cGd = mkCase(acc0, 'K550 Guards');
+            insert cGd;
+        }
         System.runAs(u) {
             Zeitbuchung__c zb = new Zeitbuchung__c(
                 Case__c = cGd.Id, Account__c = acc0,
@@ -867,9 +899,12 @@ private class SCRUM550KontingentEngineTest {
             insert acc;
             acc0 = acc.Id;
         }
-        // Case-Insert ALS RUNNING USER (Trigger-FLS, siehe mkCase-Doku)
-        Case cZd = mkCase(acc0, 'K550 Dauer0');
-        insert cZd;
+        // Case-Seed im EIGENEN Savepoint als Running User (siehe adminUser-Doku)
+        Case cZd;
+        System.runAs(adminUser()) {
+            cZd = mkCase(acc0, 'K550 Dauer0');
+            insert cZd;
+        }
         System.runAs(u) {
             Boolean rejected = false;
             try {

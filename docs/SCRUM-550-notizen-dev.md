@@ -176,3 +176,44 @@ Belegte Ableger:
   (CannotQuickDeployError) — quick braucht eine echte validate-ID.
 - `sf org assign permset -b` will USERNAME, nicht User-ID: ID fuehrt zu
   stillschweigendem Fehlschlag ('No record found ... WHERE Username=...').
+
+## 23.12. Rework — CI rot (MIXED_DML) — Root-Cause und Fix
+
+**Symptom:** CI-Run 51192522502 (Head fbee8e3) rot: 8x SCRUM550KontingentEngineTest
+mit `MIXED_DML_OPERATION ... Case, original object: PermissionSetAssignment`.
+Lokal reproduziert (sf apex run test, 8/8 fail).
+
+**Root-Cause (gemessen 23.12. mit TmpProbe550B/C/D; Sonden danach aus der Org
+geloescht, Deploy 0AfWU00000e9fUj0AI, Readback 0 Zeilen):**
+1. MIXED_DML-Regel: Setup-DML (User, PermissionSetAssignment) und Non-Setup-DML
+   (Case, Contact, Custom-Objekte) koennen nicht im selben Transaction-Savepoint
+   leben — in BEIDE Richtungen (Sonde p5/p6: PSA->Contact und Contact->PSA beide
+   rot, Wortlaut spiegelverkehrt). DML INNERHALB runAs ist ausgenommen (p7 gruen)
+   — runAs oeffnet einen eigenen Savepoint (Haus-Präzedenz
+   SalesDepartureHandoverTest Z.328-331, dort wörtlich derselbe Fehler massgebend).
+2. EngineTest seit 81f88e6: Case-Inserts AUSSERHALB runAs, nach der PSA-Insert
+   (assignAllPS) -> strukturell fehlerhafte Form in allen 8 Methoden.
+3. FRUEHER FALSE GREEN: Deploy-/Validate-Testkontext erzwingt MIXED_DML NICHT —
+   Haus-Fakt in ci.yml (SCRUM-483): 'stage 1 alone reported 9/9 green for tests
+   that fail 8/9 with MIXED_DML_OPERATION in a normal run'. Validate #7-#10 und
+   der Final-Deploy (0AfWU00000e9cv40AA, EngineTest applied 23:18 CET) waren
+   dahergruen, obwohl die Form rott war. Nur CI Stage 3 (sf apex run test =
+   Normal-Run) wurde rot.
+4. Die alte Begruendung in mkCase-/seedCasesAsRunningUser-Doku ('~10 Case-Trigger
+   schreiben Case-Felder') war FALSCH: Test-Org hat 0 Case-Trigger
+   (TriggerDefinition-Query TableEnumOrId='Case'). Die gemessene Inaccessibility
+   (Validate #6) war reine Fixture-FLS auf Case-Origin/Status/Subject
+   (442-PS = nur Objekt-CRUD; Sonde e2 reproduziert 'fields being inaccessible').
+5. Experiment A (NEGATIV — dokumentiert, damit niemand es erneut probiert):
+   PS-Zuweisung an den Running User (devops-agent) ist NICHT die Ursache.
+   4 PS am 00:13 entfernt, p5/p6 blieben rot; nach dem Fix wieder zugewiesen
+   (Readback 4 Zuweisungen).
+
+**Fix (Haus-Pattern, SDH Z.338-349):** Alle 12 Case-Seed-Stellen in je einen
+eigenen `System.runAs(adminUser())`-Savepoint verschoben
+(`adminUser()` = `new User(Id = UserInfo.getUserId())`); toter Helper
+seedCasesAsRunningUser geloescht; mkCase-Doku korrigiert. Form vorher per
+Sonde e1 validiert (AC1-Form mit Admin-RunAs-Case-Seed: gruen).
+
+**Ergebnis:** 25/25 gruen im NORMAL-RUN (EngineTest 8/8, NotifyTest 10/10,
+FlsTest 4/4, MigrationTest 3/3 — je ein `sf apex run test --synchronous`-Lauf).
