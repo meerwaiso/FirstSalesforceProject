@@ -3,10 +3,11 @@
      + die drei Default-Layouts aus SCRUM-549 (Commit 95be297, via PR #297 auf master;
      Architect-Befund 24928: ohne sie Test-Org-only-Drift wie 315/384/386/390).
      Verifiziert gegen origin/master 73ca6a4 (Alle Members haben Quelldateien).
-     ACHTUNG Agent_Field_Access: die master-Fassung trägt auch Feld-FLS-Einträge aus
-     SCRUM-544/545 (Erledigt, noch NICHT in Prod). Wird 547 allein vor 544/545
-     deployt, referenziert das PS Prod unbekannte Felder -> 544/545 zuerst bzw.
-     im selben Bundel deployen. -->
+     Agent_Field_Access: einziger Unterschied zum validierten 20.12-Buendel
+     (Tag release/2026-12-20-buendel = master 1076ca6, Read-back 107/107) sind
+     die 20 Feldeintraege dieser Story (git diff gemessen, 24933/24934); alle
+     uebrigen referenzierten Felder liegen in Prod. 547 darf allein deployt
+     werden — Salesforce ordnet Felder vor PS innerhalb eines Deploys. -->
 <Package xmlns="http://soap.sforce.com/2006/04/metadata">
     <version>67.0</version>
     <types>
