@@ -85,3 +85,41 @@ Hart erkämpfte Befunde — jede Zeile verifiziert, mit Fundstelle. Nicht der Pl
 - **EngineTest Refactor** (Commit 81f88e6): Case-Insert als Running User außerhalb runAs
   (Trigger-FLS auf Case), ID-Hoisting acc0/parent0/child0, bookingDate vor Block 1.
 - Validate #7 (RunSpecifiedTests, 4 Klassen) läuft — Id in /tmp/val550g.json.
+
+
+## 22.12. Abend — Validate-#8-Root-Causes (alle live gemessen)
+
+- **Test-Fenster-Konflikt (EMPIRISCH BELEGT)**: TmpProbe550 (Run 707WU00001cHm4r):
+  ZWEI startTest/stopTest-Paare in EINER Methode werfen FinalException
+  'Testing already started' — auch OHNE runAs, auch mit DML dazwischen
+  (probeTwoPairsPlain + probePairOutsideRunAsAfterInsert beide Fail).
+  => EngineTest: ALLE 13 Paare entfernt, recalcAccount bleibt SYNCHRON
+  (kein Async noetig; trigger-gequeuete recalcMany-Queueables werden ohne
+  stopTest verworfen — Replay ist idempotent). Commit 668b1bc.
+- **AC7-Root-Cause**: Apex `Math.mod` KÜRZT ZU NULL (Math.mod(-1,7) == -1,
+  gemessen) — ist KEIN Floor-Mod! `Math.mod(4-w,7)` bei w=5 (Di) -> -1 ->
+  firstMondayOfMonth lieferte VORMONAT (2026-11-30 bei Stichtag 22.12.) ->
+  Buchung fiel aus dem Dezember-Fenster -> Verbraucht 0.00 statt 2.00.
+  Fix: `Math.mod(4 - w + 7, 7)` in nextMonday + firstMondayOfMonth.
+- **daysBetween-Semantik (live gemessen, sf apex run)**: epoch->2026-12-01
+  = +20788, umgekehrt -20788. Also a.daysBetween(b) = b - a.
+  Notify-Job: daysToExpiry = today.daysBetween(Ablauf) (Kommentar in c9903d9
+  geschärft).
+- **AC5-Feldname**: Das Feld heisst `Entscheid_Kommentar__c` (NICHT
+  Entscheidungs_Kommentar__c) — Feld-XML + PS + Manifest bestaetigt.
+- **AC5/AC6-FLS**: Minimal-sObject-Updates fuer TL-Felder (User darf nur
+  Ueberzug_Entscheidung__c + Entscheid_Kommentar__c editieren);
+  Korrektur_von__c-Referenz in AC6 per Database.update SYSTEM_MODE
+  (ADR-8: Feld in KEINER PS editierbar).
+- **NotifyTest-Root-Cause (Probe 707WU00001cHOXE)**: initRestAndOwner queuete
+  recalcMany bei JEDEM Block-Insert; bei Test.stopTest() lief das Voll-Replay
+  und setzte Rest zurueck auf ANFANGS (Probe: nach Batch Rest=100 statt 15,
+  LowStock=null). Fix (cba7645): Recalc-Aufruf aus Insert-Handler entfernt —
+  frischer Block hat keine Buchungen, Rest=Anfangs per Definition;
+  buchungsgetriebene Replays laufen ueber ZeitbuchungHandler.
+- **Pre-Push-Gate**: Agent_Field_Access immer per scripts/agent-field-access.py
+  regenerieren + in Release-Manifest aufnehmen (Commit 29e2185).
+- **Validate #9** laeuft (RunSpecifiedTests, 4 Klassen) — Id in /tmp/validate9.json.
+- **TmpProbe550.cls + .cls-meta.xml**: WEGWERF, VOR PR AUS DEM TREE UND AUS
+  DER ORG LOESCHEN (sonst laeuft die Probe-Klasse in RunLocalTests mit und
+  schiesst absichtlich Fail-Methoden).
