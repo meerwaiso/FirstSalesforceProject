@@ -10,7 +10,13 @@
  *  - Engine SYNCHRON: KontingentService.recalcAccount() direkt —
  *    Queueables laufen im Test nicht automatisch; die Trigger-Enqueues
  *    sind beim Fixture-DML harmlos (nur registriert).
- *  - Test.startTest/stopTest EIN Paar pro Methode; schweres Fixture-DML
+ *  - Test.startTest/stopTest EINZIG EIN Paar pro Methode — GEMESSEN
+ *    (TmpProbe550, Run 707WU00001cHm4r): auch 2 Paare OHNE runAs und
+ *    mit DML dazwischen werfen FinalException 'Testing already
+ *    started'. Methods mit mehreren recalcPhasen (AC4/AC5/AC6) lassen
+ *    das Paar daher ganz weg und rufen recalcAccount SYNCHRON auf
+ *    (kein Async; trigger-Queueables werden verworfen, Replay ist
+ *    idempotent). Schweres Fixture-DML
  *    DAUERG AUSSEERHALB der Pair (Memory: 2. Paar -> FinalException).
  *  - Bulk: Seed je EIN Bulk-Insert (Memory: separate Inserts = separate
  *    Trigger-Invocations); Asserts auf DB-wiedergelesene Werte.
@@ -168,46 +174,45 @@ private class SCRUM550KontingentEngineTest {
         // Case-Insert ALS RUNNING USER (Trigger-FLS, siehe mkCase-Doku)
         Case c1 = mkCase(acc0, 'K550 AC1');
         insert c1;
-        Stundenblock__c early; // Scope-Hoist: genutzt in Block 2 (AC2)
+        Case c2 = mkCase(acc0, 'K550 AC2');
+        insert c2;
+        Stundenblock__c early; // Scope: Asserts nach dem EINEN Test-Fenster
+        Zeitbuchung__c zb;
+        Zeitbuchung__c zb2;
         System.runAs(u) {
             // Buchung am Montag, 4h -> alles vom fruehest ablaufenden.
-            Zeitbuchung__c zb = new Zeitbuchung__c(
+            zb = new Zeitbuchung__c(
                 Case__c = c1.Id, Account__c = acc0,
                 Buchungsdatum__c = MO,
                 Dauer_Stunden__c = 4, Taetigkeit__c = 'Beratung');
             insert zb;
-
-            Test.startTest();
+            // SYNCHRONER Replay (kein Test-Fenster: GEMESSEN wirft das
+            // 2. startTest/stopTest-Paar FinalException 'Testing already
+            // started' — TmpProbe550, Run 707WU00001cHm4r; recalcAccount
+            // ist synchron, das Fenster war nur Limit-Reset).
             KontingentService.recalcAccount(acc0);
-            Test.stopTest();
+
+            Stundenverbrauch__c line = onlyLine(zb.Id);
+            System.assertEquals(false, line.Ist_Ueberzug__c, 'kein Ueberzug');
+            System.assertEquals(4.00, line.Zugebuchte_Stunden__c,
+                'AC1: 4h von 10h gebucht');
+            System.assertEquals(6.00, blockRest(firstBlockOf(acc0)),
+                'AC1: Zwischenstand frueher Block 10-4=6');
+            // Zweite Buchung 8h -> 6h vom fruehen + 2h vom spaeteren.
+            zb2 = new Zeitbuchung__c(
+                Case__c = c2.Id, Account__c = acc0,
+                Buchungsdatum__c = MO,
+                Dauer_Stunden__c = 8, Taetigkeit__c = 'Schulung');
+            insert zb2;
+            KontingentService.recalcAccount(acc0);
 
             early = [SELECT Id, Rest_Stunden__c
                      FROM Stundenblock__c
                      WHERE Account__c = :acc0
                      AND Ablaufdatum__c = :WEIT
                      WITH SYSTEM_MODE LIMIT 1];
-            Stundenverbrauch__c line = onlyLine(zb.Id);
-            System.assertEquals(false, line.Ist_Ueberzug__c, 'kein Ueberzug');
-            System.assertEquals(4.00, line.Zugebuchte_Stunden__c,
-                'AC1: 4h von 10h gebucht');
-            System.assertEquals(early.Id, line.Stundenblock__c,
-                'AC2: fruehester Ablauf zuerst verbraucht');
-            System.assertEquals(6.00, blockRest(early.Id),
-                'AC1: Rest 10-4=6');
-
-            // Zweite Buchung 8h -> 6h vom fruehen + 2h vom spaeteren.
-        }
-        Case c2 = mkCase(acc0, 'K550 AC2');
-        insert c2;
-        System.runAs(u) {
-            Zeitbuchung__c zb2 = new Zeitbuchung__c(
-                Case__c = c2.Id, Account__c = acc0,
-                Buchungsdatum__c = MO,
-                Dauer_Stunden__c = 8, Taetigkeit__c = 'Schulung');
-            insert zb2;
-            Test.startTest();
-            KontingentService.recalcAccount(acc0);
-            Test.stopTest();
+            System.assertEquals(0.00, blockRest(early.Id),
+                'AC2: frueher Block nach 2. Buchung restlos verbraucht');
 
             List<Stundenverbrauch__c> lines2 = linesOf(zb2.Id);
             System.assertEquals(2, lines2.size(),
@@ -262,10 +267,8 @@ private class SCRUM550KontingentEngineTest {
                     Buchungsdatum__c = MO, Dauer_Stunden__c = 2)
             };
             insert seed; // EIN Bulk-Insert
-
-            Test.startTest();
             KontingentService.recalcAccount(acc0);
-            Test.stopTest();
+
 
             Map<Date, Zeitbuchung__c> byDate = new Map<Date, Zeitbuchung__c>();
             for (Zeitbuchung__c b : [SELECT Id, Buchungsdatum__c, Faktor__c
@@ -330,10 +333,7 @@ private class SCRUM550KontingentEngineTest {
                 Case__c = cA4.Id, Account__c = child0,
                 Buchungsdatum__c = MO, Dauer_Stunden__c = 5);
             insert zb;
-
-            Test.startTest();
             KontingentService.recalcAccount(child0);
-            Test.stopTest();
 
             Stundenverbrauch__c line = onlyLine(zb.Id);
             System.assertEquals(true, line.Ist_Ueberzug__c,
@@ -351,9 +351,7 @@ private class SCRUM550KontingentEngineTest {
                       WITH SYSTEM_MODE];
             pBlock.Konzern_Erlaubnis__c = true;
             update pBlock;
-            Test.startTest();
             KontingentService.recalcAccount(child0);
-            Test.stopTest();
 
             line = onlyLine(zb.Id);
             System.assertEquals(false, line.Ist_Ueberzug__c,
@@ -379,9 +377,7 @@ private class SCRUM550KontingentEngineTest {
                 Case__c = cA4b.Id, Account__c = child0,
                 Buchungsdatum__c = MO, Dauer_Stunden__c = 4);
             insert zb2;
-            Test.startTest();
             KontingentService.recalcAccount(child0);
-            Test.stopTest();
 
             List<Stundenverbrauch__c> zbLines = linesOf(zb.Id);
             System.assertEquals(2, zbLines.size(),
@@ -444,10 +440,8 @@ private class SCRUM550KontingentEngineTest {
                 Case__c = c.Id, Buchungsdatum__c = bookingDate,
                 Dauer_Stunden__c = 8);
             insert zb; // Account__c kommt aus dem Case (Trigger, bulk)
-
-            Test.startTest();
             KontingentService.recalcAccount(acc0);
-            Test.stopTest();
+
 
             Zeitbuchung__c reloaded = [SELECT Account__c FROM Zeitbuchung__c
                                        WHERE Id = :zb.Id WITH SYSTEM_MODE];
@@ -465,13 +459,17 @@ private class SCRUM550KontingentEngineTest {
             // Design ADR-3 Schritt 5). Das Replay erzeugt zusaetzlich
             // eine FRISCHE Offen-Ueberzug-Zeile fuer dieselbe Buchung
             // (Zustandszeile) — die Entscheidungszeile bleibt Audit.
-            lines[1].Ueberzug_Entscheidung__c = 'Abgerechnet';
-            lines[1].Entscheid_Kommentar__c = 'Finance rechnet ausserhalb ab';
-            update lines[1]; // User-DML (TL-PS) -> Audit via LastModifiedBy
-
-            Test.startTest();
+            // Minimal-sObject: lines[1] traegt auch System-Felder
+            // (Stundenblock__c, Reihenfolge__c, ...) — ein volles
+            // Update sendet alle gesetzten Felder und der User darf
+            // nur die 2 TL-Felder editieren (gemessen Validate #8:
+            // 'fields being inaccessible on Sobject Stundenverbrauch__c').
+            update new Stundenverbrauch__c(
+                Id = lines[1].Id,
+                Ueberzug_Entscheidung__c = 'Abgerechnet',
+                Entscheid_Kommentar__c = 'Finance rechnet ausserhalb ab');
             KontingentService.recalcAccount(acc0);
-            Test.stopTest();
+
             List<Stundenverbrauch__c> entschieden = [
                 SELECT Id, Zugebuchte_Stunden__c
                 FROM Stundenverbrauch__c
@@ -493,9 +491,7 @@ private class SCRUM550KontingentEngineTest {
                 Case__c = cA5b.Id, Account__c = acc0,
                 Buchungsdatum__c = bookingDate, Dauer_Stunden__c = 3);
             insert zb2;
-            Test.startTest();
             KontingentService.recalcAccount(acc0);
-            Test.stopTest();
             List<Stundenverbrauch__c> fresh = linesOf(zb2.Id);
             System.assertEquals(true, fresh[0].Ist_Ueberzug__c,
                 'AC5: auch ohne Case/Deckung -> Ueberzug');
@@ -504,8 +500,9 @@ private class SCRUM550KontingentEngineTest {
             // -> Validierungsfehler.
             Boolean validationFired = false;
             try {
-                fresh[0].Ueberzug_Entscheidung__c = 'Vom_Block_abgezogen';
-                update fresh[0];
+                update new Stundenverbrauch__c(
+                    Id = fresh[0].Id,
+                    Ueberzug_Entscheidung__c = 'Vom_Block_abgezogen');
             } catch (DmlException e) {
                 validationFired = true;
                 System.assert(e.getMessage().contains('Vom Block abziehen'),
@@ -526,11 +523,11 @@ private class SCRUM550KontingentEngineTest {
                 Account__c = acc0, Anfangs_Stunden__c = 5,
                 Ablaufdatum__c = Date.today());
             insert bBlock;
-            fresh[0].Ueberzug_Entscheidung__c = 'Vom_Block_abgezogen';
-            update fresh[0]; // jetzt zulaessig (B aktiv, Rest 5)
-            Test.startTest();
+            update new Stundenverbrauch__c(
+                Id = fresh[0].Id,
+                Ueberzug_Entscheidung__c = 'Vom_Block_abgezogen');
+            // jetzt zulaessig (B aktiv, Rest 5)
             KontingentService.recalcAccount(acc0);
-            Test.stopTest();
             System.assertEquals(2.00, blockRest(bBlock.Id),
                 'AC5: Entscheidung verrechnet 3h vom aktiven Block (5-3=2)');
             // Die Entscheidungs-Zeile uebersteht das Replay (Audit).
@@ -551,7 +548,12 @@ private class SCRUM550KontingentEngineTest {
         Date epoch = Date.valueOf('1970-01-01'); // Donnerstag
         Integer w = Math.mod(epoch.daysBetween(startDate), 7);
         // 0=Do 1=Fr 2=Sa 3=So 4=Mo 5=Di 6=Mi
-        Integer toMonday = Math.mod(4 - w, 7);
+        // GEMESSEN (sf apex run, 22.12.): Apex Math.mod KÜRZT ZU NULL
+        // (Math.mod(-1,7) == -1), ist also kein Floor-Mod! Ohne +7
+        // lieferte Di/Mi-Start den VORTAG zurueck ("immer >= heute"
+        // verletzt) — bug in firstMondayOfMonth causing AC7-Fail in
+        // Validate #8 (Buchung fiel aus dem Monatsfenster).
+        Integer toMonday = Math.mod(4 - w + 7, 7);
         return startDate.addDays(toMonday == 0 ? 7 : toMonday);
     }
 
@@ -564,7 +566,8 @@ private class SCRUM550KontingentEngineTest {
         Date first = ZeitbuchungHandler.firstOfMonth(startDate);
         Date epoch = Date.valueOf('1970-01-01'); // Donnerstag
         Integer w = Math.mod(epoch.daysBetween(first), 7);
-        Integer toMonday = Math.mod(4 - w, 7); // 0 = schon Montag
+        // +7 vor Math.mod: siehe nextMonday (Apex-Mod kuerzt zu Null).
+        Integer toMonday = Math.mod(4 - w + 7, 7); // 0 = schon Montag
         return first.addDays(toMonday);
     }
 
@@ -628,9 +631,7 @@ private class SCRUM550KontingentEngineTest {
                 Buchungsdatum__c = MO,
                 Dauer_Stunden__c = 6, Taetigkeit__c = 'Falsch erfasst');
             insert orig;
-            Test.startTest();
             KontingentService.recalcAccount(acc0);
-            Test.stopTest();
             System.assertEquals(4.00, blockRest(firstBlockOf(acc0)),
                 'AC6: nach Original 10-6=4');
 
@@ -645,16 +646,21 @@ private class SCRUM550KontingentEngineTest {
         Case cA6b = mkCase(acc0, 'K550 AC6-korrektur');
         insert cA6b;
         System.runAs(u) {
+            // Korrektur_von__c ist in KEINER PS editierbar (ADR-8
+            // Engine-Space; gemessen Validate #8 Z.653: 'fields being
+            // inaccessible on Sobject Zeitbuchung__c') — Referenz wie
+            // beim Storno ueber den System-Pfad setzen.
             Zeitbuchung__c korrr = new Zeitbuchung__c(
                 Case__c = cA6b.Id, Account__c = acc0,
                 Buchungsdatum__c = MO,
-                Dauer_Stunden__c = 2, Korrektur_von__c = orig.Id,
+                Dauer_Stunden__c = 2,
                 Korrektur_Grund__c = 'Dauer war 6h statt 2h');
             insert korrr;
-
-            Test.startTest();
+            Database.update(new List<Zeitbuchung__c>{
+                new Zeitbuchung__c(Id = korrr.Id,
+                                   Korrektur_von__c = orig.Id)
+            }, false, AccessLevel.SYSTEM_MODE);
             KontingentService.recalcAccount(acc0);
-            Test.stopTest();
 
             // Saldo: nur die Korrektur (2h) zaehlt -> Rest 8.
             System.assertEquals(8.00, blockRest(firstBlockOf(acc0)),
@@ -716,9 +722,7 @@ private class SCRUM550KontingentEngineTest {
                 Case__c = cA7.Id, Account__c = acc0,
                 Buchungsdatum__c = bookingDate, Dauer_Stunden__c = 2);
             insert zb;
-            Test.startTest();
             KontingentService.recalcAccount(acc0);
-            Test.stopTest();
 
             Monatsabschluss__c close = new Monatsabschluss__c(
                 Account__c = acc0,
@@ -823,9 +827,7 @@ private class SCRUM550KontingentEngineTest {
                 Case__c = cGd.Id, Account__c = acc0,
                 Buchungsdatum__c = MO, Dauer_Stunden__c = 2);
             insert zb;
-            Test.startTest();
             KontingentService.recalcAccount(acc0);
-            Test.stopTest();
 
             Boolean bookingGuard = false;
             try {
