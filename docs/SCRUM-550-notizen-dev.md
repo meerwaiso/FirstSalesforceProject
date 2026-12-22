@@ -45,3 +45,24 @@ Hart erkämpfte Befunde — jede Zeile verifiziert, mit Fundstelle. Nicht der Pl
 - PS-Matrix: niemand hat editable auf Korrektur_von__c/Storniert__c (Engine-Space) —
   Korrektur-Linkung ist damit nur im Systemkontext möglich. Offener Punkt §10 deckt
   AC6-Interpretation bereits ab; im Handoff explizit benennen.
+## Befunde 2026-12-22 (Phase 1 Deploy)
+- Phase 1 VALIDIERT + DEPLOYED Test-Org: 0AfWU00000e8yXq0AI, 51/51 Komponenten, 0 Fehler.
+- Validate-Fehler (behoben, Commit 6a0f1a3):
+  1. Required-Lookup ohne deleteConstraint -> `Restrict` (Haus: Commission_Event__c.Deal__c).
+  2. sharingModel `PublicReadOnly` ist UNGUELTIG in Enum CustomSharingModel -> `Read`
+     (Haus-Beleg: MarketingConsentLog__c object-meta = "OWD Public Read Only" + `<sharingModel>Read</sharingModel>`).
+  3. Related-List in Layout: Name muss `Objekt__c.Feld__c` sein (z. B. `Monatsabschluss__c.Account__c`),
+     NICHT der Relationship-Name (`Monatsabschluessel` -> Fehler "Cannot find related list").
+- Apex Date hat KEIN dayOfWeek() UND KEIN format(String) (org-verifiziert 2026-12-22).
+  Haus-Muster (CaseReminderService.isWorkingDay, org-verifiziert 2026-10-02):
+  EPOCH_ANCHOR = Date.valueOf('1970-01-01') (Donnerstag); w = Math.mod(anchor.daysBetween(d),7):
+  0=Do 1=Fr 2=Sa 3=So 4=Mo 5=Di 6=Mi. Wochenende = w in {2,3}.
+- CronTrigger-Query Test-Org: 0 geplante Jobs -> 04:00-Kollision ist THEORETISCH
+  (AccountSatisfactionScheduler hat nur CRON-VORSCHLAG 04:00, nicht eingeplant).
+  Repo-Reservierungen: 01:00 CaseReminder/ContactErasure, 02:00 AccountReactivation/
+  MarketingConsentExpiry, 03:00 GroupRollupNightly/AccountLastContact, 03:15 ForecastFreeze,
+  04:00 AccountSatisfaction (Vorschlag)/CommissionStatement (1. im Monat), 06:00 OpportunityOverdue.
+  -> Notify-Job: Design sagt 04:00; da AccountSatisfaction nur Vorschlag ist, 04:00 lassen
+  ODER 04:30 waehlen. IM HANDOFF BENENNEN (offener Punkt Design §10).
+- KontingentService.cls: Replay-Engine geschrieben (ADR-3/4/5, SYSTEM_MODE, Chunk 50).
+  Referenziert noch: KontingentRecalcJob (Queueable-Kette Haus 521) — Phase 2 offen.
