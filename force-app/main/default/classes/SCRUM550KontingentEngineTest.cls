@@ -65,12 +65,17 @@ private class SCRUM550KontingentEngineTest {
     }
 
     private static void assignAllPS(User u) {
+        // SCRUM442_TestObjectAccess: Haus-Prezedenz 547 (BASE_PS) — der
+        // Standard-User hat in dieser Org KEINE Account-/Case-Objektzugriffe
+        // (Beleg: SCRUM442-PS-Kommentar), die Fixtures hier inserten Account
+        // und Case UNTER runAs. Test-lokal, nie an echte User.
         List<PermissionSet> ps = [SELECT Id FROM PermissionSet
                                   WHERE Name IN ('SCRUM550_Agent',
                                                  'SCRUM550_Teamleitung',
-                                                 'SCRUM550_Innendienst')];
-        System.assertEquals(3, ps.size(),
-            'precondition: alle drei SCRUM550-PS deployed');
+                                                 'SCRUM550_Innendienst',
+                                                 'SCRUM442_TestObjectAccess')];
+        System.assertEquals(4, ps.size(),
+            'precondition: alle drei SCRUM550-PS + 442-Object-Access deployed');
         List<PermissionSetAssignment> psa = new List<PermissionSetAssignment>();
         for (PermissionSet p : ps) {
             psa.add(new PermissionSetAssignment(
