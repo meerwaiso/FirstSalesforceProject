@@ -59,6 +59,10 @@
         <name>ValidationRule</name>
     </types>
     <types>
+        <members>Agent_Field_Access</members>
+        <name>PermissionSet</name>
+    </types>
+    <types>
         <members>Account-Account Layout</members>
         <members>Case-Case Layout</members>
         <name>Layout</name>
