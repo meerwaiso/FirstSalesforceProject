@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Target_Owner__c</fullName>
+    <label>Zielverantwortlicher</label>
+    <description>SCRUM-547: Aus der Mapping-Zeile aufgelöster Ziel-Owner zum Vorschau-Zeitpunkt (System-write durch RealignmentPreviewBatch). Bei Abwesenheit des Ziels am Ausführungstag wirkt Stellvertretung (Deputy__c/Final_Owner__c), bis der Stellvertreter die Zeile completion-bearbeitet.</description>
+    <referenceTo>User</referenceTo>
+    <relationshipLabel>Betroffene Kunden (Zielverantwortlicher)</relationshipLabel>
+    <relationshipName>RealignmentMoveTargetOwner</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

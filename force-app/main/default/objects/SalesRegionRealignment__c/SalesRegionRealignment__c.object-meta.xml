@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <label>Sales-Regionsumplanung</label>
+    <pluralLabel>Sales-Regionsumplanungen</pluralLabel>
+    <sharingModel>Private</sharingModel>
+    <deploymentStatus>Deployed</deploymentStatus>
+    <nameField>
+        <displayFormat>REALIGNMENT-{0000}</displayFormat>
+        <label>Plan-Nr.</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <description>SCRUM-547: Plan (Kopf) einer Sales-Regionsumplanung — Zuordnungszeilen in Realignment_Mapping__c (PLZ-Bereich/Länder → Region → Zuständiger), Wirksamkeitsdatum, Freigabe und Ausführung. Vorschau- und Umzugszeilen in Realignment_Move__c. Statuswechsel auf 'Freigegeben' stempelt Released_By__c/Released_At__c per Trigger (SalesRegionRealignmentTrigger).</description>
+</CustomObject>

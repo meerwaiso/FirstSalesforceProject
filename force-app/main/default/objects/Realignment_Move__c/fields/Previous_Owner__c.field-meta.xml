@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Previous_Owner__c</fullName>
+    <label>Bisheriger Verantwortlicher</label>
+    <description>SCRUM-547: Owner des Kunden zum Vorschau-Zeitpunkt (System-write durch RealignmentPreviewBatch). Traceability: „wer hatte den Kunden vor dem Umzug".</description>
+    <referenceTo>User</referenceTo>
+    <relationshipLabel>Betroffene Kunden (bisheriger Verantwortlicher)</relationshipLabel>
+    <relationshipName>RealignmentMovePrevOwner</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

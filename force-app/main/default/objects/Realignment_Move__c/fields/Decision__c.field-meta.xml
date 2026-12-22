@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Decision__c</fullName>
+    <label>Entscheidung</label>
+    <description>SCRUM-547: Manager-Entscheidung pro Key Account — nur für Zeilen mit Is_Key_Account__c=true relevant. Offen = keine Auto-Bewegung (Zeile bleibt 'Vorgesehen'); Übertragen = Kunde zieht zum Ziel wie jeder andere auch; Behalten = Kunde bleibt beim alt-Owner (Engine setzt Status 'Ausgeschlossen' beim nächsten Lauf). Manager-pflegbar, System liest.</description>
+    <externalId>false</externalId>
+    <required>false</required>
+    <trackHistory>false</trackHistory>
+    <trackTrending>false</trackTrending>
+    <type>Picklist</type>
+    <valueSet>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>Offen</fullName>
+                <default>true</default>
+                <label>Offen</label>
+            </value>
+            <value>
+                <fullName>Übertragen</fullName>
+                <default>false</default>
+                <label>Übertragen</label>
+            </value>
+            <value>
+                <fullName>Behalten</fullName>
+                <default>false</default>
+                <label>Behalten</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

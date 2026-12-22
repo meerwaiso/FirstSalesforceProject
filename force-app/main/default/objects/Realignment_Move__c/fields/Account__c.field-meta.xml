@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Account__c</fullName>
+    <label>Kunde</label>
+    <description>SCRUM-547: Der affected Kunde. Pflichtfeld — kein fieldPermissions-Eintrag möglich (gemessen SCRUM-505); Zugriff über Objekt-CRUD. Related-List „Umzugszeilen" auf dem Classic-Account-Layout.</description>
+    <referenceTo>Account</referenceTo>
+    <relationshipLabel>Umzugszeilen</relationshipLabel>
+    <relationshipName>RealignmentMoveAccounts</relationshipName>
+    <required>true</required>
+    <type>Lookup</type>
+    <deleteConstraint>Cascade</deleteConstraint>
+</CustomField>

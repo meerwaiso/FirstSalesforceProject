@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-547 Phase 1: drei neue Private-Objekte + Felder + Validation Rules.
+     Haus-Reihenfolge: CustomObject/CustomField FIRST (PS und Layouts referenzieren
+     die Felder erst in Phase 2/3). -->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <version>67.0</version>
+    <types>
+        <members>Realignment_Mapping__c</members>
+        <members>Realignment_Move__c</members>
+        <members>SalesRegionRealignment__c</members>
+        <name>CustomObject</name>
+    </types>
+    <types>
+        <members>SalesRegionRealignment__c.Effective_Date__c</members>
+        <members>SalesRegionRealignment__c.Status__c</members>
+        <members>SalesRegionRealignment__c.Released_By__c</members>
+        <members>SalesRegionRealignment__c.Released_At__c</members>
+        <members>SalesRegionRealignment__c.Executed_At__c</members>
+        <members>Realignment_Mapping__c.Realignment__c</members>
+        <members>Realignment_Mapping__c.Region_Name__c</members>
+        <members>Realignment_Mapping__c.Countries__c</members>
+        <members>Realignment_Mapping__c.Postal_Prefixes__c</members>
+        <members>Realignment_Mapping__c.Target_Owner__c</members>
+        <members>Realignment_Move__c.Realignment__c</members>
+        <members>Realignment_Move__c.Account__c</members>
+        <members>Realignment_Move__c.Previous_Owner__c</members>
+        <members>Realignment_Move__c.Target_Owner__c</members>
+        <members>Realignment_Move__c.Final_Owner__c</members>
+        <members>Realignment_Move__c.Deputy__c</members>
+        <members>Realignment_Move__c.Open_Opportunities__c</members>
+        <members>Realignment_Move__c.Open_Cases__c</members>
+        <members>Realignment_Move__c.Open_Tasks__c</members>
+        <members>Realignment_Move__c.Is_Key_Account__c</members>
+        <members>Realignment_Move__c.Decision__c</members>
+        <members>Realignment_Move__c.Status__c</members>
+        <members>Realignment_Move__c.Error_Detail__c</members>
+        <members>Realignment_Move__c.Moved_At__c</members>
+        <name>CustomField</name>
+    </types>
+    <types>
+        <members>SalesRegionRealignment__c.Release_Effective_Date_Pflicht</members>
+        <members>Realignment_Mapping__c.Mapping_Mergebiet_Pflicht</members>
+        <members>Realignment_Mapping__c.Mapping_TargetOwner_Pflicht</members>
+        <name>ValidationRule</name>
+    </types>
+    <types>
+        <members>Agent_Field_Access</members>
+        <name>PermissionSet</name>
+    </types>
+</Package>

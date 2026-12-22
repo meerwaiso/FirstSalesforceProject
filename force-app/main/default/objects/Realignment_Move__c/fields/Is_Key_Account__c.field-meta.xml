@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Is_Key_Account__c</fullName>
+    <defaultValue>false</defaultValue>
+    <label>Key Account</label>
+    <description>SCRUM-547: Snapshot von Account.Is_Key_Account__c (SCRUM-471, manuell gesetzt) zum Vorschau-Zeitpunkt. Key Accounts werden NIE automatisch gezogen — Liste 'Key_Account_Entscheidungen' + explizite Entscheidung pro Kunde über Decision__c. System-write durch RealignmentPreviewBatch.</description>
+    <externalId>false</externalId>
+    <required>false</required>
+    <trackHistory>false</trackHistory>
+    <trackTrending>false</trackTrending>
+    <type>Checkbox</type>
+</CustomField>

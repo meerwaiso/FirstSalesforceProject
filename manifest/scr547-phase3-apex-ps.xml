@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-547 Phase 3: Apex (Service/Jobs/Trigger/Controller/Notify + Tests),
+     LWC-RecordAction und die drei Permission Sets. PS zuletzt (FLS auf Phase-1-Felder). -->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <version>67.0</version>
+    <types>
+        <members>RealignmentService</members>
+        <members>RealignmentPreviewBatch</members>
+        <members>RealignmentExecutorJob</members>
+        <members>RealignmentDeputyCompletionJob</members>
+        <members>RealignmentScheduler</members>
+        <members>RealignmentController</members>
+        <members>RealignmentNotify</members>
+        <members>SCRUM547RealignmentTest</members>
+        <members>SCRUM547RealignmentNotifyTest</members>
+        <members>SCRUM547RealignmentFlsTest</members>
+        <name>ApexClass</name>
+    </types>
+    <types>
+        <members>SalesRegionRealignmentTrigger</members>
+        <name>ApexTrigger</name>
+    </types>
+    <types>
+        <members>salesRegionRealignment</members>
+        <name>LightningComponentBundle</name>
+    </types>
+    <types>
+        <members>SCRUM547_Realignment_Manager</members>
+        <members>SCRUM547_Realignment_Read</members>
+        <members>SCRUM547_Realignment_Write</members>
+        <members>Agent_Field_Access</members>
+        <name>PermissionSet</name>
+    </types>
+</Package>
