@@ -107,9 +107,14 @@ public without sharing class KontingentNotifyJob
             }
 
             // Schwelle 2: Ablauf bald (einmalig je Block + Schwelle, U2).
-            // daysBetween liefert bereits Integer (kein valueOf noetig).
+            // Operanden-Reihenfolge GEMESSEN (Probe TmpProbe550, 22.12.,
+            // Org 0AfWU00000e9bZB0AY + Haus-Beleg CommissionStatementService
+            // T4): a.daysBetween(b) ist NEGATIV, wenn b NACH a liegt —
+            // days-to-expiry braucht daher today.daysBetween(Ablauf),
+            // nicht Ablauf.daysBetween(today) (Vorzeichen-Fehlsignal
+            // markierte jeden Zukunftstermin als "laeuft ab").
             Integer daysToExpiry = b.Ablaufdatum__c == null
-                ? null : b.Ablaufdatum__c.daysBetween(today);
+                ? null : today.daysBetween(b.Ablaufdatum__c);
             if (b.Notify_Ablauf__c == null && daysToExpiry != null
                 && daysToExpiry <= warnTage) {
                 Messaging.SingleEmailMessage m = buildMessage(

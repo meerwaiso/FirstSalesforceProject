@@ -83,15 +83,14 @@ public without sharing class StundenblockHandler {
         if (!updates.isEmpty()) {
             Database.update(updates, false, AccessLevel.SYSTEM_MODE);
         }
-        // Neue Blocks mit Buchungen: Recalc sicherheitshalber — Engine ist
-        // idempotent (Voll-Replay), ein ueberfluessiger Lauf ist harmlos.
-        Set<Id> recalcAccounts = new Set<Id>();
-        for (Stundenblock__c b : newBlocks) {
-            if (b.Account__c != null) {
-                recalcAccounts.add(b.Account__c);
-            }
-        }
-        KontingentService.recalcMany(recalcAccounts);
+        // KEIN recalcMany hier (gemessen 22.12., Probe TmpProbe550 /
+        // Validate 0AfWU00000e9alB0AQ): ein frischer Block hat keine
+        // Buchungen — sein Rest ist per Definition Anfangs (oben gesetzt).
+        // Ein Queueable-Recalc würde beim naechsten Test.stopTest() das
+        // Voll-Replay ausloesen, das bei ANFANGS startet (KontingentService
+        // Schritt 5) und manuell gesetzte Reste (Tests, Corrections)
+        // stillueberschreibt. Buchungsgetriebene Replays laufen ueber
+        // den Zeitbuchung-Trigger (ZeitbuchungHandler -> recalcMany).
     }
 
     /**
