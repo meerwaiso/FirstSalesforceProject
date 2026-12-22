@@ -1,9 +1,4 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<!-- SCRUM-550 ADR-8: SCRUM550_Teamleitung — Teamleitung: alle Buchungen/Verbraeuche sehen (View+Modify All), Ueberzug-Entscheidungen pflegen, Monatsabschliessen anlegen.
-     Explizite fieldPermissions je Feld (keine Vererbung, Hausregel).
-     Alle Service-Felder (Rest_Stunden__c, Faktor__c, Notify_*, Snapshot-Felder,
-     Account-/Case-Summen) in ALLEN PS editable=false — Engine laeuft SYSTEM_MODE
-     (ADR-1), damit die 505-Falle (User-Mode-Trigger-DML) ausgeschlossen ist. -->
+<?xml version='1.0' encoding='utf-8'?>
 <PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
     <description>SCRUM-550 Teamleitung: View/Modify All auf Buchungen+Verbraeuche, Entscheidungen pflegbar, Monatsabschluss C/R. Service-Felder nie editierbar.</description>
     <hasActivationRequired>false</hasActivationRequired>
@@ -11,7 +6,7 @@
 
     <objectPermissions>
         <allowCreate>true</allowCreate>
-        <allowDelete>false</allowDelete>
+        <allowDelete>true</allowDelete>
         <allowEdit>true</allowEdit>
         <allowRead>true</allowRead>
         <modifyAllRecords>true</modifyAllRecords>
@@ -20,7 +15,7 @@
     </objectPermissions>
     <objectPermissions>
         <allowCreate>true</allowCreate>
-        <allowDelete>false</allowDelete>
+        <allowDelete>true</allowDelete>
         <allowEdit>true</allowEdit>
         <allowRead>true</allowRead>
         <modifyAllRecords>true</modifyAllRecords>
@@ -52,21 +47,6 @@
     </fieldPermissions>
     <fieldPermissions>
         <editable>false</editable>
-        <field>Zeitbuchung__c.Buchungsdatum__c</field>
-        <readable>true</readable>
-    </fieldPermissions>
-    <fieldPermissions>
-        <editable>false</editable>
-        <field>Zeitbuchung__c.Case__c</field>
-        <readable>true</readable>
-    </fieldPermissions>
-    <fieldPermissions>
-        <editable>false</editable>
-        <field>Zeitbuchung__c.Dauer_Stunden__c</field>
-        <readable>true</readable>
-    </fieldPermissions>
-    <fieldPermissions>
-        <editable>false</editable>
         <field>Zeitbuchung__c.Faktor__c</field>
         <readable>true</readable>
     </fieldPermissions>
@@ -93,21 +73,6 @@
     <fieldPermissions>
         <editable>false</editable>
         <field>Zeitbuchung__c.Wirksame_Stunden__c</field>
-        <readable>true</readable>
-    </fieldPermissions>
-    <fieldPermissions>
-        <editable>false</editable>
-        <field>Stundenblock__c.Account__c</field>
-        <readable>true</readable>
-    </fieldPermissions>
-    <fieldPermissions>
-        <editable>false</editable>
-        <field>Stundenblock__c.Anfangs_Stunden__c</field>
-        <readable>true</readable>
-    </fieldPermissions>
-    <fieldPermissions>
-        <editable>false</editable>
-        <field>Stundenblock__c.Ablaufdatum__c</field>
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
@@ -181,18 +146,8 @@
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
-        <editable>true</editable>
-        <field>Monatsabschluss__c.Account__c</field>
-        <readable>true</readable>
-    </fieldPermissions>
-    <fieldPermissions>
         <editable>false</editable>
         <field>Monatsabschluss__c.Gekaufte_Stunden__c</field>
-        <readable>true</readable>
-    </fieldPermissions>
-    <fieldPermissions>
-        <editable>true</editable>
-        <field>Monatsabschluss__c.Monat__c</field>
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>

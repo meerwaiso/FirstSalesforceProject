@@ -1,19 +1,11 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<!-- SCRUM-550 ADR-8: SCRUM550_Innendienst — Innendienst: Stundenbloercke pflegen
-     (View+Modify All), Feiertage/Konfig warten, Monatsabschliessen lesen.
-     Explizite fieldPermissions je Feld (keine Vererbung, Hausregel).
-     Design-Ausnahme Engine-Space: Rest_Stunden__c/Notify_* editable=false in
-     ALLEN PS. Formel-Felder (Block_Status__c, Days_To_Expiry__c) sind Plattforms
-     nie editierbar -> false. Aus_Altdaten_Import__c steht NICHT in der
-     Design-Ausnahmeliste -> Innendienst editable=true (Migration setzt das Flag
-     per SYSTEM_MODE-Import, User-Pflege ist davon unabhaengig). -->
+<?xml version='1.0' encoding='utf-8'?>
 <PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
     <description>SCRUM-550 Innendienst: Stundenblock C/R/E+ViewAll, Feiertag/Config C/R/E, Monatsabschluss R. Engine-Space (Rest/Notify) nie editierbar.</description>
     <hasActivationRequired>false</hasActivationRequired>
     <label>SCRUM550_Innendienst</label>
     <objectPermissions>
         <allowCreate>true</allowCreate>
-        <allowDelete>false</allowDelete>
+        <allowDelete>true</allowDelete>
         <allowEdit>true</allowEdit>
         <allowRead>true</allowRead>
         <modifyAllRecords>true</modifyAllRecords>
@@ -47,57 +39,6 @@
         <object>Monatsabschluss__c</object>
         <viewAllRecords>true</viewAllRecords>
     </objectPermissions>
-    <objectPermissions>
-        <allowCreate>true</allowCreate>
-        <allowDelete>false</allowDelete>
-        <allowEdit>true</allowEdit>
-        <allowRead>true</allowRead>
-        <modifyAllRecords>true</modifyAllRecords>
-        <object>Stundenblock__c</object>
-        <viewAllRecords>true</viewAllRecords>
-    </objectPermissions>
-    <objectPermissions>
-        <allowCreate>true</allowCreate>
-        <allowDelete>true</allowDelete>
-        <allowEdit>true</allowEdit>
-        <allowRead>true</allowRead>
-        <modifyAllRecords>false</modifyAllRecords>
-        <object>Feiertag__c</object>
-        <viewAllRecords>false</viewAllRecords>
-    </objectPermissions>
-    <objectPermissions>
-        <allowCreate>true</allowCreate>
-        <allowDelete>true</allowDelete>
-        <allowEdit>true</allowEdit>
-        <allowRead>true</allowRead>
-        <modifyAllRecords>false</modifyAllRecords>
-        <object>Kontingent_Config__c</object>
-        <viewAllRecords>false</viewAllRecords>
-    </objectPermissions>
-    <objectPermissions>
-        <allowCreate>false</allowCreate>
-        <allowDelete>false</allowDelete>
-        <allowEdit>false</allowEdit>
-        <allowRead>true</allowRead>
-        <modifyAllRecords>false</modifyAllRecords>
-        <object>Monatsabschluss__c</object>
-        <viewAllRecords>true</viewAllRecords>
-    </objectPermissions>
-    <fieldPermissions>
-        <editable>true</editable>
-        <field>Stundenblock__c.Account__c</field>
-        <readable>true</readable>
-    </fieldPermissions>
-    <fieldPermissions>
-        <editable>true</editable>
-        <field>Stundenblock__c.Anfangs_Stunden__c</field>
-        <readable>true</readable>
-    </fieldPermissions>
-    <fieldPermissions>
-        <editable>true</editable>
-        <field>Stundenblock__c.Ablaufdatum__c</field>
-        <readable>true</readable>
-    </fieldPermissions>
     <fieldPermissions>
         <editable>true</editable>
         <field>Stundenblock__c.Aus_Altdaten_Import__c</field>
@@ -155,17 +96,7 @@
     </fieldPermissions>
     <fieldPermissions>
         <editable>false</editable>
-        <field>Monatsabschluss__c.Account__c</field>
-        <readable>true</readable>
-    </fieldPermissions>
-    <fieldPermissions>
-        <editable>false</editable>
         <field>Monatsabschluss__c.Gekaufte_Stunden__c</field>
-        <readable>true</readable>
-    </fieldPermissions>
-    <fieldPermissions>
-        <editable>false</editable>
-        <field>Monatsabschluss__c.Monat__c</field>
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
