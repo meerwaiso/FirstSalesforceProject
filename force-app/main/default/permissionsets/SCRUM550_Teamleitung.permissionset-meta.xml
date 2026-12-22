@@ -187,11 +187,6 @@
     </fieldPermissions>
     <fieldPermissions>
         <editable>false</editable>
-        <field>Feiertag__c.Datum__c</field>
-        <readable>true</readable>
-    </fieldPermissions>
-    <fieldPermissions>
-        <editable>false</editable>
         <field>Account.Kontingent_Naechstes_Ablauf__c</field>
         <readable>true</readable>
     </fieldPermissions>

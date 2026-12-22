@@ -81,11 +81,6 @@
     </fieldPermissions>
     <fieldPermissions>
         <editable>true</editable>
-        <field>Feiertag__c.Datum__c</field>
-        <readable>true</readable>
-    </fieldPermissions>
-    <fieldPermissions>
-        <editable>true</editable>
         <field>Kontingent_Config__c.Ablauf_Warn_Tage__c</field>
         <readable>true</readable>
     </fieldPermissions>
