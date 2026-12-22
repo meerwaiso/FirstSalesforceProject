@@ -107,12 +107,13 @@ public without sharing class KontingentNotifyJob
             }
 
             // Schwelle 2: Ablauf bald (einmalig je Block + Schwelle, U2).
-            // Operanden-Reihenfolge GEMESSEN (Probe TmpProbe550, 22.12.,
-            // Org 0AfWU00000e9bZB0AY + Haus-Beleg CommissionStatementService
-            // T4): a.daysBetween(b) ist NEGATIV, wenn b NACH a liegt —
-            // days-to-expiry braucht daher today.daysBetween(Ablauf),
-            // nicht Ablauf.daysBetween(today) (Vorzeichen-Fehlsignal
-            // markierte jeden Zukunftstermin als "laeuft ab").
+            // Operanden-Reihenfolge GEMESSEN (Haus-Beleg CommissionStatementService
+            // T4, live auf Test-Org: a.daysBetween(b) = b - a, negativ wenn
+            // b VOR a liegt): days-to-expiry braucht today.daysBetween(Ablauf)
+            // (= Ablauf - heute, positiv fuer Zukunft). Das alte
+            // Ablauf.daysBetween(today) ist fuer JEDEN zukuenftigen Ablauf
+            // negativ und damit immer <= warnTage — der Job hat jeden
+            // Block als "laeuft ab" markiert (Probe TmpProbe550, 22.12.).
             Integer daysToExpiry = b.Ablaufdatum__c == null
                 ? null : today.daysBetween(b.Ablaufdatum__c);
             if (b.Notify_Ablauf__c == null && daysToExpiry != null
