@@ -518,12 +518,12 @@ private class SCRUM550KontingentEngineTest {
     }
 
     /** Naechster Montag ab (incl.) — immer Werktag, immer >= heute. */
-    private static Date nextMonday(Date from) {
+    private static Date nextMonday(Date startDate) {
         Date epoch = Date.valueOf('1970-01-01'); // Donnerstag
-        Integer w = Math.mod(epoch.daysBetween(from), 7);
+        Integer w = Math.mod(epoch.daysBetween(startDate), 7);
         // 0=Do 1=Fr 2=Sa 3=So 4=Mo 5=Di 6=Mi
         Integer toMonday = Math.mod(4 - w, 7);
-        return from.addDays(toMonday == 0 ? 7 : toMonday);
+        return startDate.addDays(toMonday == 0 ? 7 : toMonday);
     }
 
     /**
@@ -531,8 +531,8 @@ private class SCRUM550KontingentEngineTest {
      * Monatsfenster von `from` und ist immer Werktag (Faktor 1.0).
      * Fuer AC7: Close-Monat == Buchungsmonat, deterministisch.
      */
-    private static Date firstMondayOfMonth(Date from) {
-        Date first = ZeitbuchungHandler.firstOfMonth(from);
+    private static Date firstMondayOfMonth(Date startDate) {
+        Date first = ZeitbuchungHandler.firstOfMonth(startDate);
         Date epoch = Date.valueOf('1970-01-01'); // Donnerstag
         Integer w = Math.mod(epoch.daysBetween(first), 7);
         Integer toMonday = Math.mod(4 - w, 7); // 0 = schon Montag

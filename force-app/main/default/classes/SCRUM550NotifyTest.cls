@@ -349,7 +349,7 @@ private class SCRUM550NotifyTest {
         System.assertEquals(
             '[Servicestunden] Kunde AG: Ihr Stundenkontingent ist fast leer',
             m.getSubject(), 'Subject-Format Haus-Konvention');
-        List<String> tos = m.setToAddresses();
+        List<String> tos = m.getToAddresses();
         System.assertEquals(new List<String>{ 'owner@example.com' }, tos,
             'Empfaenger = angegebene Adresse');
         System.assert(m.getPlainTextBody().contains('Body-Text'),
