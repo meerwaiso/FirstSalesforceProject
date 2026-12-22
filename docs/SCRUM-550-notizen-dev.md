@@ -66,3 +66,22 @@ Hart erkämpfte Befunde — jede Zeile verifiziert, mit Fundstelle. Nicht der Pl
   ODER 04:30 waehlen. IM HANDOFF BENENNEN (offener Punkt Design §10).
 - KontingentService.cls: Replay-Engine geschrieben (ADR-3/4/5, SYSTEM_MODE, Chunk 50).
   Referenziert noch: KontingentRecalcJob (Queueable-Kette Haus 521) — Phase 2 offen.
+
+## 22.12. Blocker-Resolve (nach Validate #6)
+- **Guard-False-Positive (Root-Cause 3× NotifyTest-Fehler)**: BEFORE-Trigger sieht bei
+  Partial-Update-sObjects (nur Id + Zielfeld) nicht gesetzte Felder als **null** —
+  `guardAnfangsImmutable` verglich `null != 100` → addError → `Database.update(..., false, ...)`
+  verschluckte es STILL → Rest blieb 100. Fix (Commit 00705ba): `b.Anfangs_Stunden__c != null`
+  vor dem Vergleich. Beweis: alle 3 Assert-Fehler + die 2 zufällig grünen Tests passen exakt
+  auf dieses Muster (Validate 0AfWU00000e959V0AQ).
+- **MigrationTest**: `Date.today().format()` existiert nicht sinngemäß (liefert Locale-Format
+  `22.12.2026`, `Date.valueOf` wirft) → `String.valueOf(date)` = ISO. Gleicher Commit.
+- **Scheduler-Test**: `new KontingentNotifyScheduler().execute(null)` in NotifyTest
+  (Haus-Muster execute(null), 3 Belege). Commit 2. nach 00705ba.
+- **describe-Anomalie geklärt**: `sf sobject describe` zeigt nur 3 CustomFields (FLS-Filter
+  des CLI-Users?), Tooling `FieldDefinition` zeigt ALLE 10 Felder mit Deploy-Zeitstempel
+  14:55:47Z. Felder existieren — `sf apex run` anon schlägt mit "No such column" fehl, weil
+  anon-Apex als CLI-User ohne FLS läuft. Für Probes: Tooling-Query statt describe/SOQL.
+- **EngineTest Refactor** (Commit 81f88e6): Case-Insert als Running User außerhalb runAs
+  (Trigger-FLS auf Case), ID-Hoisting acc0/parent0/child0, bookingDate vor Block 1.
+- Validate #7 (RunSpecifiedTests, 4 Klassen) läuft — Id in /tmp/val550g.json.
