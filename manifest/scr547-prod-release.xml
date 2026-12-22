@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-547 Prod-Release-Vehicle (gebündelt): kompletter force-app-Delta der Story
+     + die drei Default-Layouts aus SCRUM-549 (Commit 95be297, via PR #297 auf master;
+     Architect-Befund 24928: ohne sie Test-Org-only-Drift wie 315/384/386/390).
+     Verifiziert gegen origin/master 73ca6a4 (Alle Members haben Quelldateien).
+     ACHTUNG Agent_Field_Access: die master-Fassung trägt auch Feld-FLS-Einträge aus
+     SCRUM-544/545 (Erledigt, noch NICHT in Prod). Wird 547 allein vor 544/545
+     deployt, referenziert das PS Prod unbekannte Felder -> 544/545 zuerst bzw.
+     im selben Bundel deployen. -->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <version>67.0</version>
+    <types>
+        <members>SalesRegionRealignment__c</members>
+        <members>Realignment_Mapping__c</members>
+        <members>Realignment_Move__c</members>
+        <name>CustomObject</name>
+    </types>
+    <types>
+        <members>SalesRegionRealignment__c.Effective_Date__c</members>
+        <members>SalesRegionRealignment__c.Status__c</members>
+        <members>SalesRegionRealignment__c.Released_By__c</members>
+        <members>SalesRegionRealignment__c.Released_At__c</members>
+        <members>SalesRegionRealignment__c.Executed_At__c</members>
+        <members>Realignment_Mapping__c.Realignment__c</members>
+        <members>Realignment_Mapping__c.Region_Name__c</members>
+        <members>Realignment_Mapping__c.Countries__c</members>
+        <members>Realignment_Mapping__c.Postal_Prefixes__c</members>
+        <members>Realignment_Mapping__c.Target_Owner__c</members>
+        <members>Realignment_Move__c.Realignment__c</members>
+        <members>Realignment_Move__c.Account__c</members>
+        <members>Realignment_Move__c.Previous_Owner__c</members>
+        <members>Realignment_Move__c.Target_Owner__c</members>
+        <members>Realignment_Move__c.Final_Owner__c</members>
+        <members>Realignment_Move__c.Deputy__c</members>
+        <members>Realignment_Move__c.Open_Opportunities__c</members>
+        <members>Realignment_Move__c.Open_Cases__c</members>
+        <members>Realignment_Move__c.Open_Tasks__c</members>
+        <members>Realignment_Move__c.Is_Key_Account__c</members>
+        <members>Realignment_Move__c.Decision__c</members>
+        <members>Realignment_Move__c.Status__c</members>
+        <members>Realignment_Move__c.Error_Detail__c</members>
+        <members>Realignment_Move__c.Moved_At__c</members>
+        <name>CustomField</name>
+    </types>
+    <types>
+        <members>SalesRegionRealignment__c.Release_Effective_Date_Pflicht</members>
+        <members>Realignment_Mapping__c.Mapping_Mergebiet_Pflicht</members>
+        <members>Realignment_Mapping__c.Mapping_TargetOwner_Pflicht</members>
+        <name>ValidationRule</name>
+    </types>
+    <types>
+        <members>Realignment_Move__c.Betroffene_Kunden</members>
+        <members>Realignment_Move__c.Key_Account_Entscheidungen</members>
+        <members>Realignment_Move__c.Fehler_Liste</members>
+        <name>ListView</name>
+    </types>
+    <types>
+        <members>Account-Account Layout</members>
+        <members>Account-Account %28Sales%29 Layout</members>
+        <members>Realignment_Mapping__c-Regionsumplanung-Zuordnung Layout</members>
+        <members>Realignment_Move__c-Betroffener Kunde Layout</members>
+        <members>SalesRegionRealignment__c-Sales-Regionsumplanung Layout</members>
+        <name>Layout</name>
+    </types>
+    <types>
+        <members>RealignmentService</members>
+        <members>RealignmentPreviewBatch</members>
+        <members>RealignmentExecutorJob</members>
+        <members>RealignmentDeputyCompletionJob</members>
+        <members>RealignmentScheduler</members>
+        <members>RealignmentController</members>
+        <members>RealignmentNotify</members>
+        <members>SCRUM547RealignmentTest</members>
+        <members>SCRUM547RealignmentNotifyTest</members>
+        <members>SCRUM547RealignmentFlsTest</members>
+        <name>ApexClass</name>
+    </types>
+    <types>
+        <members>SalesRegionRealignmentTrigger</members>
+        <name>ApexTrigger</name>
+    </types>
+    <types>
+        <members>salesRegionRealignment</members>
+        <name>LightningComponentBundle</name>
+    </types>
+    <types>
+        <members>SCRUM547_Realignment_Manager</members>
+        <members>SCRUM547_Realignment_Read</members>
+        <members>SCRUM547_Realignment_Write</members>
+        <members>Agent_Field_Access</members>
+        <name>PermissionSet</name>
+    </types>
+</Package>
