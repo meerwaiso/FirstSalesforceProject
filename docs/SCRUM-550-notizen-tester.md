@@ -23,4 +23,15 @@ Hart erkämpfte Befunde — jede Zeile verifiziert, mit Fundstelle.
 - Recalc ist ASYNC (Queueable) nach UI-Buchung: mind. Warten/pollen bevor Saldo-Änderung assertiert wird (Memory: >= 4 min bei Async-Side-Effects; Queueable i.d.R. schneller — erst pollen, dann eskalieren).
 
 ## Befunde
-- (leer — wird fortlaufend ergänzt)
+- Seed `scr550-e2e-seed.apex` laeuft: Account 001WU00002Q97NFYAZ (TEST-550-E2E-Kunde), Case 500WU000036Ts6TYAS (00003507, High), Block frueh 5h/+10d (a0gWU000001POMjYAO), Block spaet 40h/+300d (a0gWU000001POMkYAO). RecalcAccount synchron -> Account.Rest=45, Naechstes_Ablauf=2027-01-02. Idempotent (2. Lauf neu=false, Sweep storniert alte Buchungen — Delete-Guard ZeitbuchungTrigger before delete, Ausnahme nur Test.isRunningTest()).
+- Anon-Apex: Single-Record-Zuweisung `X = [SELECT ... LIMIT 1]` wirft bei 0 Zeilen (List has no rows) -> immer auf List queryen.
+- Objekt-Listviews OHNE Tab erreichbar: /lightning/o/Zeitbuchung__c/list und /lightning/o/Monatsabschluss__c/list rendern mit New-Button (gemessen via _probe550-modal.spec.ts + probe-locators).
+- Zeitbuchung-New-Modal (geprobt): input[name="Buchungsdatum__c"], Lookup input[aria-label="Fall"] role=combobox, input[name="Dauer_Stunden__c"] spinbutton; Buttons Save (name=SaveEdit) / Save & New / Cancel. Taetigkeit__c NICHT im Formular.
+- Close-Sperre-Message (ZeitbuchungHandler Z107): 'Monat abgeschlossen — Korrekturen buchen in den laufenden Monat.'
+- Snapshot-Semantik (MonatsabschlussHandler.snapshot gelesen): Gekauft = Anfangs-Summe der im Monat per CreatedDate angelegten Nicht-Import-Bloecke; Verbraucht/Ueberzug = Zugebuchte_Stunden der Nicht-stornierten Monats-Buchungen (nach Ist_Ueberzug); Verfallen = Rest-Summe der im Monat ablaufenden Bloecke; Rest = Account-Saldo am Close-Tag.
+- NotifyJob: Defaults 20%/30d ohne Config-Record (Org hat 0 Config-Records); sendAll ohne Test-Guard -> LIVE-Versand an Account-Owner.
+- Report: scope=organization, 0 Filter, baseObject Monatsabschluss__c, Spalten Gekauft/Verbraucht/Verfallen/Ueberzug/Rest + Account.Name + Monat.
+- Record-Page-Formate: de-DE (Haus 546 gemessen: "20.12.2026, 13:28", "50.000 €") -> Number-Asserts als "45,00", Datum als tt.mm.jjjj.
+- Related List auf Account: Objekt-Label "Monatsabschluss" -> Heading-Regex /Monatsabschluss/ (Prafix-Match, Haus 4b2).
+- Läufe 23.12. ~00:40: E2E-Spec (proc_7081e700ec7c) + Apex-Regression 4 Klassen (proc_a62501f23ee2, /tmp/apex-regression-550.json) laufen.
+- Fixture-Leak (dokumentiert): Account+Case der Fixtures bleiben dauerhaft stehen (stornierte Buchungen referenzieren das Case, Restrict); Seed sweeppt Buchungen/Blocks/Closings bei jedem Lauf -> Leak ist bounded (1 Account + 1 Case + stornierte Buchungen). Gleiches Muster fuer TEST-550-NOTIFY-Kunde.

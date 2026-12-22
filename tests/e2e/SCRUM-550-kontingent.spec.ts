@@ -353,6 +353,15 @@ test.describe('[SCRUM-550] Kontingent E2E', () => {
     // Und: kein Datensatz gelandet
     const landed = soql(`SELECT Id FROM Zeitbuchung__c WHERE Case__c = '${caseId}' AND Buchungsdatum__c = ${isoOf(new Date(bookDate.getFullYear(), bookDate.getMonth(), 15))}`);
     expect(landed.length, 'Close-Sperre: Buchung im geschlossenen Monat wurde trotzdem angelegt').toBe(0);
+
+    // S5-Verifikation (Architect-Scope): Monatsabschluss-Related-List auf dem
+    // Account rendert (Design §7: "Monatsreport je Kunde" im UI).
+    await page.goto(`${recordBase}/lightning/r/${accId}/view`, { waitUntil: 'domcontentloaded', timeout: 60000 });
+    await page.locator('div.slds-global-header, one-appnav').first().waitFor({ state: 'visible', timeout: 60000 });
+    await page.waitForTimeout(9000); // Related-Tab ist default; Controls ~6 s nach Header
+    const relHeading = page.getByRole('heading', { name: /Monatsabschluss/ });
+    await expect(relHeading.first(),
+      'Related-List "Monatsabschluss" fehlt auf dem Account (Org-Step S5)').toBeVisible({ timeout: 20000 });
   });
 
   // ---------------------------------------------------------------- AC10 Report
