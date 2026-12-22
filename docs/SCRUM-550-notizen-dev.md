@@ -123,3 +123,39 @@ Hart erkämpfte Befunde — jede Zeile verifiziert, mit Fundstelle. Nicht der Pl
 - **TmpProbe550.cls + .cls-meta.xml**: WEGWERF, VOR PR AUS DEM TREE UND AUS
   DER ORG LOESCHEN (sonst laeuft die Probe-Klasse in RunLocalTests mit und
   schiesst absichtlich Fail-Methoden).
+
+
+## 22.12. FINAL — Deploy + Org-Steps abgeschlossen (Endzustand)
+
+- **Validate #10** `0AfWU00000e9TYS0A2`: SUCCEEDED, 25/25 Tests, Coverage alle
+  >= 75% (StundenverbrauchHandler exakt 75.0%, Rest 81.8-100%).
+- **Final-Deploy** `0AfWU00000e9cv40AA` (phase23, RunSpecifiedTests 4 Klassen):
+  SUCCEEDED 25/25. **Report-Deploy** `0AfWU00000e9dO50AI` (phase3b, NoTestRun):
+  SUCCEEDED — nach Fix: Gruppierungsfelder duerfen NICHT in <columns> stehen
+  ('You can't include groupings in the selected columns list').
+- **PS-Deploy** `0AfWU00000e9dRJ0AY` (permissionsets-Dir, NoTestRun): Agent_Field_Access
+  (425 Felder) + 3x SCRUM550 PS in Org synchron.
+- **Probe TmpProbe550**: aus dem Repo-Tree entfernt; in der Org als LEERER STUB
+  ersetzt (Deploy `0AfWU00000e9dPh0AI`) — destruktiver Deploy ist agent-seitig
+  per Deny-Rule ('*--post-destructive-changes*') GESPERRT. Stub hat kein @isTest
+  und keine Locations -> laeuft in RunLocalTests nicht, kann CI nicht rot faerben.
+  MANUELLE Loeschung durch User/DevOps-note.
+- **S2 PS-Zuweisung** (Test-Org): SCRUM550_Agent/Teamleitung/Innendienst an
+  devops-agent@cline.test (005WU000017tEKLYA2) + meerwais.osmani@resourceful-bear-6f1u4j.com
+  (005WU000017tBhRYAU). Readback: 6 PSA-Eintraege bestaetigt via
+  PermissionSetAssignment-Query. Agent_Field_Access war bereits beiden zugewiesen.
+  ACHTUNG: `sf org assign permset -b` will USERNAME, nicht User-ID (ID ->
+  'No record found ... WHERE Username=...').
+  Feld-Readback: `SELECT Rest_Stunden__c, Notify_Low_Stock__c, Notify_Ablauf__c
+  FROM Stundenblock__c LIMIT 1` als CLI-User (haelt alle PS) — Query erfolgreich
+  (0 Records, aber keine FLS-Fehler = Felder lesbar).
+- **S6 Scheduler**: `System.schedule('SCRUM-550 KontingentNotify', '0 0 4 * * ?',
+  new KontingentNotifyScheduler())` via sf apex run --file. Readback: CronTrigger
+  'SCRUM-550 KontingentNotify' | 0 0 4 * * ? | WAITING. CronTrigger gesamt vorher: 0.
+- **S1 OWD**: via object-metadata sharingModel deployed (Phase 1): Stundenblock/
+  Zeitbuchung/Monatsabschluss = Private, Stundenverbrauch = ControlledByParent
+  (Master-Detail-Kind), Feiertag/Kontingent_Config = Read.
+- **S4/S5** (Report-Tab-Sichtbarkeit, Lightning-Platzierung): Org-Steps fuer
+  DevOps/Tester — im Design §9 so markiert, nicht Developer-Scope.
+- Commits: 668b1bc (EngineTest-Re Struktur), c9903d9 (Kommentar), 126190c (Notizen),
+  4388d64 (AC1-Assert), 3d66c88 (Report-Fix). Alle gepusht.
