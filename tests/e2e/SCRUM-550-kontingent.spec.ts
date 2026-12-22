@@ -198,7 +198,10 @@ test.describe('[SCRUM-550] Kontingent E2E', () => {
     const lookup = dialog.locator('input[aria-label="Fall"]');
     await lookup.click();
     await lookup.fill(caseNumber); // Sonde 550b: nur CaseNumber — Id-Token liefert keine Treffer;
-    const option = page.getByRole('option').filter({ hasText: caseNumber }).first();
+    // Sonde 550b: 'Show more results for "<nummer>"' enthaelt die Fallnummer —
+    // Matcher muss Fallnummer UND Subject verlangen — sonst trifft der Klick
+    // 'Show more results' und navigiert ins Advanced-Search-Modal (Lauf 2).
+    const option = page.getByRole('option').filter({ hasText: new RegExp(`${caseNumber}\\s+TEST-550-E2E-Fall`) }).first();
     await option.waitFor({ state: 'visible', timeout: 20000 });
     await option.click();
 
@@ -256,7 +259,10 @@ test.describe('[SCRUM-550] Kontingent E2E', () => {
     const lookup = dialog.locator('input[aria-label="Fall"]');
     await lookup.click();
     await lookup.fill(caseNumber); // Sonde 550b: nur CaseNumber — Id-Token liefert keine Treffer;
-    const option = page.getByRole('option').filter({ hasText: caseNumber }).first();
+    // Sonde 550b: 'Show more results for "<nummer>"' enthaelt die Fallnummer —
+    // Matcher muss Fallnummer UND Subject verlangen — sonst trifft der Klick
+    // 'Show more results' und navigiert ins Advanced-Search-Modal (Lauf 2).
+    const option = page.getByRole('option').filter({ hasText: new RegExp(`${caseNumber}\\s+TEST-550-E2E-Fall`) }).first();
     await option.waitFor({ state: 'visible', timeout: 20000 });
     await option.click();
     await dialog.locator('input[name="Dauer_Stunden__c"]').fill('50');
@@ -341,7 +347,7 @@ test.describe('[SCRUM-550] Kontingent E2E', () => {
     const lookup2 = dialog2.locator('input[aria-label="Fall"]');
     await lookup2.click();
     await lookup2.fill(caseNumber);
-    const option2 = page.getByRole('option').filter({ hasText: caseNumber }).first();
+    const option2 = page.getByRole('option').filter({ hasText: new RegExp(`${caseNumber}\\s+TEST-550-E2E-Fall`) }).first();
     await option2.waitFor({ state: 'visible', timeout: 20000 });
     await option2.click();
     await dialog2.locator('input[name="Dauer_Stunden__c"]').fill('2');
