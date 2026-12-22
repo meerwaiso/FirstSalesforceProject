@@ -127,6 +127,11 @@
     </fieldPermissions>
     <fieldPermissions>
         <editable>false</editable>
+        <field>Stundenverbrauch__c.Stundenblock__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
         <field>Stundenverbrauch__c.Ueberzug_Entscheidung__c</field>
         <readable>true</readable>
     </fieldPermissions>
