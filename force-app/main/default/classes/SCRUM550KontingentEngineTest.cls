@@ -168,6 +168,7 @@ private class SCRUM550KontingentEngineTest {
         // Case-Insert ALS RUNNING USER (Trigger-FLS, siehe mkCase-Doku)
         Case c1 = mkCase(acc0, 'K550 AC1');
         insert c1;
+        Stundenblock__c early; // Scope-Hoist: genutzt in Block 2 (AC2)
         System.runAs(u) {
             // Buchung am Montag, 4h -> alles vom fruehest ablaufenden.
             Zeitbuchung__c zb = new Zeitbuchung__c(
@@ -180,11 +181,11 @@ private class SCRUM550KontingentEngineTest {
             KontingentService.recalcAccount(acc0);
             Test.stopTest();
 
-            Stundenblock__c early = [SELECT Id, Rest_Stunden__c
-                                     FROM Stundenblock__c
-                                     WHERE Account__c = :acc0
-                                     AND Ablaufdatum__c = :WEIT
-                                     WITH SYSTEM_MODE LIMIT 1];
+            early = [SELECT Id, Rest_Stunden__c
+                     FROM Stundenblock__c
+                     WHERE Account__c = :acc0
+                     AND Ablaufdatum__c = :WEIT
+                     WITH SYSTEM_MODE LIMIT 1];
             Stundenverbrauch__c line = onlyLine(zb.Id);
             System.assertEquals(false, line.Ist_Ueberzug__c, 'kein Ueberzug');
             System.assertEquals(4.00, line.Zugebuchte_Stunden__c,
@@ -320,8 +321,12 @@ private class SCRUM550KontingentEngineTest {
         // Case-Insert ALS RUNNING USER (Trigger-FLS, siehe mkCase-Doku)
         Case cA4 = mkCase(child0, 'K550 AC4-a');
         insert cA4;
+        // Scope-Hoists: Block 2 (AC4-b) nutzt zb, pBlock, cBlock.
+        Zeitbuchung__c zb;
+        Stundenblock__c pBlock;
+        Stundenblock__c cBlock;
         System.runAs(u) {
-            Zeitbuchung__c zb = new Zeitbuchung__c(
+            zb = new Zeitbuchung__c(
                 Case__c = cA4.Id, Account__c = child0,
                 Buchungsdatum__c = MO, Dauer_Stunden__c = 5);
             insert zb;
@@ -340,10 +345,10 @@ private class SCRUM550KontingentEngineTest {
                 'AC4: Eltern-Rest unveraendert');
 
             // Erlaubnis setzen (Innendienst-Pflege) -> Replay consumes.
-            Stundenblock__c pBlock = [SELECT Id, Konzern_Erlaubnis__c
-                                      FROM Stundenblock__c
-                                      WHERE Account__c = :parent0
-                                      WITH SYSTEM_MODE];
+            pBlock = [SELECT Id, Konzern_Erlaubnis__c
+                      FROM Stundenblock__c
+                      WHERE Account__c = :parent0
+                      WITH SYSTEM_MODE];
             pBlock.Konzern_Erlaubnis__c = true;
             update pBlock;
             Test.startTest();
@@ -362,7 +367,7 @@ private class SCRUM550KontingentEngineTest {
             // ZUERST zb replays ( CreatedDate-frueher): zb zieht jetzt
             // 2h vom eigenen + 3h vom Eltern-Block; zb2 (4h) findet
             // beim eigenen Block Rest 0 vor -> alles vom Eltern-Block.
-            Stundenblock__c cBlock = mkBlocks(child0,
+            cBlock = mkBlocks(child0,
                 new List<Decimal>{ 2 },
                 new List<Date>{ WEIT.addMonths(6) })[0];
             insert cBlock;
