@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>SCRUM-550: Verbrauchszeile Buchung -> Block (Reihenfolge 1..n) oder Überzug-Zeile (nung null, AC5). Master-Detail zur Zeitbuchung — Sharing erbt vom Parent. Entscheidungsfelder pflegt die Teamleitung (User-DML, Audit via LastModifiedBy/Date).</description>
+    <enableHistory>false</enableHistory>
+    <label>Stundenverbrauch</label>
+    <pluralLabel>Stundenverbräuche</pluralLabel>
+    <nameField>
+        <displayFormat>VERBR-{0000}</displayFormat>
+        <label>Verbrauch-Nr.</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <sharingModel>ControlledByParent</sharingModel>
+</CustomObject>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Notify_Low_Stock__c</fullName>
+    <label>Notify Fast-leer (Datum)</label>
+    <description>SCRUM-550 AC9/U2: Nur der Notify-Job schreibt. Einmalig je Block+Schwelle — Tag der Once-Mail für 'Rest fast leer'.</description>
+    <externalId>false</externalId>
+    <required>false</required>
+    <type>Date</type>
+</CustomField>

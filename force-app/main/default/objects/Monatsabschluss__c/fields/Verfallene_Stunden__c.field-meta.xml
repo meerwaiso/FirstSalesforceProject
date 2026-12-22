@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Verfallene_Stunden__c</fullName>
+    <label>Verfallene Stunden</label>
+    <description>SCRUM-550 AC10 Snapshot: Summe Rest_Stunden der Blöcke mit Ablaufdatum im Monat. Nur Engine beim Close.</description>
+    <externalId>false</externalId>
+    <precision>18</precision>
+    <required>false</required>
+    <scale>2</scale>
+    <type>Number</type>
+    <unique>false</unique>
+</CustomField>

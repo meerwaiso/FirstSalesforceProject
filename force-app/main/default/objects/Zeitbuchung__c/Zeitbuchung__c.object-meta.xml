@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>SCRUM-550: Gearbeitete Zeit auf einem Case (Tag, Dauer, Tätigkeit). Physisches Löschen gesperrt (Guard-Trigger, Design 2.2) — Korrekturen laufen über Storno + Neubuchung. Owner = Erfasser; OWD Private.</description>
+    <enableHistory>false</enableHistory>
+    <label>Zeitbuchung</label>
+    <pluralLabel>Zeitbuchungen</pluralLabel>
+    <nameField>
+        <displayFormat>BUCH-{0000}</displayFormat>
+        <label>Buchung-Nr.</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <sharingModel>Private</sharingModel>
+</CustomObject>

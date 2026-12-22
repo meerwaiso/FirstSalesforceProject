@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Aus_Altdaten_Import__c</fullName>
+    <label>Aus Altdaten importiert</label>
+    <description>SCRUM-550 AC11/U3: Migrationsblock aus der Excel-Altdatenbank. Unterdrückt Benachrichtigungen für alte Blöcke (ADR-6).</description>
+    <defaultValue>false</defaultValue>
+    <type>Checkbox</type>
+</CustomField>

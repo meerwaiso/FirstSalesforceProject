@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Korrektur_von__c</fullName>
+    <label>Korrektur von</label>
+    <description>SCRUM-550 AC6: Self-Lookup auf die stornierte Originalbuchung, deren Saldo-Wirkung das Voll-Replay neu herstellt.</description>
+    <referenceTo>Zeitbuchung__c</referenceTo>
+    <relationshipLabel>Korrekturen</relationshipLabel>
+    <relationshipName>Zeitbuchungen_Korrektur</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

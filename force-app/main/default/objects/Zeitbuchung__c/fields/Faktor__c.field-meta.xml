@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Faktor__c</fullName>
+    <label>Faktor</label>
+    <description>SCRUM-550 U1: Nur die Engine schreibt (SYSTEM_MODE). Buchung an Samstag/Sonntag/Feiertag -> 1.50, sonst 1.00.</description>
+    <externalId>false</externalId>
+    <defaultValue>1</defaultValue>
+    <precision>3</precision>
+    <required>false</required>
+    <scale>2</scale>
+    <type>Number</type>
+    <unique>false</unique>
+</CustomField>

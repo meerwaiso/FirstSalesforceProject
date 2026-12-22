@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Ablauf_Warn_Tage__c</fullName>
+    <label>Ablauf-Warn-Tage</label>
+    <description>SCRUM-550 U2: Days_To_Expiry &lt;= Schwelle -&gt; 'Ablauf bald'-Benachrichtigung (einmalig je Block).</description>
+    <externalId>false</externalId>
+    <defaultValue>30</defaultValue>
+    <precision>3</precision>
+    <required>false</required>
+    <scale>0</scale>
+    <type>Number</type>
+    <unique>false</unique>
+</CustomField>

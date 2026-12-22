@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Ueberzug_Entscheidung__c</fullName>
+    <label>Überzug-Entscheidung</label>
+    <description>SCRUM-550 AC5: Teamleitung entscheidet je Überzug: abrechnen (nur Status), vom nächsten Block abziehen (Engine verrechnet, Validierung: Block muss existieren) oder erlassen (Stunden verfallen). User-DML — Audit via LastModifiedById/Date.</description>
+    <externalId>false</externalId>
+    <required>false</required>
+    <type>Picklist</type>
+    <valueSet>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>Offen</fullName>
+                <default>true</default>
+                <label>Offen</label>
+            </value>
+            <value>
+                <fullName>Abgerechnet</fullName>
+                <default>false</default>
+                <label>Abgerechnet</label>
+            </value>
+            <value>
+                <fullName>Vom_Block_abgezogen</fullName>
+                <default>false</default>
+                <label>Vom Block abgezogen</label>
+            </value>
+            <value>
+                <fullName>Erlasst</fullName>
+                <default>false</default>
+                <label>Erlasst</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

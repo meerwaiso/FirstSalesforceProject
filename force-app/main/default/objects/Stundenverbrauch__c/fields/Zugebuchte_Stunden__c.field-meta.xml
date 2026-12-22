@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Zugebuchte_Stunden__c</fullName>
+    <label>Zugebuchte Stunden</label>
+    <description>SCRUM-550: Anteil der wirksamen Stunden, den diese Zeile abdeckt (bzw. bei Überzug: der ungedeckte Rest). Nur Engine.</description>
+    <externalId>false</externalId>
+    <precision>18</precision>
+    <required>false</required>
+    <scale>2</scale>
+    <type>Number</type>
+    <unique>false</unique>
+</CustomField>
