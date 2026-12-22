@@ -10,12 +10,10 @@
      Monatsabschluss__c (ADR-8); Agent sieht seine Kundenuebersicht nicht.
      Report-Tab-Sichtbarkeit (S4) ist Org-Step, nicht Source. -->
 <Report xmlns="http://soap.sforce.com/2006/04/metadata">
-    <columns>
-        <field>Monatsabschluss__c$Account__c.Name</field>
-    </columns>
-    <columns>
-        <field>Monatsabschluss__c$Monat__c</field>
-    </columns>
+    <!-- GRUPPIERUNGSFELDER NICHT in <columns>: Org verweigert
+         'You can't include groupings in the selected columns list'
+         (Deploy 0AfWU00000e9dMT0AY). Account.Name + Monat sind
+         groupingsDown und erscheinen als Gruppenueberschriften. -->
     <columns>
         <field>Monatsabschluss__c$Gekaufte_Stunden__c</field>
     </columns>
