@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { execSync } from 'node:child_process';
 import path from 'node:path';
 import { openRecordDetails } from './record-page';
@@ -176,7 +176,38 @@ test.describe('[SCRUM-550] Kontingent E2E', () => {
   });
 
   // ---------------------------------------------------------------- AC1+AC2 Buchung
-  test('[SCRUM-550][AC1/AC2] Buchung 8 h über UI: früher ablaufender Block zuerst, Buchung läuft über zwei Blöcke', async ({ page }) => {
+  /**
+ * [SCRUM-550] Lookup-Option klicken, wenn der Text in einer (geschlossenen)
+ * Shadow-Root liegt: textContent/hasText sehen ihn nie (Sonde 550c:
+ * querySelectorAll('[role=option]') = leer, getByRole-OPTIONS mit leerem Text),
+ * nur der Accessibility-Baum zeigt ihn. Strategie: ariaSnapshot nach
+ * Suchbegriff + Ziel-Label filtern, Index unter den role=option-Treffern
+ * bestimmen, per nth() klicken. Kein Rate-Index, kein Text-Matcher.
+ */
+async function clickLookupOption(page: Page, suchbegriff: string, zielLabel: string): Promise<void> {
+  // Sonde 550c: nach fill() rendert die Ergebnis-Liste zeitversetzt —
+  // erst auf die erste Option warten, dann indexieren.
+  await page.getByRole('option').first().waitFor({ state: 'attached', timeout: 20000 });
+  const optionCount = await page.getByRole('option').count();
+  if (optionCount === 0) {
+    throw new Error(`Lookup-Optionen nicht gerendert (Suchbegriff: ${suchbegriff})`);
+  }
+  // A11y-Baum: Option-Zeilen in Enumerationsreordnung sammeln
+  const snap = await page.locator('body').ariaSnapshot();
+  const lines = snap.split('\n').filter((l) => /^\s*- option /.test(l));
+  // Ziel-Zeile: enthaelt Suchbegriff UND Ziel-Label (Order-unabhaengig)
+  const zielIdx = lines.findIndex(
+    (l) => l.includes(suchbegriff) && l.includes(zielLabel)
+  );
+  if (zielIdx < 0) {
+    throw new Error(
+      `Lookup-Option "${suchbegriff} ${zielLabel}" nicht im A11y-Baum. Optionen: ${JSON.stringify(lines)}`
+    );
+  }
+  await page.getByRole('option').nth(zielIdx).click();
+}
+
+test('[SCRUM-550][AC1/AC2] Buchung 8 h über UI: früher ablaufender Block zuerst, Buchung läuft über zwei Blöcke', async ({ page }) => {
     test.setTimeout(300000); // Poll-Budget der Engine (async Queueable) + UI-Waits
     const dateStr = deDate(isoOf(bookDate));
 
@@ -198,12 +229,7 @@ test.describe('[SCRUM-550] Kontingent E2E', () => {
     const lookup = dialog.locator('input[aria-label="Fall"]');
     await lookup.click();
     await lookup.fill(caseNumber); // Sonde 550b: nur CaseNumber — Id-Token liefert keine Treffer;
-    // Sonde 550b: 'Show more results for "<nummer>"' enthaelt die Fallnummer —
-    // Matcher muss Fallnummer UND Subject verlangen — sonst trifft der Klick
-    // 'Show more results' und navigiert ins Advanced-Search-Modal (Lauf 2).
-    const option = page.getByRole('option').filter({ hasText: new RegExp(`${caseNumber}\\s+TEST-550-E2E-Fall`) }).first();
-    await option.waitFor({ state: 'visible', timeout: 20000 });
-    await option.click();
+    await clickLookupOption(page, caseNumber, 'TEST-550-E2E-Fall');
 
     // Dauer
     await dialog.locator('input[name="Dauer_Stunden__c"]').fill('8');
@@ -259,12 +285,7 @@ test.describe('[SCRUM-550] Kontingent E2E', () => {
     const lookup = dialog.locator('input[aria-label="Fall"]');
     await lookup.click();
     await lookup.fill(caseNumber); // Sonde 550b: nur CaseNumber — Id-Token liefert keine Treffer;
-    // Sonde 550b: 'Show more results for "<nummer>"' enthaelt die Fallnummer —
-    // Matcher muss Fallnummer UND Subject verlangen — sonst trifft der Klick
-    // 'Show more results' und navigiert ins Advanced-Search-Modal (Lauf 2).
-    const option = page.getByRole('option').filter({ hasText: new RegExp(`${caseNumber}\\s+TEST-550-E2E-Fall`) }).first();
-    await option.waitFor({ state: 'visible', timeout: 20000 });
-    await option.click();
+    await clickLookupOption(page, caseNumber, 'TEST-550-E2E-Fall');
     await dialog.locator('input[name="Dauer_Stunden__c"]').fill('50');
     await dialog.locator('button[name="SaveEdit"]').click();
     await expect(dialog, 'New-Modal nach Save nicht geschlossen').toBeHidden({ timeout: 20000 });
@@ -347,9 +368,7 @@ test.describe('[SCRUM-550] Kontingent E2E', () => {
     const lookup2 = dialog2.locator('input[aria-label="Fall"]');
     await lookup2.click();
     await lookup2.fill(caseNumber);
-    const option2 = page.getByRole('option').filter({ hasText: new RegExp(`${caseNumber}\\s+TEST-550-E2E-Fall`) }).first();
-    await option2.waitFor({ state: 'visible', timeout: 20000 });
-    await option2.click();
+    await clickLookupOption(page, caseNumber, 'TEST-550-E2E-Fall');
     await dialog2.locator('input[name="Dauer_Stunden__c"]').fill('2');
     await dialog2.locator('button[name="SaveEdit"]').click();
 
