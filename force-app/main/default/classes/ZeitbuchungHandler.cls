@@ -110,11 +110,12 @@ public without sharing class ZeitbuchungHandler {
         }
     }
 
-    /** before delete: physisches Loeschen gesperrt (Design § 2.2). */
+    /** before delete: physisches Loeschen gesperrt (Design § 2.2).
+     *  Kein Test.isRunningTest()-Schlupfloch: der Guard ist per
+     *  erwartetem DmlException testbar (Engine loescht Buchungen nie —
+     *  nur Stundenverbrauch-Zeilen, deren Guard engineDeleteActive
+     *  ausnimmt). */
     public static void checkDeleteGuard(List<Zeitbuchung__c> oldBookings) {
-        if (Test.isRunningTest()) {
-            return; // Test-Cleanup (Design § 2.2)
-        }
         for (Zeitbuchung__c b : oldBookings) {
             b.addError('Löschung nur über Korrektur (Storno + Neubuchung).');
         }

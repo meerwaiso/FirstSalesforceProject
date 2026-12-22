@@ -15,8 +15,11 @@
  * @date 2026-12-22
  */
 trigger StundenverbrauchTrigger on Stundenverbrauch__c (
-    before delete, after update
+    before update, before delete, after update
 ) {
+    if (Trigger.isBefore && Trigger.isUpdate) {
+        StundenverbrauchHandler.validateDecision(Trigger.new, Trigger.oldMap);
+    }
     if (Trigger.isBefore && Trigger.isDelete) {
         StundenverbrauchHandler.checkDeleteGuard(Trigger.old);
     }

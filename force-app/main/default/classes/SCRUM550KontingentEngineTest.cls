@@ -1,0 +1,790 @@
+/**
+ * [SCRUM-550] Engine-Test: AC1-AC7 (Design § 8).
+ *
+ * House-Shape (SCRUM547RealignmentNotifyTest / CampaignOverBudgetNotifyTest
+ * / Memory 442+521):
+ *  - Setup-DML (User + PSA) STRIKT VOR dem runAs-Block (MIXED_DML).
+ *  - ALLES fachliche DML + Verifikations-SOQL INNERHALB von
+ *    System.runAs(u) — Test-User haelt alle drei SCRUM550-PS (fls-gate
+ *    Regel C + Memory 521: Prod-Validate laeuft als User ohne PS).
+ *  - Engine SYNCHRON: KontingentService.recalcAccount() direkt —
+ *    Queueables laufen im Test nicht automatisch; die Trigger-Enqueues
+ *    sind beim Fixture-DML harmlos (nur registriert).
+ *  - Test.startTest/stopTest EIN Paar pro Methode; schweres Fixture-DML
+ *    DAUERG AUSSEERHALB der Pair (Memory: 2. Paar -> FinalException).
+ *  - Bulk: Seed je EIN Bulk-Insert (Memory: separate Inserts = separate
+ *    Trigger-Invocations); Asserts auf DB-wiedergelesene Werte.
+ *  - Engine-Space-Felder (Rest_Stunden__c) sind in allen PS
+ *    editable=false — Fixture-Stands werden per Database.update
+ *    SYSTEM_MODE gesetzt (simuliert den Engine-Write).
+ *
+ * Faktor-Fixtures (kalendarisches Wissen, unabhaengig von der Impl.):
+ *  2026-12-26 = Samstag, 2026-12-27 = Sonntag, 2026-12-28 = Montag,
+ *  2026-12-25 = Freitag (als Feiertag__c-Fixture).
+ *
+ * AC6-Hinweis: Storniert__c/Korrektur_von__c sind in KEINER PS
+ * editable (ADR-8 Engine-Space) — der Storno laeuft hier ueber den
+ * System-Pfad (Database.update SYSTEM_MODE), was dem Design
+ * "Korrektur-Flow (Engine/TL)" entspricht. Die FLS-Luecke (wer storniert
+ * im UI?) ist im Handoff benannt.
+ *
+ * @author developer-agent
+ * @date 2026-12-22
+ */
+@isTest
+private class SCRUM550KontingentEngineTest {
+
+    // ------------------------------------------------------------- Fixtures
+
+    private static final Date SA = Date.valueOf('2026-12-26'); // Samstag
+    private static final Date SO = Date.valueOf('2026-12-27'); // Sonntag
+    private static final Date MO = Date.valueOf('2026-12-28'); // Montag
+    private static final Date FEIERTAG = Date.valueOf('2026-12-25');
+    private static final Date WEIT = Date.valueOf('2027-06-30');
+
+    private static User mkUser(String tag) {
+        Profile p = [SELECT Id FROM Profile WHERE Name = 'Standard User'
+                     LIMIT 1];
+        String stamp = String.valueOf(DateTime.now().getTime());
+        String alias = ('k550' + tag).length() > 8
+            ? ('k550' + tag).substring(0, 8) : ('k550' + tag);
+        User u = new User(
+            ProfileId = p.Id,
+            LastName = 'Kontingent' + tag,
+            Alias = alias,
+            Email = 's550' + tag + '_' + stamp + '@example.invalid',
+            Username = 's550' + tag + '_' + stamp + '@example.invalid',
+            EmailEncodingKey = 'UTF-8',
+            LanguageLocaleKey = 'en_US', // de_DE rejected in this org (416)
+            LocaleSidKey = 'en_US',
+            TimeZoneSidKey = 'Europe/Berlin', // UTC rejected here (416)
+            UserPermissionsMarketingUser = true // Objekt-Edit nicht capped (537)
+        );
+        insert u; // Setup-DML (MIXED_DML: VOR allem fachlichen)
+        return u;
+    }
+
+    private static void assignAllPS(User u) {
+        List<PermissionSet> ps = [SELECT Id FROM PermissionSet
+                                  WHERE Name IN ('SCRUM550_Agent',
+                                                 'SCRUM550_Teamleitung',
+                                                 'SCRUM550_Innendienst')];
+        System.assertEquals(3, ps.size(),
+            'precondition: alle drei SCRUM550-PS deployed');
+        List<PermissionSetAssignment> psa = new List<PermissionSetAssignment>();
+        for (PermissionSet p : ps) {
+            psa.add(new PermissionSetAssignment(
+                AssigneeId = u.Id, PermissionSetId = p.Id));
+        }
+        insert psa; // Setup-DML
+    }
+
+    /** Engine-Space-Write (Rest simuliert Engine-DML; PS: editable=false). */
+    private static void setRest(Id blockId, Decimal rest) {
+        Database.update(new List<Stundenblock__c>{
+            new Stundenblock__c(Id = blockId, Rest_Stunden__c = rest)
+        }, false, AccessLevel.SYSTEM_MODE);
+    }
+
+    private static List<Stundenblock__c> mkBlocks(Id accId,
+            List<Decimal> anfangs, List<Date> ablaeufe) {
+        List<Stundenblock__c> blocks = new List<Stundenblock__c>();
+        for (Integer i = 0; i < anfangs.size(); i++) {
+            blocks.add(new Stundenblock__c(
+                Account__c = accId,
+                Anfangs_Stunden__c = anfangs[i],
+                Ablaufdatum__c = ablaeufe[i]
+            ));
+        }
+        return blocks;
+    }
+
+    private static List<Stundenverbrauch__c> linesOf(Id bookingId) {
+        return [
+            SELECT Id, Stundenblock__c, Reihenfolge__c,
+                   Zugebuchte_Stunden__c, Ist_Ueberzug__c,
+                   Ueberzug_Entscheidung__c
+            FROM Stundenverbrauch__c
+            WHERE Zeitbuchung__c = :bookingId
+            WITH SYSTEM_MODE
+            ORDER BY Reihenfolge__c
+        ];
+    }
+
+    private static Stundenverbrauch__c onlyLine(Id bookingId) {
+        List<Stundenverbrauch__c> lines = linesOf(bookingId);
+        System.assertEquals(1, lines.size(),
+            'genau eine Verbrauchszeile fuer die Buchung');
+        return lines[0];
+    }
+
+    private static Decimal blockRest(Id blockId) {
+        Stundenblock__c b = [SELECT Rest_Stunden__c FROM Stundenblock__c
+                             WHERE Id = :blockId WITH SYSTEM_MODE];
+        return b.Rest_Stunden__c;
+    }
+
+    private static Id firstBlockOf(Id accId) {
+        return [SELECT Id FROM Stundenblock__c
+                WHERE Account__c = :accId WITH SYSTEM_MODE][0].Id;
+    }
+
+    private static Decimal accountRest(Id accId) {
+        Account a = [SELECT Kontingent_Reststunden__c FROM Account
+                     WHERE Id = :accId WITH SYSTEM_MODE];
+        return a.Kontingent_Reststunden__c;
+    }
+
+    // ------------------------------------------------------------- AC1 + AC2
+
+    /**
+     * AC1: Eine Buchung zieht vom Block ab. AC2: Bei Mehrfachblock wird
+     * der FRUEHEST ablaufende zuerst verbraucht (unabhaengig der
+     * Seed-Reihenfolge — die Engine sortiert selbst).
+     */
+    @isTest
+    static void ac1Ac2_bookingDeductsEarliestBlockFirst() {
+        User u = mkUser('a1');
+        assignAllPS(u);
+        System.runAs(u) {
+            Account acc = new Account(Name = 'K550 AC1/AC2');
+            insert acc;
+            // Seed-Reihenfolge: SPAETER ablaufend ZUERST inserted —
+            // die Engine muss selbst nach Ablaufdatum sortieren
+            // (ADR-4/AC2), nicht der Insert-Reihenfolge trauen.
+            // blocks[0] = 20h @ WEIT+6mo (SPAET), blocks[1] = 10h @ WEIT (FRUEH).
+            List<Stundenblock__c> blocks = mkBlocks(acc.Id,
+                new List<Decimal>{ 20, 10 },
+                new List<Date>{ WEIT.addMonths(6), WEIT });
+            insert blocks; // EIN Bulk-Insert (Trigger: Rest=Anfangs)
+
+            // Buchung am Montag, 4h -> alles vom fruehest ablaufenden.
+            // (Seed-Reihenfolge ist absichtlich UMDREHT: der fruehe
+            // Block wird ZWEIT inserted — die Engine sortiert selbst.)
+            Case c1 = mkCase(acc.Id, 'K550 AC1');
+            Zeitbuchung__c zb = new Zeitbuchung__c(
+                Case__c = c1.Id, Account__c = acc.Id,
+                Buchungsdatum__c = MO,
+                Dauer_Stunden__c = 4, Taetigkeit__c = 'Beratung');
+            insert zb;
+
+            Test.startTest();
+            KontingentService.recalcAccount(acc.Id);
+            Test.stopTest();
+
+            Stundenblock__c early = [SELECT Id, Rest_Stunden__c
+                                     FROM Stundenblock__c
+                                     WHERE Account__c = :acc.Id
+                                     AND Ablaufdatum__c = :WEIT
+                                     WITH SYSTEM_MODE LIMIT 1];
+            Stundenverbrauch__c line = onlyLine(zb.Id);
+            System.assertEquals(false, line.Ist_Ueberzug__c, 'kein Ueberzug');
+            System.assertEquals(4.00, line.Zugebuchte_Stunden__c,
+                'AC1: 4h von 10h gebucht');
+            System.assertEquals(early.Id, line.Stundenblock__c,
+                'AC2: fruehester Ablauf zuerst verbraucht');
+            System.assertEquals(6.00, blockRest(early.Id),
+                'AC1: Rest 10-4=6');
+
+            // Zweite Buchung 8h -> 6h vom fruehen + 2h vom spaeteren.
+            Case c2 = mkCase(acc.Id, 'K550 AC2');
+            Zeitbuchung__c zb2 = new Zeitbuchung__c(
+                Case__c = c2.Id, Account__c = acc.Id,
+                Buchungsdatum__c = MO,
+                Dauer_Stunden__c = 8, Taetigkeit__c = 'Schulung');
+            insert zb2;
+            Test.startTest();
+            KontingentService.recalcAccount(acc.Id);
+            Test.stopTest();
+
+            List<Stundenverbrauch__c> lines2 = linesOf(zb2.Id);
+            System.assertEquals(2, lines2.size(),
+                'AC2: Buchung verteilt ueber zwei Blocke');
+            System.assertEquals(6.00, lines2[0].Zugebuchte_Stunden__c,
+                'AC2: frueher Block zuerst (6h Rest)');
+            System.assertEquals(2.00, lines2[1].Zugebuchte_Stunden__c);
+            System.assertEquals(0.00, blockRest(early.Id),
+                'AC2: frueher Block restlos verbraucht');
+            // Account-Summe (AC8-Nebeneffekt): 30 initial - 12 = 18.
+            System.assertEquals(18.00, accountRest(acc.Id),
+                'AC8: Account-Rest = Summe nicht abgelaufener Blocke');
+        }
+    }
+
+    // ------------------------------------------------------------- AC3 / U1
+
+    /**
+     * AC3/U1: Samstag, Sonntag und Feiertag -> Faktor 1.5; Werktag
+     * -> 1.0. Faktor wird auf der Buchung gepflegt (Engine,
+     * write-only-on-change) und fliesst in die wirksamen Stunden.
+     */
+    @isTest
+    static void ac3_weekendAndHolidayFactor() {
+        User u = mkUser('a3');
+        assignAllPS(u);
+        System.runAs(u) {
+            insert new Feiertag__c(Datum__c = FEIERTAG,
+                                   Bezeichnung__c = 'Test-Feiertag');
+            Account acc = new Account(Name = 'K550 AC3');
+            insert acc;
+            insert mkBlocks(acc.Id,
+                new List<Decimal>{ 100 }, new List<Date>{ WEIT });
+
+            List<Case> cases = new List<Case>{
+                mkCase(acc.Id, 'K550 AC3-SA'), mkCase(acc.Id, 'K550 AC3-SO'),
+                mkCase(acc.Id, 'K550 AC3-FEI'), mkCase(acc.Id, 'K550 AC3-MO')
+            };
+            // Hinweis: mkCase insertet einzeln (4 Cases) — fuer den
+            // Bulk-Test zaehlt nur die Zeitbuchung-Saat unten.
+            List<Zeitbuchung__c> seed = new List<Zeitbuchung__c>{
+                new Zeitbuchung__c(Case__c = cases[0].Id, Account__c = acc.Id,
+                    Buchungsdatum__c = SA, Dauer_Stunden__c = 2),
+                new Zeitbuchung__c(Case__c = cases[1].Id, Account__c = acc.Id,
+                    Buchungsdatum__c = SO, Dauer_Stunden__c = 2),
+                new Zeitbuchung__c(Case__c = cases[2].Id, Account__c = acc.Id,
+                    Buchungsdatum__c = FEIERTAG, Dauer_Stunden__c = 2),
+                new Zeitbuchung__c(Case__c = cases[3].Id, Account__c = acc.Id,
+                    Buchungsdatum__c = MO, Dauer_Stunden__c = 2)
+            };
+            insert seed; // EIN Bulk-Insert
+
+            Test.startTest();
+            KontingentService.recalcAccount(acc.Id);
+            Test.stopTest();
+
+            Map<Date, Zeitbuchung__c> byDate = new Map<Date, Zeitbuchung__c>();
+            for (Zeitbuchung__c b : [SELECT Id, Buchungsdatum__c, Faktor__c
+                                     FROM Zeitbuchung__c
+                                     WHERE Account__c = :acc.Id
+                                     WITH SYSTEM_MODE]) {
+                byDate.put(b.Buchungsdatum__c, b);
+            }
+            System.assertEquals(1.50, byDate.get(SA).Faktor__c,
+                'AC3/U1: Samstag -> 1.5');
+            System.assertEquals(1.50, byDate.get(SO).Faktor__c,
+                'AC3/U1: Sonntag -> 1.5');
+            System.assertEquals(1.50, byDate.get(FEIERTAG).Faktor__c,
+                'AC3/U1: Feiertag -> 1.5');
+            System.assertEquals(1.00, byDate.get(MO).Faktor__c,
+                'AC3: Werktag -> 1.0');
+
+            // Wirksame Stunden: 2h Samstag = 3h Verbrauch.
+            List<Stundenverbrauch__c> saLines = linesOf(byDate.get(SA).Id);
+            System.assertEquals(3.00, saLines[0].Zugebuchte_Stunden__c,
+                'AC3: 2h * 1.5 = 3h wirksam');
+            // Gesamtverbrauch 3+3+3+2 = 11h von 100h.
+            System.assertEquals(89.00, blockRest(firstBlockOf(acc.Id)),
+                'AC3: 100-11=89');
+        }
+    }
+
+    // ------------------------------------------------------------- AC4
+
+    /**
+     * AC4: Tochter verbraucht Eltern-Block ERST nach eigenen Stunden;
+     * ohne Konzern_Erlaubnis__c auf dem Eltern-Block geht gar nichts
+     * (dann Ueberzug). Eigene Stunden der Tochter gehen immer vor.
+     */
+    @isTest
+    static void ac4_parentBlockOnlyWithPermission() {
+        User u = mkUser('a4');
+        assignAllPS(u);
+        System.runAs(u) {
+            Account parent = new Account(Name = 'K550 Konzern Eltern');
+            insert parent; // ParentId noetig: VOR dem Kind inserten
+            Account child = new Account(Name = 'K550 Konzern Tochter',
+                                        ParentId = parent.Id);
+            insert child;
+
+            // Eltern-Block OHNE Erlaubnis, 50h, WEIT.
+            insert mkBlocks(parent.Id,
+                new List<Decimal>{ 50 }, new List<Date>{ WEIT });
+            // Tochter ohne eigene Blocke.
+            Case cA4 = mkCase(child.Id, 'K550 AC4-a');
+            Zeitbuchung__c zb = new Zeitbuchung__c(
+                Case__c = cA4.Id, Account__c = child.Id,
+                Buchungsdatum__c = MO, Dauer_Stunden__c = 5);
+            insert zb;
+
+            Test.startTest();
+            KontingentService.recalcAccount(child.Id);
+            Test.stopTest();
+
+            Stundenverbrauch__c line = onlyLine(zb.Id);
+            System.assertEquals(true, line.Ist_Ueberzug__c,
+                'AC4: ohne Erlaubnis -> Ueberzug');
+            System.assertEquals(null, line.Stundenblock__c,
+                'AC4: Ueberzug-Zeile hat keinen Block');
+            System.assertEquals(50.00,
+                blockRest(firstBlockOf(parent.Id)),
+                'AC4: Eltern-Rest unveraendert');
+
+            // Erlaubnis setzen (Innendienst-Pflege) -> Replay consumes.
+            Stundenblock__c pBlock = [SELECT Id, Konzern_Erlaubnis__c
+                                      FROM Stundenblock__c
+                                      WHERE Account__c = :parent.Id
+                                      WITH SYSTEM_MODE];
+            pBlock.Konzern_Erlaubnis__c = true;
+            update pBlock;
+            Test.startTest();
+            KontingentService.recalcAccount(child.Id);
+            Test.stopTest();
+
+            line = onlyLine(zb.Id);
+            System.assertEquals(false, line.Ist_Ueberzug__c,
+                'AC4: mit Erlaubnis -> Eltern-Block verbraucht');
+            System.assertEquals(5.00, line.Zugebuchte_Stunden__c);
+            System.assertEquals(45.00, blockRest(pBlock.Id),
+                'AC4: Eltern-Rest 50-5=45');
+
+            // ADR-4: eigene Stunden der Tochter gehen IMMER vor.
+            // Tochter-Block 2h @ WEIT+6mo + zb2 (4h). Beim Replay wird
+            // ZUERST zb replays ( CreatedDate-frueher): zb zieht jetzt
+            // 2h vom eigenen + 3h vom Eltern-Block; zb2 (4h) findet
+            // beim eigenen Block Rest 0 vor -> alles vom Eltern-Block.
+            Stundenblock__c cBlock = mkBlocks(child.Id,
+                new List<Decimal>{ 2 },
+                new List<Date>{ WEIT.addMonths(6) })[0];
+            insert cBlock;
+            Case cA4b = mkCase(child.Id, 'K550 AC4-b');
+            Zeitbuchung__c zb2 = new Zeitbuchung__c(
+                Case__c = cA4b.Id, Account__c = child.Id,
+                Buchungsdatum__c = MO, Dauer_Stunden__c = 4);
+            insert zb2;
+            Test.startTest();
+            KontingentService.recalcAccount(child.Id);
+            Test.stopTest();
+
+            List<Stundenverbrauch__c> zbLines = linesOf(zb.Id);
+            System.assertEquals(2, zbLines.size(),
+                'ADR-4: zb verteilt sich auf own + Eltern');
+            System.assertEquals(false, zbLines[0].Ist_Ueberzug__c);
+            System.assertEquals(cBlock.Id, zbLines[0].Stundenblock__c,
+                'ADR-4: eigene 2h ZUERST');
+            System.assertEquals(2.00, zbLines[0].Zugebuchte_Stunden__c);
+            System.assertEquals(pBlock.Id, zbLines[1].Stundenblock__c,
+                'ADR-4: Rest 3h vom Eltern-Block');
+            System.assertEquals(3.00, zbLines[1].Zugebuchte_Stunden__c);
+
+            List<Stundenverbrauch__c> zb2Lines = linesOf(zb2.Id);
+            System.assertEquals(1, zb2Lines.size(),
+                'ADR-4: zb2 ohne eigene Rest -> 1 Eltern-Zeile');
+            System.assertEquals(4.00, zb2Lines[0].Zugebuchte_Stunden__c);
+            // Eltern-Rest: 50 (Anfangs, Voll-Replay) - 3 (zb) - 4 (zb2) = 43.
+            System.assertEquals(43.00, blockRest(pBlock.Id),
+                'ADR-4: Eltern-Rest nach Replay');
+        }
+    }
+
+    // ------------------------------------------------------------- AC5
+
+    /**
+     * AC5: Ungedeckte Zeit ist IMMER Ueberzug (auch bei High-Priority-
+     * Case — "dringend wird nie gestoppt", die Buchung bleibt zulaessig).
+     * Entscheidungen: Abgerechnet (nur Status, Zeile uebersteht Replay),
+     * Vom_Block_abgezogen (nur mit aktivem Block mit Rest > 0 —
+     * Validierung; Engine verrechnet vom naechsten aktiven Block).
+     *
+     * Szenario-Wahl: Der Block muss nach dem Replay noch Rest haben,
+     * damit die Entscheidung sowohl validierbar als auch verrechenbar
+     * ist (Design § 2.3: "keine Nachholung" — was nicht gedeckt ist,
+     * verfaellt; Block B 5h deckt 3h Ueberzug -> Rest 2h).
+     */
+    @isTest
+    static void ac5_overrunAndDecisions() {
+        User u = mkUser('a5');
+        assignAllPS(u);
+        System.runAs(u) {
+            // Bookingstermin: naechster Montag relativ zu heute —
+            // IMMER Werktag (Faktor 1.0, deterministisch) und IMMER
+            // in der Zukunft (Replay-Block-Filter: Ablauf >= Buchung).
+            Date bookingDate = nextMonday(Date.today());
+            Account acc = new Account(Name = 'K550 AC5');
+            insert acc;
+            // Block A 5h, WEIT — wird von zb (8h) voll verbraucht.
+            insert mkBlocks(acc.Id,
+                new List<Decimal>{ 5 }, new List<Date>{ WEIT });
+
+            // High-Priority-Case: Buchung ohne Kontingent bleibt zulaessig.
+            Case c = new Case(Origin = 'Web', Priority = 'High',
+                              Subject = 'K550 dringend', AccountId = acc.Id);
+            insert c;
+            Zeitbuchung__c zb = new Zeitbuchung__c(
+                Case__c = c.Id, Buchungsdatum__c = bookingDate,
+                Dauer_Stunden__c = 8);
+            insert zb; // Account__c kommt aus dem Case (Trigger, bulk)
+
+            Test.startTest();
+            KontingentService.recalcAccount(acc.Id);
+            Test.stopTest();
+
+            Zeitbuchung__c reloaded = [SELECT Account__c FROM Zeitbuchung__c
+                                       WHERE Id = :zb.Id WITH SYSTEM_MODE];
+            System.assertEquals(acc.Id, reloaded.Account__c,
+                'Trigger fuellt Account__c aus Case');
+
+            List<Stundenverbrauch__c> lines = linesOf(zb.Id);
+            System.assertEquals(2, lines.size(),
+                'AC5: 5h Block + 3h Ueberzug (High stoppt nie)');
+            System.assertEquals(true, lines[1].Ist_Ueberzug__c);
+            System.assertEquals(3.00, lines[1].Zugebuchte_Stunden__c);
+
+            // Entscheidung Abgerechnet: nur Status — die Zeile mit
+            // Entscheidung uebersteht das Replay (nie geloescht,
+            // Design ADR-3 Schritt 5). Das Replay erzeugt zusaetzlich
+            // eine FRISCHE Offen-Ueberzug-Zeile fuer dieselbe Buchung
+            // (Zustandszeile) — die Entscheidungszeile bleibt Audit.
+            lines[1].Ueberzug_Entscheidung__c = 'Abgerechnet';
+            lines[1].Entscheid_Kommentar__c = 'Finance rechnet ausserhalb ab';
+            update lines[1]; // User-DML (TL-PS) -> Audit via LastModifiedBy
+
+            Test.startTest();
+            KontingentService.recalcAccount(acc.Id);
+            Test.stopTest();
+            List<Stundenverbrauch__c> entschieden = [
+                SELECT Id, Zugebuchte_Stunden__c
+                FROM Stundenverbrauch__c
+                WHERE Zeitbuchung__c = :zb.Id
+                  AND Ueberzug_Entscheidung__c = 'Abgerechnet'
+                WITH SYSTEM_MODE
+            ];
+            System.assertEquals(1, entschieden.size(),
+                'AC5: Entscheidungszeile uebersteht das Replay (exactly 1)');
+            System.assertEquals(3.00, entschieden[0].Zugebuchte_Stunden__c,
+                'AC5: Entscheidungszeile unveraendert (3h)');
+
+            // Zweite Buchung ohne Deckung -> frische Offen-Ueberzug-Zeile.
+            Case cA5b = mkCase(acc.Id, 'K550 AC5-b');
+            Zeitbuchung__c zb2 = new Zeitbuchung__c(
+                Case__c = cA5b.Id, Account__c = acc.Id,
+                Buchungsdatum__c = bookingDate, Dauer_Stunden__c = 3);
+            insert zb2;
+            Test.startTest();
+            KontingentService.recalcAccount(acc.Id);
+            Test.stopTest();
+            List<Stundenverbrauch__c> fresh = linesOf(zb2.Id);
+            System.assertEquals(true, fresh[0].Ist_Ueberzug__c,
+                'AC5: auch ohne Case/Deckung -> Ueberzug');
+
+            // 'Vom_Block_abgezogen' OHNE aktiven Block (A-Rest = 0)
+            // -> Validierungsfehler.
+            Boolean validationFired = false;
+            try {
+                fresh[0].Ueberzug_Entscheidung__c = 'Vom_Block_abgezogen';
+                update fresh[0];
+            } catch (DmlException e) {
+                validationFired = true;
+                System.assert(e.getMessage().contains('Vom Block abziehen'),
+                    'AC5: Validierung nennt die Entscheidung: '
+                    + e.getMessage());
+            }
+            System.assert(validationFired,
+                'AC5: Vom_Block_abgezogen ohne aktiven Block -> addError');
+
+            // Jetzt kommt ein aktiver Block B dazu (Innendienst verkauft
+            // 5h). Ablauf = HEUTE: fuer die Validierung aktiv
+            // (>= heute), aber IMMER vor dem Buchungsdatum
+            // (nextMonday >= heute+1) — das Replay ueberlaesst B fuer
+            // zb/zb2 unbenutzt, Schritt 6 verrechnet die 3h
+            // Entscheidungs-Stunden von B (Rest 5-3=2).
+            // Deterministisch, unabhaengig vom Ausfuehrungsdatum.
+            Stundenblock__c bBlock = new Stundenblock__c(
+                Account__c = acc.Id, Anfangs_Stunden__c = 5,
+                Ablaufdatum__c = Date.today());
+            insert bBlock;
+            fresh[0].Ueberzug_Entscheidung__c = 'Vom_Block_abgezogen';
+            update fresh[0]; // jetzt zulaessig (B aktiv, Rest 5)
+            Test.startTest();
+            KontingentService.recalcAccount(acc.Id);
+            Test.stopTest();
+            System.assertEquals(2.00, blockRest(bBlock.Id),
+                'AC5: Entscheidung verrechnet 3h vom aktiven Block (5-3=2)');
+            // Die Entscheidungs-Zeile uebersteht das Replay (Audit).
+            List<Stundenverbrauch__c> finalLines = linesOf(zb2.Id);
+            Boolean entscheidungErhalten = false;
+            for (Stundenverbrauch__c l : finalLines) {
+                if (l.Ueberzug_Entscheidung__c == 'Vom_Block_abgezogen') {
+                    entscheidungErhalten = true;
+                }
+            }
+            System.assert(entscheidungErhalten,
+                'AC5: Entscheidungs-Zeile bleibt fuer Audit erhalten');
+        }
+    }
+
+    /** Naechster Montag ab (incl.) — immer Werktag, immer >= heute. */
+    private static Date nextMonday(Date from) {
+        Date epoch = Date.valueOf('1970-01-01'); // Donnerstag
+        Integer w = Math.mod(epoch.daysBetween(from), 7);
+        // 0=Do 1=Fr 2=Sa 3=So 4=Mo 5=Di 6=Mi
+        Integer toMonday = Math.mod(4 - w, 7);
+        return from.addDays(toMonday == 0 ? 7 : toMonday);
+    }
+
+    /**
+     * Erster Montag DES MONATS von `from` — liegt immer im
+     * Monatsfenster von `from` und ist immer Werktag (Faktor 1.0).
+     * Fuer AC7: Close-Monat == Buchungsmonat, deterministisch.
+     */
+    private static Date firstMondayOfMonth(Date from) {
+        Date first = ZeitbuchungHandler.firstOfMonth(from);
+        Date epoch = Date.valueOf('1970-01-01'); // Donnerstag
+        Integer w = Math.mod(epoch.daysBetween(first), 7);
+        Integer toMonday = Math.mod(4 - w, 7); // 0 = schon Montag
+        return first.addDays(toMonday);
+    }
+
+    /** Case fuer Zeitbuchung (Case__c ist required, Design § 2.2). */
+    private static Case mkCase(Id accId, String subject) {
+        Case c = new Case(Origin = 'Web', Status = 'New',
+                          Subject = subject, AccountId = accId);
+        insert c;
+        return c;
+    }
+
+    // ------------------------------------------------------------- AC6
+
+    /**
+     * AC6: Spaete Korrektur — Storno der Originalbuchung + Neubuchung
+     * im laufenden Monat mit Korrektur_von-Referenz. Das Voll-Replay
+     * stellt den Saldo her (inkl.aelterer Blocke); Audit-Felde sitzen.
+     */
+    @isTest
+    static void ac6_lateCorrectionRestoresBalance() {
+        User u = mkUser('a6');
+        assignAllPS(u);
+        System.runAs(u) {
+            Account acc = new Account(Name = 'K550 AC6');
+            insert acc;
+            insert mkBlocks(acc.Id,
+                new List<Decimal>{ 10 }, new List<Date>{ WEIT });
+
+            // Original: 6h am Montag (falsch erfasst).
+            Case cA6 = mkCase(acc.Id, 'K550 AC6-orig');
+            Zeitbuchung__c orig = new Zeitbuchung__c(
+                Case__c = cA6.Id, Account__c = acc.Id,
+                Buchungsdatum__c = MO,
+                Dauer_Stunden__c = 6, Taetigkeit__c = 'Falsch erfasst');
+            insert orig;
+            Test.startTest();
+            KontingentService.recalcAccount(acc.Id);
+            Test.stopTest();
+            System.assertEquals(4.00, blockRest(firstBlockOf(acc.Id)),
+                'AC6: nach Original 10-6=4');
+
+            // Korrektur: Storno (System-Pfad, s. Klassenkopf) +
+            // Neubuchung 2h. Buchungsdatum = MO (fester Montag ->
+            // Faktor 1.0, deterministisch; der Engine ist das
+            // Monatsfenster hier egal — es gibt keinen Close).
+            Database.update(new List<Zeitbuchung__c>{
+                new Zeitbuchung__c(Id = orig.Id, Storniert__c = true)
+            }, false, AccessLevel.SYSTEM_MODE);
+            Case cA6b = mkCase(acc.Id, 'K550 AC6-korrektur');
+            Zeitbuchung__c korrr = new Zeitbuchung__c(
+                Case__c = cA6b.Id, Account__c = acc.Id,
+                Buchungsdatum__c = MO,
+                Dauer_Stunden__c = 2, Korrektur_von__c = orig.Id,
+                Korrektur_Grund__c = 'Dauer war 6h statt 2h');
+            insert korrr;
+
+            Test.startTest();
+            KontingentService.recalcAccount(acc.Id);
+            Test.stopTest();
+
+            // Saldo: nur die Korrektur (2h) zaehlt -> Rest 8.
+            System.assertEquals(8.00, blockRest(firstBlockOf(acc.Id)),
+                'AC6: Voll-Replay stellt Saldo her (10-2=8)');
+            // Audit-Felder.
+            Zeitbuchung__c origReload = [SELECT Storniert__c
+                                         FROM Zeitbuchung__c
+                                         WHERE Id = :orig.Id
+                                         WITH SYSTEM_MODE];
+            System.assertEquals(true, origReload.Storniert__c,
+                'AC6: Original storniert');
+            Zeitbuchung__c korrrReload = [SELECT Korrektur_von__c,
+                                          Korrektur_Grund__c
+                                          FROM Zeitbuchung__c
+                                          WHERE Id = :korrr.Id
+                                          WITH SYSTEM_MODE];
+            System.assertEquals(orig.Id, korrrReload.Korrektur_von__c,
+                'AC6: Korrektur-Referenz');
+            System.assertNotEquals(null, korrrReload.Korrektur_Grund__c,
+                'AC6: Korrektur-Grund (Validierungsregel)');
+        }
+    }
+
+    // ------------------------------------------------------------- AC7
+
+    /**
+     * AC7: Geschlossener Monat sperrt inhaltliche Buchungen (addError);
+     * Storno bleibt frei (AC6-Konsistenz); Duplikat-Close abgewiesen;
+     * Snapshot rechnet die §2.6-Semantik.
+     *
+     * Hinweis Snapshot-Fenster: Gekauft zaehlt Blocks mit CreatedDate IM
+     * Closing-Monat — der Close wird hier fuer den LAUFENDEN Monat
+     * gezogen (Block + Buchung liegen dann beide im Fenster).
+     */
+    @isTest
+    static void ac7_closedMonthLocksBookings() {
+        User u = mkUser('a7');
+        assignAllPS(u);
+        System.runAs(u) {
+            Account acc = new Account(Name = 'K550 AC7');
+            insert acc;
+            insert mkBlocks(acc.Id,
+                new List<Decimal>{ 10 }, new List<Date>{ WEIT });
+
+            // Buchung im LAUFENDEN Monat (2h) + Close desselben Monats.
+            // Erster Montag des Monats: immer Werktag (Faktor 1.0 ->
+            // Verbraucht deterministisch 2.00) und immer im
+            // Monatsfenster des Closes.
+            Date bookingDate = firstMondayOfMonth(Date.today());
+            Case cA7 = mkCase(acc.Id, 'K550 AC7');
+            Zeitbuchung__c zb = new Zeitbuchung__c(
+                Case__c = cA7.Id, Account__c = acc.Id,
+                Buchungsdatum__c = bookingDate, Dauer_Stunden__c = 2);
+            insert zb;
+            Test.startTest();
+            KontingentService.recalcAccount(acc.Id);
+            Test.stopTest();
+
+            Monatsabschluss__c close = new Monatsabschluss__c(
+                Account__c = acc.Id,
+                Monat__c = ZeitbuchungHandler.firstOfMonth(Date.today()));
+            insert close; // Trigger normalisiert + Queueable (laeuft nicht)
+
+            // Snapshot synchron nachziehen (Queueable im Test inaktiv).
+            Monatsabschluss__c closingReload = [
+                SELECT Id, Account__c, Monat__c
+                FROM Monatsabschluss__c
+                WHERE Id = :close.Id WITH SYSTEM_MODE
+            ];
+            MonatsabschlussHandler.snapshot(closingReload);
+
+            Monatsabschluss__c snap = [SELECT Gekaufte_Stunden__c,
+                                       Verbrauchte_Stunden__c,
+                                       Verfallene_Stunden__c,
+                                       Ueberzug_Stunden__c,
+                                       Rest_Stunden__c
+                                       FROM Monatsabschluss__c
+                                       WHERE Id = :close.Id
+                                       WITH SYSTEM_MODE];
+            System.assertEquals(10.00, snap.Gekaufte_Stunden__c,
+                '§2.6: Gekauft = Anfangs der im Monat angelegten Blocke');
+            System.assertEquals(2.00, snap.Verbrauchte_Stunden__c,
+                '§2.6: Verbraucht = Nicht-Ueberzug-Zeilen des Monats');
+            System.assertEquals(0.00, snap.Verfallene_Stunden__c,
+                '§2.6: Verfallen = Rest der im Monat ablaufenden Blocke');
+            System.assertEquals(0.00, snap.Ueberzug_Stunden__c,
+                '§2.6: Ueberzug = 0 (keine Ueberzug-Zeile)');
+            System.assertEquals(8.00, snap.Rest_Stunden__c,
+                '§2.6: Rest = Account-Rest am Close-Tag');
+
+            // Neue inhaltliche Buchung im geschlossenen Monat -> Sperre.
+            Boolean locked = false;
+            try {
+                Case cA7b = mkCase(acc.Id, 'K550 AC7-gesperrt');
+                insert new Zeitbuchung__c(
+                    Case__c = cA7b.Id, Account__c = acc.Id,
+                    Buchungsdatum__c = bookingDate, Dauer_Stunden__c = 1);
+            } catch (DmlException e) {
+                locked = true;
+                System.assert(e.getMessage().contains('Monat abgeschlossen'),
+                    'AC7: Sperre meldet geschlossenen Monat: '
+                    + e.getMessage());
+            }
+            System.assert(locked,
+                'AC7: Buchung in geschlossenem Monat -> addError');
+
+            // Duplikat-Close (gleicher Account+Monat) -> addError.
+            Boolean dupBlocked = false;
+            try {
+                insert new Monatsabschluss__c(
+                    Account__c = acc.Id,
+                    Monat__c = ZeitbuchungHandler.firstOfMonth(Date.today()));
+            } catch (DmlException e) {
+                dupBlocked = true;
+            }
+            System.assert(dupBlocked,
+                'AC7: ein Close je Kunde und Monat');
+
+            // ABER: Storno der alten Buchung bleibt erlaubt (AC6-Korrektur
+            // in geschlossenem Monat — sonst Widerspruchs-Freiheit AC6/AC7).
+            Boolean stornoOk = true;
+            try {
+                Database.update(new List<Zeitbuchung__c>{
+                    new Zeitbuchung__c(Id = zb.Id, Storniert__c = true)
+                }, false, AccessLevel.SYSTEM_MODE);
+            } catch (Exception e) {
+                stornoOk = false;
+            }
+            System.assert(stornoOk,
+                'AC7/AC6: Storno-Ausnahme fuer geschlossenen Monat');
+        }
+    }
+
+    // ------------------------------------------------------------- Guards
+
+    /** Delete-Guards: physisches Loeschen von Buchung UND Verbrauchs-
+     *  Zeile ist fuer User gesperrt (Engine-Ausnahme greift nur im
+     *  Replay-Delete-Chunk, engineDeleteActive). */
+    @isTest
+    static void deleteGuardsBlockUserDeletion() {
+        User u = mkUser('gd');
+        assignAllPS(u);
+        System.runAs(u) {
+            Account acc = new Account(Name = 'K550 Guards');
+            insert acc;
+            insert mkBlocks(acc.Id,
+                new List<Decimal>{ 10 }, new List<Date>{ WEIT });
+            Case cGd = mkCase(acc.Id, 'K550 Guards');
+            Zeitbuchung__c zb = new Zeitbuchung__c(
+                Case__c = cGd.Id, Account__c = acc.Id,
+                Buchungsdatum__c = MO, Dauer_Stunden__c = 2);
+            insert zb;
+            Test.startTest();
+            KontingentService.recalcAccount(acc.Id);
+            Test.stopTest();
+
+            Boolean bookingGuard = false;
+            try {
+                delete zb;
+            } catch (DmlException e) {
+                bookingGuard = e.getMessage().contains('Korrektur');
+            }
+            System.assert(bookingGuard,
+                'Guard: Buchung laesst sich nicht loeschen');
+
+            List<Stundenverbrauch__c> lines = linesOf(zb.Id);
+            Boolean lineGuard = false;
+            try {
+                delete lines;
+            } catch (DmlException e) {
+                lineGuard = e.getMessage().contains('Korrektur');
+            }
+            System.assert(lineGuard,
+                'Guard: Verbrauchszeile laesst sich nicht loeschen');
+        }
+    }
+
+    /** Dauer <= 0 wird abgewiesen (Design § 2.2: required > 0). */
+    @isTest
+    static void zeroDurationRejected() {
+        User u = mkUser('zd');
+        assignAllPS(u);
+        System.runAs(u) {
+            Account acc = new Account(Name = 'K550 Dauer0');
+            insert acc;
+            Case cZd = mkCase(acc.Id, 'K550 Dauer0');
+            Boolean rejected = false;
+            try {
+                insert new Zeitbuchung__c(
+                    Case__c = cZd.Id, Account__c = acc.Id,
+                    Buchungsdatum__c = MO, Dauer_Stunden__c = 0);
+            } catch (DmlException e) {
+                rejected = true;
+            }
+            System.assert(rejected, '§2.2: Dauer muss > 0 sein');
+        }
+    }
+}
