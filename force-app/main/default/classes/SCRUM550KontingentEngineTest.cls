@@ -196,7 +196,13 @@ private class SCRUM550KontingentEngineTest {
             System.assertEquals(false, line.Ist_Ueberzug__c, 'kein Ueberzug');
             System.assertEquals(4.00, line.Zugebuchte_Stunden__c,
                 'AC1: 4h von 10h gebucht');
-            System.assertEquals(6.00, blockRest(firstBlockOf(acc0)),
+            // ACHTUNG: firstBlockOf ist UNSORTIERT ([0] ohne ORDER BY) —
+            // hier explizit den FRUEHEN Block (WEIT, 10h) nehmen.
+            Stundenblock__c earlyMid = [SELECT Id FROM Stundenblock__c
+                                        WHERE Account__c = :acc0
+                                          AND Ablaufdatum__c = :WEIT
+                                        WITH SYSTEM_MODE LIMIT 1];
+            System.assertEquals(6.00, blockRest(earlyMid.Id),
                 'AC1: Zwischenstand frueher Block 10-4=6');
             // Zweite Buchung 8h -> 6h vom fruehen + 2h vom spaeteren.
             zb2 = new Zeitbuchung__c(
