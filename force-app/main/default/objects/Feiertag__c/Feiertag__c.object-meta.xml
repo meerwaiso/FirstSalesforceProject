@@ -10,5 +10,5 @@
         <label>Feiertag-Nr.</label>
         <type>AutoNumber</type>
     </nameField>
-    <sharingModel>PublicReadOnly</sharingModel>
+    <sharingModel>Read</sharingModel>
 </CustomObject>

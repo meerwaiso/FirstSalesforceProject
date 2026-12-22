@@ -6,6 +6,7 @@
     <referenceTo>Account</referenceTo>
     <relationshipLabel>Stundenblöcke</relationshipLabel>
     <relationshipName>Stundenbloecke</relationshipName>
+    <deleteConstraint>Restrict</deleteConstraint>
     <required>true</required>
     <type>Lookup</type>
 </CustomField>

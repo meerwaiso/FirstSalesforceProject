@@ -6,6 +6,7 @@
     <referenceTo>Account</referenceTo>
     <relationshipLabel>Monatsabschlüsse</relationshipLabel>
     <relationshipName>Monatsabschluessel</relationshipName>
+    <deleteConstraint>Restrict</deleteConstraint>
     <required>true</required>
     <type>Lookup</type>
 </CustomField>

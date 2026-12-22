@@ -615,7 +615,7 @@
         <fields>Verfallene_Stunden__c</fields>
         <fields>Ueberzug_Stunden__c</fields>
         <fields>Rest_Stunden__c</fields>
-        <relatedList>Monatsabschluessel</relatedList>
+        <relatedList>Monatsabschluss__c.Account__c</relatedList>
     </relatedLists>
     <relatedLists>
         <fields>FULL_NAME</fields>

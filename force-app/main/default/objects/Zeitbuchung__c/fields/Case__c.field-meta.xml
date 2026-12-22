@@ -6,6 +6,7 @@
     <referenceTo>Case</referenceTo>
     <relationshipLabel>Zeitbuchungen</relationshipLabel>
     <relationshipName>Zeitbuchungen</relationshipName>
+    <deleteConstraint>Restrict</deleteConstraint>
     <required>true</required>
     <type>Lookup</type>
 </CustomField>
