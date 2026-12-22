@@ -35,7 +35,7 @@ private class SCRUM550MigrationTest {
     private static final String CSV =
         'Account_External_Id|Anfangs_Stunden|Rest_Stunden|Ablaufdatum\n'
       + 'K550 Mig Alpha|50|42|2027-03-31\n'
-      + 'K550 Mig Alpha|30|30|' + Date.today().format() + '\n'
+      + 'K550 Mig Alpha|30|30|' + String.valueOf(Date.today()) + '\n'
       + 'K550 Mig Beta|20|5|2027-12-31\n';
 
     /** Alpha: 50+30 = 80 Anfangs, 42+30 = 72 Rest, 2 Zeilen.

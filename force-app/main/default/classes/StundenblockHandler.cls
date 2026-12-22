@@ -22,12 +22,18 @@ public without sharing class StundenblockHandler {
         }
     }
 
-    /** before update: Anfangs-Stunden sind nach Insert unveraenderlich. */
+    /** before update: Anfangs-Stunden sind nach Insert unveraenderlich.
+     *  WICHTIG (gemessen, Validate 0AfWU00000e959V0AQ / NotifyTest): bei
+     *  Partial-Updates (sObject mit nur Id + Zielfeld) ist das Feld im
+     *  BEFORE-Trigger null — der naive Vergleich null != DB-Wert fired
+     *  addError und laesst Engine-/Test-Updates (allOrNone=false) STILL
+     *  scheitern. Nur vergleichen, wenn der Wert im Update gesetzt ist. */
     public static void guardAnfangsImmutable(List<Stundenblock__c> newBlocks,
                                              Map<Id, Stundenblock__c> oldMap) {
         for (Stundenblock__c b : newBlocks) {
             Stundenblock__c old = oldMap.get(b.Id);
-            if (old != null && b.Anfangs_Stunden__c != old.Anfangs_Stunden__c) {
+            if (old != null && b.Anfangs_Stunden__c != null
+                && b.Anfangs_Stunden__c != old.Anfangs_Stunden__c) {
                 b.addError('Anfangs_Stunden__c kann nach dem Anlegen nicht '
                     + 'geaendert werden (Korrektur ueber neuen Block).');
             }
