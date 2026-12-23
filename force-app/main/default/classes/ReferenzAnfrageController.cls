@@ -164,12 +164,16 @@ public without sharing class ReferenzAnfrageController {
     @AuraEnabled
     public static ContactData getContactData(Id requestId) {
         ContactData out = new ContactData();
-        Referenzanfrage__c r = [
-            SELECT Id, OwnerId, Status__c, Account__c,
-                   Account__r.Name, Account__r.Ansprechpartner_Name__c,
-                   Account__r.Ansprechpartner_Telefon__c, Account__r.Ansprechpartner_Email__c,
-                   Account__r.Referenzart__c
-            FROM Referenzanfrage__c WHERE Id = :requestId LIMIT 1];
+        // MINIMAL-Query VOR den Gates (nur Read-PS-sichtbare Felder): ein User
+        // ohne Ansprechpartner-FLS (Read-PS alone) darf keine rohe
+        // QueryException bekommen, sondern ein Gate-Statement. Gemessen im
+        // Test 'fremd'-Pfad (SCRUM-555, 2026-12-23): Relationship-SOQL auf
+        // Account__r.Ansprechpartner_* wirft "No such column" fuer User ohne
+        // FLS — SOQL ENFORCELT FLS IM USER-KONTEXT (runAs/LWC), auch in
+        // without-sharing-Klassen.
+        Referenzanfrage__c r = [SELECT Id, OwnerId, Status__c, Account__c
+                                FROM Referenzanfrage__c
+                                WHERE Id = :requestId LIMIT 1];
         // Gate 1: nur der anfragende Mitarbeiter
         if (r.OwnerId != UserInfo.getUserId()) {
             out.allowed = false;
@@ -192,10 +196,24 @@ public without sharing class ReferenzAnfrageController {
             return out;
         }
         out.allowed = true;
-        out.name = r.Account__r != null ? r.Account__r.Ansprechpartner_Name__c : null;
-        out.telefon = r.Account__r != null ? r.Account__r.Ansprechpartner_Telefon__c : null;
-        out.email = r.Account__r != null ? r.Account__r.Ansprechpartner_Email__c : null;
-        out.referenzart = r.Account__r != null ? r.Account__r.Referenzart__c : null;
+        // Voller Kontakt-Query ERST hinter allen Gates — hier ist der Aufrufer
+        // der Request-Owner (haelt per Design Set-PS = Ansprechpartner-FLS).
+        // Zusaetzlich FLS-Bewusstseins-Check: ohne Set-FLS sauber ablehnen
+        // statt QueryException (ADR-6-Zweischicht).
+        if (!Account.Ansprechpartner_Name__c.getDescribe().isAccessible()) {
+            out.allowed = false;
+            out.warning = 'Kontaktdaten erfordern die Freigabe SCRUM555_Referenz_Set (FLS).';
+            return out;
+        }
+        Referenzanfrage__c full = [
+            SELECT Account__r.Name, Account__r.Ansprechpartner_Name__c,
+                   Account__r.Ansprechpartner_Telefon__c, Account__r.Ansprechpartner_Email__c,
+                   Account__r.Referenzart__c
+            FROM Referenzanfrage__c WHERE Id = :requestId LIMIT 1];
+        out.name = full.Account__r != null ? full.Account__r.Ansprechpartner_Name__c : null;
+        out.telefon = full.Account__r != null ? full.Account__r.Ansprechpartner_Telefon__c : null;
+        out.email = full.Account__r != null ? full.Account__r.Ansprechpartner_Email__c : null;
+        out.referenzart = full.Account__r != null ? full.Account__r.Referenzart__c : null;
         return out;
     }
 }

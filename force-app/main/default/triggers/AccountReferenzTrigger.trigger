@@ -74,6 +74,15 @@ trigger AccountReferenzTrigger on Account (before insert, before update) {
             }
         }
 
+        // Erstmarkierungs-Default auch auf UPDATE (AC1): false->true ohne
+        // Gueltig-bis -> heute+365 (gleiche Regel wie der INSERT-Zweig;
+        // gemessen im Test ac1_erstmarkierungSetztGueltigBis365).
+        if (a.Ist_Referenzkunde__c && !old.Ist_Referenzkunde__c
+                && a.Zustimmung_Gueltig_Bis__c == null) {
+            a.Zustimmung_Gueltig_Bis__c = Date.today().addDays(
+                ReferenzanfrageService.CONSENT_VALIDITY_DAYS);
+        }
+
         // Erneuerung: Gueltig-bis auf Wert >= heute → Hinweis-Merkmal zurueck
         // (Einmal-je-Ablauf-Gate des Erneuerungs-Batches; kein Extr-DML)
         if (a.Zustimmung_Gueltig_Bis__c != old.Zustimmung_Gueltig_Bis__c

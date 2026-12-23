@@ -44,8 +44,11 @@ public with sharing class ReferenzanfrageTest {
         Map<String, String[]> grants = new Map<String, String[]> {
             'rep1'   => new String[] { 'SCRUM555_Referenz_Read', 'SCRUM555_Referenz_Set' },
             'own1' => new String[] { 'SCRUM555_Referenz_Read', 'SCRUM555_Referenz_Set' },
-            'other'  => new String[] { 'SCRUM555_Referenz_Read' },
-            'tl1'    => new String[] { 'SCRUM555_Referenz_Read', 'SCRUM555_Teamleitung' }
+            'other'  => new String[] { 'SCRUM555_Referenz_Read', 'SCRUM555_Referenz_Set' },
+            // Design Z.207: Vertriebsleitung ist Set-PS-Rolle (FLS-Edit) +
+            // Teamleitung-PS (viewAll) — der Guard-TL-Zweig wird erst mit
+            // Set-FLS erreichbar (FLS grob, Guard fein, Haus 509/449).
+            'tl1'    => new String[] { 'SCRUM555_Referenz_Read', 'SCRUM555_Referenz_Set', 'SCRUM555_Teamleitung' }
         };
         List<PermissionSetAssignment> psa = new List<PermissionSetAssignment>();
         for (String role : grants.keySet()) {
@@ -199,7 +202,8 @@ public with sharing class ReferenzanfrageTest {
     static void g5_offenerHighCase_blockt() {
         Account a = mkRefAccount('SCR555 G5', 'Electronics');
         insert new Case(AccountId = a.Id, Origin = 'Phone', Priority = 'High',
-                        Status = 'New', Subject = 'SCR555 G5', Description = 'dringend');
+                        Status = 'New', Subject = 'SCR555 G5', Description = 'dringend',
+                        Ursache__c = 'HowToAnfrage');
         Opportunity o = mkOpp(a.Id, 'SCR555 G5 opp');
         Exception caught = null;
         System.runAs(fixtureUser('rep1')) {
@@ -213,9 +217,11 @@ public with sharing class ReferenzanfrageTest {
     @isTest
     static void g5_geschlossenerHighCase_laesstDurch() {
         Account a = mkRefAccount('SCR555 G5c', 'Electronics');
+        // Closed-Case: ValRule Customer_Satisfaction_PflichtBeiClosed (SCRUM-442)
         insert new Case(AccountId = a.Id, Origin = 'Phone', Priority = 'High',
                         Status = 'Closed', Subject = 'SCR555 G5c',
-                        Description = 'erledigt');
+                        Description = 'erledigt', Ursache__c = 'HowToAnfrage',
+                        Customer_Satisfaction__c = 'Score_4');
         Opportunity o = mkOpp(a.Id, 'SCR555 G5c opp');
         System.runAs(fixtureUser('rep1')) {
             ReferenzanfrageService.createRequest(a.Id, o.Id);
@@ -263,10 +269,16 @@ public with sharing class ReferenzanfrageTest {
         }
         Id reqId = [SELECT Id FROM Referenzanfrage__c WHERE Account__c = :a.Id LIMIT 1].Id;
         // (a) Share-Zeile fuer Kontoinhaber (Probe-Punkt after-insert, SYSTEM_MODE)
+        // Probe gemessen (Probe555Share, 2026-12-23): nach dem Insert existieren
+        // ZWEI Zeilen — der Mechanismus-Share (Manual) DES HANDLERS plus der
+        // automatische Owner-Share (RowCause=Owner, AccessLevel=All) des
+        // Requesters (Plattform-Default bei Private OWD). Gemessen wird der
+        // Manual-Share des Handlers.
         List<Referenzanfrage__Share> shares = [SELECT UserOrGroupId, AccessLevel
                                                FROM Referenzanfrage__Share
-                                               WHERE ParentId = :reqId];
-        System.assertEquals(1, shares.size(), 'after-insert: eine Share-Zeile.');
+                                               WHERE ParentId = :reqId
+                                                 AND RowCause != 'Owner'];
+        System.assertEquals(1, shares.size(), 'after-insert: genau ein Mechanismus-Share.');
         System.assertEquals(fixtureUser('own1').Id, shares[0].UserOrGroupId,
             'Share geht an den Kontoinhaber.');
         System.assertEquals('Edit', shares[0].AccessLevel,
@@ -461,8 +473,12 @@ public with sharing class ReferenzanfrageTest {
         Test.startTest();
         Database.executeBatch(new ReferenzEscalationBatch(), 50);
         Test.stopTest();
-        System.assertEquals(mailsBefore + 1, ReferenzanfrageNotify.sentCount,
-            'O-4/ADR-3: ohne Teamleitung geht die Eskalations-Mail an den Requester.');
+        // +2 mails: (1) der Batch-Fallback mailt den Requester (O-4, kein
+        // stiller Skip); (2) der bei createRequest gequeuhte Owner-Notify
+        // (ReferenzanfrageNotify) wird bei Test.stopTest() geflusht und
+        // laeuft inline durch sendAll. Batch allein waere +1.
+        System.assertEquals(mailsBefore + 2, ReferenzanfrageNotify.sentCount,
+            'O-4/ADR-3: Requester-Fallback-Mail + geflushter Owner-Notify = +2.');
         Referenzanfrage__c esc = [SELECT Eskaliert_Am__c FROM Referenzanfrage__c
                                   WHERE Account__c = :a.Id];
         System.assertNotEquals(null, esc.Eskaliert_Am__c);
@@ -562,7 +578,8 @@ public with sharing class ReferenzanfrageTest {
             } catch (DmlException e) { caught = e; }
         }
         System.assert(caught != null, 'Guard: fremder User pflegt keine Referenz-Felder.');
-        // TL-PS-Inhaber: darf
+        // TL-PS-Inhaber (mit Set-FLS, Design Z.207): Guard-Laedtigkeit —
+        // der PSA-Check im Guard erluecket statt FLS-Block
         System.runAs(fixtureUser('tl1')) {
             update new Account(Id = a.Id, Referenzart__c = 'Besuch');
         }
@@ -618,7 +635,8 @@ public with sharing class ReferenzanfrageTest {
         }
         Account highCase = mkRefAccount('SCR555 CTL hc', 'Electronics');
         insert new Case(AccountId = highCase.Id, Origin = 'Phone', Priority = 'High',
-                        Status = 'New', Subject = 'SCR555 CTL hc', Description = 'x');
+                        Status = 'New', Subject = 'SCR555 CTL hc', Description = 'x',
+                        Ursache__c = 'HowToAnfrage');
 
         Map<String, Object> res = ReferenzAnfrageController.getAvailableReferences(o.Id);
         List<ReferenzAnfrageController.RefRow> rows =
@@ -666,7 +684,8 @@ public with sharing class ReferenzanfrageTest {
 
         // Nachtraegliche offene High Case: WARNUNG statt Daten (AC8)
         insert new Case(AccountId = a.Id, Origin = 'Phone', Priority = 'High',
-                        Status = 'New', Subject = 'SCR555 CG nachtraeglich', Description = 'x');
+                        Status = 'New', Subject = 'SCR555 CG nachtraeglich', Description = 'x',
+                        Ursache__c = 'HowToAnfrage');
         ReferenzAnfrageController.ContactData warned = null;
         System.runAs(fixtureUser('rep1')) {
             warned = ReferenzAnfrageController.getContactData(reqId);
