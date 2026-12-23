@@ -84,3 +84,19 @@ PR #301, Head c6916d0, CI-Smoke grün auf genau diesem Head (Architect-Review Ru
 - Worktree ohne node_modules -> Symlink auf Shared-Checkout-node_modules funktioniert (Smoke/Probe grün).
 - Probe-Rezept (bei Fix erneut auszuführen): FlexiPage-SOQL + UI-Probe Opportunity-Page (Marker)
   + Layout-SOQL Referenzanfrage__c + Record-Page-Marker-Scan.
+
+### Handoff Runde 1 (23.12., 22:47 Uhr)
+- Bug-Ticket: **SCRUM-556** (Bug, developer-agent) — D1+D2, verlinkt auf SCRUM-555 ('Relates to').
+- SCRUM-555: zurück auf 'In Bearbeitung' (Implementierung), developer-agent, Kommentar 24981.
+- Runde 2 (nach Fix, Ticket liegt dann wieder in Testen bei mir):
+  1. Fix-Read-back prüfen (FlexiPage Opportunity + Layout Referenzanfrage__c) — eigener Probe-Check.
+  2. E2E-Spec tests/e2e/SCRUM-555-referenzanfrage.spec.ts schreiben (Design: AC-Fluss Panel →
+     Anfrage → Entscheidung → Protokoll; Seed scr555-e2e-seed.apex nach Probe-Seed-Muster,
+     Prefix-Sweep gegen Zähler-Akkumulation über Läufe — Systemfelder sind per Trigger
+     user-seitlich NICHT resetbar (Guard), frische Accounts pro Lauf oder Counter-aware assertions).
+  3. Report-UI-Verifikation AC11 (beide Report-IDs oben; Muster SCRUM-428: Frame lightningReportApp,
+     Live-SOQL-Ground-Truth) + Quartals-Filter-Entscheidung klären (Architect-Review Punkt 1:
+     Fast-Follow relativer Filter vs. PO bestätigt All-Zeit-Sicht).
+  4. Apex-Re-Run ReferenzanfrageTest + SCRUM555FlsTest (scoped) für Coverage-Tabelle Observed-Spalte.
+  5. Coverage-Tabelle (11 Zeilen, Observed = Artifact-Output) + HTML-Report an Jira (aus Shared
+     Checkout test-report/ anhängen).
