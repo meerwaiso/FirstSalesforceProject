@@ -5,7 +5,7 @@
      (FLS grob, Guard fein — Haus 509/449). -->
 <PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>SCRUM555_Referenz_Set</fullName>
-    <description>SCRUM-555: Pflege der Referenz-Daten am Kunden (Referenzbereitschaft, Referenzart, Ansprechpartner PII, Gueltig-bis, Widerruf) und Edit/Protokoll an Referenzanfragen. Wer darf was: Trigger-Guards (nur Kontoinhaber/TL pflegen; Protokoll nur Request-Owner bei Zusage).</description>
+    <description>SCRUM-555: Pflege der Referenz-Daten am Kunden (inkl. Ansprechpartner-PII) und Edit/Protokoll an Referenzanfragen. Rollen-Split feiner ueber Trigger-Guards.</description>
     <label>SCRUM555 Referenz Set</label>
     <objectPermissions>
         <allowCreate>true</allowCreate>
