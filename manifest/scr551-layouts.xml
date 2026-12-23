@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>Stundenblock__c-Stundenblock Layout</members>
+        <members>Zeitbuchung__c-Zeitbuchung Layout</members>
+        <members>Stundenverbrauch__c-Stundenverbrauch Layout</members>
+        <members>Monatsabschluss__c-Monatsabschluss Layout</members>
+        <members>Feiertag__c-Feiertag Layout</members>
+        <members>Kontingent_Config__c-Kontingent-Config Layout</members>
+        <name>Layout</name>
+    </types>
+    <version>67.0</version>
+</Package>

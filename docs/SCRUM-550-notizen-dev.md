@@ -217,3 +217,50 @@ Sonde e1 validiert (AC1-Form mit Admin-RunAs-Case-Seed: gruen).
 
 **Ergebnis:** 25/25 gruen im NORMAL-RUN (EngineTest 8/8, NotifyTest 10/10,
 FlsTest 4/4, MigrationTest 3/3 — je ein `sf apex run test --synchronous`-Lauf).
+
+
+## 23.12. SCRUM-551/552 — Layouts + FLS-Sonde (Rework nach Tester-Urteil)
+
+**Tester-Urteil (SCRUM-550 Komm. 24943):** E2E 6/7 gruen, T7 rot — AC5-UI:
+Record-Seiten der 6 neuen Objekte rendern KEINE Felder (0 Layouts in Org und Repo),
+Case-Related-List aus ADR-5 fehlt. Bug-Ticket SCRUM-551.
+
+**SCRUM-551 Fix (Layouts):** 6 Layout-Dateien nach Haus-Shape
+(SalesDepartureHandover__c: Information-Section 2 Spalten TwoColumnsTopToBottom,
+System Information CreatedById/LastModifiedById, CustomLinks leer, 5 Checkboxen false,
+KEIN masterLabel — 16/19 Haus-Layouts lassen ihn weg):
+- Stundenblock__c: Account/Anfangs/Ablaufdatum/Konzern/Aus_Altdaten Edit, Rest/Status/
+  Days/Notify Readonly, OwnerId Readonly.
+- Zeitbuchung__c: Account/Buchungsdatum/Taetigkeit/Dauer/Korrektur_Grund Edit,
+  Case Required, Faktor/Wirksame/Storniert/Korrektur_von Readonly.
+- Stundenverbrauch__c: Ueberzug_Entscheidung/Entscheid_Kommentar Edit (TL entscheidet),
+  Rest Readonly (Ist_Ueberzug, Zugebuchte Stunden, Reihenfolge, Zeitbuchung-, Block-Ref).
+- Monatsabschluss__c: Account Required, Monat Edit, 5 Snapshot-Felder Readonly.
+- Feiertag__c / Kontingent_Config__c: alle Geschaeftsfelder Edit.
+Behavior-Logik: Edit nur wo PS editable=true (Agent: Buchungs-Felder; TL:
+Entscheidung-Felder; Innendienst: Block-Pflege/Feiertag/Config); sonst Readonly.
+Deploy: Manifest manifest/scr551-layouts.xml, deploy start --test-level NoTestRun
+(reine Metadata). VALIDATE-LAUF: `--test-level NoTestRun` wird von `deploy validate`
+abgelehnt (gueltig nur RunAllTestsInOrg/RunLocalTests/RunSpecifiedTests/RunRelevantTests)
+— House-Fakt bestaetigt; fuer Metadata-Deploys zaehlt der Deploy-Lauf selbst.
+Readback: Retrieve der 6 Layouts aus Test-Org erfolgreich; Feldgaebungen pruefbar
+(Verbrauchs-Layout enthaelt Ist_Ueberzug__c, Zugebuchte_Stunden__c,
+Ueberzug_Entscheidung__c, Reihenfolge__c, Zeitbuchung__c, Stundenblock__c,
+Entscheid_Kommentar__c — T7-Felder vollstaendig).
+
+**SCRUM-552 (fehlgefiled, nach Messung geschlossen):** Erstbefund per grep:
+Case__c/Buchungsdatum__c/Dauer_Stunden__c in KEINEM PS (0 Treffer) -> angeblich
+UI-Buchungsfluss unbedienbar. Runtime-Sonde (anon Apex describe, CLI-User mit
+4 PS): Case__c vis=true edit=true, Buchungsdatum__c vis=true edit=true,
+Dauer_Stunden__c vis=true edit=true; Stundenverbrauch__c.Zeitbuchung__c (MD)
+vis=true edit=false. causa: Plattform nimmt required-Felder + MD-Referenzen von
+der FLS-Durchsetzung aus (ADR-8 notiert das selbst); fieldPermissions-Eintraege
+auf required-Feldern sind sowieso deploy-seitig unzuessaig. Ticket als
+not-a-defect geschlossen (Komm. 24945, Transition 41). LEHRE: vor Bug-Filing
+auf fehlende PS-Eintraege runtime messen (describe unter runAs/anon), nicht nur
+Repo-XML grepen.
+
+**ADR-5-Case-Liste:** offen — Architect-Entscheidung noetig (2-Hop-Relation:
+Case <- Zeitbuchung.Case__c; Stundenverbrauch <- Zeitbuchung__c MD; kein Case-Feld
+auf Stundenverbrauch). Frage als Kommentar auf SCRUM-551, Ticket dorthin uebergeben.
+
