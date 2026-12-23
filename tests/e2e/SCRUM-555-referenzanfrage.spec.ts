@@ -44,7 +44,7 @@ test.describe.configure({ mode: 'serial' });
 // 30 s Default sind für Navigation + Panel-Rendering (~6-8 s nach Header, Haus
 // 451/507) + viele Assertions zu knapp — erster Lauf (00:37) starb im Tab-Klick
 // genau am Default-Budget. Report-Tests überschreiben mit 240 s (Test-Body).
-test.beforeEach((_unused, testInfo) => { testInfo.setTimeout(120000); });
+test.beforeEach(({}, testInfo) => { testInfo.setTimeout(120000); });
 
 /* ------------------------- sf-CLI helpers (Haus SCRUM-428) ------------------ */
 
