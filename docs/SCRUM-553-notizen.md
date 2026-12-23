@@ -78,3 +78,16 @@
 - E2E-Sortier-Fixtures (AC9): Starts TODAY+43/+33/+53 in genau dieser ANLAGE-Reihenfolge (nicht-monoton) → Created-Date-Rendierung ist nicht monoton, Monotonie-Assertion scheidet "nach Startdatum" gegen "nach Anlage". Alle Starts > TODAY+28 → Report bleibt bei 2 Zeilen. Cleanup: Reservations → Account → Device (Reihenfolge wegen Lookup-Referenzen).
 - PSA-Read-back: SCRUM553_Reservation + SCRUM468_Read je 2 Assignees (005WU000017tEKLYA2, 005WU000017tBhRYAU).
 
+## Test-Runde 2, E2E-Diagnose (23.12., Runs 1-3)
+
+- Related-List-Heading auf GERÄTE- und ACCOUNT-Seite: "Demo reservations (N)" — kleingeschriebenes 'r', Haus-Muster wie 468 ("Loan records"). Case-sensitive Prefix-Regex 'Demo Reservation' findet nichts.
+- sectionRows-Grenze: Heading-Zeilen enden mit DOPPETPUNKT (`heading "…" [level=2]:`) — Regex `\[level=2\]$` feuert NIE und verschluckt die nächste Sektion (AC10 las Account-History-Zeilen mit: "Date Field User Original Value New Value" + "23.12.2026, 15:22 Created. devops-agent"). Fix: `\[level=2\]:?\s*$`.
+- Account-Grid: erste Zeile ist trotzdem die Spalten-Überschrift (raw.slice(1) korrekt); Geräte-Grid ebenso.
+- DD.MM.YYYY als STRING monoton-prüfen ist FALSCH (lexikografisch: "25.01" > "04.02", chronologisch umgekehrt) — auf yyyy-mm-dd konvertieren (dateSortable) bevor Monotonie geprüft wird.
+- AC11 Report "Total Records": ERSTE Lesung kann transitorisch sein (Run 2: erst 1, dann 2) — Stability-Poll bis zwei aufeinanderfolgende Lesungen 4 s auseinander übereinstimmen (max 6 Versuche), nicht ein einziges Paar.
+- D1 (Befund, keine AC): Geräte-Related-List rendert 4 von 5 Layout-Spalten — Reservation_Colleague__c ("Reserving colleague") fehlt. Attribution komplett: Org-Layout == Repo (Retrieve-Diff nur Kommentar-Zeilen), FLS read=true via Agent_Field_Access/SCRUM468_Read/SCRUM553_Reservation (fls-check.sh), Label non-empty → Plattform-Rendering-Lücke → Architect-Entscheidung.
+- AC9-Sortierung (MESSUNG, Run 2): Fixture-Device rendert in ANLAGE-Reihenfolge (04.02, 25.01, 14.02 = F1/F2/F3 angelegt als +43/+33/+53) — NICHT nach Startdatum sortiert. Design hatte bereits vorgemerkt: "nicht source-controllable, Org-Step" (Haus 432); Org-Step vom Developer nicht erledigt. → Bug-Ticket.
+- `sf project retrieve start` in den Worktree überschreibt die Layout-Datei (Org-Fassung ohne Kommentare) — danach `git checkout -- <pfad>` zur Restore, sonst Dirty-Tree.
+- Fixture-Cleanup funktioniert (CLI-User = System Administrator): nach Run 2 enthielt die Org wieder nur RES-0001/RES-0002, 0 TEST-Accounts.
+- `sf data query -t` kann CronTrigger NICHT (s. o.) — Scheduled-Job-Nachweis über AsyncApexJob/JobType=ScheduledApex.
+
