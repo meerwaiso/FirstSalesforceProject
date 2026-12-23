@@ -233,28 +233,44 @@ private class DemoReservationGuardTest {
     // ---- AC4 positive: owner cancels, team lead (marker) moves ----------------
     @isTest
     static void ac4_ownerAndMarkerHolder_mayAct() {
-        // Setup-DML VOR allem fachlichen (MIXED_DML, Haus) — gemessen:
-        // PSA-Insert nach der ersten Reservierungs-DML wirft MIXED_DML.
+        // Setup-DML (User+PSA) zuerst, GESAMTES fachliche DML unter runAs —
+        // Haus-Muster CampaignRollupServiceTest (537/442): runAs ist ein
+        // Savepoint, deshalb greift MIXED_DML nicht. Gemessen 23.12.
+        // (Run 707WU00001cPyzu): fachliche DML AUSSERHALB von runAs nach
+        // PSA-Insert wirft "MIXED_DML_OPERATION … original object:
+        // PermissionSetAssignment" — auch in der Reihenfolge Setup-first.
         User lead = mkUser('lead4');
         givePs(lead, new List<String>{ 'SCRUM468_Writeoff' });
-
         Id dev = deviceId('SN-553-001');
-        Demo_Reservation__c res = mkRes(dev, accountId('553 Customer Alpha'), TODAY + 5, TODAY + 10);
-        insert res;
+        Id cust = accountId('553 Customer Alpha');
 
-        // Owner = the saving user (running user in test context) cancels: allowed.
-        update new Demo_Reservation__c(Id = res.Id, Reservation_Status__c = 'Cancelled');
-        System.assertEquals('Cancelled', [SELECT Reservation_Status__c FROM Demo_Reservation__c WHERE Id = :res.Id].Reservation_Status__c,
+        Demo_Reservation__c res;
+        Demo_Reservation__c res2;
+        String cancelledState = '';
+        Date movedStart = null;
+        Date movedEnd = null;
+        // Owner = the saving user: in Test-Kontext ist der Running User der
+        //@TestSetup-User — der ist zugleich Eigentümer (AC1-Default).
+        System.runAs([SELECT Id, Name FROM User WHERE Id = :UserInfo.getUserId()]) {
+            res = mkRes(dev, cust, TODAY + 5, TODAY + 10);
+            insert res;
+            update new Demo_Reservation__c(Id = res.Id, Reservation_Status__c = 'Cancelled');
+            cancelledState = [SELECT Reservation_Status__c FROM Demo_Reservation__c WHERE Id = :res.Id].Reservation_Status__c;
+            res2 = mkRes(dev, cust, TODAY + 20, TODAY + 25);
+            insert res2;
+        }
+        System.assertEquals('Cancelled', cancelledState,
             'AC4: the reserving colleague may cancel');
 
-        // A second reservation, moved by a marker holder (team lead): allowed.
-        Demo_Reservation__c res2 = mkRes(dev, accountId('553 Customer Alpha'), TODAY + 20, TODAY + 25);
-        insert res2;
+        // A marker holder (team lead) moves the second reservation: allowed.
         System.runAs(lead) {
             update new Demo_Reservation__c(Id = res2.Id, Reservation_Start_Date__c = TODAY + 30, Reservation_End_Date__c = TODAY + 35);
+            Demo_Reservation__c moved = [SELECT Reservation_Start_Date__c, Reservation_End_Date__c FROM Demo_Reservation__c WHERE Id = :res2.Id];
+            movedStart = moved.Reservation_Start_Date__c;
+            movedEnd = moved.Reservation_End_Date__c;
         }
-        Demo_Reservation__c moved = [SELECT Reservation_Start_Date__c, Reservation_End_Date__c FROM Demo_Reservation__c WHERE Id = :res2.Id];
-        System.assert(moved.Reservation_Start_Date__c == TODAY + 30, 'AC4: the team lead may move');
+        System.assert(movedStart == TODAY + 30, 'AC4: the team lead may move');
+        System.assert(movedEnd == TODAY + 35, 'AC4: the team lead may move');
     }
 
     // ---- AC4 move: re-runs the conflict check for the new period -------------
