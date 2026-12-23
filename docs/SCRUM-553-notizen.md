@@ -60,3 +60,11 @@
 - Report-Metadata (gemessen 23.12.): Element heißt `<filter>` (SINGULAR) mit `<criteriaItems>`-Struktur (column/columnToColumn/isUnlocked/operator/value + `<language>en_US</language>`) — `<filters>` mit field/operation/value existiert NICHT im Report-Typ ("Element filters invalid at this location"). Checkbox-Filter-Wert = `1` (Haus 483/Chancen), nicht TRUE. Report-`<name>`-Limit = 40 Zeichen ("Value too long for field: Name maximum length is:40") — alter Name SCRUM553_Reservierungen_Naechste_4_Wochen war 42 → umbenannt in SCRUM553_Reservierungen_4Wochen (Datei + Manifest-Member mitziehen).
 - System.runAs braucht EINEN User oder eine Version — Inline-SOQL (`runAs([SELECT …])`) ist eine Liste → "runAs requires a single argument of type 'User' or 'Version'"; zuerst in Variable queryen.
 
+## Review-Runde PR #300 (REQUEST_CHANGES, 23.12.2026)
+- Befund: FLS-Gate C rot — NoShowTest/OverdueTest fassten neue Felder ohne System.runAs (fls-gate.py `runas_luecke`: Testklasse mit @isTest ohne "System.runAs(" im Code (Kommentare zählen NICHT — ohne_kommentare()) die neue Felderreferenzen enthält).
+- Fix (c0fb0ed): gesamtes fachliche DML + Batch unter runAs(Actor). Actor-PS: NoShow = SCRUM553_Reservation + SCRUM468_Read (Guard-Device-Query); Overdue = + SCRUM468_Loan (Loan-Insert braucht Create/Edit — 468_Read ist read-only). Setup-DML (User+PSA) zuerst, dann runAs-Savepoint (MIXED_DML-Messung oben).
+- Gate-Check B beachtet: Agent_Field_Access zählt NICHT für Lücke A, aber B zählt ihn mit; REQUIRED_ASSIGNEES = ("Meerwais Osmani", "devops-agent") — Namen, nicht Usernames (orgübergreifend).
+- Test-Org nach Fix: Run 707WU00001cQMlV = 41/41 Pass. fls-gate.py --base origin/master --org Test-Org lokal GRÜN.
+- Review-Nichtblockierend mitgenommen: Content-Asserts auf Notice-Body (NoShow: 'freigegeben'; Overdue: Reservierungs-Name im Waiter-Body).
+- PickupTest bleibt wie reviewed: ein runAs (Stranger-Methode) genügt dem Gate (klassen Ebene); Happy-Path DML läuft als Runner — in Prod-Validate trägt Agent_Field_Access (pro Org zugewiesen, im Repo-Generator alle Felder).
+
