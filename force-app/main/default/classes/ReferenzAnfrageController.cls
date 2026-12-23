@@ -171,9 +171,21 @@ public without sharing class ReferenzAnfrageController {
         // Account__r.Ansprechpartner_* wirft "No such column" fuer User ohne
         // FLS — SOQL ENFORCELT FLS IM USER-KONTEXT (runAs/LWC), auch in
         // without-sharing-Klassen.
-        Referenzanfrage__c r = [SELECT Id, OwnerId, Status__c, Account__c
-                                FROM Referenzanfrage__c
-                                WHERE Id = :requestId LIMIT 1];
+        // ZWEITER Messbefund (Probe555Share/ProbeWS, 2026-12-23): fuer User
+        // OHNE Record-Zugriff (OWD Private, keine Share) liefert die
+        // ohne-sharing-SOQL "List has no rows" — das without-sharing-Kennwort
+        // umgeht die Zeitsicht in diesem Org-Kontext nicht zaehlbar. Catch →
+        // polite Ablehnung; Existenz der Anfrage wird nicht geleakt.
+        Referenzanfrage__c r;
+        try {
+            r = [SELECT Id, OwnerId, Status__c, Account__c
+                 FROM Referenzanfrage__c
+                 WHERE Id = :requestId LIMIT 1];
+        } catch (QueryException qe) {
+            out.allowed = false;
+            out.warning = 'Anfrage nicht gefunden oder kein Zugriff.';
+            return out;
+        }
         // Gate 1: nur der anfragende Mitarbeiter
         if (r.OwnerId != UserInfo.getUserId()) {
             out.allowed = false;
