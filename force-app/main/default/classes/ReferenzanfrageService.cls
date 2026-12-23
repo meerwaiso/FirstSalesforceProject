@@ -92,11 +92,11 @@ public without sharing class ReferenzanfrageService {
 
         // G5: eine Aggregate-SOQL je Kandidaten-Account (ADR-4: offener High-Case)
         Map<Id, Integer> openHighCases = new Map<Id, Integer>();
-        for (AggregateResult ar : [SELECT AccountId, COUNT() c FROM Case
+        for (AggregateResult ar : [SELECT AccountId, COUNT(Id) caseCount FROM Case
                                    WHERE AccountId IN :accountIds
                                      AND Priority = 'High' AND IsClosed = false
                                    GROUP BY AccountId]) {
-            openHighCases.put((Id) ar.get('AccountId'), (Integer) ar.get('c'));
+            openHighCases.put((Id) ar.get('AccountId'), (Integer) ar.get('caseCount'));
         }
 
         // G6: bestehende OFFENE Anfragen je Account (Anti-Spam, ADR-7)
@@ -163,11 +163,11 @@ public without sharing class ReferenzanfrageService {
     public static Map<Id, Integer> openHighCaseCount(Set<Id> accountIds) {
         Map<Id, Integer> out = new Map<Id, Integer>();
         if (accountIds == null || accountIds.isEmpty()) { return out; }
-        for (AggregateResult ar : [SELECT AccountId, COUNT() c FROM Case
+        for (AggregateResult ar : [SELECT AccountId, COUNT(Id) caseCount FROM Case
                                    WHERE AccountId IN :accountIds
                                      AND Priority = 'High' AND IsClosed = false
                                    GROUP BY AccountId]) {
-            out.put((Id) ar.get('AccountId'), (Integer) ar.get('c'));
+            out.put((Id) ar.get('AccountId'), (Integer) ar.get('caseCount'));
         }
         return out;
     }
@@ -238,7 +238,7 @@ public without sharing class ReferenzanfrageService {
         if (tlPsHolderCache != null) { return tlPsHolderCache; }
         tlPsHolderCache = new Set<Id>();
         List<PermissionSet> ps = [SELECT Id FROM PermissionSet
-                                  WHERE DeveloperName = :TL_PS_NAME LIMIT 1];
+                                  WHERE Name = :TL_PS_NAME LIMIT 1];
         if (ps.isEmpty()) { return tlPsHolderCache; }
         for (PermissionSetAssignment psa : [SELECT AssigneeId FROM PermissionSetAssignment
                                             WHERE PermissionSetId = :ps[0].Id]) {

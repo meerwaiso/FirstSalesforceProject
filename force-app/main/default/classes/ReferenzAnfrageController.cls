@@ -95,17 +95,28 @@ public without sharing class ReferenzAnfrageController {
                     ? a.Zustimmung_Gueltig_Bis__c.format() : null;
             if (row.sameIndustry) { sameFirst.add(row); } else { otherFirst.add(row); }
         }
-        sameFirst.sort(); sameFirst.sort(new RowByName());
-        otherFirst.sort(); otherFirst.sort(new RowByName());
+        sameFirst = sortByName(sameFirst);
+        otherFirst = sortByName(otherFirst);
         rows.addAll(sameFirst);
         rows.addAll(otherFirst);
         return result;
     }
 
-    private class RowByName implements Comparable<RefRow> {
-        public Integer compareTo(RefRow x, RefRow y) {
-            return String.valueOf(x.name).compareTo(String.valueOf(y.name));
+    /** Apex-List hat keinen Comparator (gemessen: Comparable nicht
+     *  parametrisierbar, List.sort() nur natuerlich) — Insertion-Sort ueber
+     *  Name; Kandidatenliste ist org-gross (~10 Accounts, gemessen 555). */
+    private static List<RefRow> sortByName(List<RefRow> rows) {
+        for (Integer i = 1; i < rows.size(); i++) {
+            RefRow cur = rows[i];
+            Integer j = i - 1;
+            while (j >= 0
+                    && String.valueOf(rows[j].name).compareTo(String.valueOf(cur.name)) > 0) {
+                rows[j + 1] = rows[j];
+                j--;
+            }
+            rows[j + 1] = cur;
         }
+        return rows;
     }
 
     /** Anfrage stellen; Guard-Fehler (G1–G6) als lesbare Meldung zurueck. */
@@ -155,9 +166,9 @@ public without sharing class ReferenzAnfrageController {
         ContactData out = new ContactData();
         Referenzanfrage__c r = [
             SELECT Id, OwnerId, Status__c, Account__c,
-                   Account.Name, Account.Ansprechpartner_Name__c,
-                   Account.Ansprechpartner_Telefon__c, Account.Ansprechpartner_Email__c,
-                   Account.Referenzart__c
+                   Account__r.Name, Account__r.Ansprechpartner_Name__c,
+                   Account__r.Ansprechpartner_Telefon__c, Account__r.Ansprechpartner_Email__c,
+                   Account__r.Referenzart__c
             FROM Referenzanfrage__c WHERE Id = :requestId LIMIT 1];
         // Gate 1: nur der anfragende Mitarbeiter
         if (r.OwnerId != UserInfo.getUserId()) {
@@ -181,10 +192,10 @@ public without sharing class ReferenzAnfrageController {
             return out;
         }
         out.allowed = true;
-        out.name = r.Account.Ansprechpartner_Name__c;
-        out.telefon = r.Account.Ansprechpartner_Telefon__c;
-        out.email = r.Account.Ansprechpartner_Email__c;
-        out.referenzart = r.Account.Referenzart__c;
+        out.name = r.Account__r != null ? r.Account__r.Ansprechpartner_Name__c : null;
+        out.telefon = r.Account__r != null ? r.Account__r.Ansprechpartner_Telefon__c : null;
+        out.email = r.Account__r != null ? r.Account__r.Ansprechpartner_Email__c : null;
+        out.referenzart = r.Account__r != null ? r.Account__r.Referenzart__c : null;
         return out;
     }
 }

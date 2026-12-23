@@ -2,11 +2,10 @@
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Opportunity__c</fullName>
     <deleteConstraint>Restrict</deleteConstraint>
-    <description>SCRUM-555: Die Chance, fuer die der Rep ein Referenzgespraech braucht. Required — keine fieldPermissions-Eintraege in PS (Haus 505a).</description>
+    <description>[BEFUND 2026-12-23: relationshipName im Metadata-Deploy ignoriert — Org-Hauptung per Describe: Default-Relationssname (Feldname + __r). SOQL-Pfade muessen Account__r / Opportunity__r / Decision_By__r lauten.] SCRUM-555: Die Chance, fuer die der Rep ein Referenzgespraech braucht. Required — keine fieldPermissions-Eintraege in PS (Haus 505a).</description>
     <label>Opportunity</label>
     <referenceTo>Opportunity</referenceTo>
     <relationshipLabel>Referenzanfragen (Opportunity)</relationshipLabel>
-    <relationshipName>Referenzanfragen_Opp</relationshipName>
     <required>true</required>
     <type>Lookup</type>
 </CustomField>
