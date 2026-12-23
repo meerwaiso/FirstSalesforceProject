@@ -422,7 +422,9 @@ test('[SCRUM-550][AC1/AC2] Buchung 8 h über UI: früher ablaufender Block zuers
     while (s1 !== s2 && tries < 10) { await sleep(4000); s1 = s2; s2 = await snap(); tries++; }
 
     // Fixture-Zeile im Report-Grid finden (Grouping Account -> Monat)
-    const rows = s2.split('\n').filter((l) => /^- '?row "/.test(l.trim()));
+    // Sonde 550g: Actual-Format ist `- 'row "Kunde: Account Name: …"` (Apostroph
+    // VOR row) — Regex muss beides zulassen.
+    const rows = s2.split('\n').filter((l) => /^- '?row\s+"/.test(l.trim()));
     const fixtureRow = rows.find((l) => l.includes('TEST-550-E2E-Kunde'));
     expect(fixtureRow, `Keine Report-Zeile für TEST-550-E2E-Kunde. Rows: ${rows.slice(0, 5).join(' | ').slice(0, 500)}`).toBeTruthy();
 
