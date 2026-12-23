@@ -27,17 +27,22 @@
         <field>Demo_Reservation__c$Reservation_Status__c</field>
     </columns>
     <description>SCRUM-553 AC11: Alle Reservierungen, die in den naechsten vier Wochen beginnen, nach Geraet gruppiert — Demand-Uebersicht fuer Einkaufsentscheidungen (welches Geraet ist hoch belastet, ob wir ein zweites buysollten).</description>
-    <filters>
-        <field>Demo_Reservation__c$Reservation_Upcoming_4W__c</field>
-        <operation>equals</operation>
-        <value>TRUE</value>
-    </filters>
+    <filter>
+        <criteriaItems>
+            <column>Demo_Reservation__c$Reservation_Upcoming_4W__c</column>
+            <columnToColumn>false</columnToColumn>
+            <isUnlocked>false</isUnlocked>
+            <operator>equals</operator>
+            <value>1</value>
+        </criteriaItems>
+        <language>en_US</language>
+    </filter>
     <format>Summary</format>
     <groupingsDown>
         <field>Demo_Reservation__c$Reservation_Device__c.Name</field>
         <sortOrder>Asc</sortOrder>
     </groupingsDown>
-    <name>SCRUM553_Reservierungen_Naechste_4_Wochen</name>
+    <name>SCRUM553_Reservierungen_4Wochen</name>
     <params>
         <name>co</name>
         <value>1</value>

@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- SCRUM-553 Phase 4: Report SALES/SCRUM553_Reservierungen_Naechste_4_Wochen
+<!-- SCRUM-553 Phase 4: Report SALES/SCRUM553_Reservierungen_4Wochen
      (Folder-qualifizierter Member, Memory/Haus 550). -->
 <Package xmlns="http://soap.sforce.com/2006/04/metadata">
     <types>
-        <members>Sales/SCRUM553_Reservierungen_Naechste_4_Wochen</members>
+        <members>Sales/SCRUM553_Reservierungen_4Wochen</members>
         <name>Report</name>
     </types>
     <version>67.0</version>
