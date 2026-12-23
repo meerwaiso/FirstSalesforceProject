@@ -58,8 +58,8 @@ public with sharing class ReferenzanfrageTest {
     }
 
     private static User fixtureUser(String role) {
-        return [SELECT Id, Name FROM User
-                WHERE Username = 'scr555t_' + role + '@scr555t.example.invalid' LIMIT 1];
+        String uname = 'scr555t_' + role + '@scr555t.example.invalid';
+        return [SELECT Id, Name FROM User WHERE Username = :uname LIMIT 1];
     }
 
     /** Referenz-Account mit gueltiger Zustimmung, Owner = owner1. */
@@ -84,10 +84,6 @@ public with sharing class ReferenzanfrageTest {
         return o;
     }
 
-    /** Systemfeld-FixTURE unter dem systemWriteActive-Flag (Mechanismus-
-     *  pfad; der Account-Trigger blockt User-Edits auf Systemfelder). */
-    private static void withSystemWrite(Runnable r) { r.run(); }
-    public interface Runnable { void run(); }
 
     // ---------------------------------------------------------------- AC1 Default
 
@@ -126,11 +122,12 @@ public with sharing class ReferenzanfrageTest {
     @isTest
     static void g2_abgelaufeneZustimmung_blockt() {
         Account a = mkRefAccount('SCR555 G2', 'Electronics');
-        withSystemWrite(new Runnable() {   // Gueltig-bis ist Owner-Feld, aber Fixtur
-            void run() {
-                update new Account(Id = a.Id, Zustimmung_Gueltig_Bis__c = Date.today().addDays(-1));
-            }
-        });
+        ReferenzanfrageService.beginSystemWrite();
+        try {
+            update new Account(Id = a.Id, Zustimmung_Gueltig_Bis__c = Date.today().addDays(-1));
+        } finally {
+            ReferenzanfrageService.endSystemWrite();
+        }
         Opportunity o = mkOpp(a.Id, 'SCR555 G2 opp');
         Exception caught = null;
         System.runAs(fixtureUser('rep1')) {
@@ -160,13 +157,14 @@ public with sharing class ReferenzanfrageTest {
     @isTest
     static void g4_quartalslimit2_blockt() {
         Account a = mkRefAccount('SCR555 G4', 'Electronics');
-        withSystemWrite(new Runnable() {
-            void run() {
-                update new Account(Id = a.Id,
+        ReferenzanfrageService.beginSystemWrite();
+        try {
+            update new Account(Id = a.Id,
                     Referenz_Nutzungsschluessel__c = CUR_KEY,
                     Referenz_Nutzungen_Quartal__c = 2);
-            }
-        });
+        } finally {
+            ReferenzanfrageService.endSystemWrite();
+        }
         Opportunity o = mkOpp(a.Id, 'SCR555 G4 opp');
         Exception caught = null;
         System.runAs(fixtureUser('rep1')) {
@@ -180,13 +178,14 @@ public with sharing class ReferenzanfrageTest {
     @isTest
     static void g4_schluesselMismatch_zaehltNull() {
         Account a = mkRefAccount('SCR555 G4b', 'Electronics');
-        withSystemWrite(new Runnable() {
-            void run() {
-                update new Account(Id = a.Id,
+        ReferenzanfrageService.beginSystemWrite();
+        try {
+            update new Account(Id = a.Id,
                     Referenz_Nutzungsschluessel__c = '2020-Q1',
                     Referenz_Nutzungen_Quartal__c = 9);
-            }
-        });
+        } finally {
+            ReferenzanfrageService.endSystemWrite();
+        }
         Opportunity o = mkOpp(a.Id, 'SCR555 G4b opp');
         System.runAs(fixtureUser('rep1')) {
             ReferenzanfrageService.createRequest(a.Id, o.Id);   // darf durchlaufen
@@ -348,13 +347,14 @@ public with sharing class ReferenzanfrageTest {
     @isTest
     static void protokoll_zaehlerWritebackUndLazyReset() {
         Account a = mkRefAccount('SCR555 PRO', 'Electronics');
-        withSystemWrite(new Runnable() {
-            void run() {
-                update new Account(Id = a.Id,
+        ReferenzanfrageService.beginSystemWrite();
+        try {
+            update new Account(Id = a.Id,
                     Referenz_Nutzungsschluessel__c = '2020-Q1',
                     Referenz_Nutzungen_Quartal__c = 2);
-            }
-        });
+        } finally {
+            ReferenzanfrageService.endSystemWrite();
+        }
         Opportunity o = mkOpp(a.Id, 'SCR555 PRO opp');
         System.runAs(fixtureUser('rep1')) {
             ReferenzanfrageService.createRequest(a.Id, o.Id);
@@ -486,12 +486,13 @@ public with sharing class ReferenzanfrageTest {
     @isTest
     static void erneuerungBatch_mailEinmaligUndResetBeiErneuerung() {
         Account a = mkRefAccount('SCR555 ERN', 'Electronics');
-        withSystemWrite(new Runnable() {
-            void run() {
-                update new Account(Id = a.Id,
+        ReferenzanfrageService.beginSystemWrite();
+        try {
+            update new Account(Id = a.Id,
                     Zustimmung_Gueltig_Bis__c = Date.today().addDays(-3));
-            }
-        });
+        } finally {
+            ReferenzanfrageService.endSystemWrite();
+        }
         Integer mailsBefore = ReferenzanfrageNotify.sentCount;
         Test.startTest();
         Database.executeBatch(new ReferenzErneuerungBatch(), 50);
@@ -586,24 +587,26 @@ public with sharing class ReferenzanfrageTest {
         Account same = mkRefAccount('SCR555 CTL same', 'Electronics');
         Account other = mkRefAccount('SCR555 CTL other', 'Consulting');
         Account expired = mkRefAccount('SCR555 CTL exp', 'Electronics');
-        withSystemWrite(new Runnable() {
-            void run() {
-                update new Account(Id = expired.Id,
+        ReferenzanfrageService.beginSystemWrite();
+        try {
+            update new Account(Id = expired.Id,
                     Zustimmung_Gueltig_Bis__c = Date.today().addDays(-1));
-            }
-        });
+        } finally {
+            ReferenzanfrageService.endSystemWrite();
+        }
         Account revoked = mkRefAccount('SCR555 CTL rev', 'Electronics');
         System.runAs(fixtureUser('owner1')) {
             update new Account(Id = revoked.Id, Widerruf_Am__c = Date.today());
         }
         Account limited = mkRefAccount('SCR555 CTL lim', 'Electronics');
-        withSystemWrite(new Runnable() {
-            void run() {
-                update new Account(Id = limited.Id,
+        ReferenzanfrageService.beginSystemWrite();
+        try {
+            update new Account(Id = limited.Id,
                     Referenz_Nutzungsschluessel__c = CUR_KEY,
                     Referenz_Nutzungen_Quartal__c = 2);
-            }
-        });
+        } finally {
+            ReferenzanfrageService.endSystemWrite();
+        }
         Account highCase = mkRefAccount('SCR555 CTL hc', 'Electronics');
         insert new Case(AccountId = highCase.Id, Origin = 'Phone', Priority = 'High',
                         Status = 'New', Subject = 'SCR555 CTL hc', Description = 'x');

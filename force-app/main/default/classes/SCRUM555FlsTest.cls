@@ -56,8 +56,8 @@ public with sharing class SCRUM555FlsTest {
     }
 
     private static User fixtureUser(String role) {
-        return [SELECT Id, Name FROM User
-                WHERE Username = 'scr555f_' + role + '@scr555f.example.invalid' LIMIT 1];
+        String uname = 'scr555f_' + role + '@scr555f.example.invalid';
+        return [SELECT Id, Name FROM User WHERE Username = :uname LIMIT 1];
     }
 
     // ---------------------------------------------------------------- FLS Negativ/Positiv
