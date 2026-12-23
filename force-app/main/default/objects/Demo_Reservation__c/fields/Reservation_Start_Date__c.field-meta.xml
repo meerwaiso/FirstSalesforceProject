@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Reservation_Start_Date__c</fullName>
+    <label>Reserved from</label>
+    <description>SCRUM-553 AC1: first day of the reserved period. DemoReservationGuard requires it and rejects Start after End; overlap semantics are inclusive on both ends (A overlaps B iff A.Start &lt;= B.End and B.Start &lt;= A.End).</description>
+    <required>false</required>
+    <trackFeedHistory>false</trackFeedHistory>
+    <trackHistory>false</trackHistory>
+    <type>Date</type>
+</CustomField>

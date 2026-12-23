@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Reservation_Loan__c</fullName>
+    <label>Resulting loan</label>
+    <description>SCRUM-553 AC5: the loan record the pickup flow created from this reservation. Written only by DemoReservationGuard in the Reserved to Picked_Up transition; no user edit.</description>
+    <relationshipLabel>Demo reservations</relationshipLabel>
+    <relationshipName>Demo_Reservations_Loan</relationshipName>
+    <referenceTo>Loan_Record__c</referenceTo>
+    <required>false</required>
+    <trackFeedHistory>false</trackFeedHistory>
+    <trackHistory>false</trackHistory>
+    <type>Lookup</type>
+</CustomField>

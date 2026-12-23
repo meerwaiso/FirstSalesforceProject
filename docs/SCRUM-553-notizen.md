@@ -16,3 +16,27 @@
 - Formula-Checkbox-Filter-Haus: Overdue_Today__c → ListView SCRUM468_Overdue (gemessen live, 2 Rows) → 553 nutzt Formula Reservation_Upcoming_4W__c für Report-Filter.
 - Report: scope org ist source-persistiert; Report-Level-Sharing ("all users") = Org-Step. Report-Typ-Haus: SCRUM483/SCRUM550-Shape (baseObject = Custom-Object).
 - Jira-Kommentar kurz halten (lange Bodies werden abgeschnitten, SCRUM-538 gemessen) — Spec steht hier und im Design-Doc.
+
+---
+
+# SCRUM-553 Notizen (Developer) — Baubefunde
+
+## Org / CLI (gemessen)
+- Target-Org-Alias: Test-Org. `sf` auth ok (deploy-Vorbedingung).
+- API-Version Haus-Dateien: Trigger/Class-Metas = 62.0 (LoanRecordGuard.trigger-meta.xml); sfdx-project sourceApiVersion = 67.0 → neue Metas mit 62.0 wie die Nachbarn.
+- Report-Typ-Referenz im Report-File trägt __c-Suffix: `<reportType>SCRUM550_Monatsreport_Servicestunden__c</reportType>` bei Dateiname SCRUM550_Monatsreport_Servicestunden.reportType-meta.xml (Haus 550, remote verifiziert) → 553 analog: SCRUM553_Demo_Reservations__c.
+- Report-Groupings NICHT in <columns> (Org-Fehler 'You can't include groupings in the selected columns list', Haus-Deploy 0AfWU00000e9dMT0AY) → groupingsDown separat.
+- timeFrameFilter bei NEUEM Report explizit setzen (INTERVAL_CUSTOM 2000-01-01..2099-12-31, dateColumn = Start-Datum) — sonst ergänzt die Org DUE_DATE/INTERVAL_CUSTOM und driftet (Memory, Haus 550).
+- params co=1 wie Haus 529/537/550 (Drift-Gate-Parität).
+
+## Apex-Befunde (dieses Ticket)
+- Apex SOQL: TODAY ohne Klammern ist gültig (KontingentNotifyJob 'Ablaufdatum__c >= TODAY', DiscountApprovalService 'Start_Date__c <= TODAY' — beide live im Repo); AbsenceSyncHandler-Kommentar nennt TODAY() — beide Formen im Repo, Klammer-Version ist die sichere.
+- Date-Formatierung dd.mm.yyyy: Substring-Re-Arrange aus String.valueOf(date) — LoanRecordGuard.historyDate() ist das Haus-Original (ISO 'yyyy-MM-dd'; Date hat keine getDay/getMonth/getYear).
+- Marker-PS-Check (Team Lead): DemoDevicWriteoffGuard.mayWriteOff()-Form — eine PermissionSet-Query + eine PSA-Query pro Save, $User.Id = Running User via UserInfo.getUserId().
+- FLS-Test-Haus (SCRUM468FlsTest): WITH USER_MODE für Queries im runAs; getDescribe() answers for RUNNING user → Assertions INSIDE runAs; isUpdateable() ist die Haus-API (kein isEditable()); User-Mode-DML (refused save) = LETZTE Methode (MIXED_DML, 442); Fixture-User + PSA outside runAs (User kann sich selbst keine PSA geben).
+- Each test METHOD needs its own @isTest (sonst Tests Ran: 0, kein Fehler) — Memory.
+- Test.startTest/stopTest genau EIN Paar pro Methode (2. Paar → FinalException) — Memory.
+- Trigger.new trägt DB-Werte auch bei im Update-sObject fehlenden Feldern → Partial-Vergleich old/new via Trigger.oldMap ok; Status-Übergänge aus oldMap lesen.
+- Pickup-Order: Reservierungs-Update (Status Picked_Up) läuft bereits durch das User-DML VOR dem Loan-Insert im afterUpdate → AC6-Query (Filter Status='Reserved') sieht den eigenen Datensatz nicht. Loan-Insert danach, Reservierungs-Link-Update (nur Reservation_Loan__c, FRESH sObject) zuletzt — beforeUpdate-Guard prüft nur Daten-/Status-Änderungen, Loan-Link-only-Update passiert unbemerkt durch.
+- batchContext-Flag: package-private Member sind für Testklassen unsichtbar ohne @TestVisible (Memory) → public static Boolean mit Kommentar, Batch setzt/returnt es um sein DML herum.
+- LoanRecordGuard.handleAfterInsert schreibt Device Lent_Out + Current_* auf FRESH sObjects (Id + geschriebene Felder nur) — unverändert übernehmen für AC12.

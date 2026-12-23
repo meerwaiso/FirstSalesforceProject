@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Reservation_Device__c</fullName>
+    <label>Reserved device</label>
+    <description>SCRUM-553 AC1: the demonstration device held by this reservation. DemoReservationGuard requires it to exist and to not be Written_Off (AC3) and rejects any overlapping period on the same device (AC2).</description>
+    <relationshipLabel>Demo reservations</relationshipLabel>
+    <relationshipName>Demo_Reservations</relationshipName>
+    <referenceTo>Demo_Devic__c</referenceTo>
+    <required>false</required>
+    <trackFeedHistory>false</trackFeedHistory>
+    <trackHistory>false</trackHistory>
+    <type>Lookup</type>
+</CustomField>
