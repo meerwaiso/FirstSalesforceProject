@@ -174,18 +174,25 @@ test.describe('SCRUM-553 Demo-Geräte reservieren (Test-Org)', () => {
 
   test('AC1/AC9 device record shows the reservation with period and status', async ({ page }) => {
     await openRelatedTab(page, `/lightning/r/Demo_Devic__c/${DEMO_DEVICE_1}/view`);
-    const rows = await sectionRowsPoll(page, 'Demo Reservation');
+    // Measured 23.12. via DIAG dump: the heading reads "Demo reservations (1)"
+    // — lowercase 'r', house pattern (468: "Loan records"). Regex is a prefix
+    // match, so 'Demo reservations' also matches the count suffix.
+    const rows = await sectionRowsPoll(page, 'Demo reservations');
     expect(rows.length, `AC9 device related list renders a row (got ${rows.length})`).toBe(1);
     expect(rows[0], 'AC9 row carries the start date 30.12.2026').toContain('30.12.2026');
     expect(rows[0], 'AC9 row carries the end date 06.01.2027').toContain('06.01.2027');
     expect(rows[0], 'AC9 row shows status Reserved').toContain('Reserved');
+    // Design (layout XML) lists Reservation_Colleague__c as a 5th column; the
+    // 23.12. DIAG dump rendered only 4 headers (from/until/status/customer).
+    // This assertion measures the gap inside the suite — see finding F1.
+    expect(rows[0], 'AC9 finding F1: colleague column renders (layout lists it)').toContain('devops-agent');
   });
 
   test('AC9 related list is sorted by start date, not by creation order', async ({ page }) => {
     // Fixtures were created in the order +43, +33, +53 — deliberately NOT
     // start-ascending, so a created-date render is non-monotonic.
     await openRelatedTab(page, `/lightning/r/Demo_Devic__c/${fixture.dev}/view`);
-    const rows = await sectionRowsPoll(page, 'Demo Reservation');
+    const rows = await sectionRowsPoll(page, 'Demo reservations');
     expect(rows.length, `AC9 fixture device renders its three reservations (got ${rows.length})`).toBe(3);
     const starts = rows.map(firstDateDE);
     expect(starts.every((d) => d !== null), 'AC9 every row carries a start date').toBe(true);
@@ -200,7 +207,7 @@ test.describe('SCRUM-553 Demo-Geräte reservieren (Test-Org)', () => {
 
   test('AC10 account record shows the planned devices', async ({ page }) => {
     await openRelatedTab(page, `/lightning/r/Account/${DEMO_ACCOUNT}/view`);
-    const rows = await sectionRowsPoll(page, 'Demo Reservation');
+    const rows = await sectionRowsPoll(page, 'Demo reservations');
     expect(rows.length, `AC10 account related list shows both demo reservations (got ${rows.length})`).toBe(2);
     const joined = rows.join('\n');
     expect(joined, 'AC10 device DEV-0122 is listed').toContain('DEV-0122');
