@@ -114,7 +114,7 @@ private class SCRUM550KontingentEngineTest {
         return [
             SELECT Id, Stundenblock__c, Reihenfolge__c,
                    Zugebuchte_Stunden__c, Ist_Ueberzug__c,
-                   Ueberzug_Entscheidung__c
+                   Ueberzug_Entscheidung__c, Case__c
             FROM Stundenverbrauch__c
             WHERE Zeitbuchung__c = :bookingId
             WITH SYSTEM_MODE
@@ -565,6 +565,105 @@ private class SCRUM550KontingentEngineTest {
             }
             System.assert(entscheidungErhalten,
                 'AC5: Entscheidungs-Zeile bleibt fuer Audit erhalten');
+        }
+    }
+
+    // ------------------------------------------------- SCRUM-551 (ADR-5 rev)
+
+    /**
+     * SCRUM-551/ADR-5 rev — Case__c-Mirror auf Verbrauchszeilen:
+     * (1) Erzeugte Zeilen (Block- UND Ueberzug-Zeile) spiegeln den
+     *     Case der Buchung. (2) Aendert die Buchung ihren Case,
+     *     synchronisiert das Replay den Mirror auf ERHALTENEN
+     *     Entscheidungs-Zeilen — die Entscheidungs-Felder bleiben
+     *     unangetastet (Architekt-Kommentar 24947, Punkt 2).
+     */
+    @isTest
+    static void caseMirror_syncOnGeneratedAndRetainedLines() {
+        User u = mkUser('m1');
+        assignAllPS(u);
+        Id acc0;
+        // Immer Werktag (Faktor 1.0) und in der Zukunft (Replay-Filter).
+        Date bookingDate = nextMonday(Date.today());
+        System.runAs(u) {
+            Account acc = new Account(Name = 'K550 Mirror');
+            insert acc;
+            // Block A 5h, WEIT — 8h-Buchung => 5h Block + 3h Ueberzug.
+            insert mkBlocks(acc.Id,
+                new List<Decimal>{ 5 }, new List<Date>{ WEIT });
+            acc0 = acc.Id;
+        }
+        // Case-Seeds im EIGENEN Savepoint als Running User
+        // (siehe adminUser-Doku).
+        Case c1;
+        Case c2;
+        System.runAs(adminUser()) {
+            c1 = mkCase(acc0, 'K550 Mirror orig');
+            insert c1;
+            c2 = mkCase(acc0, 'K550 Mirror new');
+            insert c2;
+        }
+        System.runAs(u) {
+            Zeitbuchung__c zb = new Zeitbuchung__c(
+                Case__c = c1.Id, Account__c = acc0,
+                Buchungsdatum__c = bookingDate, Dauer_Stunden__c = 8);
+            insert zb;
+            KontingentService.recalcAccount(acc0);
+
+            // (1) Mirror auf ERZEUGTEN Zeilen: beide spiegeln c1.
+            List<Stundenverbrauch__c> lines = linesOf(zb.Id);
+            System.assertEquals(2, lines.size(),
+                'Mirror: 5h Block + 3h Ueberzug erwartet');
+            for (Stundenverbrauch__c l : lines) {
+                System.assertEquals(c1.Id, l.Case__c,
+                    'Mirror: erzeugte Zeile spiegelt den Buchung-Case');
+            }
+
+            // Entscheidung auf der Ueberzug-Zeile (TL-Feld, User-DML,
+            // Minimal-sObject — siehe ac5-Doku Z.484-488).
+            update new Stundenverbrauch__c(
+                Id = lines[1].Id,
+                Ueberzug_Entscheidung__c = 'Abgerechnet',
+                Entscheid_Kommentar__c = 'Mirror-Test');
+            KontingentService.recalcAccount(acc0);
+
+            // (2) Buchung wechselt den Case. System-Pfad wie ac6
+            // (Korrektur_von): Zeitbuchung.Case__c ist fuer den
+            // Fixture-User nicht editierbar (ADR-8).
+            Database.update(new List<Zeitbuchung__c>{
+                new Zeitbuchung__c(Id = zb.Id, Case__c = c2.Id)
+            }, false, AccessLevel.SYSTEM_MODE);
+            KontingentService.recalcAccount(acc0);
+
+            // Erhaltene Entscheidungs-Zeile: Mirror geheilt,
+            // Entscheidungs-Felder unangetastet.
+            List<Stundenverbrauch__c> entschieden = [
+                SELECT Id, Case__c, Ueberzug_Entscheidung__c,
+                       Entscheid_Kommentar__c
+                FROM Stundenverbrauch__c
+                WHERE Zeitbuchung__c = :zb.Id
+                  AND Ueberzug_Entscheidung__c = 'Abgerechnet'
+                WITH SYSTEM_MODE
+            ];
+            System.assertEquals(1, entschieden.size(),
+                'Mirror: Entscheidungszeile uebersteht das Replay');
+            System.assertEquals(c2.Id, entschieden[0].Case__c,
+                'Mirror: Replay heilt den Spiegel auf erhaltenen Zeilen');
+            System.assertEquals('Abgerechnet',
+                entschieden[0].Ueberzug_Entscheidung__c,
+                'Mirror: Entscheidung unangetastet');
+            System.assertEquals('Mirror-Test',
+                entschieden[0].Entscheid_Kommentar__c,
+                'Mirror: Kommentar unangetastet');
+
+            // Frische (Offen) Zeilen folgen dem AKTUELLEN Buchung-Case.
+            for (Stundenverbrauch__c l : linesOf(zb.Id)) {
+                if (l.Ueberzug_Entscheidung__c == null
+                    || l.Ueberzug_Entscheidung__c == 'Offen') {
+                    System.assertEquals(c2.Id, l.Case__c,
+                        'Mirror: neue Zeilen spiegeln den aktuellen Case');
+                }
+            }
         }
     }
 

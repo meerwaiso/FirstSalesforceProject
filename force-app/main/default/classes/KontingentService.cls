@@ -108,7 +108,7 @@ public without sharing class KontingentService {
         //    OwnerId + Faktor__c werden fuer Share-Vergabe bzw.
         //    write-only-on-change-Faktor-Pflege benoetigt.
         List<Zeitbuchung__c> bookings = [
-            SELECT Id, Account__c, OwnerId, Buchungsdatum__c,
+            SELECT Id, Account__c, OwnerId, Case__c, Buchungsdatum__c,
                    Dauer_Stunden__c, Storniert__c, Faktor__c, CreatedDate
             FROM Zeitbuchung__c
             WHERE Account__c = :accountId
@@ -135,12 +135,16 @@ public without sharing class KontingentService {
         // Replay nicht neu erzeugt, aber auch nicht behalten darf).
         // Zeilen mit Entscheidung != Offen bleiben (Design ADR-3).
         List<Id> allBookingIds = new List<Id>();
+        // Mirror-Map Case__c (SCRUM-551/ADR-5 rev): fuer den Mirror-Sync
+        // auf erhaltenen Zeilen auch bei stornierten Buchungen noetig.
+        Map<Id, Id> bookingCaseOf = new Map<Id, Id>();
         for (Zeitbuchung__c zb : [
-            SELECT Id FROM Zeitbuchung__c
+            SELECT Id, Case__c FROM Zeitbuchung__c
             WHERE Account__c = :accountId
             WITH SYSTEM_MODE
         ]) {
             allBookingIds.add(zb.Id);
+            bookingCaseOf.put(zb.Id, zb.Case__c);
         }
         List<Stundenverbrauch__c> deleteCandidates = allBookingIds.isEmpty()
             ? new List<Stundenverbrauch__c>()
@@ -192,7 +196,8 @@ public without sharing class KontingentService {
                     Stundenblock__c = block.Id,
                     Reihenfolge__c = seq,
                     Zugebuchte_Stunden__c = take.setScale(2),
-                    Ist_Ueberzug__c = false
+                    Ist_Ueberzug__c = false,
+                    Case__c = booking.Case__c
                 ));
                 rest.put(block.Id, avail - take);
                 remaining = remaining - take;
@@ -204,7 +209,8 @@ public without sharing class KontingentService {
                     Zeitbuchung__c = booking.Id,
                     Reihenfolge__c = seq,
                     Zugebuchte_Stunden__c = remaining.setScale(2),
-                    Ist_Ueberzug__c = true
+                    Ist_Ueberzug__c = true,
+                    Case__c = booking.Case__c
                 ));
             }
         }
@@ -281,6 +287,42 @@ public without sharing class KontingentService {
             Database.insert(chunk, false, AccessLevel.SYSTEM_MODE);
         }
         result.linesCreated = newLines.size();
+
+        //    b2) Mirror-Sync Case__c auf ERHALTENEN Zeilen (SCRUM-551,
+        //        ADR-5 rev): Zeilen mit Entscheidung != null/'Offen'
+        //        ueberstehen das Replay; aendert die Buchung ihren Case,
+        //        heilt der naechste Recalc den Spiegel — Entscheidungs-
+        //        felder bleiben unangetastet.
+        List<Stundenverbrauch__c> mirrorSync = allBookingIds.isEmpty()
+            ? new List<Stundenverbrauch__c>()
+            : [
+                SELECT Id, Zeitbuchung__c, Case__c
+                FROM Stundenverbrauch__c
+                WHERE Zeitbuchung__c IN :allBookingIds
+                  AND Ueberzug_Entscheidung__c != null
+                  AND Ueberzug_Entscheidung__c != 'Offen'
+                WITH SYSTEM_MODE
+              ];
+        List<Stundenverbrauch__c> mirrorUpdates = new List<Stundenverbrauch__c>();
+        for (Stundenverbrauch__c l : mirrorSync) {
+            Id target = bookingCaseOf.containsKey(l.Zeitbuchung__c)
+                ? bookingCaseOf.get(l.Zeitbuchung__c)
+                : null;
+            if (l.Case__c != target) {
+                mirrorUpdates.add(new Stundenverbrauch__c(
+                    Id = l.Id,
+                    Case__c = target
+                ));
+            }
+        }
+        for (Integer i = 0; i < mirrorUpdates.size(); i += DML_CHUNK) {
+            Integer endIdx = Math.min(i + DML_CHUNK, mirrorUpdates.size());
+            List<Stundenverbrauch__c> chunk = new List<Stundenverbrauch__c>();
+            for (Integer j = i; j < endIdx; j++) {
+                chunk.add(mirrorUpdates.get(j));
+            }
+            Database.update(chunk, false, AccessLevel.SYSTEM_MODE);
+        }
 
         //    c) Block-Rest schreiben (write-only-on-change, Haus 507).
         List<Stundenblock__c> blockUpdates = new List<Stundenblock__c>();

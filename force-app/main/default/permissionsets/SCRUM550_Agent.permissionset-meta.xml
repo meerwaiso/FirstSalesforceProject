@@ -112,6 +112,11 @@
     </fieldPermissions>
     <fieldPermissions>
         <editable>false</editable>
+        <field>Stundenverbrauch__c.Case__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
         <field>Stundenverbrauch__c.Entscheid_Kommentar__c</field>
         <readable>true</readable>
     </fieldPermissions>

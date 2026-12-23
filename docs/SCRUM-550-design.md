@@ -225,6 +225,24 @@ gesamten Teilbaum (alle Nachkommen, beliebige Tiefe — Rekursion wie 521).
 - Sichtbarkeit „deutlich“: Überzug-Zeile (Liste auf dem Case über Relation),
   `Monatsabschluss.Ueberzug_Stunden__c`, Report-Spalte (§ 7).
 
+**Revision 2026-12-23 (SCRUM-551, Architect-Kommentar 24947):** Surface (1) „Liste
+auf dem Case über Relation" ist 2-Hop (Case ← Zeitbuchung.Case__c ← Stundenverbrauch
+via MD) — eine Related List lässt sich aus dem Schema nicht direkt bauen.
+Umsetzung als echtes Spiegel-Feld: `Stundenverbrauch__c.Case__c` (Lookup zu Case,
+House-Pattern-Name statt Fall__c, `relationshipName` `Stundenverbraeuche`,
+required=false). Engine setzt es bei jeder erzeugten Zeile (Normal + Überzug);
+das Voll-Replay synchronisiert den Mirror auf ALLEN Zeilen — auch auf erhaltenen
+Entscheidungs-Zeilen (nur der Spiegel; Entscheidungs-Felder bleiben unangetastet),
+ein Booking-Case-Wechsel heilt damit beim nächsten Recalc automatisch.
+FLS: readable=true, editable=false in SCRUM550_Agent + SCRUM550_Teamleitung
+(Innendienst keinen Eintrag — ADR-8, kein Objektezugriff auf Stundenverbrauch).
+Related List „Stundenverbraeuche" im Case-Layout (Spalten Ist_Ueberzug,
+Zugebuchte_Stunden, Ueberzug_Entscheidung; zeigt alle Verbrauchszeilen des Cases,
+nicht filterbar — Überzug-Zeilen über die Ist_Ueberzug-Spalte erkennbar,
+architect-accepted). Backfill Test-Org einmalig per Recalc; in Prod existieren
+zum Release keine Verbrauchszeilen (Feature erstausend, Migration importiert nur
+Blöcke) — bei Release per COUNT-Verifikation belegen, nicht per Skript.
+
 ## ADR-6: Benachrichtigung (AC9) + Migration (AC11)
 
 `KontingentNotifyJob` (Batch, chunked 50) + `KontingentNotifyScheduler` **täglich 04:00**

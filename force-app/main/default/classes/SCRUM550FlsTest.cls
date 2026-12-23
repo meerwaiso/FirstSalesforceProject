@@ -137,6 +137,13 @@ private class SCRUM550FlsTest {
             System.assertEquals(false,
                 Stundenverbrauch__c.Ueberzug_Entscheidung__c.getDescribe().isUpdateable(),
                 'Agent: Entscheidung read-only (ADR-8)');
+            // SCRUM-551/ADR-5 rev: Case-Mirror — readable, nie editierbar.
+            System.assertEquals(true,
+                Stundenverbrauch__c.Case__c.getDescribe().isAccessible(),
+                'Agent: Case__c lesbar (SCRUM-551)');
+            System.assertEquals(false,
+                Stundenverbrauch__c.Case__c.getDescribe().isUpdateable(),
+                'Agent: Case__c read-only (Engine-Spiegel, ADR-5 rev)');
 
             // USER_MODE-Query laeuft (Objekt-Zugriff R):
             Integer rows = [SELECT Id FROM Stundenblock__c
@@ -161,6 +168,13 @@ private class SCRUM550FlsTest {
             System.assertEquals(true,
                 Stundenverbrauch__c.Entscheid_Kommentar__c.getDescribe().isUpdateable(),
                 'TL: Kommentar editierbar (ADR-8)');
+            // SCRUM-551/ADR-5 rev: Case-Mirror — readable, nie editierbar.
+            System.assertEquals(true,
+                Stundenverbrauch__c.Case__c.getDescribe().isAccessible(),
+                'TL: Case__c lesbar (SCRUM-551)');
+            System.assertEquals(false,
+                Stundenverbrauch__c.Case__c.getDescribe().isUpdateable(),
+                'TL: Case__c read-only (Engine-Spiegel, ADR-5 rev)');
             System.assertEquals(false,
                 Stundenverbrauch__c.Zugebuchte_Stunden__c.getDescribe().isUpdateable(),
                 'TL: Verbrachs-Zahl read-only');

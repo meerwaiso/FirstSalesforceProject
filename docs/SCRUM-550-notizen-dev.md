@@ -264,3 +264,36 @@ Repo-XML grepen.
 Case <- Zeitbuchung.Case__c; Stundenverbrauch <- Zeitbuchung__c MD; kein Case-Feld
 auf Stundenverbrauch). Frage als Kommentar auf SCRUM-551, Ticket dorthin uebergeben.
 
+## 23.12. SCRUM-551 Teil 2 — Case__c-Mirror (ADR-5 rev, Architekt-Entscheidung 24947)
+
+Architect hat Option (a) gewaehlt, mit verbindlichen Praezisierungen (Komm. 24947):
+- Feld: `Stundenverbrauch__c.Case__c` (Lookup Case, House-Pattern-Name NICHT Fall__c),
+  relationshipName `Stundenverbraeuche`, required=false, deleteConstraint weggelassen.
+- Engine: Booking-SOQL nimmt Case__c auf; beide Zeilen-Konstruktoren setzen
+  `Case__c = booking.Case__c`; Mirror-Sync-Block (b2) nach dem Insert: Zeilen mit
+  Entscheidung != null/'Offen' ueberleben das Replay — deren Case__c wird auf den
+  AKTUELLEN Booking-Case gespiegelt (bookingCaseOf-Map kommt aus der
+  allBookingIds-SOQL, jetzt SELECT Id, Case__c — auch stornierte Buchungen).
+- FLS: readable=true/editable=false in Agent + TL; Innendienst KEIN Eintrag (ADR-8).
+  Agent_Field_Access per scripts/agent-field-access.py REGENERIERT (426 Felder,
+  vorher 425) — nie von Hand editieren.
+- Case-Layout: Related List 'Stundenverbraeuche' (Spalten Ist_Ueberzug,
+  Zugebuchte_Stunden, Ueberzug_Entscheidung) VOR RelatedSolutionList eingefuegt;
+  Datei = master + Ticket-Delta, NIEMALS Org-Retrieve.
+  GEMESSEN (Deploy 0AfWU00000eAVl30AG rot, Layout-Fix 0AfWU00000eAVoH0AW gruen):
+  <relatedList> referenziert im Haus-Pattern den RELATIONSFELD-PFAD
+  `Stundenverbrauch__c.Case__c` (Vorbilder: Monatsabschluss__c.Account__c,
+  Realignment_Move__c.Account__c, OpenOpportunityHistory__c.AccountId__c) —
+  NICHT den relationshipName ('Stundenverbraeuche' -> "Cannot find related
+  list"). Label bleibt Stundenverbraeuche (relationshipLabel am Feld).
+- Tests: EngineTest `caseMirror_syncOnGeneratedAndRetainedLines` (erzeugte Zeilen
+  spiegeln Buchung-Case; Case-Wechsel der Buchung heilt Mirror auf erhaltenen
+  Entscheidungs-Zeile, Entscheidung/Kommentar unangetastet; frische Zeilen
+  folgen aktuellem Case). FlsTest: Agent- + TL-Matrix je Case__c
+  accessible=true/updateable=false. linesOf() selectet jetzt Case__c mit.
+- Case-Wechsel im Test ueber SYSTEM_MODE (ac6-Praezedenz): Zeitbuchung.Case__c
+  ist fuer den Fixture-User nicht PS-editierbar.
+- Backfill Test-Org: einmalig per Recalc anstossen; Prod zum Release: keine
+  Verbrauchszeilen (Feature erstausend) — COUNT-Verifikation bei Release.
+- ADR-5-Revision-Notiz haengt an docs/SCRUM-550-design.md (nach Z. 226).
+
