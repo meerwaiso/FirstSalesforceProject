@@ -1,6 +1,6 @@
 import { test, expect, type Page, type Frame } from '@playwright/test';
 import { execSync } from 'node:child_process';
-import { openRecordDetails, startInlineEdit } from './record-page';
+import { openRecordPage, openDetailsTab, startInlineEdit } from './record-page';
 import { requireData } from './preflight';
 
 /**
@@ -40,6 +40,11 @@ import { requireData } from './preflight';
  */
 
 test.describe.configure({ mode: 'serial' });
+
+// 30 s Default sind für Navigation + Panel-Rendering (~6-8 s nach Header, Haus
+// 451/507) + viele Assertions zu knapp — erster Lauf (00:37) starb im Tab-Klick
+// genau am Default-Budget. Report-Tests überschreiben mit 240 s (Test-Body).
+test.beforeEach((_unused, testInfo) => { testInfo.setTimeout(120000); });
 
 /* ------------------------- sf-CLI helpers (Haus SCRUM-428) ------------------ */
 
@@ -122,9 +127,23 @@ async function pickInlineEdit(page: Page, label: string, option: string) {
   await page.waitForTimeout(600);
 }
 
-/** Panel auf der Opportunity: auf Heading + Zeilen stabil warten. */
+/** Account-/Request-Record-Page: navigieren, Guidance-Dialog abräumen (SCRUM-515:
+ *  der Dialog deckt Record-Page-Buttons ab — Vorrang vor JEDEM Klick), dann den
+ *  Details-Tab (Layout-Felder liegen darunter — record-page.ts Header-Kommentar). */
+async function openDetails(page: Page, url: string) {
+  await openRecordPage(page, url);
+  await dismissGuidance(page);
+  await openDetailsTab(page);
+}
+
+/** Panel auf der Opportunity: OHNE Tab-Wechsel — die R3-DOM-Probe (23.12.) hat das
+ *  Panel im Default-View nach ~8 s gefunden (Haus 451/507: Controls malen ~6 s nach
+ *  Header). openRecordDetails (Details-Tab-Klick) haengte sich beim ersten Lauf fest
+ *  (Guidance-Dialog deckt den Tab ab, SCRUM-515) — daher hier: navigieren, Dialog
+ *  abraeumen, auf Panel+Zeilen warten. */
 async function openPanel(page: Page, oppId: string) {
-  await openRecordDetails(page, OPP_URL(oppId)); // Record-Page + Shell
+  await openRecordPage(page, OPP_URL(oppId));
+  await dismissGuidance(page);
   const panel = page.locator('c-referenz-kunden-panel');
   await expect(panel, 'Panel c-referenz-kunden-panel rendert nicht auf der Opportunity').toHaveCount(1, { timeout: 30000 });
   await expect(panel.getByRole('heading', { name: /Verfügbare Referenzen/ }).first())
@@ -202,7 +221,7 @@ test('[SCRUM-555 AC4] Panel: gültige Referenzen, gleiche Branche zuerst, G2/G4/
 });
 
 test('[SCRUM-555 AC1] Markierung per UI: Default heute+365, Referenzart + Ansprechpartner erfassbar', async ({ page }) => {
-  await openRecordDetails(page, ACC_URL(fx.echo));
+  await openDetails(page, ACC_URL(fx.echo));
   await dismissGuidance(page);
   // Checkbox markieren
   const chk = await startInlineEdit(page, 'Ist Referenzkunde');
@@ -226,7 +245,7 @@ test('[SCRUM-555 AC1] Markierung per UI: Default heute+365, Referenzart + Anspre
   await partner.fill('E2E Echo Partner');
   await saveInline(page);
   // Persistenz nach Reload
-  await openRecordDetails(page, ACC_URL(fx.echo));
+  await openDetails(page, ACC_URL(fx.echo));
   await expect(page.getByText('E2E Echo Partner').first(), 'Ansprechpartner Name nach Reload nicht persistiert').toBeVisible({ timeout: 15000 });
   await expect(page.getByText('Telefonat').first(), 'Referenzart nach Reload nicht persistiert').toBeVisible({ timeout: 15000 });
 });
@@ -246,7 +265,7 @@ test('[SCRUM-555 AC5] Anfrage per Panel -> Owner zusagt -> Status + Kontaktdaten
   expect(reqs.length, 'Anfrage nach Panel-Klick nicht in der Org angelegt').toBe(1);
   const reqId = reqs[0].Id;
   // Entscheidung als Kontoinhaber (Session-User = Owner der Fixture)
-  await openRecordDetails(page, REQ_URL(reqId));
+  await openDetails(page, REQ_URL(reqId));
   await dismissGuidance(page);
   await pickInlineEdit(page, 'Status', 'Zugesagt');
   await saveInline(page);
@@ -272,7 +291,7 @@ test('[SCRUM-555 AC5] Ablehnung ohne Begründung blockiert, mit Begründung durc
   const reqs = soql(`SELECT Id FROM Referenzanfrage__c WHERE Account__c = '${fx.beta}' AND Opportunity__c = '${fx.opp}' AND Status__c = 'Offen' ORDER BY CreatedDate DESC LIMIT 1`);
   expect(reqs.length, 'Beta-Anfrage nicht angelegt').toBe(1);
   const reqId = reqs[0].Id;
-  await openRecordDetails(page, REQ_URL(reqId));
+  await openDetails(page, REQ_URL(reqId));
   await dismissGuidance(page);
   // Versuch 1: Abgelehnt ohne Begründung -> Guard muss blockieren
   await pickInlineEdit(page, 'Status', 'Abgelehnt');
@@ -303,7 +322,7 @@ test('[SCRUM-555 AC5] Ablehnung ohne Begründung blockiert, mit Begründung durc
 test('[SCRUM-555 AC9+AC10] Gespräch protokollieren -> Zähler, letzte Nutzung am Kunden', async ({ page }) => {
   const reqs = soql(`SELECT Id FROM Referenzanfrage__c WHERE Account__c = '${fx.delta}' AND Opportunity__c = '${fx.opp}' AND Status__c = 'Zugesagt' ORDER BY CreatedDate DESC LIMIT 1`);
   expect(reqs.length, 'Zugesagte Delta-Anfrage fehlt für Protokoll-Test').toBe(1);
-  await openRecordDetails(page, REQ_URL(reqs[0].Id));
+  await openDetails(page, REQ_URL(reqs[0].Id));
   await dismissGuidance(page);
   // Checkbox + Datum (DD.MM.YYYY) + Ergebnis (Picklist) + Notiz
   const chk = await startInlineEdit(page, 'Gespraech stattgefunden');
@@ -327,7 +346,7 @@ test('[SCRUM-555 AC9+AC10] Gespräch protokollieren -> Zähler, letzte Nutzung a
   const nutzungIso = String(accRow[0].Letzte_Referenznutzung_Am__c || '');
   expect(nutzungIso, 'Letzte_Referenznutzung_Am__c nicht geschrieben (AC10)').toMatch(/^\d{4}-\d{2}-\d{2}$/);
   const nutzungUI = `${nutzungIso.slice(8, 10)}.${nutzungIso.slice(5, 7)}.${nutzungIso.slice(0, 4)}`;
-  await openRecordDetails(page, ACC_URL(fx.delta));
+  await openDetails(page, ACC_URL(fx.delta));
   await expect(page.getByText('Letzte Referenznutzung am', { exact: false }).first()).toBeVisible({ timeout: 15000 });
   await expect(page.getByText(nutzungUI).first(), 'Letzte Nutzung (Datum) nicht auf dem Kunden').toBeVisible({ timeout: 15000 });
   await expect(page.getByText(fx.pre + '-Opp').first(), 'Letzte Nutzung (Opportunity) nicht auf dem Kunden').toBeVisible({ timeout: 15000 });
@@ -336,7 +355,7 @@ test('[SCRUM-555 AC9+AC10] Gespräch protokollieren -> Zähler, letzte Nutzung a
 });
 
 test('[SCRUM-555 AC3] Widerruf per UI -> Kunde sofort nicht mehr anfragbar (Liste)', async ({ page }) => {
-  await openRecordDetails(page, ACC_URL(fx.theta));
+  await openDetails(page, ACC_URL(fx.theta));
   await dismissGuidance(page);
   const now = new Date();
   const ww = `${String(now.getDate()).padStart(2, '0')}.${String(now.getMonth() + 1).padStart(2, '0')}.${now.getFullYear()}`;
