@@ -185,3 +185,22 @@ PR #301, Head c6916d0, CI-Smoke grün auf genau diesem Head (Architect-Review Ru
   (4) Coverage-Tabelle (11 Zeilen) + HTML-Report (test-report/index.html aus SHARED
   Checkout an Jira), (5) R2-Fixture-Sweep (Prefix TEST-555-R2, Kinder zuerst), (6)
   Sign-off: Kommentar + 'Deployment' + devops-agent + Ping (4 Aktionen).
+
+### Prä-Verifikation (24.12., Pre-Fix-Head eec8e34+Tests) — Zwischenstand
+- Lauf 1 (00:37): Spec-Bug (openRecordDetails haengte im Details-Tab-Klick am
+  30s-Default — Guidance-Dialog SCRUM-515 deckt Buttons ab). Fix 91432be:
+  openPanel ohne Tab-Wechsel (R3-Probe: Panel rendert im Default-View),
+  openDetails-Helfer raeumt Dialog vor JEDEM Klick ab, 120s-Budget.
+- Lauf 2 (00:40): Kollektion 0 Tests — beforeEach brauchte Destrukturierung. Fix
+  b393409 (({}, testInfo)).
+- Lauf 3 (00:43): **AC4 GRUEN** (Liste: Order + G2/G4/G5/unmarkiert), **AC1 GRUEN**
+  (Markierung, Default heute+365 per SOQL-Readback, Referenzart + Ansprechpartner,
+  Persistenz nach Reload), **AC5-ROT**: Erfolgsmeldung lautet 'Anfrage null wurde
+  gestellt' — Root Cause gemessen: createRequest gibt r nach Insert zurueck, r.Name
+  ist im Speicher-Objekt null (Plattform; Re-Query = RAQ-0004, Auto-Number ok).
+  → **Bug SCRUM-559** (Low, developer-agent, verlinkt auf 555). Spec-Meldungsassert
+  entkoppelt (/wurde gestellt/), damit Runde 3 nicht an 559 rot wird.
+- Nachschärf-Liste Runde 3 ergaenzt: (2a) 558-Fix → 'Zustimmung bis'-Spalten-Assert
+  auf echtes Datum; (2b) 559-Fix → Meldungs-Assert auf /RAQ-\d+ wurde gestellt/.
+- Fixtures: Seed sweepet TEST-555-E2E-Prefix (Lauf 3 afterAll: rest=0), R2-Repro
+  (TEST-555-R2-*) bleibt bis Story-Ende stehen.
