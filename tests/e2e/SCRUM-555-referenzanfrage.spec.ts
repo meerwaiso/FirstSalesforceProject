@@ -326,19 +326,20 @@ test('[SCRUM-555 AC9+AC10] Gespräch protokollieren -> Zähler, letzte Nutzung a
   expect(reqs.length, 'Zugesagte Delta-Anfrage fehlt für Protokoll-Test').toBe(1);
   await openDetails(page, REQ_URL(reqs[0].Id));
   await dismissGuidance(page);
-  // Checkbox + Datum (DD.MM.YYYY) + Ergebnis (Picklist) + Notiz
+  // Checkbox + Datum (DD.MM.YYYY) + Ergebnis (Picklist) + Notiz.
+  // ACHTUNG: Der erste Edit-Klick versetzt die GANZE Sektion in den Edit-Modus
+  // (record-page.ts:84) — danach sind alle Felder Inputs, es gibt keine
+  // 'Edit <Field>'-Buttons mehr. Datum/Ergebnis/Notiz daher direkt ansprechen.
   const chk = await startInlineEdit(page, 'Gespraech stattgefunden');
   await chk.check();
   const now = new Date();
   const ddmm = `${String(now.getDate()).padStart(2, '0')}.${String(now.getMonth() + 1).padStart(2, '0')}.${now.getFullYear()}`;
-  const datum = await startInlineEdit(page, 'Gespraechsdatum');
-  await datum.fill(ddmm);
+  const datum = page.getByLabel('Gespraechsdatum', { exact: true });
+  await expect(datum.first(), 'Gespraechsdatum-Input im Edit-Modus nicht auffindbar').toBeVisible({ timeout: 15000 });
+  await datum.first().fill(ddmm);
   await pickInlineEdit(page, 'Gespraechsergebnis', 'Positiv');
   const notiz = page.getByLabel('Gespraechsnotiz', { exact: true });
-  if (await page.getByRole('button', { name: 'Edit Gespraechsnotiz' }).first().isVisible().catch(() => false)) {
-    await page.getByRole('button', { name: 'Edit Gespraechsnotiz' }).first().click();
-    await page.waitForTimeout(500);
-  }
+  await expect(notiz.first(), 'Gespraechsnotiz-Input im Edit-Modus nicht auffindbar').toBeVisible({ timeout: 15000 });
   await notiz.first().fill('E2E Protokoll-Notiz');
   await saveInline(page);
   // AC10: letzte Nutzung am Kunden (Zeitpunkt + Opportunity) — UI-Wert gegen
