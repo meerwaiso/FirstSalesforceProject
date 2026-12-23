@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-555 AC11 Report 2: nie angefragte Referenzkunden — reportType
+     AccountList (gemessener Haus-Kommentar: &quot;Account&quot; ist KEIN gueltiger
+     reportType-Wert). Filter: Ist_Referenzkunde__c = True UND
+     Noch_nicht_angefragt__c = True (Schaltwinkel System, default true).
+     Checkbox-Filterwert &quot;True&quot; = Haus-Prezedenz (Marketing_Konsent_Ablauf,
+     SCRUM467_Offer_Expired_Renewals). Spalten: Name (Gruppierung
+     ACCOUNT.NAME, nicht in columns — Haus 550), Referenzart, Gueltig-bis,
+     Kontoinhaber (USERS.NAME). timeFrameFilter explizit INTERVAL_CUSTOM
+     2000-2099 (Memory: Org ergaenzt sonst DUE_DATE und driftet).
+     Report-Tab-Sichtbarkeit = Org-Schritt, nicht Source. -->
+<Report xmlns="http://soap.sforce.com/2006/04/metadata">
+    <columns>
+        <field>Account.Referenzart__c</field>
+    </columns>
+    <columns>
+        <field>Account.Zustimmung_Gueltig_Bis__c</field>
+    </columns>
+    <columns>
+        <field>USERS.NAME</field>
+    </columns>
+    <description>SCRUM-555 AC11: Referenzkunden mit gueltiger Markierung, die noch nie angefragt wurden (Noch_nicht_angefragt__c = True) — Gegenstueck zur Quartalsnutzung: diese Kunden wurden bisher nie fuer ein Referenzgespraech angefragt.</description>
+    <filter>
+        <criteriaItems>
+            <column>Account.Ist_Referenzkunde__c</column>
+            <columnToColumn>false</columnToColumn>
+            <isUnlocked>false</isUnlocked>
+            <operator>equals</operator>
+            <value>True</value>
+        </criteriaItems>
+        <criteriaItems>
+            <column>Account.Noch_nicht_angefragt__c</column>
+            <columnToColumn>false</columnToColumn>
+            <isUnlocked>false</isUnlocked>
+            <operator>equals</operator>
+            <value>True</value>
+        </criteriaItems>
+        <language>en_US</language>
+    </filter>
+    <format>Summary</format>
+    <groupingsDown>
+        <dateGranularity>Day</dateGranularity>
+        <field>ACCOUNT.NAME</field>
+        <sortOrder>Asc</sortOrder>
+    </groupingsDown>
+    <name>SCRUM555_Nie_angefragte_Referenzkunden</name>
+    <params>
+        <name>co</name>
+        <value>1</value>
+    </params>
+    <reportType>AccountList</reportType>
+    <scope>organization</scope>
+    <showDetails>true</showDetails>
+    <showGrandTotal>true</showGrandTotal>
+    <showSubTotals>true</showSubTotals>
+    <timeFrameFilter>
+        <dateColumn>DUE_DATE</dateColumn>
+        <endDate>2099-12-31</endDate>
+        <interval>INTERVAL_CUSTOM</interval>
+        <startDate>2000-01-01</startDate>
+    </timeFrameFilter>
+</Report>
