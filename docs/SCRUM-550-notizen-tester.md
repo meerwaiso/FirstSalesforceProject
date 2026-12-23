@@ -72,3 +72,17 @@ Hart erkämpfte Befunde — jede Zeile verifiziert, mit Fundstelle.
 - **Apex-Regression (00:38): 25/25 GRUEN** (testRunId 707WU00001cITIn, 60.6 s, devops-agent@cline.test) — Engine 8/8, Notify 10/10, Migration 3/3, FLS 4/4 (runAs-User ohne PS: isAccessible/isUpdateable=false x5 + USER_MODE-Query 0 Zeilen).
 - **AC9-Spotcheck (00:50): live verifiziert** — RUN1: low+ablauf markiert (2 Mails via Messaging.sendEmail, keine Limit-Warnung), Import-Block (Ablauf im 30-Tage-Fenster) NICHT benachrichtigt (AC11-Sperre schlaegt Schwelle), RUN2: Markierungen unveraendert (Einmaligkeit je Block+Schwelle).
 - **CI**: letzter Run des finalen Heads (0fda0f1) — Status vor Handoff pruefen (gh run list --branch ...).
+
+
+## Retest-Runde (nach SCRUM-551-Fix, 12:00-13:00)
+
+- **SCRUM-551 geloest in zwei Teilen** (Developer-Kommentare 24946/24948, Architect-Entscheidung 24947 = Option (a)):
+  - Teil 1 (5c4e621): 6 Layouts (SDH-Haus-Shape) deployed + Manifest scr551-layouts.xml.
+  - Teil 2 (cb5f72d): Feld `Stundenverbrauch__c.Case__c` (Lookup, relationshipName 'Stundenverbraeuche'), Engine-Mirror (beide Zeilen-Konstruktoren + Heilung erhaltener Entscheidungs-Zeilen beim Replay), FLS readable/editable=false in Agent+TL (Innendienst kein Eintrag, ADR-8), Case-Layout-Liste via Relationsfeld-Pfad `Stundenverbrauch__c.Case__c` (relationshipName alone floppt — gemessener Haus-Fakt), Tests caseMirror_syncOnGeneratedAndRetainedLines + FlsTest-Matrix, Apex 13/13 (Run 707WU00001cOTXW), Backfill 5/5 Zeilen.
+  - SCRUM-552 (PS-Eintraege fuer required-Felder) zwischenzeitlich als not-a-defect geschlossen (required-Felder von FLS-Durchsetzung ausgenommen).
+- **CI auf Retest-Head cb5f72d: GRUEN** (Run 51308196744, 6m19s).
+- **Sonde 550j** (Case-Liste + Verbrauchs-Record): beide Seiten zeigten nur Nav-Shell-Headings — **Fehlalarm**: Probe snapshotte sofort nach openRecordDetails, bevor Felder/Listen painten (Records ~6-9 s nach Header). ariaSnapshot.includes() ist KEIN Wartemedium — T7-Asserts nutzen toBeVisible mit Timeout (pollt).
+- **Sonde 550k** (Kontrolle Account vs. Verbrauchs vs. Case + Screenshots): Verbrauchs-Record VERBR-0056 rendert ALLE Felder (Ist Ueberzug angekreuzt, Zugebuchte Stunden 13,00, Reihenfolge 1, Entscheidung Offen) — **Layout-Fix visuell bestaetigt**. Case-Seite: Feed-Tab aktiv, Listen unter 'Related'-Tab.
+- **Sonde 550l** (Related-Tab gemessen): Heading `Stundenverbraeuche (4)` [level=2]; Spalten Ist Ueberzug | Zugebuchte Stunden | Ueberzug-Entscheidung | Action; 4 Zeilen (5,00 / 3,00 / 37,00 / **True 13,00**); Checkbox-Zeile = rowheader 'True Ist Ueberzug' + row-Text 'True Ist Ueberzug 13,00 Offen'; Tab per `getByRole('tab', {name:'Related'})`.
+- **T7 erweitert** (Architect 24947 Punkt 7): a) Verbrauchs-Record-Felder (Ist Ueberzug + 13,00), b) Case-Liste (Heading + Ueberzug-Zeile True/13,00). Timeout 180 s.
+- **Aktuelle Fixture-Zeile**: Ueberzug-Zeile ist jetzt VERBR-0056 (a0hWU00000bm7bRYAQ) — Backfill-Replay hat Zeilen neu erzeugt (Voll-Replay nach ADR-3); alte VERBR-0009 nicht mehr aktiv.

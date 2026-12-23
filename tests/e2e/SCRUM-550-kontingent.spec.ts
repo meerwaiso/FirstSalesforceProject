@@ -464,16 +464,34 @@ test('[SCRUM-550][AC1/AC2] Buchung 8 h über UI: früher ablaufender Block zuers
   // 'Zugebuchte Stunden' noch '13,00'). Das ist der Defekt-Nachweis fuer AC5
   // ("deutlicher Überzug sichtbar") — er darf T1-T6 nicht blockieren,
   // deshalb zuletzt und selbstständig (Id per SOQL, unabhaengig von T4).
-  test('[SCRUM-550][AC5-UI] Überzug-Datensatz: "Ist Überzug" und 13,00 auf der Verbrauchs-Zeile sichtbar', async ({ page }) => {
-    test.setTimeout(120000);
+  test('[SCRUM-550][AC5-UI] Überzug sichtbar: Verbrauchs-Record-Felder + Case-Liste "Stundenverbraeuche"', async ({ page }) => {
+    // Re-Test nach SCRUM-551-Fix (5c4e621 Layouts + cb5f72d Case__c-Mirror/Related-List).
+    // Architect-Kommentar 24947 Punkt 7: T7 prueft DIE Case-Liste UND die
+    // Verbrauchs-Record-Felder. DOM-Formen gemessen: Sonde 550k (Screenshot:
+    // alle Felder auf der Verbrauchs-Seite) + 550l (Related-Tab, Zeilenform).
+    test.setTimeout(180000);
 
     const ueberzug = soql(`SELECT Id FROM Stundenverbrauch__c WHERE Ist_Ueberzug__c = true AND Zeitbuchung__r.Case__c = '${caseId}' AND Zeitbuchung__r.Storniert__c = false`);
     expect(ueberzug.length, 'KEINE Überzug-Zeile in der Org (T4-Evidenz fehlt?)').toBe(1);
 
-    await openRecordDetails(page, `${recordBase}/lightning/r/${ueberzug[0].Id}/view`);
+    // a) Verbrauchs-Record-Page: Felder rendern (Layout deployed, 5c4e621)
+    await openRecordDetails(page, `${recordBase}/lightning/r/Stundenverbrauch__c/${ueberzug[0].Id}/view`);
     await expect(page.getByText('Ist Überzug', { exact: true }).first(),
-      'Feld "Ist Überzug" fehlt auf der Verbrauchs-Zeile (kein Layout — Defekt AC5)').toBeVisible({ timeout: 15000 });
+      'Feld "Ist Überzug" fehlt auf der Verbrauchs-Zeile (Layout-Defekt?)').toBeVisible({ timeout: 20000 });
     await expect(page.getByText('13,00').first(),
       'Überzug-Stunden zeigen nicht 13,00').toBeVisible({ timeout: 15000 });
+
+    // b) Case-Related-List "Stundenverbraeuche" (ADR-5-Revision, cb5f72d):
+    //    Related-Tab klicken (Sonde 550l: role=tab exists), Heading mit Zaehler,
+    //    Ueberzug-Zeile = rowheader "True Ist Überzug" + gridcell "13,00".
+    await page.goto(`${recordBase}/lightning/r/Case/${caseId}/view`, { waitUntil: 'domcontentloaded', timeout: 60000 });
+    await page.locator('div.slds-global-header, one-appnav').first().waitFor({ state: 'visible', timeout: 60000 });
+    await page.waitForTimeout(6000); // Records painten ~6 s nach Header (Haus-Fakt)
+    await page.getByRole('tab', { name: 'Related' }).first().click();
+    await expect(page.getByRole('heading', { name: /Stundenverbraeuche/ }).first(),
+      'Case-Liste "Stundenverbraeuche" fehlt (ADR-5-Revision nicht deployed?)').toBeVisible({ timeout: 20000 });
+    const ueberzugRow = page.getByRole('row').filter({ hasText: /True Ist Überzug/ }).first();
+    await expect(ueberzugRow, 'Überzug-Zeile (True) in der Case-Liste nicht sichtbar').toBeVisible({ timeout: 15000 });
+    await expect(ueberzugRow.getByText('13,00'), 'Überzug-Zeile zeigt nicht 13,00').toBeVisible({ timeout: 10000 });
   });
 });
