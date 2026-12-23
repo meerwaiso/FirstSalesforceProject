@@ -233,6 +233,11 @@ private class DemoReservationGuardTest {
     // ---- AC4 positive: owner cancels, team lead (marker) moves ----------------
     @isTest
     static void ac4_ownerAndMarkerHolder_mayAct() {
+        // Setup-DML VOR allem fachlichen (MIXED_DML, Haus) — gemessen:
+        // PSA-Insert nach der ersten Reservierungs-DML wirft MIXED_DML.
+        User lead = mkUser('lead4');
+        givePs(lead, new List<String>{ 'SCRUM468_Writeoff' });
+
         Id dev = deviceId('SN-553-001');
         Demo_Reservation__c res = mkRes(dev, accountId('553 Customer Alpha'), TODAY + 5, TODAY + 10);
         insert res;
@@ -245,8 +250,6 @@ private class DemoReservationGuardTest {
         // A second reservation, moved by a marker holder (team lead): allowed.
         Demo_Reservation__c res2 = mkRes(dev, accountId('553 Customer Alpha'), TODAY + 20, TODAY + 25);
         insert res2;
-        User lead = mkUser('lead4');
-        givePs(lead, new List<String>{ 'SCRUM468_Writeoff' });
         System.runAs(lead) {
             update new Demo_Reservation__c(Id = res2.Id, Reservation_Start_Date__c = TODAY + 30, Reservation_End_Date__c = TODAY + 35);
         }
