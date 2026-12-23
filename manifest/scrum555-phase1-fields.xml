@@ -26,6 +26,15 @@
         <name>CustomObject</name>
     </types>
     <types>
+        <!-- Pre-Push-Gate (agent-field-access.py --check): Manifest mit Custom
+             Fields braucht PS-Member Agent_Field_Access — sonst sehen Tool
+             User die Felder in Prod nach dem Release nicht. Die PS wurde per
+             scripts/agent-field-access.py neu generiert (456 Felder) und mit
+             deployed (Org-Sync). -->
+        <members>Agent_Field_Access</members>
+        <name>PermissionSet</name>
+    </types>
+    <types>
         <members>Referenzanfrage__c</members>
         <name>CustomTab</name>
     </types>
