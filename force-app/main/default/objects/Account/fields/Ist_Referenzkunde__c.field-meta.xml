@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Ist_Referenzkunde__c</fullName>
+    <defaultValue>false</defaultValue>
+    <description>SCRUM-555: Markiert den Kunden als Referenzkunde. Erstmarkierung setzt Zustimmung_Gueltig_Bis__c = heute+365 (Trigger-Default, AC1). Pflege nur Kontoinhaber/Vertriebsleitung (Trigger-Guard).</description>
+    <label>Ist Referenzkunde</label>
+    <type>Checkbox</type>
+</CustomField>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Referenz_Nutzungsschluessel__c</fullName>
+    <description>SCRUM-555: Lazyer Quartierschluessel (Format YYYY-Qn) fuer den Nutzungszaehler — Reset bei Schluesselwechsel (Haus-Pattern CommissionConfigKeyHandler/RepQuarterlyTargetKeyTrigger). Systemgepflegt.</description>
+    <label>Referenz-Nutzungsschluessel</label>
+    <length>7</length>
+    <required>false</required>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

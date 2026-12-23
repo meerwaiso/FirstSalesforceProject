@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Gespraech_Notiz__c</fullName>
+    <description>SCRUM-555: Kurzer Vermerk zum Gespraech (Protokoll, AC9) — &quot;ob und wie es lief&quot;.</description>
+    <label>Gespraechsnotiz</label>
+    <length>320</length>
+    <required>false</required>
+    <type>TextArea</type>
+</CustomField>

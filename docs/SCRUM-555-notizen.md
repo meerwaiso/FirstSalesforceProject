@@ -58,3 +58,23 @@ Repo-Survey-Basis: origin/master @ ea35171 (fetch 2026-12-23). Org: Test-Org via
 - PII: Ansprechpartner nur im Set-PS + Controller-Gate (ADR-6, Residuum O-2).
 - Zähler = erfasste Gespräche (AC-wörtlich) + G6 Pending-Duplikat-Guard (ADR-7).
 - Batches: Eskalation 04:00, Erneuerung 04:30 (Kollisionsprüfung O-3).
+
+---
+
+# SCRUM-555 Notizen (Developer) — ab hier Developer-Abschnitt, überlebt Kompression
+
+## O-3 Kollisionsprüfung Scheduler (erledigt 2026-12-23)
+- Org hat 12 Scheduled Jobs (AsyncApexJob JobType='ScheduledApex', alle Queued; CronTrigger in Test-Org nicht querybar — Haus-Befund bestätigt).
+- 04:00 bereits durch andere Tickets vorgeschlagen: AccountSatisfactionScheduler, KontingentNotifyScheduler, OpportunityRiskScheduler; 04:30: DemoReservationScheduler.
+- ENTSCHEIDUNG: Eskalation CRON `0 10 4 * * ?` (04:10), Erneuerung `0 20 4 * * ?` (04:20) — frei, nah am Design-Willen. CRON ist Laufzeit (System.schedule in Test-Org), KEINE Metadata.
+
+## Entscheidungen/Abweichungen Developer
+- E2E-Spec = Tester-Arbeit (Haus-Regel: Playwright-Testartefakte beim Tester); Developer liefert ReferenzanfrageTest + SCRUM555FlsTest im selben PR.
+- Share-Insert-Pfade proben: after-insert (Owner) und Escalation-Batch (TL), beide Database.insert(shares, false); SYSTEM_MODE fuer Service-Schreibpfade wie Haus 509 RB.
+- workingDaysSince/isWeekend: Kopie aus DiscountApprovalService.cls:432ff (Mo–Fr, Zeller) nach ReferenzanfrageService (ADR-9: Copy statt Cross-Ticket-Import, Quelle benannt).
+- Deploy-Reihenfolge: Phase 1 Felder+Objekt (NoTestRun-Dryrun, dann Deploy NoTestRun) → Phase 2 Apex → Phase 3 PS → Phase 4 Layouts → Phase 5 Reports (Tokens vorher Analytics-API) → Tests separat via sf apex run test (Haus-Memory: Test asserting new PS metadata fails in deploy WITH tests).
+
+## Read-back-Evidenz Test-Org (fortlaufend)
+- (Phase 1 Deploy: offen)
+- (PS-Zuweisungen: offen)
+- (Schedule-Evidenz: offen)

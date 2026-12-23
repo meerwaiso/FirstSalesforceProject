@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Noch_nicht_angefragt__c</fullName>
+    <defaultValue>true</defaultValue>
+    <description>SCRUM-555: Schaltwinkel fuer den Report &quot;nie angefragte Referenzkunden&quot;: default true, System setzt false ab der ersten Anfrage (after-insert des Referenzanfrage-Triggers). User-Edit blockt der Trigger-Guard (systemgepflegt).</description>
+    <label>Noch nicht angefragt</label>
+    <type>Checkbox</type>
+</CustomField>

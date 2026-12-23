@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Zustimmung_Gueltig_Bis__c</fullName>
+    <description>SCRUM-555: Zustimmung gilt 12 Monate; Trigger-Default bei Erstmarkierung = heute+365 (AC1). Abgelaufen = nicht anfragbar bis Erneuerung durch Kontoinhaber (AC2). Erneuerung zuruecksetzt das Erneuerungs-Hinweis-Merkmal.</description>
+    <label>Zustimmung gueltig bis</label>
+    <required>false</required>
+    <type>Date</type>
+</CustomField>

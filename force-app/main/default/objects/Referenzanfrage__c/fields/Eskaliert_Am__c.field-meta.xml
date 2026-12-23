@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Eskaliert_Am__c</fullName>
+    <description>SCRUM-555: Einmal-Gate fuer den Eskalations-Batch (3 Werktage ohne Antwort → Teamleitung, AC6): Zeitpunkt der Eskalation, nur vom Batch gesetzt (SCRUM555_System-PS).</description>
+    <label>Eskaliert am</label>
+    <required>false</required>
+    <type>DateTime</type>
+</CustomField>

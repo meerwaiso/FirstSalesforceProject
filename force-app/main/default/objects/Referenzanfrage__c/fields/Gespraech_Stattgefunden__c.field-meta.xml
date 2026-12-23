@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Gespraech_Stattgefunden__c</fullName>
+    <defaultValue>false</defaultValue>
+    <description>SCRUM-555: Gespraechsprotokoll — hat das Referenzgespraech stattgefunden? false→true nur durch den Request-Owner bei Status=Zugesagt (Trigger-Guard); inkrementiert den Quartalszaehler am Account.</description>
+    <label>Gespraech stattgefunden</label>
+    <type>Checkbox</type>
+</CustomField>

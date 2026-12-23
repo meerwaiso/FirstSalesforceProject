@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Referenz_Nutzungen_Quartal__c</fullName>
+    <defaultValue>0</defaultValue>
+    <description>SCRUM-555: Zaehler erfasster Referenzgespraeche im aktuellen Quartal (AC7: max. 2 je Kalenderquartal; Guard G4). Darf >2 werden — sichtbar als &quot;uebermaessig genutzt&quot; im Quartalsreport (AC11). Systemgepflegt, lazyer Reset bei Quartalswechsel.</description>
+    <label>Referenznutzungen Quartal</label>
+    <precision>2</precision>
+    <required>false</required>
+    <scale>0</scale>
+    <type>Number</type>
+    <unique>false</unique>
+</CustomField>

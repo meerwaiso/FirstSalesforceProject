@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Decision_By__c</fullName>
+    <description>SCRUM-555: Wer hat entschieden (User) — gesetzt vom Trigger im Kontext des agierenden Kontoinhabers. Systemfeld (Edit nur ueber SCRUM555_Referenz_Set/System-PS, Guard im Trigger).</description>
+    <label>Entschieden von</label>
+    <referenceTo>User</referenceTo>
+    <relationshipLabel>Entschiedene Referenzanfragen</relationshipLabel>
+    <relationshipName>Referenzanfragen_Entschieden</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-555 Phase 1: 13 Account-Felder + Referenzanfrage__c (11 Felder,
+     Private OWD) + Tab + 2 List Views. Haus-Reihenfolge: CustomField FIRST.
+     Validate/Deploy mit --test-level NoTestRun (keine Tests hängen an neuen
+     Feldern; Apex kommt in Phase 2, wenn die Felder in der Org existieren). -->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <version>67.0</version>
+    <types>
+        <members>Account.Ist_Referenzkunde__c</members>
+        <members>Account.Referenzart__c</members>
+        <members>Account.Ansprechpartner_Name__c</members>
+        <members>Account.Ansprechpartner_Telefon__c</members>
+        <members>Account.Ansprechpartner_Email__c</members>
+        <members>Account.Zustimmung_Gueltig_Bis__c</members>
+        <members>Account.Widerruf_Am__c</members>
+        <members>Account.Letzte_Referenznutzung_Am__c</members>
+        <members>Account.Letzte_Referenznutzung_Opportunity__c</members>
+        <members>Account.Referenz_Nutzungsschluessel__c</members>
+        <members>Account.Referenz_Nutzungen_Quartal__c</members>
+        <members>Account.Zustimmung_Erneuerung_Notify_Am__c</members>
+        <members>Account.Noch_nicht_angefragt__c</members>
+        <name>CustomField</name>
+    </types>
+    <types>
+        <members>Referenzanfrage__c</members>
+        <name>CustomObject</name>
+    </types>
+    <types>
+        <members>Referenzanfrage__c</members>
+        <name>CustomTab</name>
+    </types>
+    <types>
+        <members>Referenzanfrage__c.Meine_Referenzanfragen</members>
+        <members>Referenzanfrage__c.Offene_Referenzanfragen</members>
+        <name>ListView</name>
+    </types>
+</Package>

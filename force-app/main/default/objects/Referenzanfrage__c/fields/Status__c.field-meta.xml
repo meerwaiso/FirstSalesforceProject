@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Status__c</fullName>
+    <description>SCRUM-555: Lebenszyklus der Anfrage. Entscheidung nur Offen→Zugesagt/Abgelehnt durch den Kontoinhaber (Trigger-Guard, ADR-7); Ablehnung erfordert Begruendung.</description>
+    <label>Status</label>
+    <type>Picklist</type>
+    <valueSet>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>Offen</fullName>
+                <default>true</default>
+                <label>Offen</label>
+            </value>
+            <value>
+                <fullName>Zugesagt</fullName>
+                <default>false</default>
+                <label>Zugesagt</label>
+            </value>
+            <value>
+                <fullName>Abgelehnt</fullName>
+                <default>false</default>
+                <label>Abgelehnt</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>
