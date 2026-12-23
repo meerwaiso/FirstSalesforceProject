@@ -490,8 +490,11 @@ test('[SCRUM-550][AC1/AC2] Buchung 8 h über UI: früher ablaufender Block zuers
     await page.getByRole('tab', { name: 'Related' }).first().click();
     await expect(page.getByRole('heading', { name: /Stundenverbraeuche/ }).first(),
       'Case-Liste "Stundenverbraeuche" fehlt (ADR-5-Revision nicht deployed?)').toBeVisible({ timeout: 20000 });
-    const ueberzugRow = page.getByRole('row').filter({ hasText: /True Ist Überzug/ }).first();
-    await expect(ueberzugRow, 'Überzug-Zeile (True) in der Case-Liste nicht sichtbar').toBeVisible({ timeout: 15000 });
-    await expect(ueberzugRow.getByText('13,00'), 'Überzug-Zeile zeigt nicht 13,00').toBeVisible({ timeout: 10000 });
+    // hasText/textContent ist in Related-List-Zeilen LEER (geschlossene Shadow-Root —
+    // gleicher Trap wie der Lookup, Sonde 550c). Role+name matcht gegen den ACCESSIBLE
+    // NAME aus dem a11y-Baum (ariaSnapshot zeigt: rowheader 'True Ist Überzug', gridcell '13,00').
+    const ueberzugRowHeader = page.getByRole('rowheader', { name: 'True Ist Überzug' });
+    await expect(ueberzugRowHeader, 'Überzug-Zeile (rowheader "True Ist Überzug") in der Case-Liste nicht sichtbar').toBeVisible({ timeout: 15000 });
+    await expect(page.getByRole('gridcell', { name: '13,00' }), 'Überzug-Zeile zeigt nicht 13,00').toBeVisible({ timeout: 10000 });
   });
 });
