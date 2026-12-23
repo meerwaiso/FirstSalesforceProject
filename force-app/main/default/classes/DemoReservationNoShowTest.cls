@@ -11,6 +11,11 @@
  * refused (covered in DemoReservationGuardTest via the terminal rules —
  * here the batch path is what runs).
  *
+ * Fixture Ids are re-queried per method, never stored in statics from
+ * @TestSetup (skill running-apex-tests: "@TestSetup data is committed per
+ * test method — re-query it; do not store in static variables" — measured
+ * here: a static custId arrived null in the method).
+ *
  * @author developer-agent
  * @date 2026-12-23
  */
@@ -19,9 +24,6 @@ private class DemoReservationNoShowTest {
 
     private static final Date TODAY = Date.today();
 
-    private static Id devId;
-    private static Id custId;
-
     @TestSetup
     static void setup_fixtures() {
         insert new Account(Name = '553 NoShow Customer');
@@ -29,8 +31,14 @@ private class DemoReservationNoShowTest {
             new Demo_Devic__c(Designation_Name__c = '553 NoShow Scanner', Serial_Number__c = 'SN-553-N01'),
             new Demo_Devic__c(Designation_Name__c = '553 NoShow Scanner B', Serial_Number__c = 'SN-553-N02')
         };
-        devId = [SELECT Id FROM Demo_Devic__c WHERE Serial_Number__c = 'SN-553-N01'].Id;
-        custId = [SELECT Id FROM Account WHERE Name = '553 NoShow Customer'].Id;
+    }
+
+    private static Id devId(String serial) {
+        return [SELECT Id FROM Demo_Devic__c WHERE Serial_Number__c = :serial].Id;
+    }
+
+    private static Id custId() {
+        return [SELECT Id FROM Account WHERE Name = '553 NoShow Customer'].Id;
     }
 
     private static void runBatch() {
@@ -43,7 +51,7 @@ private class DemoReservationNoShowTest {
     @isTest
     static void ac7_twoDaysPastStart_releasesAndNotifies() {
         Demo_Reservation__c stale = new Demo_Reservation__c(
-            Reservation_Device__c = devId, Reservation_Customer__c = custId,
+            Reservation_Device__c = devId('SN-553-N01'), Reservation_Customer__c = custId(),
             Reservation_Start_Date__c = TODAY - 3, Reservation_End_Date__c = TODAY + 4);
         insert stale;
 
@@ -64,13 +72,12 @@ private class DemoReservationNoShowTest {
     @isTest
     static void ac7_boundary_startTwoDaysAgo_releases_startOneDayAgo_doesNot() {
         Demo_Reservation__c edge = new Demo_Reservation__c(
-            Reservation_Device__c = devId, Reservation_Customer__c = custId,
+            Reservation_Device__c = devId('SN-553-N01'), Reservation_Customer__c = custId(),
             Reservation_Start_Date__c = TODAY - 2, Reservation_End_Date__c = TODAY + 5);
         insert edge;
         // Second device: the same period on devId would overlap and be refused.
-        Id dev2 = [SELECT Id FROM Demo_Devic__c WHERE Serial_Number__c = 'SN-553-N02'].Id;
         Demo_Reservation__c fresh = new Demo_Reservation__c(
-            Reservation_Device__c = dev2, Reservation_Customer__c = custId,
+            Reservation_Device__c = devId('SN-553-N02'), Reservation_Customer__c = custId(),
             Reservation_Start_Date__c = TODAY - 1, Reservation_End_Date__c = TODAY + 5);
         insert fresh;
 

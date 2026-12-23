@@ -67,14 +67,11 @@ public without sharing class DemoReservationNotifier {
         }
         List<FeedItem> posts = new List<FeedItem>();
         for (Id userId : byUser.keySet()) {
-            StringBuilder bundle = new StringBuilder();
+            List<String> parts = new List<String>();
             for (Notice n : byUser.get(userId)) {
-                if (bundle.length() > 0) {
-                    bundle.append('\n\n');
-                }
-                bundle.append(n.body);
+                parts.add(n.body);
             }
-            FeedItem post = new FeedItem(ParentId = userId, Body = bundle.toString());
+            FeedItem post = new FeedItem(ParentId = userId, Body = String.join(parts, '\n\n'));
             posts.add(post);
         }
         if (!posts.isEmpty()) {
@@ -91,19 +88,14 @@ public without sharing class DemoReservationNotifier {
                 continue;
             }
             String name = (u.Name != null && u.Name.trim().length() > 0) ? u.Name.trim() : 'Kollege/Kollegin';
-            StringBuilder subject = new StringBuilder();
-            StringBuilder body = new StringBuilder();
+            List<String> subjects = new List<String>();
+            List<String> bodies = new List<String>();
             for (Notice n : byUser.get(userId)) {
-                if (subject.length() > 0) {
-                    subject.append(' | ');
-                }
-                subject.append(n.subject);
-                if (body.length() > 0) {
-                    body.append('\n\n');
-                }
-                body.append(n.body);
+                subjects.add(n.subject);
+                bodies.add(n.body);
             }
-            Messaging.SingleEmailMessage m = buildMessage(u.Email, name, subject.toString(), body.toString());
+            Messaging.SingleEmailMessage m = buildMessage(u.Email, name,
+                String.join(subjects, ' | '), String.join(bodies, '\n\n'));
             if (m != null) {
                 mails.add(m);
             }

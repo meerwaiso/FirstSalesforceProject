@@ -40,3 +40,17 @@
 - Pickup-Order: Reservierungs-Update (Status Picked_Up) läuft bereits durch das User-DML VOR dem Loan-Insert im afterUpdate → AC6-Query (Filter Status='Reserved') sieht den eigenen Datensatz nicht. Loan-Insert danach, Reservierungs-Link-Update (nur Reservation_Loan__c, FRESH sObject) zuletzt — beforeUpdate-Guard prüft nur Daten-/Status-Änderungen, Loan-Link-only-Update passiert unbemerkt durch.
 - batchContext-Flag: package-private Member sind für Testklassen unsichtbar ohne @TestVisible (Memory) → public static Boolean mit Kommentar, Batch setzt/returnt es um sein DML herum.
 - LoanRecordGuard.handleAfterInsert schreibt Device Lent_Out + Current_* auf FRESH sObjects (Id + geschriebene Felder nur) — unverändert übernehmen für AC12.
+
+## Validate-Fehlerliste SCRUM-553 (alle gemessen an Test-Org, 23.12.2026)
+- `StringBuilder` existiert in Apex NICHT (Java-ism) → `List<String>` + `String.join(parts, '\n\n')`. Compile-Fehler "Invalid type: StringBuilder" + Kaskaden-Fehler auf die Feld-Referenzen.
+- `Database.Batchable` verlangt start/execute/finish — finish() ist Pflicht auch wenn leer ("must implement the method: void Database.Batchable<SObject>.finish").
+- PermissionSet-`<description>` > 255 Zeichen → Deploy-Fehler (Memory bestätigt, erneut gemessen).
+- `end` ist ein reserviertes Apex-Identifier — nicht als Parameternamen verwenden (DemoReservationGuardTest mkRes: "Identifier name is reserved: end").
+- @TestSetup-Static-Variablen erreichen die Testmethode NICHT (gemessen: static custId = null in der Methode → "Reservation_Customer__c is blank") → Ids pro Methode neu queryen (Skill running-apex-tests, Gotcha-Tabelle).
+- Dynamisches SOQL (QueryLocator-String): `TODAY - n` → "unexpected token: '-'"; quoted Datum `'2026-12-21'` → "must be of type date and should not be enclosed in quotes"; Apex `'str' + Date`-Concat hängt " 00:00:00" an → "unexpected token: '00'". Was funktioniert: `String.valueOf(Date)` als bare yyyy-MM-dd-Literal (Probe 23.12., Loan_Record__c).
+- SOQL-Subquery-Richtung: von Loan_Record__c aus gibt es KEINEN Pfad zu Reservierungen — weder flach `Demo_Reservations__r` noch verschachtelt `Loan_Records_History__r.Demo_Reservations__r` ("does not exist") → Zwei-Stufen-Query im execute(): Chunk-Device-Ids sammeln, EIN Query pro Chunk auf Demo_Reservation__c, Join in Memory.
+- Loan_Record__c-Feldrealität (Repo-Liste): es gibt NICHT Loan_Colleague_Name__c, Loan_Due_Date__c, Loan_Returned__c. Richtig: Loan_Colleague__c (Lookup), Loan_Due_Datum__c (Fällig), Loan_Return_Datum__c (Rückgabe), Loan_Is_Open__c = Formula ISBLANK(Loan_Return_Datum__c). Demo_Devic__c trägt Current_Customer__c / Current_Loan_Colleague__c / Current_Loan_Due_Date__c / Current_Loan_Overdue_Days__c.
+- Validate mit RunSpecifiedTests trifft den Coverage-Gate (75%): die neuen Testklassen müssen im VALIDATE-Manifest stehen, sonst "Test coverage of selected Apex Class is 0%" → manifest/scr553-validate-phase12.xml kombiniert Phase 1+2+5 (Validate only; Deployment bleibt sequenziell über die Phase-Manifeste).
+- `sf project deploy validate --test-level RunLocalTests` dauert > 600 s (CLI-Timeout) → für Vorab-Validate RunSpecifiedTests mit gezielten Klassen; RunLocalTests gehört in CI.
+- Validate GRÜN am Ende: 0AfWU00000eAk… exit 0, alle 7 Klassen (5 neu + 468×2) laufen, Coverage-Gate erfüllt.
+

@@ -26,13 +26,13 @@ global class DemoReservationOverdueBatch implements Database.Batchable<SObject>,
     @TestVisible public static Integer warningWindowDays = 2;
 
     public Database.QueryLocator start(Database.BatchableContext bc) {
+        // Stage 1: the overdue open loans. The reservations on their devices
+        // are stage 2 inside execute() — SOQL cannot reach a sibling
+        // relationship through a parent lookup (measured: neither the flat
+        // 'Demo_Reservations__r' nor a nested 'Loan_Records_History__r.…'
+        // compiles from Loan_Record__c).
         return Database.getQueryLocator(
-            'SELECT Id, Name, Loan_Devic__c, Loan_Colleague__c, Loan_Due_Datum__c, ' +
-            '(SELECT Id, Name, Reservation_Colleague__c, Reservation_Start_Date__c, Reservation_End_Date__c ' +
-            ' FROM Demo_Reservations__r ' +
-            ' WHERE Reservation_Status__c = \'Reserved\' ' +
-            ' AND Reservation_Start_Date__c >= TODAY ' +
-            ' AND Reservation_Start_Date__c <= TODAY + ' + warningWindowDays + ') ' +
+            'SELECT Id, Name, Loan_Devic__c, Loan_Colleague__c, Loan_Due_Datum__c ' +
             'FROM Loan_Record__c ' +
             'WHERE Loan_Is_Open__c = TRUE ' +
             'AND Loan_Due_Datum__c < TODAY');
@@ -42,12 +42,40 @@ global class DemoReservationOverdueBatch implements Database.Batchable<SObject>,
         if (scope.isEmpty()) {
             return;
         }
+        Set<Id> deviceIds = new Set<Id>();
+        for (Loan_Record__c loan : scope) {
+            if (loan.Loan_Devic__c != null) {
+                deviceIds.add(loan.Loan_Devic__c);
+            }
+        }
+        if (deviceIds.isEmpty()) {
+            return;
+        }
+        // Stage 2: one query per chunk — the Reserved reservations on these
+        // devices that start within [TODAY, TODAY + warningWindowDays]
+        // (the day-granular reading of "unter 48 h" at the 04:30 run).
+        Date windowEnd = Date.today() + warningWindowDays;
+        Map<Id, List<Demo_Reservation__c>> resByDevice = new Map<Id, List<Demo_Reservation__c>>();
+        for (Demo_Reservation__c res : [
+                SELECT Id, Name, Reservation_Device__c, Reservation_Colleague__c,
+                       Reservation_Start_Date__c, Reservation_End_Date__c
+                FROM Demo_Reservation__c
+                WHERE Reservation_Device__c IN :deviceIds
+                  AND Reservation_Status__c = 'Reserved'
+                  AND Reservation_Start_Date__c >= TODAY
+                  AND Reservation_Start_Date__c <= :windowEnd]) {
+            if (!resByDevice.containsKey(res.Reservation_Device__c)) {
+                resByDevice.put(res.Reservation_Device__c, new List<Demo_Reservation__c>());
+            }
+            resByDevice.get(res.Reservation_Device__c).add(res);
+        }
         List<DemoReservationNotifier.Notice> notices = new List<DemoReservationNotifier.Notice>();
         for (Loan_Record__c loan : scope) {
-            if (loan.Demo_Reservations__r == null || loan.Demo_Reservations__r.isEmpty()) {
+            List<Demo_Reservation__c> reservations = resByDevice.get(loan.Loan_Devic__c);
+            if (reservations == null) {
                 continue;
             }
-            for (Demo_Reservation__c res : loan.Demo_Reservations__r) {
+            for (Demo_Reservation__c res : reservations) {
                 String loanSide = 'Das Gerät dieser überfälligen Leihe ' + loan.Name
                     + ' (fällig seit ' + fmt(loan.Loan_Due_Datum__c) + ') war für die Reservierung '
                     + res.Name + ' vom ' + fmt(res.Reservation_Start_Date__c) + ' bis '
@@ -72,6 +100,11 @@ global class DemoReservationOverdueBatch implements Database.Batchable<SObject>,
             }
         }
         DemoReservationNotifier.send(notices);
+    }
+
+    public void finish(Database.BatchableContext bc) {
+        // Notifications go out per chunk inside execute(); nothing is
+        // aggregated at the end (Batchable requires the method).
     }
 
     private static String fmt(Date d) {

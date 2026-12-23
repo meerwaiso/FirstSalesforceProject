@@ -124,7 +124,7 @@ public class LoanRecordGuard {
             // reservation on the same device; the text names the reserving
             // colleague and "until when" (AC2 shape).
             for (Demo_Reservation__c res : blockingReservations) {
-                if (res.Reservation_Device__c != loan.Loan_Devic__) {
+                if (res.Reservation_Device__c != loan.Loan_Devic__c) {
                     continue;
                 }
                 Date resStart = res.Reservation_Start_Date__c;

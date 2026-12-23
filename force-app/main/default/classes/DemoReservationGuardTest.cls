@@ -77,10 +77,10 @@ private class DemoReservationGuardTest {
         insert psa; // Setup-DML
     }
 
-    private static Demo_Reservation__c mkRes(Id device, Id customer, Date start, Date end) {
+    private static Demo_Reservation__c mkRes(Id device, Id customer, Date start, Date endDate) {
         return new Demo_Reservation__c(
             Reservation_Device__c = device, Reservation_Customer__c = customer,
-            Reservation_Start_Date__c = start, Reservation_End_Date__c = end);
+            Reservation_Start_Date__c = start, Reservation_End_Date__c = endDate);
     }
 
     // ---- AC1: clean reservation saves, colleague defaults -------------------

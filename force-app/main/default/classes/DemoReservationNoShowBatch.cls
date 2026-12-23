@@ -23,12 +23,19 @@ global class DemoReservationNoShowBatch implements Database.Batchable<SObject>, 
     @TestVisible public static Integer noShowDays = 2;
 
     public Database.QueryLocator start(Database.BatchableContext bc) {
+        // Measured (probe 2026-12-23, Test-Org): dynamic SOQL refuses
+        // arithmetic on TODAY ("unexpected token: '-'"), refuses quoted date
+        // strings ("must be of type date and should not be enclosed in
+        // quotes"), and Apex 'str' + Date concatenation appends " 00:00:00"
+        // ("unexpected token: '00'"). What works: String.valueOf(Date)
+        // inlined as a bare yyyy-MM-dd literal.
+        Date cutoff = Date.today() - noShowDays;
         return Database.getQueryLocator(
             'SELECT Id, Name, Reservation_Device__c, Reservation_Colleague__c, ' +
             'Reservation_Start_Date__c, Reservation_End_Date__c ' +
             'FROM Demo_Reservation__c ' +
             'WHERE Reservation_Status__c = \'Reserved\' ' +
-            'AND Reservation_Start_Date__c <= TODAY - ' + noShowDays);
+            'AND Reservation_Start_Date__c <= ' + String.valueOf(cutoff));
     }
 
     public void execute(Database.BatchableContext bc, List<Demo_Reservation__c> scope) {
@@ -58,6 +65,12 @@ global class DemoReservationNoShowBatch implements Database.Batchable<SObject>, 
                 + ') nicht abgeholt worden.'));
         }
         DemoReservationNotifier.send(notices);
+    }
+
+    public void finish(Database.BatchableContext bc) {
+        // Notifications go out per chunk inside execute(); nothing is
+        // aggregated at the end (Batchable requires the method — house
+        // GroupRollupNightlyBatch.finish groups drift pairs, this has none).
     }
 
     private static String fmt(Date d) {
