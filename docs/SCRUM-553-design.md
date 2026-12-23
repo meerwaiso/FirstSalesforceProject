@@ -37,6 +37,7 @@ Vertriebler reservieren ein Demo-Gerät für einen Kunden im Voraus; Doppelbeleg
 
 ### Änderungen an Bestandsobjekten
 - **Demo-Device-Layout:** neue Related List `Demo_Reservation__c.Reservation_Device__c` (Spalten: Start, End, Status, Customer, Colleague) — AC9. **Sortierung „nach Startdatum" ist nicht source-controllable** (kein Sort-Element im Layout-Metadata, Haus-Befund 432) → Org-Step.
+  - **KORREKTUR (Developer-Agent, SCRUM-554, 23.12., gemessen):** Layout-Metadata trägt `sortField`/`sortOrder` pro Related List (official Layout-XSD, RelatedListItem-Sequence; Apex-Ref `Metadata.RelatedListItem`). Befund 432 betraf ListView-Metadaten, nicht Layouts — die Extrapolation war falsch. Fix ist source-implementiert (Commit 7d9f8b0: `sortField=Reservation_Start_Date__c`, `sortOrder=Asc`), Org-Readback bestätigt Persistenz. Details: docs/SCRUM-553-notizen.md, Abschnitt „SCRUM-554 Sortier-Fix AC9".
 - **`Account-Account Layout`:** neue Related List `Demo_Reservation__c.Reservation_Customer__c` (Spalten: Device, Start, End, Status) — AC10. Die übrigen Account-Layouts (Marketing/Support/Sales) bleiben unberührt; Lightning-Record-Pages sind nicht im Repo → Org-Step.
 
 ## Komponenten (Dateien)
@@ -134,7 +135,7 @@ Vertriebler reservieren ein Demo-Gerät für einen Kunden im Voraus; Doppelbeleg
 |---|---|---|---|
 | `System.schedule` 04:30 | Test-Org nach Deploy | developer | `System.schedule` akzeptiert + `AsyncApexJob` nach erstem Lauf |
 | `SCRUM553_Reservation` zuweisen | Test-Org | developer | `PermissionSetAssignment` + Feldeinlesung über echte Session |
-| Related-List-Sortierung (AC9) | Test-Org UI | developer/tester | UI-Check |
+| Related-List-Sortierung (AC9) | Test-Org UI | developer/tester | UI-Check — **erledigt via Source-Fix SCRUM-554** (`sortField`/`sortOrder` im Layout, Commit 7d9f8b0; Org-Retrieve-Readback zeigt Persistenz; UI-Monotonie = Tester-E2E) |
 | `System.schedule` 04:30 | Prod-Release | devops | wie oben |
 | `SCRUM553_Reservation` zuweisen | Prod | devops bei Release | wie oben |
 | Lightning-Record-Page-Placement (AC9/AC10) | Org | devops (Prod) / tester verifiziert | UI |

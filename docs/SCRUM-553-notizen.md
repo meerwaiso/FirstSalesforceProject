@@ -91,3 +91,12 @@
 - Fixture-Cleanup funktioniert (CLI-User = System Administrator): nach Run 2 enthielt die Org wieder nur RES-0001/RES-0002, 0 TEST-Accounts.
 - `sf data query -t` kann CronTrigger NICHT (s. o.) — Scheduled-Job-Nachweis über AsyncApexJob/JobType=ScheduledApex.
 
+## SCRUM-554 Sortier-Fix AC9 (Developer, 23.12.2026)
+
+- BEFUND-KORREKTUR: Layout-Metadata TRAEGT `sortField`/`sortOrder` pro Related List — official Layout-XSD (RelatedListItem-Sequence: `... relatedList, sortField, sortOrder`), Apex-Ref `Metadata.RelatedListItem.sortField/sortOrder`, Salesforce-Metadata-Doku (Layout Type). Haus-Befund 432 ("kein Sort-Element") betraf LISTVIEW-Metadaten (SCRUM-516-notizen Z. 19) — das Design-Doc (Z. 39) hat den Befund auf Layout-Related-Lists extrapoliert; die Prämisse "nicht source-controllabel" war falsch. Der Org-Step entfaellt damit.
+- FIX (Commit 7d9f8b0, Branch feature/SCRUM-553-demo-reservation): `Demo_Devic__c-Demo Device Layout` — `<sortField>Reservation_Start_Date__c</sortField>` + `<sortOrder>Asc</sortOrder>` im `Demo_Reservation__c.Reservation_Device__c`-Block. Asc = AC9-Lesart "sortiert nach Startdatum"; die E2E-Spec akzeptiert asc ODER desc monoton (Spec Z. 210-212) plus exakte Fixture-Menge.
+- Belege: Validate 0AfWU00000eArf70AC gruen (RunSpecifiedTests DemoReservationFlsTest); Deploy NoTestRun — State **"Changed"** (bestehendes Layout aktualisiert, kein zweites Layout); Readback: Retrieve aus der Org nach `scratch/554-readback` (gitignored; OutputDir MUSS im Projekt liegen — /tmp wird mit OutputDirOutsideProjectError abgelehnt) Z. 88-89: sortField/sortOrder persistiert.
+- Account-Related-List (AC10) bewusst NICHT sortiert: AC10 verlangt nur Sichtbarkeit, kein Sort-Kriterium — minimaler Fix, kein Scope-Übergriff.
+- UI-Rendierung bleibt Tester-E2E (AC9-Monotonie-Test): Community-Quelle besagt, der konfigurierte Default-Sort re-applied beim ersten Render; GraphQL-UI-API `relatedListByName` liefert `orderedByInfo` (nicht probiert — Query-Form unbestätigt, kein Guessing).
+- E2E-Fixtures des Testers (Starts +43/+33/+53 in Anlagereihenfolge) machen die Monotonie-Assertion zum zulassenden Scheidegerull: nach Deploy rendert die Liste start-aufsteigend → Test gruen.
+
