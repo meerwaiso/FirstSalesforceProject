@@ -100,3 +100,10 @@
 - UI-Rendierung bleibt Tester-E2E (AC9-Monotonie-Test): Community-Quelle besagt, der konfigurierte Default-Sort re-applied beim ersten Render; GraphQL-UI-API `relatedListByName` liefert `orderedByInfo` (nicht probiert — Query-Form unbestätigt, kein Guessing).
 - E2E-Fixtures des Testers (Starts +43/+33/+53 in Anlagereihenfolge) machen die Monotonie-Assertion zum zulassenden Scheidegerull: nach Deploy rendert die Liste start-aufsteigend → Test gruen.
 
+
+## Retest-Runde AC9 (23.12. 17:30, Head 0b3317c)
+
+- **E2E 4/4 GRUEN (1.4 min)** — AC9-Monotonie besteht: Fixtures in Anlagereihenfolge +43/+33/+53 rendern start-aufsteigend (Layout sortField/sortOrder Asc, Deploy 7d9f8b0). AC1/AC9 Geraete-Record, AC10 (2 Zeilen DEV-0122/DEV-0123), AC11 (Total Records 2 stabil, beide Gruppen) ebenso gruen.
+- D1-Diagnse (keine Assertion, Architect-Entscheidung 24966): Zeile = '30.12.2026 06.01.2027 Reserved 553 Demo Kunde GmbH Show Actions' — 4 Spalten, Reservation_Colleague__c rendert weiter nicht. Bleibt dokumentierter Befund.
+- Fixtures via afterAll geraeumt: Org enthaelt nur RES-0001/RES-0002.
+- **Finales Urteil: 12/12 AC gruen** (Vorrunde 11/12 + AC9 jetzt gruen). SCRUM-553 an DevOps (Deployment); SCRUM-554 mit gruenem Re-Test geschlossen.
