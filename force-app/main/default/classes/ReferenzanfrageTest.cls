@@ -23,7 +23,7 @@ public with sharing class ReferenzanfrageTest {
     static void setup() {
         Profile p = [SELECT Id FROM Profile WHERE Name = 'Standard User' LIMIT 1];
         List<User> users = new List<User>();
-        for (String role : new String[] { 'rep1', 'owner1', 'other', 'tl1' }) {
+        for (String role : new String[] { 'rep1', 'own1', 'other', 'tl1' }) {
             String uname = 'scr555t_' + role + '@scr555t.example.invalid';
             users.add(new User(ProfileId = p.Id, LastName = 'SCR555T ' + role,
                 Alias = 's55' + role, Email = uname, Username = uname,
@@ -43,7 +43,7 @@ public with sharing class ReferenzanfrageTest {
         }
         Map<String, String[]> grants = new Map<String, String[]> {
             'rep1'   => new String[] { 'SCRUM555_Referenz_Read', 'SCRUM555_Referenz_Set' },
-            'owner1' => new String[] { 'SCRUM555_Referenz_Read', 'SCRUM555_Referenz_Set' },
+            'own1' => new String[] { 'SCRUM555_Referenz_Read', 'SCRUM555_Referenz_Set' },
             'other'  => new String[] { 'SCRUM555_Referenz_Read' },
             'tl1'    => new String[] { 'SCRUM555_Referenz_Read', 'SCRUM555_Teamleitung' }
         };
@@ -65,7 +65,7 @@ public with sharing class ReferenzanfrageTest {
     /** Referenz-Account mit gueltiger Zustimmung, Owner = owner1. */
     private static Account mkRefAccount(String name, String industry) {
         Account a = new Account(Name = name, Industry = industry,
-                                OwnerId = fixtureUser('owner1').Id,
+                                OwnerId = fixtureUser('own1').Id,
                                 Ist_Referenzkunde__c = true,
                                 Referenzart__c = 'Telefon',
                                 Ansprechpartner_Name__c = 'Erika Muster',
@@ -89,9 +89,9 @@ public with sharing class ReferenzanfrageTest {
 
     @isTest
     static void ac1_erstmarkierungSetztGueltigBis365() {
-        Account a = new Account(Name = 'SCR555 AC1', OwnerId = fixtureUser('owner1').Id);
+        Account a = new Account(Name = 'SCR555 AC1', OwnerId = fixtureUser('own1').Id);
         insert a;
-        System.runAs(fixtureUser('owner1')) {
+        System.runAs(fixtureUser('own1')) {
             a.Ist_Referenzkunde__c = true;
             update a;
         }
@@ -105,7 +105,7 @@ public with sharing class ReferenzanfrageTest {
 
     @isTest
     static void g1_nichtReferenz_blockt() {
-        Account a = new Account(Name = 'SCR555 G1', OwnerId = fixtureUser('owner1').Id);
+        Account a = new Account(Name = 'SCR555 G1', OwnerId = fixtureUser('own1').Id);
         insert a;
         Opportunity o = mkOpp(a.Id, 'SCR555 G1 opp');
         Exception caught = null;
@@ -141,7 +141,7 @@ public with sharing class ReferenzanfrageTest {
     @isTest
     static void g3_widerruf_blocktSofort() {
         Account a = mkRefAccount('SCR555 G3', 'Electronics');
-        System.runAs(fixtureUser('owner1')) {
+        System.runAs(fixtureUser('own1')) {
             update new Account(Id = a.Id, Widerruf_Am__c = Date.today());
         }
         Opportunity o = mkOpp(a.Id, 'SCR555 G3 opp');
@@ -240,7 +240,7 @@ public with sharing class ReferenzanfrageTest {
         System.assert(caught != null && caught.getMessage().contains('offene Anfrage'),
             'G6: zweite OFFENE Anfrage je Account blockt (ADR-7).');
         // Nach Entscheidung darf die naechste Anfrage
-        System.runAs(fixtureUser('owner1')) {
+        System.runAs(fixtureUser('own1')) {
             ReferenzanfrageService.decide(
                 [SELECT Id FROM Referenzanfrage__c WHERE Account__c = :a.Id LIMIT 1].Id,
                 true, null);
@@ -267,7 +267,7 @@ public with sharing class ReferenzanfrageTest {
                                                FROM Referenzanfrage__Share
                                                WHERE ParentId = :reqId];
         System.assertEquals(1, shares.size(), 'after-insert: eine Share-Zeile.');
-        System.assertEquals(fixtureUser('owner1').Id, shares[0].UserOrGroupId,
+        System.assertEquals(fixtureUser('own1').Id, shares[0].UserOrGroupId,
             'Share geht an den Kontoinhaber.');
         System.assertEquals('Edit', shares[0].AccessLevel,
             'Edit-Share: der Owner muss per UI entscheiden koennen (Design-Abweichung).');
@@ -302,7 +302,7 @@ public with sharing class ReferenzanfrageTest {
 
         // Ablehnung ohne Begruendung
         caught = null;
-        System.runAs(fixtureUser('owner1')) {
+        System.runAs(fixtureUser('own1')) {
             try {
                 update new Referenzanfrage__c(Id = reqId, Status__c = 'Abgelehnt');
             } catch (DmlException e) { caught = e; }
@@ -312,13 +312,13 @@ public with sharing class ReferenzanfrageTest {
 
         // Zusage durch Owner — Decision_By/Date + Mail an Requester
         Integer enqBefore = ReferenzanfrageService.notifyEnqueueCount;
-        System.runAs(fixtureUser('owner1')) {
+        System.runAs(fixtureUser('own1')) {
             ReferenzanfrageService.decide(reqId, true, null);
         }
         Referenzanfrage__c decided = [SELECT Status__c, Decision_By__c, Decision_Date__c
                                       FROM Referenzanfrage__c WHERE Id = :reqId];
         System.assertEquals('Zugesagt', decided.Status__c);
-        System.assertEquals(fixtureUser('owner1').Id, decided.Decision_By__c,
+        System.assertEquals(fixtureUser('own1').Id, decided.Decision_By__c,
             'Decide: Decision_By = entscheidender Kontoinhaber.');
         System.assertNotEquals(null, decided.Decision_Date__c);
         System.assertEquals(enqBefore + 1, ReferenzanfrageService.notifyEnqueueCount,
@@ -333,7 +333,7 @@ public with sharing class ReferenzanfrageTest {
             ReferenzanfrageService.createRequest(a.Id, o.Id);
         }
         Id reqId = [SELECT Id FROM Referenzanfrage__c WHERE Account__c = :a.Id LIMIT 1].Id;
-        System.runAs(fixtureUser('owner1')) {
+        System.runAs(fixtureUser('own1')) {
             ReferenzanfrageService.decide(reqId, false, 'Kunde will nicht');
         }
         Referenzanfrage__c decided = [SELECT Status__c, Entscheidung_Begruendung__c
@@ -360,7 +360,7 @@ public with sharing class ReferenzanfrageTest {
             ReferenzanfrageService.createRequest(a.Id, o.Id);
         }
         Id reqId = [SELECT Id FROM Referenzanfrage__c WHERE Account__c = :a.Id LIMIT 1].Id;
-        System.runAs(fixtureUser('owner1')) {
+        System.runAs(fixtureUser('own1')) {
             ReferenzanfrageService.decide(reqId, true, null);
         }
         // Protokoll durch Request-Owner
@@ -399,7 +399,7 @@ public with sharing class ReferenzanfrageTest {
         }
         System.assert(caught != null, 'Protokoll: ohne Zusage blockt (AC9).');
         // Nach Zusage: fremder User blockt
-        System.runAs(fixtureUser('owner1')) {
+        System.runAs(fixtureUser('own1')) {
             ReferenzanfrageService.decide(reqId, true, null);
         }
         caught = null;
@@ -416,7 +416,7 @@ public with sharing class ReferenzanfrageTest {
     @isTest
     static void eskalationBatch_3WerktageMappingUndEinmaligkeit() {
         Account a = mkRefAccount('SCR555 ESC', 'Electronics');
-        insert new DiscountApprovalManager__c(Rep__c = fixtureUser('owner1').Id,
+        insert new DiscountApprovalManager__c(Rep__c = fixtureUser('own1').Id,
                                               Manager__c = fixtureUser('tl1').Id);
         Opportunity o = mkOpp(a.Id, 'SCR555 ESC opp');
         System.runAs(fixtureUser('rep1')) {
@@ -519,7 +519,7 @@ public with sharing class ReferenzanfrageTest {
             'Erneuerung: Merkmal-Gate verhindert Doppel-Mail.');
 
         // Erneuerung resetzt das Merkmal (Account-Trigger)
-        System.runAs(fixtureUser('owner1')) {
+        System.runAs(fixtureUser('own1')) {
             update new Account(Id = a.Id,
                 Zustimmung_Gueltig_Bis__c = Date.today().addMonths(12));
         }
@@ -542,7 +542,7 @@ public with sharing class ReferenzanfrageTest {
     static void accountTrigger_systemfeldUserEditBlockt() {
         Account a = mkRefAccount('SCR555 SYS', 'Electronics');
         Exception caught = null;
-        System.runAs(fixtureUser('owner1')) {
+        System.runAs(fixtureUser('own1')) {
             try {
                 update new Account(Id = a.Id, Referenz_Nutzungen_Quartal__c = 7);
             } catch (DmlException e) { caught = e; }
@@ -574,7 +574,7 @@ public with sharing class ReferenzanfrageTest {
     @isTest
     static void accountTrigger_widerrufUndErneuerungOwner() {
         Account a = mkRefAccount('SCR555 WR', 'Electronics');
-        System.runAs(fixtureUser('owner1')) {
+        System.runAs(fixtureUser('own1')) {
             update new Account(Id = a.Id, Widerruf_Am__c = Date.today());
         }
         System.assertEquals(Date.today(),
@@ -604,7 +604,7 @@ public with sharing class ReferenzanfrageTest {
             ReferenzanfrageService.endSystemWrite();
         }
         Account revoked = mkRefAccount('SCR555 CTL rev', 'Electronics');
-        System.runAs(fixtureUser('owner1')) {
+        System.runAs(fixtureUser('own1')) {
             update new Account(Id = revoked.Id, Widerruf_Am__c = Date.today());
         }
         Account limited = mkRefAccount('SCR555 CTL lim', 'Electronics');
@@ -653,7 +653,7 @@ public with sharing class ReferenzanfrageTest {
         }
         System.assertEquals(false, before.allowed, 'AC8: vor Zusage keine Kontaktdaten.');
 
-        System.runAs(fixtureUser('owner1')) {
+        System.runAs(fixtureUser('own1')) {
             ReferenzanfrageService.decide(reqId, true, null);
         }
         // Kontakt nach Zusage: freigegeben, volle Daten

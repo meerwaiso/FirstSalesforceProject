@@ -20,7 +20,7 @@ public with sharing class SCRUM555FlsTest {
     static void setup() {
         Profile p = [SELECT Id FROM Profile WHERE Name = 'Standard User' LIMIT 1];
         List<User> users = new List<User>();
-        for (String role : new String[] { 'nopsl', 'read', 'set', 'rep1', 'owner1', 'other' }) {
+        for (String role : new String[] { 'nopsl', 'read', 'set', 'rep1', 'own1', 'other' }) {
             String uname = 'scr555f_' + role + '@scr555f.example.invalid';
             users.add(new User(ProfileId = p.Id, LastName = 'SCR555F ' + role,
                 Alias = 's55' + role, Email = uname, Username = uname,
@@ -39,7 +39,7 @@ public with sharing class SCRUM555FlsTest {
         }
         Map<String, String[]> grants = new Map<String, String[]> {
             'rep1'   => new String[] { 'SCRUM555_Referenz_Read', 'SCRUM555_Referenz_Set' },
-            'owner1' => new String[] { 'SCRUM555_Referenz_Read', 'SCRUM555_Referenz_Set' },
+            'own1' => new String[] { 'SCRUM555_Referenz_Read', 'SCRUM555_Referenz_Set' },
             'other'  => new String[] { 'SCRUM555_Referenz_Read' },
             'read'   => new String[] { 'SCRUM555_Referenz_Read' },
             'set'    => new String[] { 'SCRUM555_Referenz_Set' }
@@ -122,7 +122,7 @@ public with sharing class SCRUM555FlsTest {
     static void sharing_zweiterRepSiehtFremdeAnfrageNicht() {
         // Fixture: referenzmarkierter Account (Owner owner1), Rep1 fragt an
         Account a = new Account(Name = 'SCR555 SH base', Industry = 'Electronics',
-                                OwnerId = fixtureUser('owner1').Id,
+                                OwnerId = fixtureUser('own1').Id,
                                 Ist_Referenzkunde__c = true,
                                 Zustimmung_Gueltig_Bis__c = Date.today().addMonths(6));
         insert a;
@@ -144,7 +144,7 @@ public with sharing class SCRUM555FlsTest {
 
         // Kontoinhaber sieht sie (Edit-Share aus after-insert)
         Integer ownerCount;
-        System.runAs(fixtureUser('owner1')) {
+        System.runAs(fixtureUser('own1')) {
             ownerCount = [SELECT COUNT() FROM Referenzanfrage__c];
         }
         System.assertEquals(1, ownerCount, 'Sharing: Kontoinhaber hat Share auf die Anfrage.');
@@ -162,7 +162,7 @@ public with sharing class SCRUM555FlsTest {
     @isTest
     static void systemfeld_userEditBlocktTrotzFLS() {
         Account a = new Account(Name = 'SCR555 SYS2', Industry = 'Electronics',
-                                OwnerId = fixtureUser('owner1').Id,
+                                OwnerId = fixtureUser('own1').Id,
                                 Ist_Referenzkunde__c = true,
                                 Zustimmung_Gueltig_Bis__c = Date.today().addMonths(6));
         insert a;
