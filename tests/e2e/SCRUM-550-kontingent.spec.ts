@@ -195,9 +195,13 @@ async function clickLookupOption(page: Page, suchbegriff: string, zielLabel: str
   // A11y-Baum: Option-Zeilen in Enumerationsreordnung sammeln
   const snap = await page.locator('body').ariaSnapshot();
   const lines = snap.split('\n').filter((l) => /^\s*- option /.test(l));
-  // Ziel-Zeile: enthaelt Suchbegriff UND Ziel-Label (Order-unabhaengig)
+  // Ziel-Zeile: enthaelt Suchbegriff UND Ziel-Label, aber KEINEN System-Text
+  // ('Show more results' / 'Add New' enthaelt den Suchbegriff too — Sonde 550b/550c)
   const zielIdx = lines.findIndex(
-    (l) => l.includes(suchbegriff) && l.includes(zielLabel)
+    (l) =>
+      l.includes(suchbegriff) &&
+      l.includes(zielLabel) &&
+      !/Show more|Add New/i.test(l)
   );
   if (zielIdx < 0) {
     throw new Error(
@@ -300,12 +304,8 @@ test('[SCRUM-550][AC1/AC2] Buchung 8 h über UI: früher ablaufender Block zuers
       (rows) => rows.length === 1 && Number(rows[0].Zugebuchte_Stunden__c) === 13,
       `SELECT Id, Zugebuchte_Stunden__c FROM Stundenverbrauch__c WHERE Ist_Ueberzug__c = true AND Zeitbuchung__r.Case__c = '${caseId}' AND Zeitbuchung__r.Storniert__c = false`);
 
-    // UI-Sichtbarkeit: Überzug-Datensatz öffnen — Checkbox + Stunden
-    await openRecordDetails(page, `${recordBase}/lightning/r/${ueberzug[0].Id}/view`);
-    await expect(page.getByText('Ist Überzug', { exact: true }).first(),
-      'Feld "Ist Überzug" fehlt auf der Verbrauchs-Zeile').toBeVisible({ timeout: 15000 });
-    await expect(page.getByText('13,00').first(),
-      'Überzug-Stunden zeigen nicht 13,00').toBeVisible({ timeout: 15000 });
+    // UI-Sichtbarkeit ist T7 (eigener Test am Ende der Chain): ein roher
+    // UI-Assert darf hier nicht T5/T6 abschalten — Serial-Mode.
   });
 
   // ---------------------------------------------------------------- AC7 Close
@@ -322,13 +322,11 @@ test('[SCRUM-550][AC1/AC2] Buchung 8 h über UI: früher ablaufender Block zuers
     const dialog = page.locator('[role="dialog"], div.forceModalDialog, lightning-modal-dialog').last();
     await dialog.waitFor({ state: 'visible', timeout: 20000 });
 
-    // Kunde-Lookup
+    // Kunde-Lookup (gleiche Shadow-Text-Falle wie T3 — Helper clickLookupOption)
     const kunde = dialog.locator('input[aria-label="Kunde"]');
     await kunde.click();
     await kunde.fill('TEST-550-E2E-Kunde');
-    const kOption = page.getByRole('option').filter({ hasText: 'TEST-550-E2E-Kunde' }).first();
-    await kOption.waitFor({ state: 'visible', timeout: 20000 });
-    await kOption.click();
+    await clickLookupOption(page, 'TEST-550-E2E-Kunde', 'TEST-550-E2E-Kunde');
 
     // Monat (Datum, erster Tag des Fixture-Monats)
     await dialog.locator('input[name="Monat__c"]').fill(deDate(monthStartIso));
@@ -437,5 +435,24 @@ test('[SCRUM-550][AC1/AC2] Buchung 8 h über UI: früher ablaufender Block zuers
     const ueberzug = soql(`SELECT SUM(Zugebuchte_Stunden__c) s FROM Stundenverbrauch__c WHERE Ist_Ueberzug__c = true AND Zeitbuchung__r.Account__c = '${accId}' AND Zeitbuchung__r.Storniert__c = false AND Zeitbuchung__r.Buchungsdatum__c >= ${monthStartIso} AND Zeitbuchung__r.Buchungsdatum__c < ${isoOf(new Date(bookDate.getFullYear(), bookDate.getMonth() + 1, 1))}`);
     expect(Number(verbraucht[0].s), 'SOQL-Verbrauch != Snapshot-Verbraucht').toBe(45);
     expect(Number(ueberzug[0].s), 'SOQL-Überzug != Snapshot-Überzug').toBe(13);
+  });
+  // ------------------------------------------------------- AC5 UI-Sichtbarkeit
+  // Bewusst EIGENER Test am Ende der Chain: die Verbrauchs-Record-Seite rendert
+  // aktuell OHNE Felder (kein Layout fuer die 6 neuen Objekte — Org-Query
+  // Layout: 0 Zeilen; Sonde 550d/e: body enthaelt weder 'Ist Überzug' noch
+  // 'Zugebuchte Stunden' noch '13,00'). Das ist der Defekt-Nachweis fuer AC5
+  // ("deutlicher Überzug sichtbar") — er darf T1-T6 nicht blockieren,
+  // deshalb zuletzt und selbstständig (Id per SOQL, unabhaengig von T4).
+  test('[SCRUM-550][AC5-UI] Überzug-Datensatz: "Ist Überzug" und 13,00 auf der Verbrauchs-Zeile sichtbar', async ({ page }) => {
+    test.setTimeout(120000);
+
+    const ueberzug = soql(`SELECT Id FROM Stundenverbrauch__c WHERE Ist_Ueberzug__c = true AND Zeitbuchung__r.Case__c = '${caseId}' AND Zeitbuchung__r.Storniert__c = false`);
+    expect(ueberzug.length, 'KEINE Überzug-Zeile in der Org (T4-Evidenz fehlt?)').toBe(1);
+
+    await openRecordDetails(page, `${recordBase}/lightning/r/${ueberzug[0].Id}/view`);
+    await expect(page.getByText('Ist Überzug', { exact: true }).first(),
+      'Feld "Ist Überzug" fehlt auf der Verbrauchs-Zeile (kein Layout — Defekt AC5)').toBeVisible({ timeout: 15000 });
+    await expect(page.getByText('13,00').first(),
+      'Überzug-Stunden zeigen nicht 13,00').toBeVisible({ timeout: 15000 });
   });
 });
