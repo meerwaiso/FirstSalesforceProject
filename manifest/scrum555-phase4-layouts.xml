@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-555 Phase 4: Layout-Delta — 13 Referenz-Felder als neue Section
+     &quot;Referenzkunde&quot; in ALLEN vier Account-Layouts (471-Praedenz: neues
+     Account-Feld in alle vier). Delta-Regel 468/469: Branch-Datei = master +
+     nur dieses Ticket. Deployt NACH Phase 1 (Felder existieren). -->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <version>67.0</version>
+    <types>
+        <members>Account-Account Layout</members>
+        <members>Account-Account (Sales) Layout</members>
+        <members>Account-Account (Support) Layout</members>
+        <members>Account-Account (Marketing) Layout</members>
+        <name>Layout</name>
+    </types>
+</Package>
