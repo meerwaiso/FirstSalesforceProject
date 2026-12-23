@@ -394,7 +394,7 @@ test('[SCRUM-550][AC1/AC2] Buchung 8 h über UI: früher ablaufender Block zuers
 
   // ---------------------------------------------------------------- AC10 Report
   test('[SCRUM-550][AC10] Monatsreport: Zeile passt exakt zu den Einzelbuchungen (SOQL)', async ({ page }) => {
-    test.setTimeout(300000); // Lazy Report-Grid (Haus 506/538: 240-660 s)
+    test.setTimeout(420000); // Lazy Report-Grid (Haus 506/538: 240-660 s) — Lauf 8: 60-s-Poll reichte nicht, Widgets blieben auf 'Loading...'
 
     const rep = soql(`SELECT Id FROM Report WHERE DeveloperName = '${REPORT_DEVNAME}'`);
     expect(rep.length, `Report ${REPORT_DEVNAME} existiert nicht in der Org`).toBe(1);
@@ -422,7 +422,7 @@ test('[SCRUM-550][AC1/AC2] Buchung 8 h über UI: früher ablaufender Block zuers
     const rowRe = /^- '?row\s+"/;
     let s2 = '';
     let fixtureRow: string | undefined;
-    const gridDeadline2 = Date.now() + 60000;
+    const gridDeadline2 = Date.now() + 240000; // Haus 506/538: Lazy-Grid kann 240-660 s brauchen
     while (Date.now() < gridDeadline2 && !fixtureRow) {
       const snapNow = await snap();
       const rows = snapNow.split('\n').filter((l) => rowRe.test(l.trim()));
