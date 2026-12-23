@@ -78,9 +78,13 @@
         <fields>Loan_History_Facts__c</fields>
         <relatedList>Loan_Record__c.Loan_Devic__c</relatedList>
     </relatedLists>
-    <!-- SCRUM-553 AC9: upcoming reservations on the device. Sorting by start
-         date is not source-controllable (house finding 432: no sort element in
-         layout metadata) -> Org-Step. -->
+    <!-- SCRUM-554 (AC9): sort the demo-reservation related list by start date.
+         Layout metadata DOES carry sortField/sortOrder per related list
+         (official Layout XSD: RelatedListItem sequence ... relatedList,
+         sortField, sortOrder). House finding 432 ("no sort element") applies
+         to ListView metadata, NOT to Layout relatedLists - the design doc
+         extrapolated it wrongly. Asc = the AC9 reading of "sortiert nach
+         Startdatum". -->
     <relatedLists>
         <fields>Reservation_Start_Date__c</fields>
         <fields>Reservation_End_Date__c</fields>
@@ -88,6 +92,8 @@
         <fields>Reservation_Customer__c</fields>
         <fields>Reservation_Colleague__c</fields>
         <relatedList>Demo_Reservation__c.Reservation_Device__c</relatedList>
+        <sortField>Reservation_Start_Date__c</sortField>
+        <sortOrder>Asc</sortOrder>
     </relatedLists>
     <showEmailCheckbox>false</showEmailCheckbox>
     <showHighlightsPanel>false</showHighlightsPanel>
