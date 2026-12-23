@@ -100,3 +100,33 @@ PR #301, Head c6916d0, CI-Smoke grün auf genau diesem Head (Architect-Review Ru
   4. Apex-Re-Run ReferenzanfrageTest + SCRUM555FlsTest (scoped) für Coverage-Tabelle Observed-Spalte.
   5. Coverage-Tabelle (11 Zeilen, Observed = Artifact-Output) + HTML-Report an Jira (aus Shared
      Checkout test-report/ anhängen).
+
+### Runde 2 (Teil, 23.12. 23:05–23:20) — D2 verifiziert; AC11-Reports: 1 Konflikt + 1 Defekt
+- D2 OK (SCRUM-556 Kommentar 24986): Request-Record-Page 8/8 Marker + Edit-Affordances;
+  Account 10/10 inkl. Werte (AC10 UI bestätigt). Mechanik live über Trigger-Pfad:
+  Zugesagt stempelt Decision_By/Date; Abgelehnt+Begründung akzeptiert; Protokoll →
+  Zaehler=1, Schluessel 2026-Q4, Letzte_Nutzung=heute+Opp-ID.
+- Report 1 (00OWU00000SNrmg2AD): rendert OK (Total 1 stabil t0/t4, Gruppe Alpha(1),
+  alle Spalten, Zeile = Testgespräch 23.12.). ABER: hartgecodeter GESPERRTER Quartalsfilter
+  (Gespraech_Datum >= THIS_QUARTER < NEXT_QUARTER, isUnlocked=false) — existierte in c6916d0
+  (Datei: 2 Treffer) und im Dateikopf dokumentiert → Review-Punkt-1-Premisse ("trägt den
+  Filter NICHT") falsch; Konflikt mit PO 24985 (All-Zeit-Default). Fast-Follow muss UMKEHREN
+  (Filter entfernen). Konsolidierung: Developer/Architect (Kommentar 24987).
+- Report 2 (00OWU00000SNrmf2AD) DEFEKT: Total 0, SOQL-Ground-Truth 1 (Delta-Fixture).
+  Org-Retrieve = Branch-Datei identisch (nur Kommentar-Header). Verdacht: Checkbox-Filterwert
+  '1' statt Haus-Präzedenz 'True' (alle 4 Haus-Checkbox-Filter nutzen True: SCRUM467 x2,
+  SCRUM520, Marketing_Konsent — Dateikopf dieser Datei zitiert die Präzedenz selbst).
+  Zweitverdacht: Spalten-Token 'Account.<feld>' im AccountList-Typ ohne Repo-Prezedenz.
+  → Bug SCRUM-557 (verlinkt, developer-agent, In Bearbeitung).
+- D1 weiterhin OFFEN: FlexiPage 23:15 = 15 Seiten, keine Opportunity-Seite — Klick steht aus.
+- Fixtures TEST-555-R2-2026-12-23-231022-* bleiben bis Runde-2-Abschluss in der Org
+  (Repro SCRUM-557: Delta; Report1-Zeile: RAQ-0001-Gespräch). Danach Prefix-Sweep.
+- R2-IDs: Alpha 001WU00002QIfo2YAD, Beta 001WU00002QIfo3YAD, Delta 001WU00002QIfo4YAD,
+  Gamma 001WU00002QIfo5YAD, Opp 006WU00000VwfTyYAJ, RAQ-0001 a0kWU00000YrshpYAB
+  (Zugesagt+Gespräch Positiv), RAQ-0002 a0kWU00000YrshqYAB (Abgelehnt+Begründung).
+- Probe-Skripte (uncommitted, tests/e2e/scratch/): scr555-r2-seed.apex,
+  scr555-r2-protokoll.apex, probe555-r2.js (+out/out2.txt) — Blueprint für E2E-Seed/Spec;
+  beim Runde-2-Abschluss löschen oder kommitieren.
+- Report-UI-Lese-Muster gemessen: Frame lightningReportApp; Total-Zeile stabil (2 Reads 4 s);
+  Custom-ReportType = ARIA-Zeilen (row-Lines zaehlen), AccountList-Typ ebenfalls Frame-Text;
+  Checkbox-Zelle rendert Text 'feature included' (kosmetisch).
