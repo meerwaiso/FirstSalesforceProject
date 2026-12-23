@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>SCRUM-550 U2/AC9: Single-Record-Config für die Notify-Schwellen (Haus-Konvention SCRUM-516/521: zweiter Record per Trigger-Guard blockiert). OWD Public Read Only; Pflege Innendienst/Teamleitung per PS. Kein Custom Metadata (FLS nicht pro Profil vergbar, SCRUM-521 ADR-2).</description>
+    <enableHistory>false</enableHistory>
+    <label>Kontingent-Config</label>
+    <pluralLabel>Kontingent-Configs</pluralLabel>
+    <nameField>
+        <displayFormat>CONFIG-{0000}</displayFormat>
+        <label>Config-Nr.</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <sharingModel>Read</sharingModel>
+</CustomObject>

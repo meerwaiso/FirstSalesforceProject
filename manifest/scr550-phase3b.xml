@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-550 Phase 3b: Report SALES/SCRUM550_Monatsreport_Servicestunden.
+     Erst NACH Deploy von scr550-phase23.xml (ReportType) deployen —
+     Haus-Prezedenz SCRUM-396 (scr396-phase2a-reporttype.xml). -->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>Sales/SCRUM550_Monatsreport_Servicestunden</members>
+        <name>Report</name>
+    </types>
+    <version>67.0</version>
+</Package>

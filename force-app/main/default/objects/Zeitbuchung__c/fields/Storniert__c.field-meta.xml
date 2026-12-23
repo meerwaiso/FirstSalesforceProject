@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Storniert__c</fullName>
+    <label>Storniert</label>
+    <description>SCRUM-550 AC6: Stornierte Buchungen nimmt das Replay raus. Korrektur = Storno des Originals + Neubuchung im laufenden Monat.</description>
+    <defaultValue>false</defaultValue>
+    <type>Checkbox</type>
+</CustomField>

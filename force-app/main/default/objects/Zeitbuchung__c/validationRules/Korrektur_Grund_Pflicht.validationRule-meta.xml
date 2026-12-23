@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Korrektur_Grund_Pflicht</fullName>
+    <active>true</active>
+    <description>SCRUM-550 AC6: Korrektur-Buchung ohne Grund blockiert das Speichern — Audit-Pflicht ('änderung, wer und warum bleiben nachvollziehbar', Design 2.2).</description>
+    <errorConditionFormula>AND(NOT(ISBLANK(Korrektur_von__c)), ISBLANK(Korrektur_Grund__c))</errorConditionFormula>
+    <errorMessage>Bitte tragen Sie den Grund der Korrektur ein, wenn die Buchung eine Korrektur ist.</errorMessage>
+</ValidationRule>

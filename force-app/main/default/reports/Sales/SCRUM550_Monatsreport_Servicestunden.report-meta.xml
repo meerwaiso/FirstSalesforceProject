@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-550 AC10 (Design § 7): Monatsreport je Kunde — Snapshot-Figuren
+     (Gekauft/Verbraucht/Verfallen/Ueberzug/Rest) je Monat, gruppiert
+     Account -> Monat, mit Summenzeile. Report-Typ: eigener Typ auf
+     Monatsabschluss__c (SCRUM550_Monatsreport_Servicestunden__c), Shape nach
+     Haus 483/521. timeFrameFilter explizit INTERVAL_CUSTOM 2000-2099
+     (Memory: sonst ergaenzt die Org DUE_DATE/INTERVAL_CUSTOM und driftet).
+     params co=1 wie im Haus (529/537) — Drift-Gate-Paritaet.
+     Scope organization: Teamleitung/Innendienst halten View All auf
+     Monatsabschluss__c (ADR-8); Agent sieht seine Kundenuebersicht nicht.
+     Report-Tab-Sichtbarkeit (S4) ist Org-Step, nicht Source. -->
+<Report xmlns="http://soap.sforce.com/2006/04/metadata">
+    <!-- GRUPPIERUNGSFELDER NICHT in <columns>: Org verweigert
+         'You can't include groupings in the selected columns list'
+         (Deploy 0AfWU00000e9dMT0AY). Account.Name + Monat sind
+         groupingsDown und erscheinen als Gruppenueberschriften. -->
+    <columns>
+        <field>Monatsabschluss__c$Gekaufte_Stunden__c</field>
+    </columns>
+    <columns>
+        <field>Monatsabschluss__c$Verbrauchte_Stunden__c</field>
+    </columns>
+    <columns>
+        <field>Monatsabschluss__c$Verfallene_Stunden__c</field>
+    </columns>
+    <columns>
+        <field>Monatsabschluss__c$Ueberzug_Stunden__c</field>
+    </columns>
+    <columns>
+        <field>Monatsabschluss__c$Rest_Stunden__c</field>
+    </columns>
+    <description>SCRUM-550 AC10: Eine Zeile je Kunde und Monat mit den Snapshot-Figuren aus dem Monatsabschluss (Gekauft/Verbraucht/Verfallen/Ueberzug/Rest), Summenzeile unten. Basis fuer die monatliche Abrechnung mit dem Innendienst.</description>
+    <format>Summary</format>
+    <groupingsDown>
+        <field>Monatsabschluss__c$Account__c.Name</field>
+        <sortOrder>Asc</sortOrder>
+    </groupingsDown>
+    <groupingsDown>
+        <dateGranularity>Day</dateGranularity>
+        <field>Monatsabschluss__c$Monat__c</field>
+        <sortOrder>Desc</sortOrder>
+    </groupingsDown>
+    <name>SCRUM550_Monatsreport_Servicestunden</name>
+    <params>
+        <name>co</name>
+        <value>1</value>
+    </params>
+    <reportType>SCRUM550_Monatsreport_Servicestunden__c</reportType>
+    <scope>organization</scope>
+    <showDetails>true</showDetails>
+    <showGrandTotal>true</showGrandTotal>
+    <showSubTotals>true</showSubTotals>
+    <timeFrameFilter>
+        <dateColumn>Monatsabschluss__c$Monat__c</dateColumn>
+        <endDate>2099-12-31</endDate>
+        <interval>INTERVAL_CUSTOM</interval>
+        <startDate>2000-01-01</startDate>
+    </timeFrameFilter>
+</Report>

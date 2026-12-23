@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-550 Phase 2+3 kombiniert: Apex (Engine/Trigger/Handler/Jobs +
+     4 Testklassen), 3 Permission Sets (ADR-8) und ReportType.
+     Report selbst folgt in scr550-phase3b.xml (Haus 396: Report kann
+     seinen ReportType erst nach dessen Deploy referenzieren). -->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>KontingentService</members>
+        <members>KontingentRecalcJob</members>
+        <members>KontingentCloseJob</members>
+        <members>KontingentNotifyJob</members>
+        <members>KontingentNotifyScheduler</members>
+        <members>ZeitbuchungHandler</members>
+        <members>StundenverbrauchHandler</members>
+        <members>StundenblockHandler</members>
+        <members>MonatsabschlussHandler</members>
+        <members>SCRUM550KontingentEngineTest</members>
+        <members>SCRUM550NotifyTest</members>
+        <members>SCRUM550FlsTest</members>
+        <members>SCRUM550MigrationTest</members>
+        <name>ApexClass</name>
+    </types>
+    <types>
+        <members>ZeitbuchungTrigger</members>
+        <members>StundenverbrauchTrigger</members>
+        <members>StundenblockTrigger</members>
+        <members>MonatsabschlussTrigger</members>
+        <name>ApexTrigger</name>
+    </types>
+    <types>
+        <members>SCRUM550_Agent</members>
+        <members>SCRUM550_Teamleitung</members>
+        <members>SCRUM550_Innendienst</members>
+        <name>PermissionSet</name>
+    </types>
+    <types>
+        <members>SCRUM550_Monatsreport_Servicestunden</members>
+        <name>ReportType</name>
+    </types>
+    <version>67.0</version>
+</Package>

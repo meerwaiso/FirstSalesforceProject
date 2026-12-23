@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Ist_Ueberzug__c</fullName>
+    <label>Ist Überzug</label>
+    <description>SCRUM-550 AC5: Ungedeckte Zeit — deutlich als Überzug sichtbar (Liste am Case, Report-Spalte, Monatsabschluss).</description>
+    <defaultValue>false</defaultValue>
+    <type>Checkbox</type>
+</CustomField>

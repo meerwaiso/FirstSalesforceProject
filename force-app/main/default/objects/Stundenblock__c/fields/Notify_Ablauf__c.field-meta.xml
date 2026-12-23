@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Notify_Ablauf__c</fullName>
+    <label>Notify Ablauf (Datum)</label>
+    <description>SCRUM-550 AC9/U2: Nur der Notify-Job schreibt. Einmalig je Block+Schwelle — Tag der Once-Mail 'Ablauf bald'.</description>
+    <externalId>false</externalId>
+    <required>false</required>
+    <type>Date</type>
+</CustomField>

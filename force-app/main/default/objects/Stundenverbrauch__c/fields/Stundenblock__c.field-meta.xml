@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Stundenblock__c</fullName>
+    <label>Stundenblock</label>
+    <description>SCRUM-550: Block, aus dem diese Stunden verbraucht wurden. NULL bei Überzug-Zeilen (AC5) — nicht gedeckte Zeit.</description>
+    <referenceTo>Stundenblock__c</referenceTo>
+    <relationshipLabel>Stundenverbräuche (Block)</relationshipLabel>
+    <relationshipName>Stundenverbraeuche_Blocks</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

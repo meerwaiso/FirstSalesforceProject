@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>KontingentService</members>
+        <members>KontingentRecalcJob</members>
+        <members>ZeitbuchungHandler</members>
+        <members>StundenverbrauchHandler</members>
+        <members>StundenblockHandler</members>
+        <members>MonatsabschlussHandler</members>
+        <members>KontingentCloseJob</members>
+        <members>KontingentNotifyJob</members>
+        <members>KontingentNotifyScheduler</members>
+        <name>ApexClass</name>
+    </types>
+    <types>
+        <members>ZeitbuchungTrigger</members>
+        <members>StundenverbrauchTrigger</members>
+        <members>StundenblockTrigger</members>
+        <members>MonatsabschlussTrigger</members>
+        <name>ApexTrigger</name>
+    </types>
+    <version>67.0</version>
+</Package>

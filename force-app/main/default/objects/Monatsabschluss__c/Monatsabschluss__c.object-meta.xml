@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>SCRUM-550 AC7/AC10: Monatlicher Abschluss je Kunde — Sperre (Buchungen im abgeschlossenen Monat nicht mehr änderbar) + Snapshot der Report-Zahlen. Owner = Closer; Teamleitung/Innendienst View All per PS. Snapshot-Felder schreibt nur die Engine beim Close.</description>
+    <enableHistory>false</enableHistory>
+    <label>Monatsabschluss</label>
+    <pluralLabel>Monatsabschlüsse</pluralLabel>
+    <nameField>
+        <displayFormat>MA-{000000}</displayFormat>
+        <label>Abschluss-Nr.</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <sharingModel>Private</sharingModel>
+</CustomObject>

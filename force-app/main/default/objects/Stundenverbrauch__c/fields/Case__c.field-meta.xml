@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Case__c</fullName>
+    <label>Fall</label>
+    <description>SCRUM-550/551 (ADR-5 rev): Case der zugehoerigen Zeitbuchung als Spiegel-Feld — von der Engine bei jeder erzeugten Zeile gepflegt, Replay synchronisiert den Mirror auf allen Zeilen. Basis fuer die 'Stundenverbraeuche'-Related-List auf dem Case (AC5 Surface 1).</description>
+    <referenceTo>Case</referenceTo>
+    <relationshipLabel>Stundenverbraeuche</relationshipLabel>
+    <relationshipName>Stundenverbraeuche</relationshipName>
+    <type>Lookup</type>
+</CustomField>

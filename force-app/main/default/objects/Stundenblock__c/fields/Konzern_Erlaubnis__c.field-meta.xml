@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Konzern_Erlaubnis__c</fullName>
+    <label>Konzern-Erlaubnis</label>
+    <description>SCRUM-550 AC4: Eltern-Block darf von Nachkommen (Tochtergesellschaften) verbraucht werden. Flag sitzt auf dem Eltern-Block; wirkt für den gesamten Teilbaum (ADR-4).</description>
+    <defaultValue>false</defaultValue>
+    <type>Checkbox</type>
+</CustomField>

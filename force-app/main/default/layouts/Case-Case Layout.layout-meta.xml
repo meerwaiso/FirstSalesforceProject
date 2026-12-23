@@ -506,6 +506,25 @@
         <layoutColumns/>
         <style>CustomLinks</style>
     </layoutSections>
+    <layoutSections>
+        <customLabel>true</customLabel>
+        <detailHeading>true</detailHeading>
+        <editHeading>true</editHeading>
+        <label>Servicestunden-Kontingent</label>
+        <layoutColumns>
+            <layoutItems>
+                <behavior>Readonly</behavior>
+                <field>Kontingent_Reststunden__c</field>
+            </layoutItems>
+        </layoutColumns>
+        <layoutColumns>
+            <layoutItems>
+                <behavior>Readonly</behavior>
+<field>Kontingent_Naechstes_Ablauf__c</field>
+            </layoutItems>
+        </layoutColumns>
+        <style>TwoColumnsLeftToRight</style>
+    </layoutSections>
     <quickActionList>
         <quickActionListItems>
             <quickActionName>FeedItem.TextPost</quickActionName>
@@ -540,6 +559,17 @@
             </layoutItem>
         </relatedContentItems>
     </relatedContent>
+    <!-- SCRUM-551/ADR-5 rev: Ueberzug-Zeile auf dem Case — alle
+         Verbrauchszeilen der Buchungen dieses Cases; Ueberzug-Zeilen
+         sind ueber die Ist_Ueberzug-Spalte erkennbar (nicht filterbar,
+         architect-accepted). Teamleitung entscheidet hier per
+         Ueberzug_Entscheidung__c (Edit ueber PS). -->
+    <relatedLists>
+        <fields>Ist_Ueberzug__c</fields>
+        <fields>Zugebuchte_Stunden__c</fields>
+        <fields>Ueberzug_Entscheidung__c</fields>
+        <relatedList>Stundenverbrauch__c.Case__c</relatedList>
+    </relatedLists>
     <relatedLists>
         <fields>SOLUTION.ISSUE</fields>
         <fields>SOLUTION.SOLUTION_NUMBER</fields>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Bezeichnung__c</fullName>
+    <label>Bezeichnung</label>
+    <description>SCRUM-550 U1: Name des Feiertags (z. B. 'Weihnachten').</description>
+    <externalId>false</externalId>
+    <length>120</length>
+    <required>false</required>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

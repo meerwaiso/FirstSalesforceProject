@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Case__c</fullName>
+    <label>Fall</label>
+    <description>SCRUM-550: Case, auf den die Arbeitszeit gebucht wird.</description>
+    <referenceTo>Case</referenceTo>
+    <relationshipLabel>Zeitbuchungen</relationshipLabel>
+    <relationshipName>Zeitbuchungen</relationshipName>
+    <deleteConstraint>Restrict</deleteConstraint>
+    <required>true</required>
+    <type>Lookup</type>
+</CustomField>

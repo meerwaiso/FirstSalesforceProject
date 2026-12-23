@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Wirksame_Stunden__c</fullName>
+    <label>Wirksame Stunden</label>
+    <description>SCRUM-550: Formel = Dauer_Stunden__c * Faktor__c, systemberechnet, read-only. Design nennt (18,2); Formula-Präzisionslimit der Plattform ist 16 — deploy-validate entscheidet (Notizen-Dev).</description>
+    <formula>Dauer_Stunden__c * Faktor__c</formula>
+    <formulaTreatBlanksAs>BlankAsZero</formulaTreatBlanksAs>
+    <type>Number</type>
+    <precision>16</precision>
+    <scale>2</scale>
+    <unique>false</unique>
+</CustomField>

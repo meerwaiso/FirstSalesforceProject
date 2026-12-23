@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Kontingent_Naechstes_Ablauf__c</fullName>
+    <label>Nächstes Kontingent-Ablauf (Kunde)</label>
+    <description>SCRUM-550 AC8: Cross-Object-Formel (ein Level) auf Account.Kontingent_Naechstes_Ablauf__c — stets aktuell ohne Trigger. Read-only.</description>
+    <formula>Account.Kontingent_Naechstes_Ablauf__c</formula>
+    <type>Date</type>
+</CustomField>

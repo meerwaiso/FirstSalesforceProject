@@ -405,6 +405,25 @@
         <layoutColumns/>
         <style>CustomLinks</style>
     </layoutSections>
+    <layoutSections>
+        <customLabel>true</customLabel>
+        <detailHeading>true</detailHeading>
+        <editHeading>true</editHeading>
+        <label>Servicestunden-Kontingent</label>
+        <layoutColumns>
+            <layoutItems>
+                <behavior>Readonly</behavior>
+                <field>Kontingent_Reststunden__c</field>
+            </layoutItems>
+        </layoutColumns>
+        <layoutColumns>
+            <layoutItems>
+                <behavior>Readonly</behavior>
+                <field>Kontingent_Naechstes_Ablauf__c</field>
+            </layoutItems>
+        </layoutColumns>
+        <style>TwoColumnsLeftToRight</style>
+    </layoutSections>
     <platformActionList>
         <actionListContext>Record</actionListContext>
         <platformActionListItems>
@@ -589,6 +608,15 @@
             <quickActionName>SendEmail</quickActionName>
         </quickActionListItems>
     </quickActionList>
+    <relatedLists>
+        <fields>Monat__c</fields>
+        <fields>Gekaufte_Stunden__c</fields>
+        <fields>Verbrauchte_Stunden__c</fields>
+        <fields>Verfallene_Stunden__c</fields>
+        <fields>Ueberzug_Stunden__c</fields>
+        <fields>Rest_Stunden__c</fields>
+        <relatedList>Monatsabschluss__c.Account__c</relatedList>
+    </relatedLists>
     <relatedLists>
         <fields>FULL_NAME</fields>
         <fields>CONTACT.TITLE</fields>

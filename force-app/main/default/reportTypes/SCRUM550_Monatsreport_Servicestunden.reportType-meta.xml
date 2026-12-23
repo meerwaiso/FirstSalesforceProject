@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-550 AC10 (Design § 7): Report-Typ fuer den Monatsreport je Kunde.
+     Shape nach Hausmuster reportTypes/SCRUM483_Meine_Uebergabes (Base-Object
+     = Custom-Object, 1-Ebenen-Relationen wie From_User__c.Name).
+
+     DESIGN-ABWEICHUNG (bewusst, im Handoff-Kommentar geflaggt):
+     Design § 7 nennt "Report-Typ auf Stundenverbrauch__c", die geforderten
+     Spalten Gekauft/Verbraucht/Verfallen/Ueberzug/Rest je Monat existieren
+     aber NUR auf Monatsabschluss__c (Snapshot-Felder) — von Stundenverbrauch
+     aus sind sie nicht erreichbar (keine Relation), und "Monat (Buchungsdatum)"
+     waere eine Aggregation ueber Consumption-Zeilen. Der Report muss die
+     Snapshot-Werte JEMONAT je Kunde zeigen => Base-Object Monatsabschluss__c.
+     Die Detail-Sicht (Buchungs-/Block-Spalten) bleibt über die Related List
+     Stundenverbrauch auf Account + E2E (Tester) gegeben. -->
+<ReportType xmlns="http://soap.sforce.com/2006/04/metadata">
+    <baseObject>Monatsabschluss__c</baseObject>
+    <category>other</category>
+    <deployed>true</deployed>
+    <description>SCRUM-550 AC10: Eine Zeile je Monatsabschluss (Kunde + Monat) mit den Snapshot-Figuren Gekauft/Verbraucht/Verfallen/Ueberzug/Rest — Basis fuer den Report SCRUM550_Monatsreport_Servicestunden.</description>
+    <label>Monatsreport Servicestunden</label>
+    <sections>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Account__c.Name</field>
+            <table>Monatsabschluss__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Monat__c</field>
+            <table>Monatsabschluss__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Gekaufte_Stunden__c</field>
+            <table>Monatsabschluss__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Verbrauchte_Stunden__c</field>
+            <table>Monatsabschluss__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Verfallene_Stunden__c</field>
+            <table>Monatsabschluss__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Ueberzug_Stunden__c</field>
+            <table>Monatsabschluss__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Rest_Stunden__c</field>
+            <table>Monatsabschluss__c</table>
+        </columns>
+        <masterLabel>Monatsreport Servicestunden</masterLabel>
+    </sections>
+</ReportType>
