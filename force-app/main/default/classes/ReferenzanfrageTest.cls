@@ -703,6 +703,57 @@ public with sharing class ReferenzanfrageTest {
         System.assertEquals(false, fremd.allowed, 'Gate: nur der anfragende Rep sieht Kontakt.');
     }
 
+    // ---------------------------------------------------------------- Coverage-Rest (Gate >=85%)
+
+    @isTest
+    static void controller_getMyRequests_und_requestReferenceErfolg() {
+        Account a = mkRefAccount('SCR555 MYR', 'Electronics');
+        Account oppAcc = new Account(Name = 'SCR555 MYR base', OwnerId = fixtureUser('rep1').Id);
+        insert oppAcc;
+        Opportunity o = mkOpp(oppAcc.Id, 'SCR555 MYR opp');
+
+        // requestReference ERFOLGSPfad (erster Aufruf, keine offene Anfrage)
+        Map<String, Object> res;
+        System.runAs(fixtureUser('rep1')) {
+            res = ReferenzAnfrageController.requestReference(o.Id, a.Id);
+        }
+        System.assertEquals(true, res.get('success'),
+            'requestReference: Erfolg — ' + res.get('message'));
+        System.assertEquals(1, [SELECT COUNT() FROM Referenzanfrage__c WHERE Account__c = :a.Id],
+            'requestReference hat die Anfrage angelegt.');
+
+        // getMyRequests: eigene Anfrage mit Status + canContact
+        List<ReferenzAnfrageController.MyRequestRow> rows;
+        System.runAs(fixtureUser('rep1')) {
+            rows = ReferenzAnfrageController.getMyRequests(o.Id);
+        }
+        System.assertEquals(1, rows.size(), 'getMyRequests: eine eigene Anfrage.');
+        System.assertEquals('Offen', rows[0].status);
+        System.assertEquals(false, rows[0].canContact, 'Offen → keine Kontaktdaten.');
+
+        // Nach Zusage: canContact = true
+        Id reqId = [SELECT Id FROM Referenzanfrage__c WHERE Account__c = :a.Id LIMIT 1].Id;
+        System.runAs(fixtureUser('own1')) {
+            ReferenzanfrageService.decide(reqId, true, null);
+        }
+        System.runAs(fixtureUser('rep1')) {
+            rows = ReferenzAnfrageController.getMyRequests(o.Id);
+        }
+        System.assertEquals(true, rows[0].canContact, 'Zugesagt → canContact.');
+    }
+
+    @isTest
+    static void schedulers_executeBatch_ohneKandidaten() {
+        // beide Scheduler 1x ausfuehren (Coverage); ohne Kandidaten No-Op
+        Test.startTest();
+        new ReferenzEscalationScheduler().execute(null);
+        new ReferenzErneuerungScheduler().execute(null);
+        Test.stopTest();
+        System.assertEquals(0, [SELECT COUNT() FROM Referenzanfrage__c
+                                WHERE Eskaliert_Am__c != null],
+            'Kein Kandidat → keine Eskalation.');
+    }
+
     @isTest
     static void notifySendAll_zaehltUndSendetOhneFehler() {
         // Unit-Pfad fuer den Versand (QueueableContext nicht konstruierbar,
