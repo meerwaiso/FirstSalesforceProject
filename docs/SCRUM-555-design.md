@@ -288,7 +288,13 @@ Auf der Opportunity (Lightning-Seite = Org-Schritt; Classic-Nutzer: List Views):
 1. `System.schedule` für beide Batches (Evidenz: akzeptiert + `AsyncApexJob` nach
    erstem Fire; `CronTrigger` in Test-Org nicht querybar — Haus-Memory).
 2. LWC `referenzKundenPanel` auf Opportunity-Lightning-Seite (App Builder) —
-   Repo deckt nur Classic ab (Haus-Befund).
+   Repo deckt nur Classic ab (Haus-Befund). Platzierung: bestehende
+   `Opportunity_Record_Page`, danach **als Org-Default für Desktop aktivieren**
+   (Test-Org erledigt: User-Klick 23.12., Panel rendert auf echtem Datensatz).
+   Aktivierungs-Read-back = DOM-Probe (CLI/record-ui zeigt die Platzierung nicht):
+   Test-Org = Tester in Runde 2; **Prod-Release = manueller DevOps-Schritt im
+   Release-Fenster mit DOM-Probe-Read-back** (Architect-Agent, D1-Entscheidung
+   23.12.2026 23:04, Konsequenz c).
 3. PS-Zuweisung ×4 (Read/Set/Teamleitung/System) an devops-agent@cline.de +
    Meerwais Osmani; Read-back: PSA-Query + Feld-Read-back über echte Session.
 4. Reports: Source-Deploy; Sichtbarkeit = Org-Schritt; Tokens vor Commit verifiziert.
