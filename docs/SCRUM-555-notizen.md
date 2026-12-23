@@ -211,3 +211,9 @@ Repo-Survey-Basis: origin/master @ ea35171 (fetch 2026-12-23). Org: Test-Org via
   (flexipages/Discount_Request_RecordPage + objects/Discount_Request__c/
   object-meta.xml actionOverrides-Form, Haus 508/509). Aktivierungs-Read-back
   = Tester-DOM-Probe in Runde 2 (CLI/record-ui zeigt die Platzierung nicht).
+- **D1 AUSGEFÜHRT (User-Klick im Chat, nach dem Runde-2-Teilkommentar):** Panel
+  auf `Opportunity_Record_Page` platziert und als Org-Default für Desktop
+  aktiviert; rendert auf echtem Datensatz (User-Bestätigung). Offener Rest
+  bleibt Tester-Runde-2: DOM-Read-back (Aktivierungs-Beweis), E2E-Spec,
+  Apex-Re-Run, Coverage-Tabelle. Design Org-Setup-Schritt 2 nachgezogen
+  (Commit a6ea07e, Architect-Konsequenz c).
