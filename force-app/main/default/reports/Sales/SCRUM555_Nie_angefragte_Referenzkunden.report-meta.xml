@@ -1,13 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- SCRUM-555 AC11 Report 2: nie angefragte Referenzkunden — reportType
-     AccountList (gemessener Haus-Kommentar: &quot;Account&quot; ist KEIN gueltiger
-     reportType-Wert). Filter: Ist_Referenzkunde__c = True UND
-     Noch_nicht_angefragt__c = True (Schaltwinkel System, default true).
-     Checkbox-Filterwert &quot;True&quot; = Haus-Prezedenz (Marketing_Konsent_Ablauf,
-     SCRUM467_Offer_Expired_Renewals). Spalten: Name (Gruppierung
-     ACCOUNT.NAME, nicht in columns — Haus 550), Referenzart, Gueltig-bis,
-     Kontoinhaber (USERS.NAME). timeFrameFilter explizit INTERVAL_CUSTOM
-     2000-2099 (Memory: Org ergaenzt sonst DUE_DATE und driftet).
+     AccountList (&quot;Account&quot; ist KEIN gueltiger Wert, gemessener Haus-
+     Kommentar). Checkbox-Filterwert True = Haus-Prezedenz (Marketing_Konsent,
+     SCRUM467). Org-Version carried (Haus ADR-7, Drift-Gate-Paritaet).
      Report-Tab-Sichtbarkeit = Org-Schritt, nicht Source. -->
 <Report xmlns="http://soap.sforce.com/2006/04/metadata">
     <columns>
@@ -26,14 +21,14 @@
             <columnToColumn>false</columnToColumn>
             <isUnlocked>false</isUnlocked>
             <operator>equals</operator>
-            <value>True</value>
+            <value>1</value>
         </criteriaItems>
         <criteriaItems>
             <column>Account.Noch_nicht_angefragt__c</column>
             <columnToColumn>false</columnToColumn>
             <isUnlocked>false</isUnlocked>
             <operator>equals</operator>
-            <value>True</value>
+            <value>1</value>
         </criteriaItems>
         <language>en_US</language>
     </filter>

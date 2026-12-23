@@ -1,16 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- SCRUM-555 AC11 Report 1: Quartalsnutzung — welche Referenzen haben zu
-     gewonnenen Deals beigetragen (StageName-Spalte), welche Kunden werden
-     uebermassig genutzt (Gruppierung je Account + Zaehler-Feld am Account
-     nicht im Report-Typ — Gruppierung zeigt die Nutzungshaeufigkeit).
-     Shape Haus 550: Feldpfade Objekt$feld, groupingsDown FLAT, params co=1,
-     scope organization. Gruppierung NICHT in columns (Deploy verweigert
-     &quot;You can't include groupings in the selected columns list&quot;, Haus 550).
-     Quarter-Filter: AND-Fenster >= THIS_QUARTER / &lt; NEXT_QUARTER — Token-
-     Familie wie Haus-Prezedenz SCRUM537 (THIS_YEAR/NEXT_YEAR, verifiziert
-     in marketing/SCRUM537_Kampagnen_ROI_Ranking). timeFrameFilter explizit
-     INTERVAL_CUSTOM 2000-2099 (Memory: Org ergaenzt sonst DUE_DATE und
-     driftet). Report-Tab-Sichtbarkeit = Org-Schritt, nicht Source. -->
+<!-- SCRUM-555 AC11 Report 1: Quartalsnutzung — Zeile je erfasstem Gespraech im
+     aktuellen Quartal, gruppiert nach Kunde (Flach, Haus 550). Quarter-Filter:
+     AND-Fenster >= THIS_QUARTER / < NEXT_QUARTER (Token-Familie Haus-Prezedenz
+     SCRUM537 THIS_YEAR/NEXT_YEAR; Deploy-verifiziert gruen). Org hat
+     dateGranularity Day auf die Gruppierung ergaenzt — Retrieval-Version
+     carried (Haus ADR-7, Drift-Gate-Paritaet). Report-Tab-Sichtbarkeit =
+     Org-Schritt, nicht Source. -->
 <Report xmlns="http://soap.sforce.com/2006/04/metadata">
     <columns>
         <field>Referenzanfrage__c$Status__c</field>
@@ -50,6 +45,7 @@
     </filter>
     <format>Summary</format>
     <groupingsDown>
+        <dateGranularity>Day</dateGranularity>
         <field>Referenzanfrage__c$Account__c.Name</field>
         <sortOrder>Asc</sortOrder>
     </groupingsDown>
