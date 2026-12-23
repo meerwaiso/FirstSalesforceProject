@@ -214,7 +214,7 @@ public with sharing class ReferenzanfrageTest {
     static void g5_geschlossenerHighCase_laesstDurch() {
         Account a = mkRefAccount('SCR555 G5c', 'Electronics');
         insert new Case(AccountId = a.Id, Origin = 'Phone', Priority = 'High',
-                        Status = 'Closed', IsClosed = true, Subject = 'SCR555 G5c',
+                        Status = 'Closed', Subject = 'SCR555 G5c',
                         Description = 'erledigt');
         Opportunity o = mkOpp(a.Id, 'SCR555 G5c opp');
         System.runAs(fixtureUser('rep1')) {
@@ -420,11 +420,11 @@ public with sharing class ReferenzanfrageTest {
                                               Manager__c = fixtureUser('tl1').Id);
         Opportunity o = mkOpp(a.Id, 'SCR555 ESC opp');
         // CreatedDate 7 Kalendertage zuruecksetzen (Test.setCurrentDate vor Insert)
-        Test.setCurrentDate(Date.today().addDays(-9));   // >= 3 Werktage
+        Test.setCurrentDateTime(DateTime.newInstance(Date.today().addDays(-9), Time.newInstance(0, 0, 0, 0)));   // >= 3 Werktage
         System.runAs(fixtureUser('rep1')) {
             ReferenzanfrageService.createRequest(a.Id, o.Id);
         }
-        Test.setCurrentDate(Date.today());
+        Test.setCurrentDateTime(DateTime.newInstance(Date.today(), Time.newInstance(0, 0, 0, 0)));
         Id reqId = [SELECT Id FROM Referenzanfrage__c WHERE Account__c = :a.Id LIMIT 1].Id;
 
         Test.startTest();
@@ -451,11 +451,11 @@ public with sharing class ReferenzanfrageTest {
         Account a = mkRefAccount('SCR555 ESC2', 'Electronics');
         // KEIN Mapping, owner1 hat keine ManagerId (Fixture-User) → Fallback O-4
         Opportunity o = mkOpp(a.Id, 'SCR555 ESC2 opp');
-        Test.setCurrentDate(Date.today().addDays(-9));
+        Test.setCurrentDateTime(DateTime.newInstance(Date.today().addDays(-9), Time.newInstance(0, 0, 0, 0)));
         System.runAs(fixtureUser('rep1')) {
             ReferenzanfrageService.createRequest(a.Id, o.Id);
         }
-        Test.setCurrentDate(Date.today());
+        Test.setCurrentDateTime(DateTime.newInstance(Date.today(), Time.newInstance(0, 0, 0, 0)));
         Integer mailsBefore = ReferenzanfrageNotify.sentCount;
         Test.startTest();
         Database.executeBatch(new ReferenzEscalationBatch(), 50);
@@ -470,12 +470,12 @@ public with sharing class ReferenzanfrageTest {
     @isTest
     static void workingDaysSince_moFrOhneFeiertage() {
         // Mo 21.12.2026 → Mi 23.12.2026: Di + Mi = 2 volle Werktage
-        Test.setCurrentDate(Date.newInstance(2026, 12, 23));
+        Test.setCurrentDateTime(DateTime.newInstance(Date.newInstance(2026, 12, 23), Time.newInstance(0, 0, 0, 0)));
         DateTime start = DateTime.newInstance(Date.newInstance(2026, 12, 21), Time.newInstance(0, 0, 0, 0));
         System.assertEquals(2, ReferenzanfrageService.workingDaysSince(start),
             'workingDaysSince: Mo->Mi = 2 (Kopie DiscountApprovalService:432).');
         // Fr 18.12.2026 → Mo 21.12.2026: nur Sa/So dazwischen = 0 Werktage
-        Test.setCurrentDate(Date.newInstance(2026, 12, 21));
+        Test.setCurrentDateTime(DateTime.newInstance(Date.newInstance(2026, 12, 21), Time.newInstance(0, 0, 0, 0)));
         DateTime fri = DateTime.newInstance(Date.newInstance(2026, 12, 18), Time.newInstance(0, 0, 0, 0));
         System.assertEquals(0, ReferenzanfrageService.workingDaysSince(fri),
             'workingDaysSince: Wochenende zaehlt nicht.');
