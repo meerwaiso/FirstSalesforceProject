@@ -385,7 +385,9 @@ test('[SCRUM-550][AC1/AC2] Buchung 8 h über UI: früher ablaufender Block zuers
     await page.goto(`${recordBase}/lightning/r/${accId}/view`, { waitUntil: 'domcontentloaded', timeout: 60000 });
     await page.locator('div.slds-global-header, one-appnav').first().waitFor({ state: 'visible', timeout: 60000 });
     await page.waitForTimeout(9000); // Related-Tab ist default; Controls ~6 s nach Header
-    const relHeading = page.getByRole('heading', { name: /Monatsabschluss/ });
+    // Sonde 550f: Heading lautet 'Monatsabschlüsse (1)' — Plural + ü;
+    // /Monatsabschluss/ matcht NICHT ('Abschlüsse' != 'Abschluss').
+    const relHeading = page.getByRole('heading', { name: /Monatsabschlüsse/ });
     await expect(relHeading.first(),
       'Related-List "Monatsabschluss" fehlt auf dem Account (Org-Step S5)').toBeVisible({ timeout: 20000 });
   });
