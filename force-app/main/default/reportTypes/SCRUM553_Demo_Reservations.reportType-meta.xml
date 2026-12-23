@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-553 AC11 (Design § ADR-8): Report-Typ fuer die 4-Wochen-Demand-Uebersicht.
+     Shape nach Hausmuster SCRUM550_Monatsreport_Servicestunden (Base-Object =
+     Custom-Object, 1-Ebenen-Relationen wie Reservation_Device__c.Name). -->
+<ReportType xmlns="http://soap.sforce.com/2006/04/metadata">
+    <baseObject>Demo_Reservation__c</baseObject>
+    <category>other</category>
+    <deployed>true</deployed>
+    <description>SCRUM-553 AC11: Eine Zeile je Reservierung mit Geraet, Kunde, Kollege und Zeitraum — Basis fuer den Report SCRUM553_Reservierungen_Naechste_4_Wochen (Demand-Uebersicht fuer Einkaufsentscheidungen).</description>
+    <label>Demo Reservations</label>
+    <sections>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Reservation_Device__c.Name</field>
+            <table>Demo_Reservation__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Reservation_Customer__c.Name</field>
+            <table>Demo_Reservation__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Reservation_Colleague__c.Name</field>
+            <table>Demo_Reservation__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Reservation_Start_Date__c</field>
+            <table>Demo_Reservation__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Reservation_End_Date__c</field>
+            <table>Demo_Reservation__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Reservation_Status__c</field>
+            <table>Demo_Reservation__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Reservation_Upcoming_4W__c</field>
+            <table>Demo_Reservation__c</table>
+        </columns>
+        <masterLabel>Demo Reservations</masterLabel>
+    </sections>
+</ReportType>

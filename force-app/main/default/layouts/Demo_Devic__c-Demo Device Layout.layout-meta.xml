@@ -78,6 +78,17 @@
         <fields>Loan_History_Facts__c</fields>
         <relatedList>Loan_Record__c.Loan_Devic__c</relatedList>
     </relatedLists>
+    <!-- SCRUM-553 AC9: upcoming reservations on the device. Sorting by start
+         date is not source-controllable (house finding 432: no sort element in
+         layout metadata) -> Org-Step. -->
+    <relatedLists>
+        <fields>Reservation_Start_Date__c</fields>
+        <fields>Reservation_End_Date__c</fields>
+        <fields>Reservation_Status__c</fields>
+        <fields>Reservation_Customer__c</fields>
+        <fields>Reservation_Colleague__c</fields>
+        <relatedList>Demo_Reservation__c.Reservation_Device__c</relatedList>
+    </relatedLists>
     <showEmailCheckbox>false</showEmailCheckbox>
     <showHighlightsPanel>false</showHighlightsPanel>
     <showInteractionLogPanel>false</showInteractionLogPanel>

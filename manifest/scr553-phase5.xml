@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-553 Phase 5: Testklassen (AC1-12 + FLS + Regression 468). -->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>DemoReservationGuardTest</members>
+        <members>DemoReservationPickupTest</members>
+        <members>DemoReservationNoShowTest</members>
+        <members>DemoReservationOverdueTest</members>
+        <members>DemoReservationFlsTest</members>
+        <name>ApexClass</name>
+    </types>
+    <version>67.0</version>
+</Package>

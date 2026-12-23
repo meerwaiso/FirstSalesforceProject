@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-553 AC11 (Design § ADR-8): Uebersicht aller Reservierungen der naechsten
+     vier Wochen, gruppiert je Geraet (Einkaufsentscheidung: welches Geraet hat
+     welchen Demand). Filter = Formula-Checkbox Reservation_Upcoming_4W__c (Haus-
+     Muster Overdue_Today__c). timeFrameFilter explizit INTERVAL_CUSTOM 2000-2099
+     (Memory: sonst ergaenzt die Org DUE_DATE/INTERVAL_CUSTOM und driftet).
+     params co=1 wie im Haus (529/537/550) — Drift-Gate-Paritaet.
+     Scope organization: PO will alle Reservierungen sehen.
+     Report-Level-Sharing ("all users") = Org-Step, nicht Source. -->
+<Report xmlns="http://soap.sforce.com/2006/04/metadata">
+    <!-- GRUPPIERUNGSFELDER NICHT in <columns>: Org verweigert
+         'You can't include groupings in the selected columns list'
+         (Haus-Deploy 0AfWU00000e9dMT0AY). -->
+    <columns>
+        <field>Demo_Reservation__c$Reservation_Customer__c.Name</field>
+    </columns>
+    <columns>
+        <field>Demo_Reservation__c$Reservation_Colleague__c.Name</field>
+    </columns>
+    <columns>
+        <field>Demo_Reservation__c$Reservation_Start_Date__c</field>
+    </columns>
+    <columns>
+        <field>Demo_Reservation__c$Reservation_End_Date__c</field>
+    </columns>
+    <columns>
+        <field>Demo_Reservation__c$Reservation_Status__c</field>
+    </columns>
+    <description>SCRUM-553 AC11: Alle Reservierungen, die in den naechsten vier Wochen beginnen, nach Geraet gruppiert — Demand-Uebersicht fuer Einkaufsentscheidungen (welches Geraet ist hoch belastet, ob wir ein zweites buysollten).</description>
+    <filters>
+        <field>Demo_Reservation__c$Reservation_Upcoming_4W__c</field>
+        <operation>equals</operation>
+        <value>TRUE</value>
+    </filters>
+    <format>Summary</format>
+    <groupingsDown>
+        <field>Demo_Reservation__c$Reservation_Device__c.Name</field>
+        <sortOrder>Asc</sortOrder>
+    </groupingsDown>
+    <name>SCRUM553_Reservierungen_Naechste_4_Wochen</name>
+    <params>
+        <name>co</name>
+        <value>1</value>
+    </params>
+    <reportType>SCRUM553_Demo_Reservations__c</reportType>
+    <scope>organization</scope>
+    <showDetails>true</showDetails>
+    <showGrandTotal>true</showGrandTotal>
+    <showSubTotals>true</showSubTotals>
+    <timeFrameFilter>
+        <dateColumn>Demo_Reservation__c$Reservation_Start_Date__c</dateColumn>
+        <endDate>2099-12-31</endDate>
+        <interval>INTERVAL_CUSTOM</interval>
+        <startDate>2000-01-01</startDate>
+    </timeFrameFilter>
+</Report>

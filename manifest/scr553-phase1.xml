@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-553 Phase 1: Objekt + 8 Felder, Permission Sets (neu + Erweiterung
+     SCRUM468_Read + Agent_Field_Access wegen CustomField-Member, Pre-Push-Gate)
+     und die drei Layouts. Reihenfolge Haus: CustomField FIRST, dann Layout+PS. -->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>Demo_Reservation__c</members>
+        <name>CustomObject</name>
+    </types>
+    <types>
+        <members>Demo_Reservation__c.Reservation_Device__c</members>
+        <members>Demo_Reservation__c.Reservation_Customer__c</members>
+        <members>Demo_Reservation__c.Reservation_Colleague__c</members>
+        <members>Demo_Reservation__c.Reservation_Start_Date__c</members>
+        <members>Demo_Reservation__c.Reservation_End_Date__c</members>
+        <members>Demo_Reservation__c.Reservation_Status__c</members>
+        <members>Demo_Reservation__c.Reservation_Loan__c</members>
+        <members>Demo_Reservation__c.Reservation_Upcoming_4W__c</members>
+        <name>CustomField</name>
+    </types>
+    <types>
+        <members>SCRUM553_Reservation</members>
+        <members>SCRUM468_Read</members>
+        <members>Agent_Field_Access</members>
+        <name>PermissionSet</name>
+    </types>
+    <types>
+        <members>Demo_Reservation__c-Demo Reservation Layout</members>
+        <members>Demo_Devic__c-Demo Device Layout</members>
+        <members>Account-Account Layout</members>
+        <name>Layout</name>
+    </types>
+    <version>67.0</version>
+</Package>
