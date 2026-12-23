@@ -127,10 +127,6 @@ PR #301, Head c6916d0, CI-Smoke grün auf genau diesem Head (Architect-Review Ru
 - Probe-Skripte (uncommitted, tests/e2e/scratch/): scr555-r2-seed.apex,
   scr555-r2-protokoll.apex, probe555-r2.js (+out/out2.txt) — Blueprint für E2E-Seed/Spec;
   beim Runde-2-Abschluss löschen oder kommitieren.
-- Report-UI-Lese-Muster gemessen: Frame lightningReportApp; Total-Zeile stabil (2 Reads 4 s);
-  Custom-ReportType = ARIA-Zeilen (row-Lines zaehlen), AccountList-Typ ebenfalls Frame-Text;
-  Checkbox-Zelle rendert Text 'feature included' (kosmetisch).
-
 ### Runde 2 (Fortsetzung, 24.12. 00:00–00:35) — D1 verifiziert; Reports verifiziert; NEUER DEFECT SCRUM-558; Routing an Developer
 
 - **D1 DOM-Probe** (Skript tests/e2e/scratch/probe555-r3.js, Output probe555-r3-out.txt,
@@ -163,3 +159,29 @@ PR #301, Head c6916d0, CI-Smoke grün auf genau diesem Head (Architect-Review Ru
 - **Routing**: SCRUM-555 -> 'In Bearbeitung' (Transition 2), developer-agent (Kommentar 24997).
   Runde-3-Items: E2E-Spec tests/e2e/SCRUM-555-referenzanfrage.spec.ts, Apex-Scoped-Re-Run
   (ReferenzanfrageTest, SCRUM555FlsTest), Coverage-Tabelle (11 Zeilen) + HTML-Report, Sweep.
+
+### Runde 3 vorbereitet (24.12.) — E2E-Spec geschrieben + Startplan
+- **E2E-Spec** tests/e2e/SCRUM-555-referenzanfrage.spec.ts (8 Tests serial): AC4-Liste
+  (Gleich-Branche-zuerst + G2/G4/G5/unmarkiert NICHT in Liste), AC1-Markierung (Default
+  heute+365 per SOQL-Readback ISO->DD.MM.YYYY), AC5-Zusage (Panel-Anfrage -> Decision_By/
+  Date-Stempel per SOQL -> Kontaktdaten-Button freigeschaltet), AC5-Ablehnung (Guard ohne
+  Begruendung: SOQL-Status bleibt Offen; mit Begruendung durchgesetzt + Panel-Text
+  'Begründung: ...'), AC9-Protokoll (Writeback Letzte_Nutzung + Zaehler per SOQL), AC3-
+  Widerruf (Theta raus aus Panel-Liste), AC11-Report1/Report2 (Stable-Total vs. Live-
+  SOQL-Ground-Truth; Report-1-Name bleibt je 24993 — NICHT als Bug werten).
+- Seed tests/e2e/scr555-e2e-seed.apex: Prefix TEST-555-E2E-<stamp> (sweepet Alte vorab),
+  quarterKey via public ReferenzanfrageService.quarterKey; Clean scr555-e2e-clean.apex
+  sweepet NUR E2E-Prefix — R2-Fixtures bleiben 558-Repro bis Story-Ende (separater
+  manueller Sweep).
+- Spec-Haertungen (Selbstreview vor Commit): Dummy-Assertion entfernt; Datums-Assertions
+  gegen SOQL-Readback statt Lokal-Datum (Org-TZ-Falle: 00:40 CET = Vortag UTC);
+  Decision-Stempel per SOQL statt User-Name-Text; Label-Strings verifiziert (R2-Probe
+  10/10 + field-meta: 'Zustimmung gueltig bis', 'Referenzart', 'Status', 'Gespraech*'-
+  Labels; Picklist-Optionen Telefonat/Zugesagt/Abgelehnt/Positiv).
+- Runde-3-Reihenfolge (nach 558-Fix, Head > eec8e34): (1) smoke -> Spec-Lauf, (2) 558-Fix-
+  Verifikation + 'Zustimmung bis'-Spalten-Assert NACHSCHÄRFEN (Spec umskipt die Datums-
+  spalte bewusst, bis der Fix da ist), (3) Apex-Scoped-Re-Run ReferenzanfrageTest +
+  SCRUM555FlsTest (Observed-Spalte; NICHT waehrend Developer-Gate-Laeufen — Test-Budget),
+  (4) Coverage-Tabelle (11 Zeilen) + HTML-Report (test-report/index.html aus SHARED
+  Checkout an Jira), (5) R2-Fixture-Sweep (Prefix TEST-555-R2, Kinder zuerst), (6)
+  Sign-off: Kommentar + 'Deployment' + devops-agent + Ping (4 Aktionen).
