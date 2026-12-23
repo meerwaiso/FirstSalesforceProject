@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-555 PS 4/4: System — Scheduler-User, CLI-Target-User, menschlicher
+     Test-Account. viewAll+modifyAll auf Referenzanfrage__c; Mechanismus-
+     felder am Account editierbar (Haus 505/550: Mechanismus-Felder in JEDEM
+     Kontext, der schreibt — Scheduler, Trigger-Kontext des agierenden Users,
+     Batch-Runner). -->
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>SCRUM555_System</fullName>
+    <description>SCRUM-555: System-Mechanik (Batches Eskalation/Erneuerung, Trigger-Writebacks, CLI/Test-User). viewAll+modifyAll auf Referenzanfragen, Edit auf Mechanismus-Felder.</description>
+    <label>SCRUM555 System</label>
+    <objectPermissions>
+        <allowCreate>true</allowCreate>
+        <allowDelete>false</allowDelete>
+        <allowEdit>true</allowEdit>
+        <allowRead>true</allowRead>
+        <modifyAllRecords>true</modifyAllRecords>
+        <viewAllRecords>true</viewAllRecords>
+        <object>Referenzanfrage__c</object>
+    </objectPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Referenzanfrage__c.Eskaliert_Am__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Referenzanfrage__c.Decision_By__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Referenzanfrage__c.Decision_Date__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Referenzanfrage__c.Status__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Account.Zustimmung_Erneuerung_Notify_Am__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Account.Noch_nicht_angefragt__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Account.Letzte_Referenznutzung_Am__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Account.Letzte_Referenznutzung_Opportunity__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Account.Referenz_Nutzungsschluessel__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Account.Referenz_Nutzungen_Quartal__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+</PermissionSet>
