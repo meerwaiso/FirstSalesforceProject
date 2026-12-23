@@ -41,3 +41,46 @@ PR #301, Head c6916d0, CI-Smoke grün auf genau diesem Head (Architect-Review Ru
 - Report an Jira: HTML aus test-report/index.html aus dem SHARED Checkout anhängen (Allowlist = Shared Checkout, Worktree-Pfad wird abgelehnt).
 
 ## Befunde
+
+### Runde 1 (23.12., Tester) — ERGEBNIS: RÜCKGABE an Developer-Agent, zwei Defekte
+
+**D1 — LWC-Panel nicht platziert (blockiert AC4 + Panel-Pfade von AC5/AC8):**
+- Pfad 1: FlexiPage-SOQL (Tooling): 15 Seiten, KEINE Opportunity-Record-Seite.
+- Pfad 2 (UI-Probe 22:44): /lightning/r/Opportunity/<Probe-Opp>/view rendert Standard-Seite;
+  Marker 'Referenzkunden'/'Verfügbare Referenzen'/'Anfragen'/'Kontaktdaten' = 0 im body.innerText.
+- Org-Setup-Schritt 2 des Designs (App Builder) wurde nicht ausgeführt und nicht read-back-gegeben
+  (Developer-Notizen Phasen 1–6 nennen ihn nicht; Architect-Handoff nennt ihn nicht als erledigt).
+
+**D2 — Referenzanfrage__c ohne Layout: Entscheidung + Protokoll per UI unerreichbar:**
+- Layout-SOQL (Tooling): nur 4 Opportunity-Layouts, KEIN Referenzanfrage__c-Layout.
+- UI-Probe Record-Page (RAQ-0000, a0kWU00000Yrrx3YAB): Details zeigt nur Standardfelder
+  (Anfrage-Nr., Owner, Account, Opportunity, Created/Modified By) — Status__c,
+  Entscheidung_Begruendung__c, Gespraech_* fehlen (Marker-Scan über gesamten Text: 0 Treffer).
+- List Views rendern: 'Offene Referenzanfragen' 1 Zeile, Spalten Anfrage-Nr./Account/Opportunity/Status;
+  'Meine Referenzanfragen' hat KEINE NAME-Spalte (Zeilenfilter per RAQ-Nummer schlägt fehl).
+  Inline-Edit nicht conclusively geprüft — für das Urteil irrelevant: AC9 braucht
+  Gespraech_Datum/Ergebnis/Notiz, die in KEINER ListView als Spalte stehen und auf der
+  Record-Page (D2) ebenfalls nicht existieren.
+- Design-Ursache: Design spezifiziert Layouts nur für Account (Komponente #9);
+  ein Layout/FlexiPage für Referenzanfrage__c wurde nicht designet -> Architect-Konsultation
+  beim Fix empfohlen (Tester überstimmt keine Architektur-Entscheidung).
+
+### Verifiziert OK in Runde 1
+- Smoke 2/2 grün (29.5 s) — Session-Layer intakt, auth/storage-state.json im Worktree erzeugt.
+- AC1-Trigger-Default gemessen (anon Seed): Erstmarkierung ohne Gültig-bis -> heute+365
+  (2027-12-23) ✓; expliziter Wert (+30 Tage) wird übernommen ✓.
+- PSA-Read-back eigene Messung: 4 PS × 2 User (devops-agent, Meerwais Osmani) = 8 Zeilen ✓.
+- Reports existieren (Folder Sales): SCRUM555_Referenznutzung_Quartal = 00OWU00000SNrmg2AD,
+  SCRUM555_Nie_angefragte_Referenzkunden = 00OWU00000SNrmf2AD. AC11-UI-Verifikation steht aus
+  (kommt in Runde 2 nach dem Fix).
+- Probe-Fixtures gesweept: 0 Accounts/0 Requests mit TEST-555-PROBE; Scratch-Skripte entfernt.
+- AC2/AC3/AC6/AC7/AC8/AC10 + FLS/Sharing-Negativ: benannte Apex-Artefakte im GitHub-Review gemappt
+  (33/33 apex-gate beim Developer) — Tester-Re-Run folgt in Runde 2, Ticket liegt bis dahin beim Developer.
+
+### Repo-/Org-Fakten (gemessen Runde 1)
+- Opportunity-Seed per anon Apex: Name+AccountId+StageName+CloseDate reicht; Account-Insert mit
+  Ist_Referenzkunde__c=true setzt den +365-Default auch im Anon-Kontext (Insert-Zweig der Guards).
+- Referenzanfrage__c hat Auto-Nummer (RAQ-0000ff); Share-Zeilen nach Insert wirft der Trigger.
+- Worktree ohne node_modules -> Symlink auf Shared-Checkout-node_modules funktioniert (Smoke/Probe grün).
+- Probe-Rezept (bei Fix erneut auszuführen): FlexiPage-SOQL + UI-Probe Opportunity-Page (Marker)
+  + Layout-SOQL Referenzanfrage__c + Record-Page-Marker-Scan.
