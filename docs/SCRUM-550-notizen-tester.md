@@ -87,3 +87,9 @@ Hart erkämpfte Befunde — jede Zeile verifiziert, mit Fundstelle.
 - **T7 erweitert** (Architect 24947 Punkt 7): a) Verbrauchs-Record-Felder (Ist Ueberzug + 13,00), b) Case-Liste (Heading + Ueberzug-Zeile True/13,00). Timeout 180 s.
 - **Aktuelle Fixture-Zeile**: Ueberzug-Zeile ist jetzt VERBR-0056 (a0hWU00000bm7bRYAQ) — Backfill-Replay hat Zeilen neu erzeugt (Voll-Replay nach ADR-3); alte VERBR-0009 nicht mehr aktiv.
 - **Retest-Lauf 1 (12:40)**: T1-T6 GRUEN (T6-Grid bei 78 s), T7 rot — aber am OWN-TEST-Trap: `getByRole('row').filter({hasText: /True Ist Überzug/})` findet die Zeile nicht, weil Related-List-Zeilen textContent-LEER sind (geschlossene Shadow-Root — gleicher Trap wie Lookup/Sonde 550c; error-context zeigt die Zeile trotzdem). Fix: `getByRole('rowheader', {name:'True Ist Überzug'})` + `getByRole('gridcell', {name:'13,00'})` — role+name matcht gegen den ACCESSIBLE NAME aus dem a11y-Baum, nicht gegen textContent.
+- **Retest-Lauf 2 (13:00, db846ec): E2E 7/7 GRUEN (3.3 min)** — T7 gruen mit role+name-Locatoren. Finale Testphase-Stands:
+  - E2E 7/7 (AC8, AC1/AC2, AC5-Daten, AC7+S5, AC10, AC5-UI)
+  - Apex: Developer-Run 707WU00001cOTXW 13/13 (EngineTest 9 inkl. caseMirror + FlsTest 4 inkl. Case__c-Matrix); volle Suite 25/25 war vor Engine-Aenderung gruen (707WU00001cITIn); CI laeuft auf den Head
+  - AC9-Spotcheck live verifiziert (2 Mails, Einmaligkeit, Import stumm) — Notify-Job unverseit 5c4e621/cb5f72d
+  - SCRUM-551-Fix visuell + E2E bestaetigt (Sonde 550k-Screenshot + T7)
+  - URTEIL: an DevOps-Agent (Deployment). Deckungstabelle in Jira-Kommentar (AC5-Zeile jetzt PASS).
