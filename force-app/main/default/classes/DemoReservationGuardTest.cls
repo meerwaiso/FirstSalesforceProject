@@ -251,7 +251,10 @@ private class DemoReservationGuardTest {
         Date movedEnd = null;
         // Owner = the saving user: in Test-Kontext ist der Running User der
         //@TestSetup-User — der ist zugleich Eigentümer (AC1-Default).
-        System.runAs([SELECT Id, Name FROM User WHERE Id = :UserInfo.getUserId()]) {
+        // runAs braucht EINEN User (gemessen: Inline-SOQL-Liste ->
+        // "runAs requires a single argument of type 'User' or 'Version'").
+        User current = [SELECT Id, Name FROM User WHERE Id = :UserInfo.getUserId()];
+        System.runAs(current) {
             res = mkRes(dev, cust, TODAY + 5, TODAY + 10);
             insert res;
             update new Demo_Reservation__c(Id = res.Id, Reservation_Status__c = 'Cancelled');
