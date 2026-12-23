@@ -2,9 +2,9 @@
 <ListView xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Offene_Referenzanfragen</fullName>
     <columns>NAME</columns>
-    <columns>Referenzanfrage__c.Account__c</columns>
-    <columns>Referenzanfrage__c.Opportunity__c</columns>
-    <columns>Referenzanfrage__c.Status__c</columns>
+    <columns>Account__c</columns>
+    <columns>Opportunity__c</columns>
+    <columns>Status__c</columns>
     <filterScope>Everything</filterScope>
     <filters>
         <field>Status__c</field>

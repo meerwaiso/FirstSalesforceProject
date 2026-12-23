@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Opportunity__c</fullName>
+    <deleteConstraint>Restrict</deleteConstraint>
     <description>SCRUM-555: Die Chance, fuer die der Rep ein Referenzgespraech braucht. Required — keine fieldPermissions-Eintraege in PS (Haus 505a).</description>
     <label>Opportunity</label>
     <referenceTo>Opportunity</referenceTo>

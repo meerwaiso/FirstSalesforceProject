@@ -3,7 +3,6 @@
     <fullName>Entscheidung_Begruendung__c</fullName>
     <description>SCRUM-555: Pflicht bei Ablehnung (Trigger-Guard, ADR-7) — der anfragende Rep wird ueber die Ablehnung mit Begruendung sofort informiert.</description>
     <label>Entscheidungsbegruendung</label>
-    <length>320</length>
     <required>false</required>
     <type>TextArea</type>
 </CustomField>

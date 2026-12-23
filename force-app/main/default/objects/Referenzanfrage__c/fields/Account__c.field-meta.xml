@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Account__c</fullName>
+    <deleteConstraint>Restrict</deleteConstraint>
     <description>SCRUM-555: Der angefragte Referenzkunde. Required — keine fieldPermissions-Eintraege in PS (Plattform lehnt fieldPermissions auf required Feldern ab, Haus 505a).</description>
     <label>Account</label>
     <referenceTo>Account</referenceTo>
