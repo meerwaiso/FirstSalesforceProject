@@ -419,13 +419,14 @@ public with sharing class ReferenzanfrageTest {
         insert new DiscountApprovalManager__c(Rep__c = fixtureUser('owner1').Id,
                                               Manager__c = fixtureUser('tl1').Id);
         Opportunity o = mkOpp(a.Id, 'SCR555 ESC opp');
-        // CreatedDate 7 Kalendertage zuruecksetzen (Test.setCurrentDate vor Insert)
-        Test.setCurrentDateTime(DateTime.newInstance(Date.today().addDays(-9), Time.newInstance(0, 0, 0, 0)));   // >= 3 Werktage
         System.runAs(fixtureUser('rep1')) {
             ReferenzanfrageService.createRequest(a.Id, o.Id);
         }
-        Test.setCurrentDateTime(DateTime.newInstance(Date.today(), Time.newInstance(0, 0, 0, 0)));
         Id reqId = [SELECT Id FROM Referenzanfrage__c WHERE Account__c = :a.Id LIMIT 1].Id;
+        // Haus 509 (SCRUM509DiscountApprovalTest Z.713): Test.setCreatedDate —
+        // setCurrentDate/setCurrentDateTime existieren in API 67 NICHT
+        // (Compiler-Beleg 2026-12-23). 9 Kalendertage >= 3 Werktage.
+        Test.setCreatedDate(reqId, DateTime.now().addDays(-9));
 
         Test.startTest();
         Database.executeBatch(new ReferenzEscalationBatch(), 50);
@@ -451,11 +452,11 @@ public with sharing class ReferenzanfrageTest {
         Account a = mkRefAccount('SCR555 ESC2', 'Electronics');
         // KEIN Mapping, owner1 hat keine ManagerId (Fixture-User) → Fallback O-4
         Opportunity o = mkOpp(a.Id, 'SCR555 ESC2 opp');
-        Test.setCurrentDateTime(DateTime.newInstance(Date.today().addDays(-9), Time.newInstance(0, 0, 0, 0)));
         System.runAs(fixtureUser('rep1')) {
             ReferenzanfrageService.createRequest(a.Id, o.Id);
         }
-        Test.setCurrentDateTime(DateTime.newInstance(Date.today(), Time.newInstance(0, 0, 0, 0)));
+        Id reqId2 = [SELECT Id FROM Referenzanfrage__c WHERE Account__c = :a.Id LIMIT 1].Id;
+        Test.setCreatedDate(reqId2, DateTime.now().addDays(-9));
         Integer mailsBefore = ReferenzanfrageNotify.sentCount;
         Test.startTest();
         Database.executeBatch(new ReferenzEscalationBatch(), 50);
@@ -469,16 +470,24 @@ public with sharing class ReferenzanfrageTest {
 
     @isTest
     static void workingDaysSince_moFrOhneFeiertage() {
-        // Mo 21.12.2026 → Mi 23.12.2026: Di + Mi = 2 volle Werktage
-        Test.setCurrentDateTime(DateTime.newInstance(Date.newInstance(2026, 12, 23), Time.newInstance(0, 0, 0, 0)));
-        DateTime start = DateTime.newInstance(Date.newInstance(2026, 12, 21), Time.newInstance(0, 0, 0, 0));
-        System.assertEquals(2, ReferenzanfrageService.workingDaysSince(start),
-            'workingDaysSince: Mo->Mi = 2 (Kopie DiscountApprovalService:432).');
-        // Fr 18.12.2026 → Mo 21.12.2026: nur Sa/So dazwischen = 0 Werktage
-        Test.setCurrentDateTime(DateTime.newInstance(Date.newInstance(2026, 12, 21), Time.newInstance(0, 0, 0, 0)));
-        DateTime fri = DateTime.newInstance(Date.newInstance(2026, 12, 18), Time.newInstance(0, 0, 0, 0));
-        System.assertEquals(0, ReferenzanfrageService.workingDaysSince(fri),
-            'workingDaysSince: Wochenende zaehlt nicht.');
+        // Date-Mocking existiert in API 67 nicht (Compiler-Beleg) — House-Weg
+        // (SCRUM509DiscountApprovalTest Z.713) ist Test.setCreatedDate auf
+        // Datensatz-Ebene. Deterministische Units hierfuer:
+        // (a) isWeekend ist eine pure Funktion — feste Daten:
+        System.assertEquals(true, ReferenzanfrageService.isWeekend(Date.newInstance(2026, 12, 19)),
+            'isWeekend: 19.12.2026 ist Samstag.');
+        System.assertEquals(true, ReferenzanfrageService.isWeekend(Date.newInstance(2026, 12, 20)),
+            'isWeekend: 20.12.2026 ist Sonntag.');
+        System.assertEquals(false, ReferenzanfrageService.isWeekend(Date.newInstance(2026, 12, 21)),
+            'isWeekend: 21.12.2026 ist Montag.');
+        // (b) workingDaysSince: JEDES 7-Tage-Fenster enthaelt genau 5 Werktage
+        // (unabhaengig vom Test-Laufdatum)
+        DateTime start = DateTime.newInstance(Date.today().addDays(-7), Time.newInstance(0, 0, 0, 0));
+        System.assertEquals(5, ReferenzanfrageService.workingDaysSince(start),
+            'workingDaysSince: 7-Tage-Fenster = genau 5 Werktage.');
+        // (c) null startet bei 0
+        System.assertEquals(0, ReferenzanfrageService.workingDaysSince(null),
+            'workingDaysSince: null = 0.');
     }
 
     // ---------------------------------------------------------------- Erneuerung (AC2)
