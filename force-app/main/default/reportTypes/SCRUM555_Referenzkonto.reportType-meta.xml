@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-557: eigener Report-Typ (base Account) fuer den Report
+     SCRUM555_Nie_angefragte_Referenzkunden. Grund (gemessen 2026-12-23):
+     der Standard-Typ AccountList exposelt nur 7 feste Spalten
+     (Analytics-Describe: DUE_DATE, USERS.NAME, ACCOUNT.NAME, ADDRESS1_STATE,
+     TYPE, RATING, LAST_UPDATE) — die Referenz-Checkbox-Felder sind dort
+     NICHT enthalten, Filter darauf lieferten 0 Zeilen. Haus-Prezedenz fuer
+     exakt denselben Befund: SCRUM521_Schluesselkunden_Gruppen (2026-12-10,
+     Account-CRT). Shape geklont aus SCRUM521/SCRUM483 (sections/columns mit
+     checkedByDefault/field/table + masterLabel). -->
+<ReportType xmlns="http://soap.sforce.com/2006/04/metadata">
+    <baseObject>Account</baseObject>
+    <category>other</category>
+    <deployed>true</deployed>
+    <description>SCRUM-555/557: Eine Zeile pro Account mit Referenz-Kennzeichen (Ist_Referenzkunde, Noch_nicht_angefragt), Referenzart, Zustimmung gueltig bis, Industry und Owner — Basis fuer den Report SCRUM555_Nie_angefragte_Referenzkunden.</description>
+    <label>SCRUM-555 Referenzkunden</label>
+    <sections>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Name</field>
+            <table>Account</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Industry</field>
+            <table>Account</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Owner.Name</field>
+            <table>Account</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Ist_Referenzkunde__c</field>
+            <table>Account</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Noch_nicht_angefragt__c</field>
+            <table>Account</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Referenzart__c</field>
+            <table>Account</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Zustimmung_Gueltig_Bis__c</field>
+            <table>Account</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>CreatedDate</field>
+            <table>Account</table>
+        </columns>
+        <masterLabel>SCRUM-555 Referenzkunden</masterLabel>
+    </sections>
+</ReportType>

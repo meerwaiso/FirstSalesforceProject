@@ -160,3 +160,54 @@ Repo-Survey-Basis: origin/master @ ea35171 (fetch 2026-12-23). Org: Test-Org via
 - Quartals-Filter-Frage (Architect an Developer/PO): Developer-Votum = **Fast-Follow** — Report ist
   fuer AC11 testbar wie er steht; Scoping-Entscheidung (relativer Quartalsfilter vs. All-Zeit-Sicht)
   gehoert zur PO zusammen mit O-5 (Zaehler-Semantik).
+
+## Runde 2b — SCRUM-557 (Report-2-Fix) + Report-1 nach PO 24985 (2026-12-23)
+
+### SCRUM-557: Root Cause war der Report-TYP, nicht der Filterwert
+- **Gemessen (Analytics-Describe AccountList, 2026-12-23): der Standard-Typ exposelt
+  nur 7 feste Spalten** (DUE_DATE, USERS.NAME, ACCOUNT.NAME, ADDRESS1_STATE, TYPE,
+  RATING, LAST_UPDATE) — Ist_Referenzkunde__c / Noch_nicht_angefragt__c fehlen.
+  Filter auf nicht-exposierte Felder => 0 Zeilen unabhaengig vom Wert (1 vs True war
+  ein Sekundaerbefund: Dateikopf zitierte die True-Praezedenz der STANDARD-Typen,
+  schrieb aber 1).
+- **Haus-Praezedenz uebersehen in Phase 5**: SCRUM521_Schluesselkunden_Gruppen
+  (2026-12-10) hat EXAKT denselben Befund gemessen und mit Account-CRT geloest
+  ("der Standard-Typ AccountList exposelt die neuen Account-Felder nicht").
+  Lehre: Precedent-Suche nach ROOT CAUSE, nicht nur nach Komponententyp.
+- **Fix**: neuer Typ `SCRUM555_Referenzkonto` (base Account, Shape-Clone 521/483:
+  sections/columns checkedByDefault/field/table + masterLabel); Report 2 stellt
+  reportType um (`SCRUM555_Referenzkonto__c` — MIT __c-Suffix, Haus 532; Manifest-
+  Member nackt), Tokens `Account$field`, Checkbox-Wert **1** (CRT-Praezedenz
+  SCRUM483 — Standard-Typen nutzen True, Kontexte unterscheiden sich),
+  timeFrameFilter dateColumn `Account$CreatedDate` (Haus 532: dateColumn muss
+  Typ-Spalte sein), CreatedDate in die Typ-Sections aufgenommen.
+- **Deploy-Reihenfolge**: Typ VOR Reports (Haus 532). Deploy Succeeded;
+  **Report-ID stabil** (00OWU00000SNrmf2AD ueber Typ-Wechsel erhalten).
+- **Evidenz**: Ground-Truth-SOQL = 1 Account; Report-Ausfuehrung via Analytics-API
+  (GET /analytics/reports/{id}) => factMap `0!T` = **1 Zeile**: Electronics /
+  Nur_Nennung / 2027-02-21 / Owner — exakt die Delta-Fixture des Testers.
+  Report 1 laeuft fehlerfrei nach Filter-Entfernung.
+- **Org-Version Report 2 carried** (Haus ADR-7): Org hat `dateGranularity Day` auf
+  die Account$Name-Gruppierung ergaenzt (gleiches Muster wie Phase 5) — Org-Body
+  uebernommen, Kommentar-Header via Script erneut angehaengt.
+
+### Report 1 nach PO-Entscheidung 24985 (All-Zeit-Sicht)
+- Hartcodierter Quartalsfilter (THIS_QUARTER/NEXT_QUARTER auf Gespraech_Datum__c)
+  **ENTFERNT** (PO: "once a quarter" = Review-Rhythmus, nicht Daten-Scope;
+  ad-hoc-Filterung bleibt User-Sache im UI). Reports ohne <filter>-Element sind
+  Haus-gueltig (5 Prezedenz-Dateien). timeFrameFilter bleibt (breites All-Zeit-
+  Fenster INTERVAL_CUSTOM 2000-2099). Beschreibung auf All-Zeit-Semantik umgestellt.
+- **Name BEHALTEN** (SCRUM555_Referenznutzung_Quartal) — ID-Stabilitaet fuer
+  Runde 2; Umbenennung = neue ID, Vorschlag liegt beim Architect.
+- Aktenkorrektur Tester (Kommentar): der Quartalsfilter existierte bereits in
+  c6916d0 und war im Dateikopf dokumentiert — Architect-Review-Punkt 1
+  ("traegt den Filter NICHT") war unzutreffend; die Fragemusik zum Fast-Follow
+  ist damit erledigt (PO haelt All-Zeit fuer richtig).
+
+### D1-Status
+- Architect-Entscheidung: Option 1 (App-Builder-UI-Schritt, User-Klick,
+  Praezedenz 546). Artefakte in scratch/d1-prepared/ — ACHTUNG: Scratch wird
+  nach 24h gepruned; Re-Anlage in ~2 Min aus Repo-Clone-Quellen
+  (flexipages/Discount_Request_RecordPage + objects/Discount_Request__c/
+  object-meta.xml actionOverrides-Form, Haus 508/509). Aktivierungs-Read-back
+  = Tester-DOM-Probe in Runde 2 (CLI/record-ui zeigt die Platzierung nicht).

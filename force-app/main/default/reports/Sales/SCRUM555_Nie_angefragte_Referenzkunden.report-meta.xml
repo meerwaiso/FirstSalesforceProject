@@ -1,30 +1,39 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- SCRUM-555 AC11 Report 2: nie angefragte Referenzkunden — reportType
-     AccountList (&quot;Account&quot; ist KEIN gueltiger Wert, gemessener Haus-
-     Kommentar). Checkbox-Filterwert True = Haus-Prezedenz (Marketing_Konsent,
-     SCRUM467). Org-Version carried (Haus ADR-7, Drift-Gate-Paritaet).
-     Report-Tab-Sichtbarkeit = Org-Schritt, nicht Source. -->
+<!-- SCRUM-555 AC11 Report 2 / SCRUM-557: nie angefragte Referenzkunden.
+     ROOT CAUSE (gemessen 2026-12-23): Standard-Typ AccountList exposelt nur
+     7 feste Spalten (Analytics-Describe) — Custom-Account-Felder fehlen,
+     Filter darauf lieferten 0 Zeilen. Haus-Prezedenz fuer denselben Befund:
+     SCRUM521 (2026-12-10, Account-CRT). Loesung: eigener Report-Typ
+     SCRUM555_Referenzkonto (base Account). Checkbox-Filterwert 1 =
+     CRT-Haus-Prezedenz (SCRUM483; Standard-Typen nutzen True — die Kontexte
+     unterscheiden sich). timeFrameFilter: dateColumn Account$CreatedDate
+     (Haus 532: dateColumn muss Typ-Spalte sein), INTERVAL_CUSTOM
+     2000-2099 = All-Zeit-Sicht (PO 24985). Nach Deploy: Org-Version
+     retrieved und carried (Haus ADR-7). -->
 <Report xmlns="http://soap.sforce.com/2006/04/metadata">
     <columns>
-        <field>Account.Referenzart__c</field>
+        <field>Account$Industry</field>
     </columns>
     <columns>
-        <field>Account.Zustimmung_Gueltig_Bis__c</field>
+        <field>Account$Referenzart__c</field>
     </columns>
     <columns>
-        <field>USERS.NAME</field>
+        <field>Account$Zustimmung_Gueltig_Bis__c</field>
     </columns>
-    <description>SCRUM-555 AC11: Referenzkunden mit gueltiger Markierung, die noch nie angefragt wurden (Noch_nicht_angefragt__c = True) — Gegenstueck zur Quartalsnutzung: diese Kunden wurden bisher nie fuer ein Referenzgespraech angefragt.</description>
+    <columns>
+        <field>Account$Owner.Name</field>
+    </columns>
+    <description>SCRUM-555 AC11 (SCRUM-557-Fix): Referenzkunden mit gueltiger Markierung, die noch nie angefragt wurden (All-Zeit-Sicht, PO 24985) — Gegenstueck zur Nutzungsuebersicht.</description>
     <filter>
         <criteriaItems>
-            <column>Account.Ist_Referenzkunde__c</column>
+            <column>Account$Ist_Referenzkunde__c</column>
             <columnToColumn>false</columnToColumn>
             <isUnlocked>false</isUnlocked>
             <operator>equals</operator>
             <value>1</value>
         </criteriaItems>
         <criteriaItems>
-            <column>Account.Noch_nicht_angefragt__c</column>
+            <column>Account$Noch_nicht_angefragt__c</column>
             <columnToColumn>false</columnToColumn>
             <isUnlocked>false</isUnlocked>
             <operator>equals</operator>
@@ -35,7 +44,7 @@
     <format>Summary</format>
     <groupingsDown>
         <dateGranularity>Day</dateGranularity>
-        <field>ACCOUNT.NAME</field>
+        <field>Account$Name</field>
         <sortOrder>Asc</sortOrder>
     </groupingsDown>
     <name>SCRUM555_Nie_angefragte_Referenzkunden</name>
@@ -43,13 +52,13 @@
         <name>co</name>
         <value>1</value>
     </params>
-    <reportType>AccountList</reportType>
+    <reportType>SCRUM555_Referenzkonto__c</reportType>
     <scope>organization</scope>
     <showDetails>true</showDetails>
     <showGrandTotal>true</showGrandTotal>
     <showSubTotals>true</showSubTotals>
     <timeFrameFilter>
-        <dateColumn>DUE_DATE</dateColumn>
+        <dateColumn>Account$CreatedDate</dateColumn>
         <endDate>2099-12-31</endDate>
         <interval>INTERVAL_CUSTOM</interval>
         <startDate>2000-01-01</startDate>
