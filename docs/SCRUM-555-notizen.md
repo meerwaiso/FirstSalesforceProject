@@ -44,8 +44,9 @@ Repo-Survey-Basis: origin/master @ ea35171 (fetch 2026-12-23). Org: Test-Org via
 - fls-gate.py: jedes neue Feld braucht fieldPermissions-Eintrag (required/MD exempt —
   required-Felder: Plattform lehnt fieldPermissions ab, Haus 505a).
 - Apex-Gate: scripts/apex-gate.sh --base origin/master --tests <cls> (scoped green ≠ Gate).
-- CronTrigger/ScheduledJob in Test-Org NICHT querybar → Evidenz System.schedule +
-  AsyncApexJob nach erstem Fire.
+- CronTrigger in Test-Org querybar per PLAIN `sf data query` (ohne -t) — KORREKTUR
+  2026-12-23 (Architect Kommentar 24980, selbst gemessen); Tooling(-t)/REST-Pfade
+  lehnen es ab (Haus-504/521-Differenz). Evidenz: State=WAITING-Read-back.
 - Feiertag__c existiert (Objekt) und wird genutzt von KontingentRecalcJob/
   CaseReminderService/DiscountApprovalService — 509 hat trotzdem Mo–Fr ohne
   Feiertagstabelle gewählt (O-3 dort).
@@ -64,7 +65,7 @@ Repo-Survey-Basis: origin/master @ ea35171 (fetch 2026-12-23). Org: Test-Org via
 # SCRUM-555 Notizen (Developer) — ab hier Developer-Abschnitt, überlebt Kompression
 
 ## O-3 Kollisionsprüfung Scheduler (erledigt 2026-12-23)
-- Org hat 12 Scheduled Jobs (AsyncApexJob JobType='ScheduledApex', alle Queued; CronTrigger in Test-Org nicht querybar — Haus-Befund bestätigt).
+- Org hat 12 Scheduled Jobs (AsyncApexJob JobType='ScheduledApex', alle Queued; CronTrigger per plain data query querybar — 2026-12-23 korrigiert, Haus-521).
 - 04:00 bereits durch andere Tickets vorgeschlagen: AccountSatisfactionScheduler, KontingentNotifyScheduler, OpportunityRiskScheduler; 04:30: DemoReservationScheduler.
 - ENTSCHEIDUNG: Eskalation CRON `0 10 4 * * ?` (04:10), Erneuerung `0 20 4 * * ?` (04:20) — frei, nah am Design-Willen. CRON ist Laufzeit (System.schedule in Test-Org), KEINE Metadata.
 
@@ -104,9 +105,58 @@ Repo-Survey-Basis: origin/master @ ea35171 (fetch 2026-12-23). Org: Test-Org via
 - **apex-gate GREEN** (validate + in-sync + run): `scripts/apex-gate.sh --base origin/master --tests ReferenzanfrageTest,SCRUM555FlsTest` — 33/33 Tests, Outcome Passed.
 - **Coverage** (sf apex run test --code-coverage): ReferenzAnfrageController 88%, ReferenzanfrageHandler 97%, ReferenzanfrageService 99%, ReferenzanfrageNotify/Batches/Scheduler/Trigger 95-100% — alle >= 85%.
 - **fls-check.sh Account Referenzart__c**: URTEIL "Sichtbar fuer devops-agent@cline.test"; Zuweisung 4 PS x 2 Benutzer (devops-agent@cline.test, meerwais.osmani@resourceful-bear-6f1u4j.com) = 8 PermissionSetAssignment-Zeilen.
-- **Scheduler**: System.schedule ohne Exception ausgefuehrt fuer "SCRUM-555 Referenz-Eskalation (04:10)" (CRON 0 10 4 * * ?) und "SCRUM-555 Referenz-Erneuerung (04:20)" (0 20 4 * * ?). Evidenzgrenze: CronTrigger UND ScheduledApex in dieser Org nicht querybar (REST, Tooling UND anon Apex — House-Befund bestaetigt und erweitert). Vor-Schedule-Messung: 0 sichtbare Jobs (keine Kollision).
+- **Scheduler**: System.schedule ohne Exception ausgefuehrt fuer "SCRUM-555 Referenz-Eskalation (04:10)" (CRON 0 10 4 * * ?) und "SCRUM-555 Referenz-Erneuerung (04:20)" (0 20 4 * * ?). READ-BACK nachtraeglich erbracht (2026-12-23, plain `sf data query`): beide CronTrigger State=WAITING — 08eWU00000xz7R2YAI (0 10 4 * * ?), 08eWU00000xz7R3YAI (0 20 4 * * ?), StartTime 2026-12-23T21:17:33Z. KORREKTUR eines frueheren Befunds: 'nicht querybar' galt nur Tooling(-t)/REST/anon-Apex-Pfaden; plain data query funktioniert (Haus-521, ArchitectKommentar 24980). Vor-Schedule-Messung: 0 sichtbare Jobs (keine Kollision).
 - **relationshipName FINAL**: Element im Metadata PFLICHT (Validate: "Must specify: relationshipName"), WERT wird vom Deploy IGNORIERT — Haus-Messung: Handover_Acct_From -> Org Handed_Over_From__r; Cases_Drittparty_Fabrikant -> Org Drittparty_Fabrikant__r; Phase 1: Referenzanfragen -> Org Account__r. Org-Pfade = Default (Account__r/Opportunity__r/Decision_By__r). ACHTUNG Release: Prod-Verhalten bei Erst-Anlage nicht messbar (nie deployt) — Drift-Gate/release-deploy.py ist das Netz; falls Prod den Wert anwendet, sind die zwei Controller-SOQL-Pfade anzupassen.
 - **Controller-Messbefunde** (Probe555Share/ProbeWS, inzwischen geloescht): (1) Apex-SOQL ENFORCELT FLS im User-Kontext — "No such column" fuer Felder ohne FLS-Read (widerspricht Design-ADR-6-Aussage "Apex-SOQL erzwingt keine FLS" — Architect-Korrekturnoetig). (2) without-sharing-SOQL liefert "List has no rows" fuer User OHNE Record-Zugriff (OWD Private, keine Share) — getContactData faengt QueryException jetzt polite ab (Existenz wird nicht geleakt).
 - **Weitere API-67-Befunde**: Test.setCurrentDate/setCurrentDateTime existieren NICHT — Haus-Weg ist Test.setCreatedDate(Id, Datetime) (SCRUM509DiscountApprovalTest Z.713). Case.IsClosed nicht schreibbar (systemverwaltet); geschlossener Case verlangt Customer_Satisfaction__c (ValRule SCRUM-442). User-Alias max 8 Zeichen. MIXED_DML: Setup- und Non-Setup-DML nicht in EINER Testmethoden-Transaktion (Reihenfolge egal — Probe-Messung). Nach Request-Insert existieren 2 Share-Zeilen: Manual (Handler) + Owner/All (Plattform-Automatik fuer den Requester).
 - **Design-Abweichung (dokumentiert im Handler)**: Share an Kontoinhaber = Edit statt Read — ohne Edit-Share kann der Owner nicht per UI entscheiden.
 - **Probe-Klassen** (Probe555Share/ProbeWS/ProbeWSShared) nach gruener Messung aus Repo UND Org entfernt (Haus-Regel). Probe547* gehort SCRUM-547 — unangetastet.
+
+## Runde 2 — Bug SCRUM-556 (2026-12-23, Tester-Rueckgabe D1+D2)
+
+### D2 — Layout Referenzanfrage__c: GEFIXT und deployed
+- File: `layouts/Referenzanfrage__c-Referenzanfrage Layout.layout-meta.xml` (Haus-Naming
+  <Obj>__c-<Label> Layout; Label = "Referenzanfrage"). Shape: Discount_Request__c-Layout (3 Sections,
+  TwoColumnsTopToBottom, 5 trailing Flags).
+- Behaviors: Status__c, Entscheidung_Begruendung__c, Gespraech_* = **Edit** (Entscheidungs- und
+  Protokoll-Pfad per Record-Page); Name/Account__c/Opportunity__c/Decision_By__c/Decision_Date__c/
+  Eskaliert_Am__c = Readonly. Trigger stempelt Decision_By__c/Decision_Date__c bei Status-Aenderung
+  (Handler Z.140-141) — direkter Status-Edit ist der designed Pfad, Guards (Begründungspflicht)
+  laufen trigger-seitig unabhaengig der Quelle.
+- UI-Zugaenge: Requester = OwnerId des Datensatzes (Default bei Insert → automatischer Full-Zugriff);
+  Kontoinhaber = Edit-Share (Handler Z.55, dokumentierte Design-Abweichung). Beide Pfade funktionsfaehig.
+- Read-back: Deploy Succeeded; **Org-Version retrieved und committed** (Haus-Regel 468: Org-Diff =
+  customLabel-Normalisierung, Required-Behavior auf Name/Account__c, trailing CustomLinks-Section).
+- **BEFUND — Layout-Tooling-SOQL ist ein False-Negative-Kanal**: `SELECT Name FROM Layout WHERE
+  TableEnumOrId='Referenzanfrage__c'` liefert 0 Zeilen AUCH NACHdem das Layout existiert und per
+  Retrieve zurueckkommmt (Name in vollstaendiger Abfrage sichtbar: "Referenzanfrage Layout").
+  Regel: Layout-Existenz NUR per Retrieve pruefen, nie per Layout-SOQL. (Die D2-SOQL-Evidenz des
+  Testers war ein False Negative — D2 selbst war real, UI-Probe ergaebt es.)
+
+### D1 — LWC-Platzierung Opportunity: GEMESSEN, Eskalation an Architect (Entscheidung offener Punkt)
+- Haus-Mechanismus (508/509, Prod-proven): actionOverrides in object-meta.xml
+  (actionName=View, content=<FlexiPage>, formFactor=Large, type=Flexipage) macht die Seite zum
+  Org-Default — fuer CUSTOM objects. Standard-Object = im Haus ohne Precedent (15 FlexiPages in
+  der Org: 8 Utility Bars, Tab-Seiten, 2 Custom-Object-RecordPages).
+- Messung 2026-12-23 (Dry-Runs, null Org-Impact): (a) FlexiPage-Haus-Shape fuer Opportunity
+  validiert (Description-Cap 255 getroffen und korrigiert); (b) Override-Fehler "does not exist or
+  is not a valid override" war eine KASCADE der ungultigen Seite — mit gultiger Seite akzeptiert die
+  Plattform den View-Override auf Opportunity (Dry-Run Succeeded); (c) echter Deploy von
+  CustomObject:Opportunity kaskadiert auf **81 Feld-Komponenten** (Repo/Org-Drift-Risiko);
+  (d) minimal_page (Panel only) als Org-Default = Regression der Standard-Seite (Felder/Related
+  Lists/Feed weg) — nicht regressionsfrei testbar; (e) CLI-Verifikation der Aktivierung nicht
+  möglich: record-ui (layoutTypes=Full) zeigt das LAYOUT-Modell, nicht die FlexiPage (Haus 509:
+  Aktivierungs-Beweis = Tester-DOM-Probe).
+- Vorbereitete Artefakte: `scratch/d1-prepared/` (FlexiPage + Opportunity.object-meta.xml mit
+  actionOverrides-Block) — Worktree-scratch wird nach 24h.gepruned; Re-Anlage ~2 Min aus diesen
+  Specs. Nicht committed (Branch = deployter Stand).
+- Optionen fuer Architect: (1) UI-Schritt App Builder (design-konform; Template erhaelt
+  Standard-Komponenten → regressionsfrei; Precedent 546 = User-Klick; Prod-Release dann manueller
+  DevOps-Schritt, Drift-Gate-Luecke); (2) Deploy-Route 508 (drift-gate-sicher, Prod-reproduzierbar;
+  aber 81-Komponenten-Kaskade + regressionsbehaftete minimal Page + DOM-Verifikation durch Tester);
+  (3) Hybrid: Deploy-Route mit reicher Page (Standard-Komponenten-Namen vorab per Doku clawson).
+  Developer-Empfehlung: Option 1 fuer Test-Org-Runde-2-Geschwindigkeit; Option 3 falls Architect
+  Drift-Gate-Paritaet fuer Prod verlangt.
+- Quartals-Filter-Frage (Architect an Developer/PO): Developer-Votum = **Fast-Follow** — Report ist
+  fuer AC11 testbar wie er steht; Scoping-Entscheidung (relativer Quartalsfilter vs. All-Zeit-Sicht)
+  gehoert zur PO zusammen mit O-5 (Zaehler-Semantik).
