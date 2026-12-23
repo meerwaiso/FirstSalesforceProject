@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-553 Phase 3: ReportType. Der Report (Phase 4) kann seinen ReportType
+     erst nach dessen Deploy referenzieren (Haus 396/550). -->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>SCRUM553_Demo_Reservations</members>
+        <name>ReportType</name>
+    </types>
+    <version>67.0</version>
+</Package>

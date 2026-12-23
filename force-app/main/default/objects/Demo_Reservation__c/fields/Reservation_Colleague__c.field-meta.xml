@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Reservation_Colleague__c</fullName>
+    <label>Reserving colleague</label>
+    <description>SCRUM-553 AC1/AC4: the sales colleague who made the reservation. DemoReservationGuard fills it with UserInfo.getUserId() when the caller left it blank. Only this colleague or a team lead (marker PS SCRUM468_Writeoff) may move or cancel the reservation. Internal employee data.</description>
+    <relationshipLabel>Demo reservations</relationshipLabel>
+    <relationshipName>Demo_Reservations_By_Colleague</relationshipName>
+    <referenceTo>User</referenceTo>
+    <required>false</required>
+    <trackFeedHistory>false</trackFeedHistory>
+    <trackHistory>false</trackHistory>
+    <type>Lookup</type>
+</CustomField>

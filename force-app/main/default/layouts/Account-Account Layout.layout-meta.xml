@@ -646,6 +646,15 @@
         <fields>Moved_At__c</fields>
         <relatedList>Realignment_Move__c.Account__c</relatedList>
     </relatedLists>
+    <!-- SCRUM-553 AC10: devices planned for this customer. Lightning
+         placement is not in the repo -> Org-Step. -->
+    <relatedLists>
+        <fields>Reservation_Device__c</fields>
+        <fields>Reservation_Start_Date__c</fields>
+        <fields>Reservation_End_Date__c</fields>
+        <fields>Reservation_Status__c</fields>
+        <relatedList>Demo_Reservation__c.Reservation_Customer__c</relatedList>
+    </relatedLists>
     <relatedLists>
         <fields>CASES.CASE_NUMBER</fields>
         <fields>NAME</fields>

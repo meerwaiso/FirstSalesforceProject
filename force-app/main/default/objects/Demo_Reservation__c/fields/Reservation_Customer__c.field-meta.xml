@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Reservation_Customer__c</fullName>
+    <label>Reserved for customer</label>
+    <description>SCRUM-553 AC1: the Account the device is reserved for. DemoReservationGuard requires it; the pickup flow copies it into the automatically created loan record (AC5).</description>
+    <relationshipLabel>Demo reservations</relationshipLabel>
+    <relationshipName>Demo_Reservations_By_Customer</relationshipName>
+    <referenceTo>Account</referenceTo>
+    <required>false</required>
+    <trackFeedHistory>false</trackFeedHistory>
+    <trackHistory>false</trackHistory>
+    <type>Lookup</type>
+</CustomField>

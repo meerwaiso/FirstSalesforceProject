@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-553 Phase 2: Apex (Guard, Notifier, 2 Batches, Scheduler) +
+     LoanRecordGuard-Erweiterung (AC6) + Trigger. Tests folgen in Phase 5
+     (Haus: Testklassen referenzieren die Klassen, die zuerst deployed sein
+     muessen; PR traegt alles zusammen). -->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>DemoReservationGuard</members>
+        <members>DemoReservationNotifier</members>
+        <members>DemoReservationNoShowBatch</members>
+        <members>DemoReservationOverdueBatch</members>
+        <members>DemoReservationScheduler</members>
+        <members>LoanRecordGuard</members>
+        <name>ApexClass</name>
+    </types>
+    <types>
+        <members>DemoReservationGuard</members>
+        <name>ApexTrigger</name>
+    </types>
+    <version>67.0</version>
+</Package>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Reservation_End_Date__c</fullName>
+    <label>Reserved until</label>
+    <description>SCRUM-553 AC1: last day of the reserved period. DemoReservationGuard requires it and rejects Start after End; the pickup flow sets the loan due date to it (AC5).</description>
+    <required>false</required>
+    <trackFeedHistory>false</trackFeedHistory>
+    <trackHistory>false</trackHistory>
+    <type>Date</type>
+</CustomField>

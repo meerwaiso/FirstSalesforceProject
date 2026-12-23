@@ -46,6 +46,54 @@ public class LoanRecordGuard {
                 customerNames.put(customer.Id, customer.Name);
             }
         }
+        // SCRUM-553 AC6: a loan may not overlap a Reserved reservation on the
+        // same device. Reservations are new with SCRUM-553, so no existing loan
+        // insert can trip this check - open legacy loans keep their behaviour
+        // exactly (AC12). One bulk query per save, house shape. The pickup flow
+        // (DemoReservationGuard afterUpdate) inserts its loan only after the
+        // reservation already reads Picked_Up, so it is not self-blocked.
+        List<Demo_Reservation__c> blockingReservations = new List<Demo_Reservation__c>();
+        if (!deviceIds.isEmpty()) {
+            Date minLoanStart = null;
+            Date maxLoanEnd = null;
+            for (Loan_Record__c loan : newRecords) {
+                if (loan.Loan_Start_Datum__c != null && (minLoanStart == null || loan.Loan_Start_Datum__c < minLoanStart)) {
+                    minLoanStart = loan.Loan_Start_Datum__c;
+                }
+                if (loan.Loan_Due_Datum__c != null && (maxLoanEnd == null || loan.Loan_Due_Datum__c > maxLoanEnd)) {
+                    maxLoanEnd = loan.Loan_Due_Datum__c;
+                }
+            }
+            if (minLoanStart != null) {
+                blockingReservations = [
+                    SELECT Id, Reservation_Device__c, Reservation_Colleague__c, Reservation_Customer__c,
+                           Reservation_Start_Date__c, Reservation_End_Date__c
+                    FROM Demo_Reservation__c
+                    WHERE Reservation_Device__c IN :deviceIds
+                      AND Reservation_Status__c = 'Reserved'
+                      AND Reservation_Start_Date__c <= :maxLoanEnd
+                      AND Reservation_End_Date__c >= :minLoanStart];
+            }
+        }
+        Map<Id, String> reservationColleagueNames = new Map<Id, String>();
+        if (!blockingReservations.isEmpty()) {
+            Set<Id> resColleagueIds = new Set<Id>();
+            Set<Id> resCustomerIds = new Set<Id>();
+            for (Demo_Reservation__c res : blockingReservations) {
+                if (res.Reservation_Colleague__c != null) {
+                    resColleagueIds.add(res.Reservation_Colleague__c);
+                }
+                if (res.Reservation_Customer__c != null) {
+                    resCustomerIds.add(res.Reservation_Customer__c);
+                }
+            }
+            for (User u : [SELECT Id, Name FROM User WHERE Id IN :resColleagueIds]) {
+                reservationColleagueNames.put(u.Id, u.Name);
+            }
+            for (Account a : [SELECT Id, Name FROM Account WHERE Id IN :resCustomerIds]) {
+                customerNames.put(a.Id, a.Name);
+            }
+        }
         Id currentUserId = UserInfo.getUserId();
         // Only an OPEN loan claims a device: a device that was returned in this same
         // save may be lent on again, and the fixture batch writes the whole history of
@@ -71,6 +119,34 @@ public class LoanRecordGuard {
                     : 'a customer not in this save';
                 loan.addError('Lend Devices: device ' + device.Name + ' is already on loan to ' + withWhom
                     + ' - a device may be with exactly one customer at a time.');
+            }
+            // SCRUM-553 AC6: refuse a loan whose period overlaps a Reserved
+            // reservation on the same device; the text names the reserving
+            // colleague and "until when" (AC2 shape).
+            for (Demo_Reservation__c res : blockingReservations) {
+                if (res.Reservation_Device__c != loan.Loan_Devic__c) {
+                    continue;
+                }
+                Date resStart = res.Reservation_Start_Date__c;
+                Date resEnd = res.Reservation_End_Date__c;
+                if (resStart == null || resEnd == null) {
+                    continue;
+                }
+                Date loanStart = loan.Loan_Start_Datum__c != null ? loan.Loan_Start_Datum__c : Date.today();
+                Boolean overlaps;
+                if (loan.Loan_Due_Datum__c == null) {
+                    overlaps = loanStart <= resEnd; // open-ended loan blocks until returned
+                } else {
+                    overlaps = loanStart <= resEnd && loan.Loan_Due_Datum__c >= resStart;
+                }
+                if (overlaps) {
+                    String who = reservationColleagueNames.containsKey(res.Reservation_Colleague__c)
+                        ? reservationColleagueNames.get(res.Reservation_Colleague__c)
+                        : 'a colleague not in this save';
+                    loan.addError('Lend Devices: device ' + device.Name + ' is reserved by ' + who
+                        + ' until ' + historyDate(resEnd) + ' - the loan period overlaps the reservation.');
+                    break;
+                }
             }
             if (loan.Loan_Return_Datum__c == null) {
                 openInBatch.add(device.Id);
