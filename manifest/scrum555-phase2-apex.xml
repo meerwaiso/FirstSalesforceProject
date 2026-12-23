@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-555 Phase 2: Apex (Service/Handler/Notify/2 Trigger/2 Batches/
+     2 Scheduler/Controller) + LWC. Deployt NACH Phase 1 (Felder muessen in
+     der Org existieren). Test-Level NoTestRun: die Testklassen (Phase 6)
+     pruefen neue PS-Metadaten — Haus-Memory: Deploy mit Tests gegen stale
+     PS = red + Rollback; Tests laufen separat via sf apex run test. -->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <version>67.0</version>
+    <types>
+        <members>ReferenzanfrageService</members>
+        <members>ReferenzanfrageHandler</members>
+        <members>ReferenzanfrageNotify</members>
+        <members>ReferenzEscalationBatch</members>
+        <members>ReferenzEscalationScheduler</members>
+        <members>ReferenzErneuerungBatch</members>
+        <members>ReferenzErneuerungScheduler</members>
+        <members>ReferenzAnfrageController</members>
+        <name>ApexClass</name>
+    </types>
+    <types>
+        <members>AccountReferenzTrigger</members>
+        <members>ReferenzanfrageTrigger</members>
+        <name>ApexTrigger</name>
+    </types>
+    <types>
+        <members>referenzKundenPanel</members>
+        <name>LightningComponentBundle</name>
+    </types>
+</Package>

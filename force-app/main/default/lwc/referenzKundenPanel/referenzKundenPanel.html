@@ -1,0 +1,91 @@
+<template>
+    <lightning-card title="Referenzkunden" icon-name="standard:customers">
+        <div class="slds-p-around_medium">
+            <template if:true={loading}>
+                <div class="slds-text-align_center"><lightning-spinner alternative-text="Loading"></lightning-spinner></div>
+            </template>
+            <template if:true={error}>
+                <div class="slds-text-color_error slds-p-around_small">{error}</div>
+            </template>
+            <template if:true={message}>
+                <div class="slds-theme_info slds-p-around_small">{message}</div>
+            </template>
+
+            <template if:false={loading}>
+                <h3 class="slds-text-heading_small slds-p-bottom_x-small">
+                    Verfügbare Referenzen <span class="slds-text-body_small">({oppName})</span>
+                </h3>
+                <template if:false={hasReferences}>
+                    <p class="slds-text-color_weak">Keine Referenzkunden mit gültiger Zustimmung gefunden.</p>
+                </template>
+                <template if:true={hasReferences}>
+                    <table class="slds-table slds-table_cell-buffer slds-table_bordered">
+                        <thead>
+                            <tr>
+                                <th scope="col">Kunde</th>
+                                <th scope="col">Branche</th>
+                                <th scope="col">Referenzart</th>
+                                <th scope="col">Zustimmung bis</th>
+                                <th scope="col">Aktion</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <template for:each={references} for:item="ref">
+                                <tr key={ref.id}>
+                                    <td>
+                                        {ref.name}
+                                        <template if:true={ref.sameIndustry}>
+                                            <lightning-badge class="slds-m-left_x-small" label="gleiche Branche"></lightning-badge>
+                                        </template>
+                                    </td>
+                                    <td>{ref.industry}</td>
+                                    <td>{ref.referenzart}</td>
+                                    <td>{ref.gueltigBisLabel}</td>
+                                    <td>
+                                        <lightning-button label="Anfragen" disabled={busy}
+                                            data-accountid={ref.id} onclick={onRequest}></lightning-button>
+                                    </td>
+                                </tr>
+                            </template>
+                        </tbody>
+                    </table>
+                </template>
+
+                <h3 class="slds-text-heading_small slds-p-top_medium slds-p-bottom_x-small">Meine Anfragen</h3>
+                <template if:false={hasRequests}>
+                    <p class="slds-text-color_weak">Noch keine Anfragen auf dieser Opportunity.</p>
+                </template>
+                <template if:true={hasRequests}>
+                    <ul class="slds-list_dotted">
+                        <template for:each={myRequests} for:item="req">
+                            <li key={req.id}>
+                                {req.name} — {req.accountName} — Status: {req.status}
+                                <template if:true={req.canContact}>
+                                    <lightning-button class="slds-m-left_x-small" label="Kontaktdaten"
+                                        data-requestid={req.id} onclick={onContact}></lightning-button>
+                                </template>
+                                <template if:true={req.begruendung}>
+                                    <div class="slds-text-body_small slds-text-color_weak">Begründung: {req.begruendung}</div>
+                                </template>
+                            </li>
+                        </template>
+                    </ul>
+                </template>
+
+                <template if:true={contact}>
+                    <div class="slds-theme_shade slds-p-around_small slds-m-top_small">
+                        <template if:true={contact.allowed}>
+                            <strong>Ansprechpartner:</strong> {contact.name}<br />
+                            Telefon: {contact.telefon}<br />
+                            E-Mail: {contact.email}<br />
+                            Vereinbarte Referenzart: {contact.referenzart}
+                        </template>
+                        <template if:false={contact.allowed}>
+                            <span class="slds-text-color_error">{contact.warning}</span>
+                        </template>
+                    </div>
+                </template>
+            </template>
+        </div>
+    </lightning-card>
+</template>
