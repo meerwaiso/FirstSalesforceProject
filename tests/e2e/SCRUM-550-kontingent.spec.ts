@@ -416,25 +416,34 @@ test('[SCRUM-550][AC1/AC2] Buchung 8 h über UI: früher ablaufender Block zuers
     // Fixture-Zeile im Report-Grid finden (Grouping Account -> Monat).
     // Sonde 550g/h: Das Grid rendert NACH Frame-Findung verzögert — ein
     // Snapshot direkt danach ist leer (Lauf 7: 0 Zeilen). Bounded Poll bis
-    // die Fixture-Zeile im Snapshot steht (max 60 s), dann Stabilitäts-Doppelung
+    // die Fixture-Zeile im Snapshot steht (max 240 s), dann Stabilitäts-Doppelung
     // (Haus 529-Flake-Guard): zweites Lesen 4 s später muss identisch sein.
     const snap = async () => String(await gridFrame.locator('body').ariaSnapshot());
     const rowRe = /^- '?row\s+"/;
     let s2 = '';
     let fixtureRow: string | undefined;
     const gridDeadline2 = Date.now() + 240000; // Haus 506/538: Lazy-Grid kann 240-660 s brauchen
+    const t0 = Date.now();
+    let lastDiag = -20;
     while (Date.now() < gridDeadline2 && !fixtureRow) {
       const snapNow = await snap();
       const rows = snapNow.split('\n').filter((l) => rowRe.test(l.trim()));
       fixtureRow = rows.find((l) => l.includes('TEST-550-E2E-Kunde'));
+      // Diagnose (Lauf 9: Suite sah die Zeile nie, Sonde 550i fand sie in 3 s)
+      const el = Math.round((Date.now() - t0) / 1000);
+      if (el - lastDiag >= 20 || fixtureRow) {
+        lastDiag = el;
+        const loading = snapNow.split('\n').filter((l) => l.includes('Loading')).length;
+        console.log(`[T6-DIAG @${el}s] rows=${rows.length} fixture=${!!fixtureRow} loading=${loading} snapLines=${snapNow.split('\n').length} frame=${gridFrame.url().slice(60, 110)}`);
+      }
       if (!fixtureRow) await sleep(3000);
     }
     // Stabilität: ein weiteres Lesen 4 s später muss dieselbe Zeile liefern
     await sleep(4000);
     const s2b = await snap();
     const fixtureRow2 = s2b.split('\n').filter((l) => rowRe.test(l.trim())).find((l) => l.includes('TEST-550-E2E-Kunde'));
+    expect(fixtureRow, 'Report-Zeile für TEST-550-E2E-Kunde nicht gefunden (240-s-Poll)').toBeTruthy();
     expect(fixtureRow2, 'Report-Zeile instabil (zweites Lesen findet sie nicht)').toBeTruthy();
-    expect(fixtureRow, `Keine Report-Zeile für TEST-550-E2E-Kunde. Rows: ${rows.slice(0, 5).join(' | ').slice(0, 500)}`).toBeTruthy();
 
     // Werte in der Zeile: 45 / 45 / 0 / 13 / 0 (locale-formattiert: "45,00")
     for (const wert of ['45,00', '45,00', '0,00', '13,00', '0,00']) {
