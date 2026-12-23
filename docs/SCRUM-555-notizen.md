@@ -75,6 +75,27 @@ Repo-Survey-Basis: origin/master @ ea35171 (fetch 2026-12-23). Org: Test-Org via
 - Deploy-Reihenfolge: Phase 1 Felder+Objekt (NoTestRun-Dryrun, dann Deploy NoTestRun) → Phase 2 Apex → Phase 3 PS → Phase 4 Layouts → Phase 5 Reports (Tokens vorher Analytics-API) → Tests separat via sf apex run test (Haus-Memory: Test asserting new PS metadata fails in deploy WITH tests).
 
 ## Read-back-Evidenz Test-Org (fortlaufend)
-- (Phase 1 Deploy: offen)
-- (PS-Zuweisungen: offen)
-- (Schedule-Evidenz: offen)
+- Phase 1 (Feld+Objekt): deployed; FieldDefinition-Readback: Referenzanfrage__c=11 Felder, Account=13 Felder, Referenzanfrage__Share existiert (EntityDefinition).
+- Phase 2 (Apex+LWC): deployed; ApexClass LIKE 'Referenz%' = 8, ApexTrigger AccountReferenzTrigger+ReferenzanfrageTrigger = Active.
+- Phase 3 (PS): 4 PS deployed; zugewiesen an devops-agent@cline.test + meerwais.osmani@resourceful-bear-6f1u4j.com; PermissionSetAssignment-Readback = 8/8 Zeilen.
+- Phase 4 (Layouts): 4 Account-Layouts deployed (Section &quot;Referenzkunde&quot;, 13 Felder).
+- Phase 5 (Reports): ReportType + 2 Reports deployed; Retrieve zurueck ins Repo (Haus ADR-7: Org-Version carried, Org hat dateGranularity Day ergaenzt).
+- Phase 6 (Tests): ReferenzanfrageTest + SCRUM555FlsTest deployed (NoTestRun); Testlauf via sf apex run test (Ergebnis s.u.).
+
+## BEFUNDE (kompiliert/deployt gemessen 2026-12-23, API 67.0)
+- relationshipName in CustomField-Metadata wird beim Deploy IGNORIERT: Org-Hauptung per Describe = Default (Feldname+__r) → Account__r/Opportunity__r/Decision_By__r. SOQL-Pfade muessen diese Namen nutzen.
+- Test.setCurrentDate(Date) UND Test.setCurrentDateTime(Datetime) existieren in API 67 NICHT (Compiler + anon-Probe). Haus-Weg: Test.setCreatedDate(Id, Datetime) (SCRUM509DiscountApprovalTest Z.713).
+- Case.IsClosed ist in DML nicht schreibbar (systemverwaltet) — Status='Closed' genuegt.
+- Apex-SOQL: COUNT() ohne Alias/Spaltenname bricht den Parser (COUNT() c → &quot;Unexpected token&quot;); Haus-form: COUNT(Id) caseCount.
+- Apex hat KEINEN List-Comparator: Comparable nicht parametrisierbar (API 67), List.sort() nur natuerlich → Insertion-Sort im Controller.
+- Anonyme Klassen (new X(){...}) sehen KEINE lokalen Variablen der umgebenden Methode (keine Closures) → Flag-Aufrufe direkt statt Runnable-Wrapper.
+- PS-Description ≤ 255 Zeichen (Deploy lehnt laenger ab); modifyAllRecords=true erfordert allowDelete=true.
+- ListView-Spalten auf Custom-Object: bare API-Namen (Objekt.faeld wird doppelt_gelöst: &quot;Referenzanfrage__c.Referenzanfrage__c...&quot;); Standard-Spalte = NAME-Token (CreatedDate als Spalte abgelehnt).
+- TextArea nimmt KEIN <length> in Metadata (Design-Wunsch 320 nicht umsetzbar → Default-TextArea).
+- Required-Lookup braucht <deleteConstraint>Restrict|Cascade</deleteConstraint>.
+- Layout-Manifest-Members = DATEINAMEN-Form mit %28 (%28Sales%29), nicht &quot;(Sales)&quot;.
+- sf project retrieve: Flag ist --output-dir (nicht --outputdir) und muss INS Projekt zeigen.
+- sf org assign permset: -b/--on-behalf-of fuer Usernames (nicht -u); -n nimmt mehrere PS, -b mehrere User.
+- sf apex run: Code kommt per -f &lt;datei&gt;, kein Inline-Flag.
+- Standard-Profil (Test-Org) hat 0 FieldPermissions-Zeilen → Negativ-FLS-Tests ohne PS erfuellbar (gemessen 2026-12-23).
+- Deploy-Reihenfolge hat funktioniert: Felder → Apex → PS → Layouts → Reports → Tests (je NoTestRun-Dryrun vorher, je separater Commit).
