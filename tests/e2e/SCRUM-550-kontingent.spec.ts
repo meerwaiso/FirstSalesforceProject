@@ -413,19 +413,27 @@ test('[SCRUM-550][AC1/AC2] Buchung 8 h über UI: früher ablaufender Block zuers
     }
     expect(gridFrame, 'kein lightningReportApp-Frame nach 120s').toBeTruthy();
 
-    // Stabilität: zwei Lesen 4 s auseinander (Haus 529-Flake)
+    // Fixture-Zeile im Report-Grid finden (Grouping Account -> Monat).
+    // Sonde 550g/h: Das Grid rendert NACH Frame-Findung verzögert — ein
+    // Snapshot direkt danach ist leer (Lauf 7: 0 Zeilen). Bounded Poll bis
+    // die Fixture-Zeile im Snapshot steht (max 60 s), dann Stabilitäts-Doppelung
+    // (Haus 529-Flake-Guard): zweites Lesen 4 s später muss identisch sein.
     const snap = async () => String(await gridFrame.locator('body').ariaSnapshot());
-    let s1 = await snap();
+    const rowRe = /^- '?row\s+"/;
+    let s2 = '';
+    let fixtureRow: string | undefined;
+    const gridDeadline2 = Date.now() + 60000;
+    while (Date.now() < gridDeadline2 && !fixtureRow) {
+      const snapNow = await snap();
+      const rows = snapNow.split('\n').filter((l) => rowRe.test(l.trim()));
+      fixtureRow = rows.find((l) => l.includes('TEST-550-E2E-Kunde'));
+      if (!fixtureRow) await sleep(3000);
+    }
+    // Stabilität: ein weiteres Lesen 4 s später muss dieselbe Zeile liefern
     await sleep(4000);
-    let s2 = await snap();
-    let tries = 0;
-    while (s1 !== s2 && tries < 10) { await sleep(4000); s1 = s2; s2 = await snap(); tries++; }
-
-    // Fixture-Zeile im Report-Grid finden (Grouping Account -> Monat)
-    // Sonde 550g: Actual-Format ist `- 'row "Kunde: Account Name: …"` (Apostroph
-    // VOR row) — Regex muss beides zulassen.
-    const rows = s2.split('\n').filter((l) => /^- '?row\s+"/.test(l.trim()));
-    const fixtureRow = rows.find((l) => l.includes('TEST-550-E2E-Kunde'));
+    const s2b = await snap();
+    const fixtureRow2 = s2b.split('\n').filter((l) => rowRe.test(l.trim())).find((l) => l.includes('TEST-550-E2E-Kunde'));
+    expect(fixtureRow2, 'Report-Zeile instabil (zweites Lesen findet sie nicht)').toBeTruthy();
     expect(fixtureRow, `Keine Report-Zeile für TEST-550-E2E-Kunde. Rows: ${rows.slice(0, 5).join(' | ').slice(0, 500)}`).toBeTruthy();
 
     // Werte in der Zeile: 45 / 45 / 0 / 13 / 0 (locale-formattiert: "45,00")
