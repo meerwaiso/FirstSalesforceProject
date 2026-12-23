@@ -28,9 +28,18 @@ public without sharing class DemoReservationNotifier {
         }
     }
 
+    /** Test seam: im Test-Kontext werden alle an send() uebergebenen Notices
+     *  hier gesammelt, damit Batches "wer wurde benachrichtigt" asserten
+     *  koennen — E-Mail-Zeilen sind in der Test-Org nicht verifizierbar
+     *  (Haus 537), der Feed-Post kann unter runAsfehlgeschlagen sein. */
+    @TestVisible public static List<Notice> sentInTest = new List<Notice>();
+
     public static void send(List<Notice> notices) {
         if (notices == null || notices.isEmpty()) {
             return;
+        }
+        if (Test.isRunningTest()) {
+            sentInTest.addAll(notices);
         }
         Set<Id> userIds = new Set<Id>();
         for (Notice n : notices) {
