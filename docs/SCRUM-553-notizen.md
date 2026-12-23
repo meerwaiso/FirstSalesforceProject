@@ -68,3 +68,13 @@
 - Review-Nichtblockierend mitgenommen: Content-Asserts auf Notice-Body (NoShow: 'freigegeben'; Overdue: Reservierungs-Name im Waiter-Body).
 - PickupTest bleibt wie reviewed: ein runAs (Stranger-Methode) genügt dem Gate (klassen Ebene); Happy-Path DML läuft als Runner — in Prod-Validate trägt Agent_Field_Access (pro Org zugewiesen, im Repo-Generator alle Felder).
 
+# SCRUM-553 Notizen (Tester) — Test-Runde 23.12.2026
+
+- Eigener Apex-Run (RunSpecifiedTests, 7 Klassen: 5 DemoReservation* + SCRUM468FlsTest + SCRUM468LendDevicesTest): 41/41 Pass, Run 707WU00001cRCGe, 26,5 s (23.12., Runner = devops-agent@cline.test).
+- CronTrigger ist in dieser Org NICHT über `sf data query -t` querybar ("sObject type 'CronTrigger' is not supported") — Nachweis des Scheduled Jobs über `AsyncApexJob WHERE JobType='ScheduledApex'`: DemoReservationScheduler = Queued.
+- CLI-User devops-agent@cline.test hat Profil System Administrator → `sf data delete record` funktioniert für E2E-Fixtures trotz PS delete=FALSE (Storno bleibt der fachliche Weg; Löschen nur Test-Fixtures).
+- FLS-Negativ verifiziert (Code, nicht nur Name): DemoReservationFlsTest.t14_userWithoutSets_cannotReachTheObject — runAs(Outsider ohne PS) + assertEquals(false, Demo_Reservation__c.SObjectType.getDescribe().isAccessible()).
+- Demo-IDs (Test-Org): DEV-0122 a08WU00000medNCYAY (RES-0001: 30.12.2026–06.01.2027), DEV-0123 a08WU00000medNDYAY (RES-0002: 12.01.2027–19.01.2027), Account 553 Demo Kunde GmbH 001WU00002QHaBxYAL, Report SCRUM553_Reservierungen_4Wochen 00OWU00000SNizV2AT (scope organization, grouping Device.Name Asc, Filter Upcoming_4W=1).
+- E2E-Sortier-Fixtures (AC9): Starts TODAY+43/+33/+53 in genau dieser ANLAGE-Reihenfolge (nicht-monoton) → Created-Date-Rendierung ist nicht monoton, Monotonie-Assertion scheidet "nach Startdatum" gegen "nach Anlage". Alle Starts > TODAY+28 → Report bleibt bei 2 Zeilen. Cleanup: Reservations → Account → Device (Reihenfolge wegen Lookup-Referenzen).
+- PSA-Read-back: SCRUM553_Reservation + SCRUM468_Read je 2 Assignees (005WU000017tEKLYA2, 005WU000017tBhRYAU).
+
