@@ -130,3 +130,36 @@ PR #301, Head c6916d0, CI-Smoke grün auf genau diesem Head (Architect-Review Ru
 - Report-UI-Lese-Muster gemessen: Frame lightningReportApp; Total-Zeile stabil (2 Reads 4 s);
   Custom-ReportType = ARIA-Zeilen (row-Lines zaehlen), AccountList-Typ ebenfalls Frame-Text;
   Checkbox-Zelle rendert Text 'feature included' (kosmetisch).
+
+### Runde 2 (Fortsetzung, 24.12. 00:00–00:35) — D1 verifiziert; Reports verifiziert; NEUER DEFECT SCRUM-558; Routing an Developer
+
+- **D1 DOM-Probe** (Skript tests/e2e/scratch/probe555-r3.js, Output probe555-r3-out.txt,
+  Screenshot probe555-r3-opp.png — alle untracked in tests/e2e/scratch/, Blueprint für Runde 3):
+  Opportunity 006WU00000VwfTyYAJ (TEST-555-R2-...-Opp, Account Gamma 001WU00002QIfo5YAD, Electronics):
+  Panel 'referenzKundenPanel' gerendert — 6/6 Marker (ariaSnapshot UND body-Text), 3 Zeilen:
+  Alpha (gleiche Branche, Electronics, Telefon), Delta (gleiche Branche, Electronics, Nur_Nennung),
+  Beta (ohne Badge, Consulting, Besuch) — AC4-Ordnung OK (gleiche Branche zuerst, andere sichtbar).
+  **SCRUM-556 geschlossen** (Erledigt, Transition 41, je Architect-Routing 24995).
+- **NEUER DEFECT — SCRUM-558** (Bug, developer-agent, In Bearbeitung, verlinkt auf 555):
+  Spalte 'Zustimmung bis' rendert 'Invalid Date' in ALLEN 3 Zeilen.
+  Root Cause gemessen: ReferenzAnfrageController.getAvailableReferences (~Z. 92):
+  `row.gueltigBis = a.Zustimmung_Gueltig_Bis__c.format()` -> Locale-String (de: '23.12.2027');
+  referenzKundenPanel.js:38: `new Date(r.gueltigBis)` parst das nicht -> 'Invalid Date'.
+  Ground Truth SOQL (00:05): Alpha 2027-12-23, Beta 2027-01-22, Delta 2027-02-21 — alle gueltig.
+  Gegenprobe: Report 2 rendert dasselbe Datum korrekt ('21.02.2027') — Fehler panelspezifisch.
+  Nebenbefund (Mayotte im Bug): 'Referenzart' rendert Roh-Wert 'Nur_Nennung' statt Label
+  'Nur namentliche Nennung' (Report rendert Label) — Developer-/PO-Entscheidung.
+- **Report-UI AC11 (SCRUM-557 verifiziert, geschlossen)**: Report 2 (00OWU00000SNrmf2AD)
+  Total 1 stabil t0/t4, Viewer-Hint 'Last Activity' WEG, Zeile = Delta
+  (Electronics / Nur namentliche Nennung / 21.02.2027 / devops-agent) = Ground Truth COUNT 1.
+  Report 1 (00OWU00000SNrmg2AD) Total 1 (Alpha / Zugesagt / 23.12.2026 / Positiv).
+- **SCRUM521-Notizen-Widerspruch** (Architect-Frage aus 24992): 521-notizen Zeile 42 (10.12.):
+  '83 Felder, alle 5 Gruppen-Felder MISSING'; Architect (23.12., v62.0): 136 Spalten inkl. Custom.
+  Eigener REST-Re-Describe (analytics/reportTypes/AccountList v62.0): HTTP 401 — nicht conclusively.
+  Lehre-Zeile in 555-notizen braucht Versions-/Datums-Vorbehalt; Re-Describe vom Developer
+  mit funktionierendem Analytics-Zugriff offen.
+- **Fixture-Sweep TEST-555-R2-***: DIFFERIERT/verschoben — die Fixtures sind jetzt Repro-Daten
+  für SCRUM-558. Sweep am Runde-3-Abschluss (E2E-Seed swept den Prefix ohnehin).
+- **Routing**: SCRUM-555 -> 'In Bearbeitung' (Transition 2), developer-agent (Kommentar 24997).
+  Runde-3-Items: E2E-Spec tests/e2e/SCRUM-555-referenzanfrage.spec.ts, Apex-Scoped-Re-Run
+  (ReferenzanfrageTest, SCRUM555FlsTest), Coverage-Tabelle (11 Zeilen) + HTML-Report, Sweep.
