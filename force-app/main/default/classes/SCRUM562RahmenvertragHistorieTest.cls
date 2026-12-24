@@ -59,8 +59,11 @@ private class SCRUM562RahmenvertragHistorieTest {
             // Zusage-Erhöhung (Nutzervorlage: "manchmal erhoehen wir die Zusage")
             v.Zugesagtes_Volumen_EUR__c = 250000;
             update v;
-            // Termin-Verschiebung
-            v.Ende_Datum__c = Date.today().addDays(400);
+            // Termin-Verschiebung: START statt Ende — eine Ende-Erhoehung
+            // bei verfehlter Zusage trift das Renewal-Gate (ADR-8, korrekt —
+            // eigener Test in GuardTest.renewalGateOnEndeIncrease). Hier geht
+            // es um den Historie-Diff, nicht ums Gate.
+            v.Start_Datum__c = Date.today().addDays(-5);
             update v;
         }
         System.runAs(rep) {
@@ -78,13 +81,13 @@ private class SCRUM562RahmenvertragHistorieTest {
                     sawZusageChange = true;
                     System.assertEquals('250000', h.Neu_Wert__c, 'AC9: old and new value visible.');
                 }
-                if (h.Feld__c == 'Ende_Datum__c' && h.Alt_Wert__c != null
-                    && h.Neu_Wert__c == Date.today().addDays(400).format()) {
+                if (h.Feld__c == 'Start_Datum__c' && h.Alt_Wert__c != null
+                    && h.Neu_Wert__c == Date.today().addDays(-5).format()) {
                     sawEndeChange = true;
                 }
             }
             System.assert(sawZusageChange, 'AC9: the volume change row exists with alt/neu.');
-            System.assert(sawEndeChange, 'AC9: the end-date change row exists.');
+            System.assert(sawEndeChange, 'AC9: the start-date change row exists.');
         }
     }
 

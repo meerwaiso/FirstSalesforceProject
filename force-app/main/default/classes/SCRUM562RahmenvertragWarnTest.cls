@@ -159,8 +159,20 @@ private class SCRUM562RahmenvertragWarnTest {
         }
         RahmenvertragVolumeService.resetCaches();
         RahmenvertragVolumeService.recalc(new Set<Id>{ accountId });
-        runBatch(new RahmenvertragRiskBatch()); // Marker gesetzt
-        // Zusage erhöhen → neue Basis → neu warnen (ADR-10)
+        // Lauf 1 OHNE Test-Fenster: executeBatch laeuft hier synchron inline
+        // (das startTest/stopTest-Fenster ist nur fuer Lauf 2 noetig — ein
+        // ZWEITES Paar pro Methode wirft FinalException 'Testing already
+        // started', Laufzeit-Befund 707WU00001ceGsT).
+        System.runAs(rep) {
+            Database.executeBatch(new RahmenvertragRiskBatch(), 50);
+        }
+        System.runAs(rep) {
+            Rahmenvertrag__c v1 = [SELECT Risikowarnung_Gesendet_Am__c
+                                   FROM Rahmenvertrag__c WHERE Id = :contractId];
+            System.assertNotEquals(null, v1.Risikowarnung_Gesendet_Am__c,
+                'precondition: run 1 set the risk marker.');
+        }
+        // Zusage erhöhen → neue Basis → Marker-Reset (ADR-10)
         System.runAs(rep) {
             update new Rahmenvertrag__c(Id = contractId, Zugesagtes_Volumen_EUR__c = 400000);
         }
@@ -171,7 +183,11 @@ private class SCRUM562RahmenvertragWarnTest {
                 'AC6/ADR-10: raising the commitment resets the risk marker.');
         }
         RahmenvertragNotifier.sentInTest.clear();
-        runBatch(new RahmenvertragRiskBatch());
+        Test.startTest();
+        System.runAs(rep) {
+            Database.executeBatch(new RahmenvertragRiskBatch(), 50); // Lauf 2
+        }
+        Test.stopTest();
         System.assert(RahmenvertragNotifier.sentInTest.size() > 0,
             'AC6/ADR-10: the reset contract warns again (50k of 400k = 12.5 % < 50 %).');
     }
