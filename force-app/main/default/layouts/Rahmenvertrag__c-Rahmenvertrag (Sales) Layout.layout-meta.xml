@@ -101,12 +101,12 @@
         <fields>Stufe_Nr__c</fields>
         <fields>Schwelle_EUR__c</fields>
         <fields>Rabatt_Prozent__c</fields>
-        <relatedList>Rahmenvertrag_Stufe__c.RahmenvertragStufen</relatedList>
+        <relatedList>Rahmenvertrag_Stufe__c.Vertrag__c</relatedList>
     </relatedLists>
     <relatedLists>
         <fields>NAME</fields>
         <fields>Account__c</fields>
-        <relatedList>Rahmenvertrag_Ausnahme__c.RahmenvertragAusnahmen</relatedList>
+        <relatedList>Rahmenvertrag_Ausnahme__c.Vertrag__c</relatedList>
     </relatedLists>
     <relatedLists>
         <fields>NAME</fields>
@@ -115,7 +115,7 @@
         <fields>Neu_Wert__c</fields>
         <fields>CREATEDBY_USER</fields>
         <fields>CREATED_DATE</fields>
-        <relatedList>Rahmenvertrag_Historie__c.RahmenvertragHistorien</relatedList>
+        <relatedList>Rahmenvertrag_Historie__c.Vertrag__c</relatedList>
     </relatedLists>
     <showEmailCheckbox>false</showEmailCheckbox>
     <showHighlightsPanel>false</showHighlightsPanel>

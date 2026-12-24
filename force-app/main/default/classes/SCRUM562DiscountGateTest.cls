@@ -160,13 +160,13 @@ private class SCRUM562DiscountGateTest {
         // Service-Schicht — der Trigger-Pfad ist per onlyRequest deckend).
         Opportunity gateOpp = [SELECT Id, AccountId, Discount_in_Pct__c
                                FROM Opportunity WHERE Id = :oppId];
-        String hint = DiscountApprovalService.contractGateHint(gateOpp);
-        System.assert(hint.contains('framework agreement'),
-            'AC5: the hint names the framework agreement, got: ' + hint);
-        System.assert(hint.contains('agreed level 1 at 5'),
-            'AC5: the hint names the agreed level + discount, got: ' + hint);
-        System.assert(hint.contains('gap to the next level'),
-            'AC5: the hint names the gap to the next level, got: ' + hint);
+        String gateHint = DiscountApprovalService.contractGateHint(gateOpp);
+        System.assert(gateHint.contains('framework agreement'),
+            'AC5: the hint names the framework agreement, got: ' + gateHint);
+        System.assert(gateHint.contains('agreed level 1 at 5'),
+            'AC5: the hint names the agreed level + discount, got: ' + gateHint);
+        System.assert(gateHint.contains('gap to the next level'),
+            'AC5: the hint names the gap to the next level, got: ' + gateHint);
 
         // Entscheidung mit Begründung (509-Controller) → Won geht
         System.runAs(mgr) {

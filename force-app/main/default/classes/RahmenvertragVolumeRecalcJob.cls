@@ -27,7 +27,9 @@ public without sharing class RahmenvertragVolumeRecalcJob implements Queueable {
         Integer chunk = RahmenvertragVolumeService.JOB_CHUNK;
         for (Integer i = 0; i < ids.size(); i += chunk) {
             Integer endIdx = Math.min(i + chunk, ids.size());
-            List<Id> part = ids.sublist(i, endIdx);
+            // Apex-List hat KEIN sublist() (Compiler, 24.12.) — manueller Chunk
+            List<Id> part = new List<Id>();
+            for (Integer j = i; j < endIdx; j++) { part.add(ids.get(j)); }
             System.enqueueJob(new RahmenvertragVolumeRecalcJob(part));
         }
     }

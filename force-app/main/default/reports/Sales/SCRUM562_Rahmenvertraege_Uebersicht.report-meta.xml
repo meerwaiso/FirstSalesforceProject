@@ -48,7 +48,7 @@
     <description>SCRUM-562 Scope 9: Übersicht aller laufenden Rahmenverträge — zugesagtes vs. erreichtes Volumen, aktive Stufe, gültiger Rabatt, Gap, Gefährdung. Oeffnet fuer Sales/Manager/PO (Report-Ordner-Freigabe = Org-Schritt).</description>
     <filter>
         <criteriaItems>
-            <column>Rahmenvertrag__c.Ende_Datum__c</column>
+            <column>Rahmenvertrag__c$Ende_Datum__c</column>
             <columnToColumn>false</columnToColumn>
             <isUnlocked>false</isUnlocked>
             <operator>greaterOrEqual</operator>

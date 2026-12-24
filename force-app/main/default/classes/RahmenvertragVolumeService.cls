@@ -252,7 +252,8 @@ public without sharing class RahmenvertragVolumeService {
                                        Map<Id, List<Rahmenvertrag_Ausnahme__c>> ausnahmenByContract,
                                        Date today) {
         Decimal previousErreicht = (v.Erreichtes_Volumen_EUR__c == null) ? 0 : v.Erreichtes_Volumen_EUR__c;
-        Integer previousStufe = (v.Aktive_Stufe_Nr__c == null) ? 0 : v.Aktive_Stufe_Nr__c;
+        // Number-Felder sind in Apex Decimal — intValue() fuer Integer-Vergleich
+        Integer previousStufe = (v.Aktive_Stufe_Nr__c == null) ? 0 : v.Aktive_Stufe_Nr__c.intValue();
         Decimal previousRabatt = v.Gueltiger_Rabatt_Prozent__c;
         Decimal previousGap = v.Fehlbetrag_Bis_Naechste_Stufe_EUR__c;
         Boolean previousRisk = v.Ist_Gefaehrdet__c;
@@ -263,7 +264,7 @@ public without sharing class RahmenvertragVolumeService {
         v.Ist_Gefaehrdet__c = computeRisk(v, today);
 
         return erreicht != previousErreicht
-            || (v.Aktive_Stufe_Nr__c == null ? 0 : v.Aktive_Stufe_Nr__c) != previousStufe
+            || (v.Aktive_Stufe_Nr__c == null ? 0 : v.Aktive_Stufe_Nr__c.intValue()) != previousStufe
             || v.Gueltiger_Rabatt_Prozent__c != previousRabatt
             || v.Fehlbetrag_Bis_Naechste_Stufe_EUR__c != previousGap
             || v.Ist_Gefaehrdet__c != previousRisk;
@@ -333,8 +334,8 @@ public without sharing class RahmenvertragVolumeService {
                                          AND CloseDate >= :v.Start_Datum__c
                                          AND CloseDate <= :v.Ende_Datum__c
                                        WITH SYSTEM_MODE]) {
-                Object val = ar.get('s');
-                sum = (val == null) ? 0 : Decimal.valueOf(val);
+                Decimal val = (Decimal) ar.get('s');
+                sum = (val == null) ? 0 : val;
             }
         } catch (QueryException e) {
             sum = 0;
