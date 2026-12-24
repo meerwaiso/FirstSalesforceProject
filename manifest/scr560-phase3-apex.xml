@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-560 Phase 3: Apex — Handler (ApexClass) + Trigger (ApexTrigger).
+     Deployt NACH Phase 1/2 (Felder + VR existieren; der Trigger schreibt
+     die Nachweis-Felder und die VR greift auf dem Endstand). NoTestRun:
+     die Testklassen kommen in Phase 5 und werden dort separat gefahren
+     (Haus-Memory: stale-PS-Test bei Deploy mit Tests). -->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <version>67.0</version>
+    <types>
+        <members>AccountVisitInfoHandler</members>
+        <name>ApexClass</name>
+    </types>
+    <types>
+        <members>AccountVisitInfoTrigger</members>
+        <name>ApexTrigger</name>
+    </types>
+</Package>
