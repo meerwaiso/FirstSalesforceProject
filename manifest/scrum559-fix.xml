@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-559 Fix: createRequest zieht den AutoNumber-Namen nach dem Insert per
+     Re-Query nach (r.Name war im Speicher-Objekt null -> 'Anfrage null' in der
+     Erfolgs-Meldung). Klassen: Service (Fix) + Test (Regression-Pin RAQ-). -->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <version>67.0</version>
+    <types>
+        <members>ReferenzanfrageService</members>
+        <members>ReferenzanfrageTest</members>
+        <name>ApexClass</name>
+    </types>
+</Package>

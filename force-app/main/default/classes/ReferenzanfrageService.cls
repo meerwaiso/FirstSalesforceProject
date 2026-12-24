@@ -187,9 +187,11 @@ public without sharing class ReferenzanfrageService {
         // SCRUM-559: AutoNumber wird nach dem Insert NICHT in das In-Memory-Objekt
         // zurueckgeschrieben (gemessen: r.Name == null; Re-Query liefert den Wert) —
         // der Controller haengt r.Name in die Erfolgs-Meldung ('Anfrage null ...').
-        // Name einmal je Anfrage nachziehen (+1 SOQL, Anfrage-Volumen gering).
-        r.Name = [SELECT Name FROM Referenzanfrage__c WHERE Id = :r.Id LIMIT 1].Name;
-        return r;
+        // Name-Felder sind moreover nicht writeable (gemessen: "Field is not
+        // writeable: Referenzanfrage__c.Name"), also das vollstaendig re-gequeryte
+        // Record zurueckgeben (+1 SOQL je Anfrage, Volumen gering).
+        return [SELECT Id, Name, Account__c, Opportunity__c, Status__c, CreatedDate
+                FROM Referenzanfrage__c WHERE Id = :r.Id LIMIT 1];
     }
 
     /** Entscheidung des Kontoinhabers. Enforcement liegt im Trigger
