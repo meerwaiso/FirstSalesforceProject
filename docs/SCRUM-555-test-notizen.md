@@ -160,6 +160,31 @@ PR #301, Head c6916d0, CI-Smoke grün auf genau diesem Head (Architect-Review Ru
   Runde-3-Items: E2E-Spec tests/e2e/SCRUM-555-referenzanfrage.spec.ts, Apex-Scoped-Re-Run
   (ReferenzanfrageTest, SCRUM555FlsTest), Coverage-Tabelle (11 Zeilen) + HTML-Report, Sweep.
 
+### Runde 3 (24.12. 08:30-09:00) — 558/559 verifiziert, Suite 8/8, Apex 33/33, Sweep, Routing an DevOps
+
+- **558 verifiziert** (DOM-Probe 08:40, probe555-panel-rows.js auf altem R2-Opp):
+  'Invalid Date' WEG — 3 Zeilen mit Daten (12/23/2027, 2/21/2027, 1/22/2027; Test-Browser
+  en-US: toLocaleDateString() folgt Browser-Locale, de-User bekommen DD.MM.YYYY).
+  Nebenbefund mitgefixed: Picklist-Labels ('Telefonat', 'Vor-Ort-Besuch',
+  'Nur namentliche Nennung' statt Rohwerte). Spec-AC4 hat jetzt D3-Pin (071470f,
+  locale-tolerant: kein 'Invalid Date' + Datums-Regex).
+- **559 verifiziert**: Spec AC5 beide Flows asserten 'Anfrage RAQ-<Nummer> wurde gestellt'
+  (verschaerft nach Developer-Fix b0eb35a) — gruen; Apex-Pin (message enthaelt RAQ-)
+  im eigenen 33/33-Lauf.
+- **Suite-Laeufe**: Lauf 1 (071470f): 6/8 — AC11 Report 1 rot beim Gruppierungs-Header
+  (RENDER-RACE: Header rendert erst nach Total-Poll; Gegenmessung: Re-Probe 7 s spaeter
+  = Header da, Report inhaltlich korrekt). Fix c6e53f2 (Header-Assert mit Retry nach
+  stableTotal). Lauf 2: **8/8 gruen (2.8 min)**, Head c6e53f2, afterAll rest-e2e=0.
+- **Apex-Scoped-Re-Run (Eigenmessung)**: RunSpecifiedTests ReferenzanfrageTest +
+  SCRUM555FlsTest -> Run 707WU00001cXlkd: **33 ran, 100% Pass, 0 Fail, 0 Skip** (48.4 s).
+- **R2-Fixture-Sweep** (manuell, Runde-3-Ende, scr555-r3-sweep.apex, Kinder zuerst):
+  SCR555-R3-SWEEPED rest-accounts=0 rest-opps=0; SOQL Re-Messung TEST-555% = 0 Accounts.
+- **Routing**: 558 + 559 geschlossen (Erledigt, 41). SCRUM-555 -> Deployment (4),
+  devops-agent (PR #301, Head c6e53f2; CI laeuft kein Playwright — E2E-Urteil = dieser Lauf,
+  CI-Gates Metadata/Apex/Lint/Drift sind DevOps' Merge-Gate).
+- Offener Nicht-Blocker: SCRUM521-Lehre-Zeile (24999) — Versions-Vorbehalt oder
+  Developer-Re-Describe mit funktionierendem Analytics-Zugriff.
+
 ### Runde 3 vorbereitet (24.12.) — E2E-Spec geschrieben + Startplan
 - **E2E-Spec** tests/e2e/SCRUM-555-referenzanfrage.spec.ts (8 Tests serial): AC4-Liste
   (Gleich-Branche-zuerst + G2/G4/G5/unmarkiert NICHT in Liste), AC1-Markierung (Default
