@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Ende_Datum__c</fullName>
+    <description>SCRUM-562: Vertragsende (inklusive). Erhoechung nach Ablauf nur ueber das Renewal-Gate; abgelaufene Verträge sind gesperrt (ADR-9).</description>
+    <label>Enddatum</label>
+    <type>Date</type>
+    <required>true</required>
+    <trackTrending>false</trackTrending>
+</CustomField>

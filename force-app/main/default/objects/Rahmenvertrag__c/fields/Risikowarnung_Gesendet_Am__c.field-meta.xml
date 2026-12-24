@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Risikowarnung_Gesendet_Am__c</fullName>
+    <description>SCRUM-562 Systemfeld (Batch): Dedup-Marker der Midpoint-Warnung. Reset bei Erhoechung der Zusage (ADR-10).</description>
+    <label>Risikowarnung gesendet am</label>
+    <type>DateTime</type>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+</CustomField>

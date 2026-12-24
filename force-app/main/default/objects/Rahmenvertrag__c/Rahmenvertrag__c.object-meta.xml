@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>SCRUM-562: Rahmenvertrag mit zugesagtem Jahresvolumen und Discount-Leveln. Volumenfortschritt wird automatisch aus gewonnenen Chancen der gedeckten Konten (Teilbaum minus Ausnahmen) berechnet (RahmenvertragVolumeService, async). Sharing OWD Public Read Only, Vertraulichkeit der Beträge ueber FLS (PO-Kommentar 25032).</description>
+    <enableActivities>false</enableActivities>
+    <enableFeeds>false</enableFeeds>
+    <enableHistory>false</enableHistory>
+    <enableReports>true</enableReports>
+    <label>Rahmenvertrag</label>
+    <nameField>
+        <displayFormat>RV-{0000}</displayFormat>
+        <label>Vertrags-Nr.</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Rahmenverträge</pluralLabel>
+    <sharingModel>Read</sharingModel>
+    <visibility>Public</visibility>
+</CustomObject>

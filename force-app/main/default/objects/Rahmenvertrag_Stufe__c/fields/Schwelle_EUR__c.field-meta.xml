@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Schwelle_EUR__c</fullName>
+    <description>SCRUM-562: erreichten Volumen ab dem die Stufe gilt (&gt;= 0; erste Stufe typ. 0).</description>
+    <label>Schwelle (EUR)</label>
+    <precision>18</precision>
+    <scale>2</scale>
+    <type>Currency</type>
+    <required>true</required>
+    <trackTrending>false</trackTrending>
+</CustomField>

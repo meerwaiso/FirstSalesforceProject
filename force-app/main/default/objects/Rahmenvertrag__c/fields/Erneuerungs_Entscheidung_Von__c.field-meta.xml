@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Erneuerungs_Entscheidung_Von__c</fullName>
+    <description>SCRUM-562 ADR-8: Wer hat die Erneuerung trotz verfehlter Zusage freigegeben? Pflicht im Renewal-Gate.</description>
+    <label>Erneuerungsentscheidung von</label>
+    <referenceTo>User</referenceTo>
+    <relationshipLabel>Erneuerungsentscheider</relationshipLabel>
+    <relationshipName>Erneuerungsentscheidungen</relationshipName>
+    <relationshipOrder>0</relationshipOrder>
+    <type>Lookup</type>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+</CustomField>
