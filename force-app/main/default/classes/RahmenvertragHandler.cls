@@ -53,6 +53,12 @@ public without sharing class RahmenvertragHandler {
         }
         Map<Id, Id> ownerToManager = resolveManagers(ownerIds);
 
+        // chainCache invalidieren, wenn diese Operation Kanten setzen/aendern
+        // kann: der Cache wurde evtl. VOR den neuen Kanten geladen (Laufzeit-
+        // Befund 707WU00001ce4I0: Zyklus-Check sah den frischen B->A-Edge nicht).
+        for (Rahmenvertrag__c v : newRecs) {
+            if (v.Vorgaenger_Vertrag__c != null) { chainCache = null; break; }
+        }
         for (Rahmenvertrag__c v : newRecs) {
             if (v.Vorgaenger_Vertrag__c != null) {
                 Rahmenvertrag__c p = vorgaenger.get(v.Vorgaenger_Vertrag__c);
@@ -92,6 +98,14 @@ public without sharing class RahmenvertragHandler {
         }
         Map<Id, Id> ownerToManager = resolveManagers(ownerIds);
 
+        // chainCache invalidieren bei Vaergnger-Wechsel (Kante geaendert →
+        // geladener Kanten-Cache ist alt; Laufzeit-Befund 707WU00001ce4I0).
+        for (Rahmenvertrag__c v : newRecs) {
+            Rahmenvertrag__c o = oldMap.get(v.Id);
+            if (o != null && o.Vorgaenger_Vertrag__c != v.Vorgaenger_Vertrag__c) {
+                chainCache = null; break;
+            }
+        }
         for (Rahmenvertrag__c v : newRecs) {
             Rahmenvertrag__c old = oldMap.get(v.Id);
             // ADR-9: Lock nach Ablauf — jedes Update auf einen abgelaufenen

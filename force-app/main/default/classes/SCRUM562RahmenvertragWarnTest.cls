@@ -29,16 +29,25 @@ private class SCRUM562RahmenvertragWarnTest {
             Email = 'scr562_wrep2@scr562.example.invalid', Username = 'scr562_wrep2@scr562.example.invalid',
             EmailEncodingKey = 'UTF-8', LanguageLocaleKey = 'en_US', LocaleSidKey = 'en_US',
             TimeZoneSidKey = 'Europe/Berlin');
-        insert new List<User>{ mgr, rep1, rep2 };
+        // mgr MUSS vor rep1 inserten sein: rep1.ManagerId = mgr.Id wird vor
+        // dem Insert ausgewertet — im selben Batch ist mgr.Id noch null
+        // (Laufzeit-Befund 707WU00001ce4I0: Manager nicht aufloesbar).
+        insert mgr;
+        insert new List<User>{ rep1, rep2 };
         Map<String, Id> psIds = new Map<String, Id>();
         for (PermissionSet ps : [SELECT Id, Name FROM PermissionSet
-                                 WHERE Name LIKE 'SCRUM562%']) {
+                                 WHERE Name LIKE 'SCRUM562%' OR Name = 'SCRUM467_TestObjectAccess']) {
             psIds.put(ps.Name, ps.Id);
         }
         List<PermissionSetAssignment> psa = new List<PermissionSetAssignment>();
         for (User u : new List<User>{ rep1, rep2 }) {
             psa.add(new PermissionSetAssignment(AssigneeId = u.Id,
                 PermissionSetId = psIds.get('SCRUM562_Rahmenvertraege_Sales')));
+            // Haus-467: Opportunity-Saves laufen über die orgweite
+            // AfterUpdate-Kette (FollowupMonitoringHandler.recalculate,
+            // USER-Mode) — fixture users brauchen die Test-ObjectAccess-PS.
+            psa.add(new PermissionSetAssignment(AssigneeId = u.Id,
+                PermissionSetId = psIds.get('SCRUM467_TestObjectAccess')));
         }
         insert psa;
     }

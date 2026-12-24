@@ -14,6 +14,9 @@ private class SCRUM562DiscountGateTest {
 
     private static final String[] REP_PS = new String[] {
         'SCRUM562_Rahmenvertraege_Sales',
+        // Haus-467: Opportunity-Saves/Updates laufen über die orgweite
+        // AfterUpdate-Kette (FollowupMonitoringHandler, USER-Mode-FLS).
+        'SCRUM467_TestObjectAccess',
         'SCRUM445_Discount_Read', 'SCRUM445_Discount_Owner', 'SCRUM509_DiscountApproval_Rep',
         'SCRUM445_DirectManager_Read', 'SCRUM445_Discount_System',
         'SCRUM509_DiscountApproval_Write'
@@ -89,7 +92,11 @@ private class SCRUM562DiscountGateTest {
         return cfgId;
     }
 
-    /** Vertrag mit Stufe 1 (0 EUR / 5 %) + Recalc, damit Gueltiger_Rabatt 5 % ist. */
+    /** Vertrag mit Stufe 1 (0 EUR / 3 %) + Recalc, damit Gueltiger_Rabatt 3 % ist.
+     *  3 % (nicht 5 %) ist absichtlich gewaehlt: die ORG-Config hat gemessen
+     *  No_Approval_Upto=5 — ein Deal mit 5 % liegt ueber dem VertragLevel (3 %)
+     *  ABER innerhalb der Band-Schwelle, damit NUR das Vertragsgate zugreift
+     *  (Isolation, Laufzeit-Befund 707WU00001ce4I0). */
     private static Id mkContractWithLevel(Id kunde) {
         Rahmenvertrag__c v = new Rahmenvertrag__c(Kunde__c = kunde,
             Start_Datum__c = Date.today().addDays(-10),
@@ -97,7 +104,7 @@ private class SCRUM562DiscountGateTest {
             Zugesagtes_Volumen_EUR__c = 200000);
         insert v;
         insert new Rahmenvertrag_Stufe__c(Vertrag__c = v.Id, Stufe_Nr__c = 1,
-                                          Schwelle_EUR__c = 0, Rabatt_Prozent__c = 5);
+                                          Schwelle_EUR__c = 0, Rabatt_Prozent__c = 3);
         return v.Id;
     }
 
@@ -126,24 +133,28 @@ private class SCRUM562DiscountGateTest {
             insert a;
             accountId = a.Id;
             mkContractWithLevel(accountId);
+        }
+        // Recalc VOR dem Deal-Insert: Gueltiger_Rabatt = 3 % (Stufe 1). Ohne
+        // ihn ist agreed null (0) und das Gate feuerte aus dem falschen Grund.
+        RahmenvertragVolumeService.resetCaches();
+        RahmenvertragVolumeService.recalc(new Set<Id>{ accountId });
+        System.runAs(rep) {
             Opportunity o = new Opportunity(Name = 'V562 gate-deal', AccountId = accountId,
                                             StageName = 'Prospecting',
                                             CloseDate = Date.today().addMonths(2),
-                                            Amount = 100000, Discount_in_Pct__c = 10);
+                                            Amount = 100000, Discount_in_Pct__c = 5);
             insert o;
             oppId = o.Id;
         }
-        // Recalc: Gueltiger_Rabatt = 5 % (Stufe 1)
-        RahmenvertragVolumeService.resetCaches();
-        RahmenvertragVolumeService.recalc(new Set<Id>{ accountId });
 
-        // Auto-Anlage: 10 % > 5 % → Antrag (Band sagt bei 10 % NEIN, das
-        // Vertragsgate ist die einzige Quelle → isolierter Nachweis).
+        // Auto-Anlage: 5 % > Level 3 % → Antrag. Die ORG-Band-Schwelle liegt
+        // bei 5 % (gemessen) — 5 % ist dort NICHT zustimmungspflichtig, das
+        // Vertragsgate ist die einzige Quelle → isolierter Nachweis.
         Discount_Request__c req = onlyRequest(oppId);
         System.assertNotEquals(null, req,
             'AC5: a discount above the agreed level auto-creates a request.');
         System.assertEquals('Pending', req.Status__c, 'AC5: pending at submission.');
-        System.assertEquals(10, req.Requested_Discount_Pct__c, 'AC5: requested discount snapshotted.');
+        System.assertEquals(5, req.Requested_Discount_Pct__c, 'AC5: requested discount snapshotted.');
         System.assertEquals(mgr.Id, req.Current_Approver__c,
             'AC5: the mapped manager is the approver (509 lifecycle unchanged).');
 
@@ -161,9 +172,9 @@ private class SCRUM562DiscountGateTest {
         Opportunity gateOpp = [SELECT Id, AccountId, Discount_in_Pct__c
                                FROM Opportunity WHERE Id = :oppId];
         String gateHint = DiscountApprovalService.contractGateHint(gateOpp);
-        System.assert(gateHint.contains('framework agreement'),
+        System.assert(gateHint.contains('Framework agreement'),
             'AC5: the hint names the framework agreement, got: ' + gateHint);
-        System.assert(gateHint.contains('agreed level 1 at 5'),
+        System.assert(gateHint.contains('agreed level 1 at 3'),
             'AC5: the hint names the agreed level + discount, got: ' + gateHint);
         System.assert(gateHint.contains('gap to the next level'),
             'AC5: the hint names the gap to the next level, got: ' + gateHint);
@@ -191,31 +202,33 @@ private class SCRUM562DiscountGateTest {
             insert a;
             accountId = a.Id;
             mkContractWithLevel(accountId);
-            // Bewusst Closed Won: die 509-Handler-Zweige fuer den Won-Umstellung
-            // Pfad (RAUMER-laenger) pruefen OBEN-DRUECK-LOkal — genau dieser
-            // Pfad muss fuer "Rabatt == Level" still bleiben (Laufzeit-Befund
-            // 707WU00001ce2pc: onlyRequest(frisch) war nicht null).
+        }
+        // Recalc VOR den Deal-Inserts: ohne ihn ist Gueltiger_Rabatt noch
+        // null (agreed=0) und JEDER Deal mit Rabatt wuerde das Gate feuern
+        // (Laufzeit-Befund 707WU00001ce4I0).
+        RahmenvertragVolumeService.resetCaches();
+        RahmenvertragVolumeService.recalc(new Set<Id>{ accountId });
+        System.runAs(rep) {
+            // 3 % == Level 3 %: weder Vertragsgate noch Band (ORG No_Approval
+            // = 5, gemessen) greift — auch nicht auf dem Direct-Won-Pfad.
             Opportunity at = new Opportunity(Name = 'V562 gate-at', AccountId = accountId,
                                              StageName = 'Closed Won',
                                              CloseDate = Date.today(),
-                                             Amount = 50000, Discount_in_Pct__c = 5);
+                                             Amount = 50000, Discount_in_Pct__c = 3);
             insert at;
             oppAt = at.Id;
             Opportunity below = new Opportunity(Name = 'V562 gate-below', AccountId = accountId,
                                                 StageName = 'Prospecting',
                                                 CloseDate = Date.today().addMonths(2),
-                                                Amount = 50000, Discount_in_Pct__c = 3);
+                                                Amount = 50000, Discount_in_Pct__c = 2);
             insert below;
             oppBelow = below.Id;
         }
-        RahmenvertragVolumeService.resetCaches();
-        RahmenvertragVolumeService.recalc(new Set<Id>{ accountId });
         System.assertEquals(null, onlyRequest(oppAt),
             'AC5: a discount exactly at the agreed level needs no framework approval.');
         System.assertEquals(null, onlyRequest(oppBelow),
             'AC5: a discount below the agreed level needs no framework approval.');
-        // Und: Close Won geht ohne Block (oppAt ist bereits Won; nur oppBelow
-        // stellt um — der Won-Pfad muss fuer Rabatt == Level still bleiben)
+        // Und: Close Won geht ohne Block
         System.runAs(rep) {
             update new Opportunity(Id = oppBelow, StageName = 'Closed Won');
         }
@@ -246,7 +259,7 @@ private class SCRUM562DiscountGateTest {
         Opportunity atLevel = new Opportunity(Name = 'fn-at', AccountId = accountId,
                                               StageName = 'Prospecting',
                                               CloseDate = Date.today().addMonths(2),
-                                              Discount_in_Pct__c = 5);
+                                              Discount_in_Pct__c = 3);
         Opportunity noDiscount = new Opportunity(Name = 'fn-none', AccountId = accountId,
                                                  StageName = 'Prospecting',
                                                  CloseDate = Date.today().addMonths(2));
@@ -255,9 +268,9 @@ private class SCRUM562DiscountGateTest {
                                                      CloseDate = Date.today().addMonths(2),
                                                      Discount_in_Pct__c = 99);
         System.assertEquals(true, DiscountApprovalService.contractGateAboveLevel(above),
-            'ADR-6: 10 % > agreed 5 % → gate.');
+            'ADR-6: 10 % > agreed 3 % → gate.');
         System.assertEquals(false, DiscountApprovalService.contractGateAboveLevel(atLevel),
-            'ADR-6: 5 % == agreed 5 % → no gate.');
+            'ADR-6: 3 % == agreed 3 % → no gate.');
         System.assertEquals(false, DiscountApprovalService.contractGateAboveLevel(noDiscount),
             'ADR-6: no discount → no gate.');
         System.assertEquals(false, DiscountApprovalService.contractGateAboveLevel(foreignAccount),

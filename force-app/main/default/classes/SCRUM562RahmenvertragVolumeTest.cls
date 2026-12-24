@@ -27,6 +27,13 @@ private class SCRUM562RahmenvertragVolumeTest {
                             WHERE Name = 'SCRUM562_Rahmenvertraege_Sales' LIMIT 1];
         System.assert(ps != null, 'precondition: SCRUM562_Rahmenvertraege_Sales deployed');
         insert new PermissionSetAssignment(AssigneeId = rep.Id, PermissionSetId = ps.Id);
+        // Haus-467: Opportunity-Updates (IsClosed/Amount) laufen über die
+        // orgweite AfterUpdate-Kette (USER-Mode-FLS) — fixture users brauchen
+        // die Test-ObjectAccess-PS (Laufzeit-Befund 707WU00001ce4I0).
+        PermissionSet ps467 = [SELECT Id FROM PermissionSet
+                               WHERE Name = 'SCRUM467_TestObjectAccess' LIMIT 1];
+        System.assert(ps467 != null, 'precondition: SCRUM467_TestObjectAccess deployed');
+        insert new PermissionSetAssignment(AssigneeId = rep.Id, PermissionSetId = ps467.Id);
     }
 
     private static User fixtureUser(String role) {
