@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Case__c</fullName>
+    <description>SCRUM-561: Der Case, fuer den die Geste zugesagt wurde. Pflicht (PO: Geste direkt am Case erfassen).</description>
+    <label>Case</label>
+    <referenceTo>Case</referenceTo>
+    <relationshipLabel>Gutmachungs-Gesten</relationshipLabel>
+    <relationshipName>Goodwill_Gesten</relationshipName>
+    <required>true</required>
+    <deleteConstraint>Restrict</deleteConstraint>
+    <trackTrending>false</trackTrending>
+    <type>Lookup</type>
+    <writeRequiresMasterRead>false</writeRequiresMasterRead>
+</CustomField>

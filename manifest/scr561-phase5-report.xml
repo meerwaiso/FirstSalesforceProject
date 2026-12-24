@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-561 Phase 5: ReportType + Report (AC8). Deployt NACH Phase 1/2
+     (Felder existieren — der ReportType exponiert sie). ReportType VOR
+     Report (Dependency), gleiches Manifest wie Haus scr560-phase4-report.
+     Report-Member folder-qualifiziert: Service/<Name>. -->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <version>67.0</version>
+    <types>
+        <members>SCRUM561_GoodwillUebersicht</members>
+        <name>ReportType</name>
+    </types>
+    <types>
+        <members>Service/SCRUM561_Goodwill_Monatsuebersicht</members>
+        <name>Report</name>
+    </types>
+</Package>

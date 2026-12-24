@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Status__c</fullName>
+    <description>SCRUM-561: Statusmaschine der Geste. Initialwert &quot;Freigabe ausstehend&quot;; der Trigger entscheidet bei Insert (Wert &gt; 100 oder 12-Monats-Summe &gt; 500 -&gt; ausstehend, sonst sofort Zugesagt, AC2/ADR-3). Entscheidung Zugesagt/Abgelehnt nur durch Teamleiter-PS-Inhaber (Guard, ADR-4/5). Erledigt = Kunde hat die Geste erhalten (AC6).</description>
+    <label>Status</label>
+    <required>true</required>
+    <trackTrending>false</trackTrending>
+    <type>Picklist</type>
+    <valueSet>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>Freigabe ausstehend</fullName>
+                <default>true</default>
+                <label>Freigabe ausstehend</label>
+            </value>
+            <value>
+                <fullName>Zugesagt</fullName>
+                <default>false</default>
+                <label>Zugesagt</label>
+            </value>
+            <value>
+                <fullName>Abgelehnt</fullName>
+                <default>false</default>
+                <label>Abgelehnt</label>
+            </value>
+            <value>
+                <fullName>Erledigt</fullName>
+                <default>false</default>
+                <label>Erledigt</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

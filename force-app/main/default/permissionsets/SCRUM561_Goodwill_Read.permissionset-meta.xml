@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-561 Read-PS: Vertrieb + PO + alle, die nur sehen sollen (AC9:
+     "Sales colleagues should see on the customer what was given, but they
+     should not be able to change anything"). Object Read only, alle Felder
+     sichtbar, nichts editierbar. Required-Felder brauchen keinen Eintrag
+     (FLS-verwehrt, gemessen 505 — sichtbar via Object-Read).
+     Vertrieb erhaelt die System-PS NICHT (schreibt nie). -->
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>SCRUM561_Goodwill_Read</fullName>
+    <description>SCRUM-561: Read-only-Zugriff auf Gutmachungs-Gesten fuer Vertrieb, PO und Nutzer (Monatsuebersicht-Report). Kein Create/Edit/Delete. RunReports fuer die Monatsuebersicht (AC8).</description>
+    <hasActivationRequired>false</hasActivationRequired>
+    <label>SCRUM-561 Goodwill Read (Vertrieb/PO)</label>
+    <objectPermissions>
+        <allowCreate>false</allowCreate>
+        <allowDelete>false</allowDelete>
+        <allowEdit>false</allowEdit>
+        <allowRead>true</allowRead>
+        <modifyAllRecords>false</modifyAllRecords>
+        <object>Goodwill_Geste__c</object>
+        <viewAllRecords>false</viewAllRecords>
+    </objectPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Goodwill_Geste__c.Account__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Goodwill_Geste__c.Freigeber__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Goodwill_Geste__c.Freigabedatum__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Goodwill_Geste__c.Ablehnungsgrund__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Goodwill_Geste__c.Erledigungsdatum__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Goodwill_Geste__c.Ist_Ueberfaellig__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <tabSettings>
+        <tab>Goodwill_Geste__c</tab>
+        <visibility>Visible</visibility>
+    </tabSettings>
+    <userPermissions>
+        <enabled>true</enabled>
+        <name>RunReports</name>
+    </userPermissions>
+</PermissionSet>

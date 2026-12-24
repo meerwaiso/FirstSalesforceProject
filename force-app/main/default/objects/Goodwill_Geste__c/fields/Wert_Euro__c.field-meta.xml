@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Wert_Euro__c</fullName>
+    <description>SCRUM-561: Wert der Geste in Euro. Schwellen (ADR-3, strikt): Wert ueber 100 EUR oder 12-Monats-Summe des Accounts ueber 500 EUR erfordern Teamleiter-Freigabe. House-Shape Open_Value__c (precision 18, scale 2).</description>
+    <label>Wert (Euro)</label>
+    <precision>18</precision>
+    <required>true</required>
+    <scale>2</scale>
+    <trackTrending>false</trackTrending>
+    <type>Currency</type>
+</CustomField>

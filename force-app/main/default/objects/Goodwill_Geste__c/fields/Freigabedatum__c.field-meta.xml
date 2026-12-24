@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Freigabedatum__c</fullName>
+    <description>SCRUM-561: Wann wurde entschieden. Vom Guard-Trigger bei der Entscheidung gesetzt (DateTime.now()). Trigger-Write im User-Kontext: FLS-editierbar via SCRUM561_Goodwill_System.</description>
+    <label>Freigabedatum</label>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>DateTime</type>
+</CustomField>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Account__c</fullName>
+    <description>SCRUM-561: Der Kunde (Account) der Geste. Vom Trigger bei Insert aus dem Case gefuellt; Basis der 12-Monats-Summe und der Account-UEbersicht (Related List).</description>
+    <label>Kunde</label>
+    <referenceTo>Account</referenceTo>
+    <relationshipLabel>Gutmachungs-Gesten (Kunde)</relationshipLabel>
+    <relationshipName>Goodwill_Geste_Kunde</relationshipName>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Lookup</type>
+    <writeRequiresMasterRead>false</writeRequiresMasterRead>
+</CustomField>
