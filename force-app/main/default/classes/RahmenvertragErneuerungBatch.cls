@@ -2,7 +2,8 @@
  * [SCRUM-562] RahmenvertragErneuerungBatch — 90-Tage-Erneuerungserinnerung
  * (Design ADR-10, Haus 555: je Batch eine Klasse, Chunk 50 im Scheduler).
  *
- * Kandidaten: Today >= Ende − RENEWAL_REMINDER_DAYS (90), Today < Ende,
+ * Kandidaten: Today >= Ende − Erneuerungserinnerung_Tage__c (Config-Lesestelle,
+ * Default 90), Today < Ende,
  * Erneuerungserinnerung_Gesendet_Am__c = null (Dedup-Marker).
  * Wirkung: FeedItem + Mail an Owner und Manager, Marker = now().
  *business-Regel dazu: "An agreement must not simply be renewed if the
@@ -16,12 +17,13 @@ global with sharing class RahmenvertragErneuerungBatch implements Database.Batch
     @testVisible public static Integer noticeCount = 0;
 
     global Database.QueryLocator start(Database.BatchableContext bc) {
+        Integer reminderDays = RahmenvertragVolumeService.renewalReminderDays();
         return Database.getQueryLocator([
             SELECT Id, Name, Kunde__c, OwnerId, Start_Datum__c, Ende_Datum__c,
                    Zugesagtes_Volumen_EUR__c, Erreichtes_Volumen_EUR__c
             FROM Rahmenvertrag__c
             WHERE Ende_Datum__c >= TODAY
-              AND Ende_Datum__c <= NEXT_N_DAYS:90
+              AND Ende_Datum__c <= NEXT_N_DAYS:reminderDays
               AND Erneuerungserinnerung_Gesendet_Am__c = null
         ]);
     }

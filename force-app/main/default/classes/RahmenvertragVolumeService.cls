@@ -22,10 +22,52 @@
  */
 public without sharing class RahmenvertragVolumeService {
 
-    /** ADR-11: Nutzervorlage "deutlich hinterher" = < 50 % der Zusage (unbestätigt — 1-Zeilen-Änderung). */
-    public static final Decimal AT_RISK_FRACTION = 0.5;
-    /** ADR-10: Erinnerung starts RENEWAL_REMINDER_DAYS vor Ende. */
-    public static final Integer RENEWAL_REMINDER_DAYS = 90;
+    /** ADR-11 v2 (Nutzer bestaetigt 24.12.): "deutlich hinterher" = UNTER 40 %
+     *  der Zusage — konfigurierbar ueber SCRUM562_WarnConfig__mdt (Record
+     *  "Standard", Haus 428), Fallback die DEFAULT-Konstante. 45 % warnt nicht,
+     *  40 % genau warnt nicht (strikt <). */
+    public static final Decimal DEFAULT_AT_RISK_FRACTION = 0.4;
+    /** ADR-10: Erinnerung startet so viele Tage vor Ende — gleiche Config, Fallback 90. */
+    public static final Integer DEFAULT_RENEWAL_REMINDER_DAYS = 90;
+
+    // ---- Config-Lesestelle (Spec v2 / ADR-11 v2) ----
+    // Eine Stelle fuer beide Consumer (RiskBatch-Filter+Meldungstext und
+    // computeRisk), damit Flag und Warnung nie divergieren. Wert 40 (Prozent)
+    // wird hier einmal in eine Fraction (/100) uebersetzt.
+    @TestVisible private static Decimal testAtRiskFraction;
+    @TestVisible private static Integer testRenewalReminderDays;
+    private static Decimal atRiskFractionCache;
+    private static Integer renewalReminderDaysCache;
+
+    public static Decimal atRiskFraction() {
+        if (testAtRiskFraction != null) { return testAtRiskFraction; }
+        if (atRiskFractionCache == null) {
+            atRiskFractionCache = DEFAULT_AT_RISK_FRACTION;
+            for (SCRUM562_WarnConfig__mdt c : [SELECT Gefaehrdung_Schwelle_Prozent__c
+                                              FROM SCRUM562_WarnConfig__mdt
+                                              WHERE DeveloperName = 'Standard' LIMIT 1]) {
+                if (c.Gefaehrdung_Schwelle_Prozent__c != null) {
+                    atRiskFractionCache = c.Gefaehrdung_Schwelle_Prozent__c / 100;
+                }
+            }
+        }
+        return atRiskFractionCache;
+    }
+
+    public static Integer renewalReminderDays() {
+        if (testRenewalReminderDays != null) { return testRenewalReminderDays; }
+        if (renewalReminderDaysCache == null) {
+            renewalReminderDaysCache = DEFAULT_RENEWAL_REMINDER_DAYS;
+            for (SCRUM562_WarnConfig__mdt c : [SELECT Erneuerungserinnerung_Tage__c
+                                              FROM SCRUM562_WarnConfig__mdt
+                                              WHERE DeveloperName = 'Standard' LIMIT 1]) {
+                if (c.Erneuerungserinnerung_Tage__c != null) {
+                    renewalReminderDaysCache = Integer.valueOf(c.Erneuerungserinnerung_Tage__c);
+                }
+            }
+        }
+        return renewalReminderDaysCache;
+    }
     /** Chunk für Recalc-Jobs (Haus 521 GroupRollupJob). */
     public static final Integer JOB_CHUNK = 2000;
 
@@ -49,6 +91,10 @@ public without sharing class RahmenvertragVolumeService {
         contractsByAccountCache = null;
         contractsByAccountLoaded = false;
         recalculatedThisTx.clear();
+        atRiskFractionCache = null;
+        renewalReminderDaysCache = null;
+        testAtRiskFraction = null;
+        testRenewalReminderDays = null;
         accountSoqlCount = 0;
         contractSoqlCount = 0;
         aggregateSoqlCount = 0;
@@ -379,7 +425,9 @@ public without sharing class RahmenvertragVolumeService {
         }
     }
 
-    /** ADR-11: Gefährdung = Term-Mitte erreicht UND Erreichtes < 50 % der Zusage. */
+    /** ADR-11 v2: Gefährdung = Term-Mitte erreicht UND Erreichtes UNTER der
+     *  Konfig-Schwelle (Default 40 %) der Zusage — Schwelle ueber die
+     *  zentrale Lesestelle atRiskFraction(). */
     public static Boolean computeRisk(Rahmenvertrag__c v, Date today) {
         if (v.Start_Datum__c == null || v.Ende_Datum__c == null) { return false; }
         if (today < v.Start_Datum__c || today > v.Ende_Datum__c) { return false; }
@@ -388,7 +436,7 @@ public without sharing class RahmenvertragVolumeService {
         if (today < mitte) { return false; }
         Decimal zugesagt = (v.Zugesagtes_Volumen_EUR__c == null) ? 0 : v.Zugesagtes_Volumen_EUR__c;
         Decimal erreicht = (v.Erreichtes_Volumen_EUR__c == null) ? 0 : v.Erreichtes_Volumen_EUR__c;
-        return erreicht < AT_RISK_FRACTION * zugesagt;
+        return erreicht < atRiskFraction() * zugesagt;
     }
 
     // ---------------------------------------------------------------- Aufloesung (geteilt)

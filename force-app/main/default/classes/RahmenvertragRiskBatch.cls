@@ -4,7 +4,8 @@
  * Database.executeBatch(batch, 50) im Scheduler; CRON = LAUFZEIT).
  *
  * Kandidaten: laufender Vertrag (Start <= heute <= Ende), heute >=
- * Vertragsmitte, Erreichtes < AT_RISK_FRACTION (50 %) * Zugesagt,
+ * Vertragsmitte, Erreichtes < Schwelle * Zugesagt (Schwelle aus
+ * WarnConfig-Config-Lesestelle, Default 40 % — Spec v2 Nutzer 24.12.),
  * Risikowarnung_Gesendet_Am__c = null (Dedup-Marker).
  * Wirkung: FeedItem + Mail an Owner und Manager (Aufloesung wie ADR-8:
  * Mapping → ManagerId → Fallback Owner-only), Marker = now().
@@ -39,7 +40,7 @@ global with sharing class RahmenvertragRiskBatch implements Database.Batchable<S
             Date mitte = v.Start_Datum__c.addDays(Integer.valueOf(totalDays / 2));
             Decimal zugesagt = (v.Zugesagtes_Volumen_EUR__c == null) ? 0 : v.Zugesagtes_Volumen_EUR__c;
             Decimal erreicht = (v.Erreichtes_Volumen_EUR__c == null) ? 0 : v.Erreichtes_Volumen_EUR__c;
-            if (today >= mitte && erreicht < RahmenvertragVolumeService.AT_RISK_FRACTION * zugesagt) {
+            if (today >= mitte && erreicht < RahmenvertragVolumeService.atRiskFraction() * zugesagt) {
                 candidates.add(v);
             }
         }
@@ -56,7 +57,7 @@ global with sharing class RahmenvertragRiskBatch implements Database.Batchable<S
             String line = 'Rahmenvertrag "' + v.Name + '" (Kunde: ' + (v.Kunde__c != null ? v.Kunde__c : '-')
                 + '): zur Vertragsmitte (' + v.Start_Datum__c.format() + ' – ' + v.Ende_Datum__c.format()
                 + ') sind erst ' + fmt(erreichtOf(v)) + ' EUR von ' + fmt(v.Zugesagtes_Volumen_EUR__c)
-                + ' EUR zugesagtem Volumen erreicht (< ' + (RahmenvertragVolumeService.AT_RISK_FRACTION * 100).toPlainString()
+                + ' EUR zugesagtem Volumen erreicht (< ' + (RahmenvertragVolumeService.atRiskFraction() * 100).toPlainString()
                 + '% der Zusage). Bitte Kläre den Stand mit dem Kunden.';
             Set<Id> audience = new Set<Id>();
             if (v.OwnerId != null) { audience.add(v.OwnerId); }

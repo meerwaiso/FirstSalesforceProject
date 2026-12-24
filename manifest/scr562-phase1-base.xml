@@ -6,6 +6,7 @@
         <members>Rahmenvertrag_Stufe__c</members>
         <members>Rahmenvertrag_Ausnahme__c</members>
         <members>Rahmenvertrag_Historie__c</members>
+        <members>SCRUM562_WarnConfig__mdt</members>
         <name>CustomObject</name>
     </types>
     <types>
@@ -33,7 +34,13 @@
         <members>Rahmenvertrag_Historie__c.Alt_Wert__c</members>
         <members>Rahmenvertrag_Historie__c.Feld__c</members>
         <members>Rahmenvertrag_Historie__c.Neu_Wert__c</members>
+        <members>SCRUM562_WarnConfig__mdt.Gefaehrdung_Schwelle_Prozent__c</members>
+        <members>SCRUM562_WarnConfig__mdt.Erneuerungserinnerung_Tage__c</members>
         <name>CustomField</name>
+    </types>
+    <types>
+        <members>SCRUM562_WarnConfig__mdt.Standard</members>
+        <name>CustomMetadata</name>
     </types>
     <types>
         <members>Rahmenvertrag__c</members>

@@ -1,7 +1,9 @@
 /**
  * [SCRUM-562] SCRUM562RahmenvertragWarnTest — beide Warnbatches (Design
- * ADR-10/11, Technischer Abnahme-Check 6): Midpoint-Warnung nur unter 50 %,
- * 90-Tage-Erneuerungserinnerung, je genau einmal an Owner+Manager,
+ * ADR-10/11 v2, Technischer Abnahme-Check 6): Midpoint-Warnung nur unter der
+ * Konfig-Schwelle (Default 40 % — Nutzer bestaetigt 24.12.; 39 % warnt,
+ * 45 % warnt nicht, 40 % genau warnt nicht), 90-Tage-Erneuerungserinnerung
+ * (Config), je genau einmal an Owner+Manager,
  * Marker-Dedup, Marker-Reset bei Zusage-Erhöhung, Manager-Fallback.
  *
  * House-Pattern: User+PSA in @testSetup; Batches laufen in runAs(rep)
@@ -94,7 +96,7 @@ private class SCRUM562RahmenvertragWarnTest {
             accountId = a.Id;
             // Term 365 Tage, heute bei Tag 200 → Mitte (Tag 182) überschritten
             contractId = mkContract(accountId, Date.today().addDays(-200),
-                                    Date.today().addDays(165), 200000, 50000); // 25 % < 50 %
+                                    Date.today().addDays(165), 200000, 50000); // 25 % < 40 % (Config)
         }
         RahmenvertragVolumeService.resetCaches();
         RahmenvertragVolumeService.recalc(new Set<Id>{ accountId });
@@ -135,7 +137,7 @@ private class SCRUM562RahmenvertragWarnTest {
             insert a;
             accountId = a.Id;
             contractId = mkContract(accountId, Date.today().addDays(-200),
-                                    Date.today().addDays(165), 200000, 150000); // 75 % > 50 %
+                                    Date.today().addDays(165), 200000, 150000); // 75 % > 40 % (Config)
         }
         RahmenvertragVolumeService.resetCaches();
         RahmenvertragVolumeService.recalc(new Set<Id>{ accountId });
@@ -149,6 +151,77 @@ private class SCRUM562RahmenvertragWarnTest {
             System.assertEquals(null, v.Risikowarnung_Gesendet_Am__c, 'AC6: no marker without warning.');
             System.assertEquals(false, v.Ist_Gefaehrdet__c, 'ADR-11: not at risk.');
         }
+    }
+
+    // ---------- 6b2: 40 %-Grenze (Spec v2, Nutzer 24.12.): 39 % warnt,
+    // 45 % warnt nicht, 40 % genau warnt nicht (strikt <). Seam statt
+    // MDT-Abhaengigkeit (Design Komponente 9). ----------
+    @isTest
+    static void riskThresholdBoundaryAt40Percent() {
+        User rep = fixtureUser('rep1');
+        RahmenvertragNotifier.sentInTest.clear();
+        Id accBelow = null; Id accAt = null; Id accAbove = null;
+        Id belowId = null; Id atId = null; Id aboveId = null;
+        System.runAs(rep) {
+            // Getrennte Konten je Fall: Das Volumen aggregiert pro Konto
+            // (Gruppenumfang, ADR-3) — drei Verträge auf EINEM Konto
+            // würden sich 248000 EUR teilen und keiner fiele
+            // unter 40 %.
+            Account a1 = new Account(Name = 'V562 Thr 39');
+            Account a2 = new Account(Name = 'V562 Thr 40');
+            Account a3 = new Account(Name = 'V562 Thr 45');
+            insert new List<Account>{ a1, a2, a3 };
+            accBelow = a1.Id; accAt = a2.Id; accAbove = a3.Id;
+            belowId = mkContract(accBelow, Date.today().addDays(-200),
+                                 Date.today().addDays(165), 200000, 78000); // 39 %
+            atId = mkContract(accAt, Date.today().addDays(-200),
+                              Date.today().addDays(165), 200000, 80000);   // 40 %
+            aboveId = mkContract(accAbove, Date.today().addDays(-200),
+                                 Date.today().addDays(165), 200000, 90000); // 45 %
+        }
+        RahmenvertragVolumeService.resetCaches();
+        RahmenvertragVolumeService.testAtRiskFraction = 0.4; // resetCaches leert den Seam
+        RahmenvertragVolumeService.recalc(new Set<Id>{ accBelow, accAt, accAbove });
+        runBatch(new RahmenvertragRiskBatch());
+        System.runAs(rep) {
+            Rahmenvertrag__c b = [SELECT Risikowarnung_Gesendet_Am__c, Ist_Gefaehrdet__c
+                                  FROM Rahmenvertrag__c WHERE Id = :belowId];
+            Rahmenvertrag__c a40 = [SELECT Risikowarnung_Gesendet_Am__c, Ist_Gefaehrdet__c
+                                    FROM Rahmenvertrag__c WHERE Id = :atId];
+            Rahmenvertrag__c a45 = [SELECT Risikowarnung_Gesendet_Am__c, Ist_Gefaehrdet__c
+                                    FROM Rahmenvertrag__c WHERE Id = :aboveId];
+            System.assertNotEquals(null, b.Risikowarnung_Gesendet_Am__c,
+                'Spec v2: 39 % liegt UNTER der 40 %-Schwelle — warnt.');
+            System.assertEquals(true, b.Ist_Gefaehrdet__c, 'Spec v2: 39 % ist gefaehrdet.');
+            System.assertEquals(null, a40.Risikowarnung_Gesendet_Am__c,
+                'Spec v2: 40 % genau warnt NICHT (strikt <).');
+            System.assertEquals(false, a40.Ist_Gefaehrdet__c, 'Spec v2: 40 % genau ist nicht gefaehrdet.');
+            System.assertEquals(null, a45.Risikowarnung_Gesendet_Am__c,
+                'Spec v2: 45 % warnt nicht ("nur leicht hinterher").');
+            System.assertEquals(false, a45.Ist_Gefaehrdet__c, 'Spec v2: 45 % ist nicht gefaehrdet.');
+        }
+    }
+
+    // ---------- 6b3: Fallback-Zweig — ohne Config-Record greift die
+    // DEFAULT-Konstante (Lesestelle setzt den Fallback vor der Query). ----------
+    @isTest
+    static void riskThresholdFallbackWithoutConfigRecord() {
+        // Seam auf null: die Lesestelle liest den MDT-Record (per Deploy in
+        // der Org, 40/90) oder faellt auf DEFAULT zurueck — in beiden
+        // Faellen 0.4 bzw. 90. Der reine Fallback-Zweig (Record fehlt) ist
+        // im Testkontext nicht forcebar (MDT-Records sind per DML nicht
+        // loeschbar); gedeckt ist die Lesestelle inkl. seam-Null-Pfad.
+        RahmenvertragVolumeService.resetCaches();
+        System.assertEquals(null, RahmenvertragVolumeService.testAtRiskFraction,
+            'PRECONDITION: seam ist nach resetCaches leer.');
+        Decimal fraction = RahmenvertragVolumeService.atRiskFraction();
+        System.assertEquals(0.4, fraction,
+            'Spec v2: Lesestelle liefert 0.4 (Config-Record 40 % oder Fallback).');
+        System.assertEquals(0.4, RahmenvertragVolumeService.DEFAULT_AT_RISK_FRACTION,
+            'Spec v2: Fallback-Konstante ist 0.4.');
+        Integer days = RahmenvertragVolumeService.renewalReminderDays();
+        System.assertEquals(90, days,
+            'Spec v2: Erneuerungsfenster 90 Tage (Config oder Fallback).');
     }
 
     // ---------- 6c: Marker-Reset bei Zusage-Erhöhung (ADR-10) ----------
