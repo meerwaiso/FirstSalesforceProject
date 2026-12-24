@@ -49,4 +49,16 @@
 6. Coverage-Tabelle, Handoff
 
 ## Befunde
-- (leer — laufend ergaenzen)
+- Report-ID 00OWU00000SOTtZ2AX (via Global-Search-Sonde; Analytics-Describe per DevName = 403, per Id = 200/leer; Report/ReportFolder/ReportFolderShare nicht SOQL-querybar, analytics/folders = 404).
+- Report-Level-Sharing OR SEITE: NICHT verifizierbar — 4 Wege tot (Describe leer, folders 404, FolderShare INVALID_TYPE, Metadata-Retrieve verwirft accessType = Haus-560-Beleg). SOURCE deklariert <accessType>Public</accessType> in Service.reportFolder-meta.xml (Retrieve ueberschrieb die Datei -> zurueckgerollt). DevOps-Prod-Org-Schritt beim Release bleibt offen (Dev-Handoff 25024).
+- AC1 Related-List: Account-Layout-Delta lists Geste_Typ/Wert/Status/Zusagedatum — KEINE Name-Spalte, GG-xxxx wird nicht gerendert (Screenshot-Befund 24.12.). Assertion daher auf Heading + Zaehler (1) + Zeilenwerten.
+- Seed-Regex-Falle: 'Freigabe ausstehend' enthaelt ein Leerzeichen -> (\S+) matcht nur 'Freigabe' und wirft das Folgesegment aus dem Takt. Explicit picklist values im Regex.
+- Clean-File-Falle: delete List<Id> -> Compile-Fehler 'DML requires SObject'; List<FeedItem> bauen.
+- Probe-Ruestzecke: _probe561b hatte 'probe561b feeditem' (0D5WU00000jNMcF0AW) erzeugt -> manuell geloescht. FeedItem 0D5WU00000jLV0T0AW (SCRUM-509) NICHT angefasst (fremd).
+- E2E-Verikte: smoke 2/2; e2e-run.sh --all: 6 passed 0 failed of 6 (1m21s); npm-run (HTML-Reporter): 6 passed (1.4m). Apex 15/15. Fixtures nach Lauf: 0 (afterAll-Sweep verifiziert, Gesten-Total zurueck auf 8).
+- Guard c0 UI: nicht moeglich (2 Lizenzen, beide User mit allen PS, nur devops-agent-Session) — Nachweis = Apex-runAs guard_fremde_geste_unveraenderlich (enthalt c0-Block: fremd setzt Freigeber/Erledigungsdatum -> refused + assertNotEquals), passed im 15/15-Lauf. ADR-4/Haus 445.
+- AC9 UI-Negativtest: gleiche Limitierung; Nachweis = FlsTest read_ps_vertrieb_nur_lesend (runAs: accessible, not createable/updateable, Update verweigert), passed.
+- AC2: keine eigene ac2-Methode (Design-Matrix nannte ac2_auto_zugesagt) — abgedeckt durch ac1 (50 EUR -> Zugesagt), ac3 (Grenze 100 -> Zugesagt / 100.01 -> ausstehend), ac4 (Kontrolle Summe 500 -> Zugesagt) + Live-Seed (alpha 50 EUR -> Zugesagt, Readback) + E2E-UI. Doku-Abweichung, kein Defekt.
+- CI: Run 51645889043 (Head vor Notizen-Commit) = success; Notizen-Push startet neuen Lauf -> vor Handoff auf gruen pruefen.
+- Artefakte: tests/e2e/SCRUM-561-gutmachungs-geste.spec.ts (6 Tests), scr561-e2e-seed/batch/clean.apex. HTML-Report: test-report/index.html -> Shared-Checkout test-report/SCRUM-561-index.html (Jira-Anhang).
+- Commits: 585b8b9 (Notizen Phase 1), 652b128 (Spec+Fixtures), dc5bd2c (Regex+Clean-Fix), 03b794a (AC1 pollen), 9a65183 (AC1 Related-List-Assertion).
