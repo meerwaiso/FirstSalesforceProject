@@ -12,7 +12,7 @@
     <baseObject>Account</baseObject>
     <category>other</category>
     <deployed>true</deployed>
-    <description>SCRUM-560 AC5: Eine Zeile pro Account mit Besuchsinformation (Anmeldepflicht, Ansprechpartner, Schutzausrüstung, Änderungsnachweis) — Basis für den Report SCRUM560_Kunden_Mit_Anmeldung_Erforderlich.</description>
+    <description>SCRUM-560 AC5: Eine Zeile pro Account mit Besuchsinformation (Anmeldepflicht, Ansprechpartner, Schutzausrüstung, Änderungsnachweis) — Basis für den Report SCRUM560_Kunden_Mit_Anmeldepflicht.</description>
     <label>SCRUM-560 Besuchsinformation</label>
     <sections>
         <columns>

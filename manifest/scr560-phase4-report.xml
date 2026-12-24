@@ -11,7 +11,7 @@
         <name>ReportType</name>
     </types>
     <types>
-        <members>Sales/SCRUM560_Kunden_Mit_Anmeldung_Erforderlich</members>
+        <members>Sales/SCRUM560_Kunden_Mit_Anmeldepflicht</members>
         <name>Report</name>
     </types>
 </Package>

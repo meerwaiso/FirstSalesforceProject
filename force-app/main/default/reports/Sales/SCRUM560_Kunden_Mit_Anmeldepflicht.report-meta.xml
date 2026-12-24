@@ -36,7 +36,7 @@
         <language>en_US</language>
     </filter>
     <format>Tabular</format>
-    <name>SCRUM560_Kunden_Mit_Anmeldung_Erforderlich</name>
+    <name>SCRUM560_Kunden_Mit_Anmeldepflicht</name>
     <params>
         <name>co</name>
         <value>1</value>
