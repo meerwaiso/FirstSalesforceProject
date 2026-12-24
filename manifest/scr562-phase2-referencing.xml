@@ -14,6 +14,7 @@
         <members>RahmenvertragVolumeRecalcJob</members>
         <members>RahmenvertragVolumeService</members>
         <members>RahmenvertragWarnScheduler</members>
+        <members>FollowupMonitoringHandler</members>
         <members>SCRUM562DiscountGateTest</members>
         <members>SCRUM562RahmenvertragFlsTest</members>
         <members>SCRUM562RahmenvertragGuardTest</members>

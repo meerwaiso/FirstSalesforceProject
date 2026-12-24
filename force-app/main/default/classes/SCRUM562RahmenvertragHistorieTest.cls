@@ -77,9 +77,9 @@ private class SCRUM562RahmenvertragHistorieTest {
                 System.assertEquals(rep.Id, h.CreatedBy.Id,
                     'AC9: CreatedBy attributes the change to the acting user (' + h.Feld__c + ').');
                 System.assertNotEquals(null, h.CreatedDate, 'AC9: CreatedDate timestamps the row.');
-                if (h.Feld__c == 'Zugesagtes_Volumen_EUR__c' && h.Alt_Wert__c == '200000') {
+                if (h.Feld__c == 'Zugesagtes_Volumen_EUR__c' && h.Alt_Wert__c == '200000.00') {
                     sawZusageChange = true;
-                    System.assertEquals('250000', h.Neu_Wert__c, 'AC9: old and new value visible.');
+                    System.assertEquals('250000.00', h.Neu_Wert__c, 'AC9: old and new value visible.');
                 }
                 if (h.Feld__c == 'Start_Datum__c' && h.Alt_Wert__c != null
                     && h.Neu_Wert__c == Date.today().addDays(-5).format()) {
@@ -126,11 +126,11 @@ private class SCRUM562RahmenvertragHistorieTest {
             for (Rahmenvertrag_Historie__c h : rows) {
                 if (h.Feld__c == 'Stufe 1') {
                     if (h.Alt_Wert__c == null && h.Neu_Wert__c != null
-                        && h.Neu_Wert__c.contains('Schwelle 0 EUR') && h.Neu_Wert__c.contains('5 %')) {
+                        && h.Neu_Wert__c.contains('Schwelle 0.00 EUR') && h.Neu_Wert__c.contains('5.00 %')) {
                         sawInsert = true;
                     }
-                    if (h.Alt_Wert__c != null && h.Alt_Wert__c.contains('5 %')
-                        && h.Neu_Wert__c != null && h.Neu_Wert__c.contains('8 %')) {
+                    if (h.Alt_Wert__c != null && h.Alt_Wert__c.contains('5.00 %')
+                        && h.Neu_Wert__c != null && h.Neu_Wert__c.contains('8.00 %')) {
                         sawChange = true;
                     }
                     if (h.Alt_Wert__c != null && h.Neu_Wert__c == null) {
