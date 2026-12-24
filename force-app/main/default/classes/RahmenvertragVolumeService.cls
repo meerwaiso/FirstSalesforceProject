@@ -402,7 +402,15 @@ public without sharing class RahmenvertragVolumeService {
     public static Map<Id, Id> resolveManagerIds(Set<Id> userIds) {
         Map<Id, Id> result = new Map<Id, Id>();
         if (userIds == null || userIds.isEmpty()) { return result; }
-        Map<Id, Id> mapped = DiscountApprovalService.loadMappings(userIds);
+        Map<Id, Id> mapped;
+        try {
+            mapped = DiscountApprovalService.loadMappings(userIds);
+        } catch (QueryException e) {
+            // Mapping-Objekt fuer den laufenden User nicht sichtbar →
+            // ADR-8-Fallback: Identität nicht auflösbar (Begruendungspflicht
+            // bleibt). Der Mechanismus darf fremde DML nie brechen (Haus 509).
+            mapped = new Map<Id, Id>();
+        }
         List<Id> ids = new List<Id>(userIds);
         for (User u : [SELECT Id, ManagerId FROM User WHERE Id IN :ids]) {
             Id mgr = mapped.containsKey(u.Id) ? mapped.get(u.Id) : u.ManagerId;
