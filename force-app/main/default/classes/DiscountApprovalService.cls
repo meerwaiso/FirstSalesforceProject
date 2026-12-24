@@ -192,7 +192,13 @@ public without sharing class DiscountApprovalService {
     private static Boolean mappingsLoaded = false;
 
     public static Map<Id, Id> loadMappings(Set<Id> repIds) {
-        if (mappingsLoaded) { return mappingsCache; }   // eine SOQL je Transaktion (AC12-Bulk-Zaehler)
+        // Cache darf NIE null zurueckkehren: ein frueherer Call mit leerem Set
+        // oder abgefangener QueryException setzt mappingsLoaded=true, OHNE
+        // mappingsCache zu fuellen (SCRUM-562 Laufzeit-Befund 24.12. — NPE-
+        // Kette ueber resolveManagerIds). Defensive Kopie statt blanker Rueckgabe.
+        if (mappingsLoaded) {
+            return mappingsCache == null ? new Map<Id, Id>() : mappingsCache;
+        }
         mappingsLoaded = true;
         Map<Id, Id> repToManager = new Map<Id, Id>();
         if (repIds.isEmpty()) { return repToManager; }   // leerer Aufruf cached nichts

@@ -135,7 +135,7 @@ public without sharing class RahmenvertragVolumeService {
             contractsByAccountLoaded = true;
             contractsByAccountCache = new Map<Id, List<Rahmenvertrag__c>>();
             try {
-                for (Rahmenvertrag__c v : [SELECT Id, Kunde__c, Start_Datum__c, Ende_Datum__c,
+                for (Rahmenvertrag__c v : [SELECT Id, Name, Kunde__c, Start_Datum__c, Ende_Datum__c,
                                                   Zugesagtes_Volumen_EUR__c, Gueltiger_Rabatt_Prozent__c,
                                                   Aktive_Stufe_Nr__c, Fehlbetrag_Bis_Naechste_Stufe_EUR__c
                                            FROM Rahmenvertrag__c
@@ -412,6 +412,10 @@ public without sharing class RahmenvertragVolumeService {
             // bleibt). Der Mechanismus darf fremde DML nie brechen (Haus 509).
             mapped = new Map<Id, Id>();
         }
+        // Defensive: loadMappings kann null liefern (509-Cache: ein frueherer
+        // Call mit leerem/fehlgeschlagenem Set setzt mappingsLoaded=true ohne
+        // Cache-Befuellung — Laufzeit-Befund 24.12., NPE-Kette).
+        if (mapped == null) { mapped = new Map<Id, Id>(); }
         List<Id> ids = new List<Id>(userIds);
         for (User u : [SELECT Id, ManagerId FROM User WHERE Id IN :ids]) {
             Id mgr = mapped.containsKey(u.Id) ? mapped.get(u.Id) : u.ManagerId;

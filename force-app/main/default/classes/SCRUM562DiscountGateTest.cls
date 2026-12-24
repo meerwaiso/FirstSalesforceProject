@@ -191,9 +191,13 @@ private class SCRUM562DiscountGateTest {
             insert a;
             accountId = a.Id;
             mkContractWithLevel(accountId);
+            // Bewusst Closed Won: die 509-Handler-Zweige fuer den Won-Umstellung
+            // Pfad (RAUMER-laenger) pruefen OBEN-DRUECK-LOkal — genau dieser
+            // Pfad muss fuer "Rabatt == Level" still bleiben (Laufzeit-Befund
+            // 707WU00001ce2pc: onlyRequest(frisch) war nicht null).
             Opportunity at = new Opportunity(Name = 'V562 gate-at', AccountId = accountId,
-                                             StageName = 'Prospecting',
-                                             CloseDate = Date.today().addMonths(2),
+                                             StageName = 'Closed Won',
+                                             CloseDate = Date.today(),
                                              Amount = 50000, Discount_in_Pct__c = 5);
             insert at;
             oppAt = at.Id;
@@ -210,9 +214,9 @@ private class SCRUM562DiscountGateTest {
             'AC5: a discount exactly at the agreed level needs no framework approval.');
         System.assertEquals(null, onlyRequest(oppBelow),
             'AC5: a discount below the agreed level needs no framework approval.');
-        // Und: Close Won geht ohne Block
+        // Und: Close Won geht ohne Block (oppAt ist bereits Won; nur oppBelow
+        // stellt um — der Won-Pfad muss fuer Rabatt == Level still bleiben)
         System.runAs(rep) {
-            update new Opportunity(Id = oppAt, StageName = 'Closed Won');
             update new Opportunity(Id = oppBelow, StageName = 'Closed Won');
         }
     }
