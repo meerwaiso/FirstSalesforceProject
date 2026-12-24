@@ -25,8 +25,13 @@ private class SCRUM562RahmenvertragHistorieTest {
     }
 
     private static User fixtureUser(String role) {
-        return [SELECT Id FROM User
-                WHERE Username = :('scr562_' + role + '@scr562.example.invalid') LIMIT 1];
+        // Username MUSS dem @testSetup-Präfix dieser Klasse entsprechen
+        // (scr562_volrep/lvlrep/histrep — Drift hier kostete den ersten
+        // Testlauf: 'List has no rows for assignment to SObject').
+        List<User> found = [SELECT Id FROM User
+                            WHERE Username = :('scr562_hist' + role + '@scr562.example.invalid') LIMIT 1];
+        System.assert(!found.isEmpty(), 'PRECONDITION: @testSetup fixture user missing');
+        return found[0];
     }
 
     private static List<Rahmenvertrag_Historie__c> history(Id contractId) {
