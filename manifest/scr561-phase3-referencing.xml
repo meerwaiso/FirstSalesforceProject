@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-561 Phase 3: Referencing — Layout des neuen Objekts, Tab,
+     ListView Ueberfaellig (AC7), Account-Layout-Delta (Related List,
+     ADR-6) und die vier Permission Sets (Service/Teamleiter/Read/System).
+     Deployt NACH Phase 1/2 (Objekt + Felder existieren in der Org).
+     NoTestRun: die Testklassen kommen in Phase 4. -->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <version>67.0</version>
+    <types>
+        <members>Goodwill_Geste__c-Gutmachungs-Geste Layout</members>
+        <members>Account-Account Layout</members>
+        <name>Layout</name>
+    </types>
+    <types>
+        <members>Goodwill_Geste__c</members>
+        <name>CustomTab</name>
+    </types>
+    <types>
+        <members>Goodwill_Geste__c.SCRUM561_Ueberfaellig</members>
+        <name>ListView</name>
+    </types>
+    <types>
+        <members>SCRUM561_Goodwill_Service</members>
+        <members>SCRUM561_Goodwill_Teamleiter</members>
+        <members>SCRUM561_Goodwill_Read</members>
+        <members>SCRUM561_Goodwill_System</members>
+        <name>PermissionSet</name>
+    </types>
+</Package>

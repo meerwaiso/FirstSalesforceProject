@@ -756,6 +756,16 @@
         <fields>Reservation_Status__c</fields>
         <relatedList>Demo_Reservation__c.Reservation_Customer__c</relatedList>
     </relatedLists>
+    <!-- SCRUM-561: Gutmachungs-Gesten je Kunde (AC: "was erhalten hat + was
+         offen ist" auf einen Blick — Related List + Report, ADR-6). -->
+    <relatedLists>
+        <fields>Geste_Typ__c</fields>
+        <fields>Wert_Euro__c</fields>
+        <fields>Status__c</fields>
+        <fields>Zusagedatum__c</fields>
+        <fields>Ist_Ueberfaellig__c</fields>
+        <relatedList>Goodwill_Geste__c.Account__c</relatedList>
+    </relatedLists>
     <relatedLists>
         <fields>CASES.CASE_NUMBER</fields>
         <fields>NAME</fields>

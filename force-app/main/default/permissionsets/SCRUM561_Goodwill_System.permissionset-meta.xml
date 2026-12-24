@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-561 System-PS: editable-FLS fuer die vom Guard-Trigger geschriebenen
+     Felder (House 442/445/505: ein Trigger-Write noetig editable=true im
+     FLS-Kontext des savedenden Users, sonst "fields being inaccessible").
+     Status__c ist required und daher FLS-exempt (kein Eintrag moeglich,
+     gemessen 505). ZUTEILUNG: an alle Nutzer, die Gesten anlegen/entscheiden
+     (Service + Teamleiter) — in Test-Org devops-agent + Meerwais Osmani
+     (House-Regel). Vertrieb erhaelt diese PS NICHT. Shape Haus
+     SCRUM445_Discount_System. -->
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>SCRUM561_Goodwill_System</fullName>
+    <description>SCRUM-561 System-PS: editable FLS fuer die vom Trigger geschriebenen Felder (Account__c, Freigeber__c, Freigabedatum__c, Erledigungsdatum__c). Zuteilung an Service+Teamleiter-Nutzer.</description>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Goodwill_Geste__c.Account__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Goodwill_Geste__c.Freigeber__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Goodwill_Geste__c.Freigabedatum__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Goodwill_Geste__c.Erledigungsdatum__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <hasActivationRequired>false</hasActivationRequired>
+    <label>SCRUM-561 Goodwill System</label>
+</PermissionSet>

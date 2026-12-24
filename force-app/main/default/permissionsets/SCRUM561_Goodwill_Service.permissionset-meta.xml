@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-561 Service-PS: CRUD (ohne Delete) fuer Servicemitarbeiter.
+     Die Intake-Felder (Case__c, Geste_Typ__c, Wert_Euro__c, Grund__c,
+     Zusagedatum__c, Status__c) sind REQUIRED und bekommen daher KEINE
+     fieldPermissions-Eintraege (Plattform lehnt FLS auf required-Feldern ab,
+     gemessen SCRUM-505; fls-gate exemptet sie) — Edituezugriff laeuft ueber
+     die Object-Permission. Trigger-geschriebene Felder (Account__c,
+     Freigeber__c, Freigabedatum__c, Erledigungsdatum__c) sind hier nur
+     sichtbar; editierbar ueber SCRUM561_Goodwill_System (House 442/445/505:
+     Trigger-Write laeuft im FLS-Kontext des savedenden Users). -->
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>SCRUM561_Goodwill_Service</fullName>
+    <description>SCRUM-561: Service-PS fuer Goodwill-Gesten: Create/Read/Edit (kein Delete), kein Edit fuer Ablehnungsgrund und Trigger-Felder (System-PS).</description>
+    <hasActivationRequired>false</hasActivationRequired>
+    <label>SCRUM-561 Goodwill Service</label>
+    <objectPermissions>
+        <allowCreate>true</allowCreate>
+        <allowDelete>false</allowDelete>
+        <allowEdit>true</allowEdit>
+        <allowRead>true</allowRead>
+        <modifyAllRecords>false</modifyAllRecords>
+        <object>Goodwill_Geste__c</object>
+        <viewAllRecords>false</viewAllRecords>
+    </objectPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Goodwill_Geste__c.Account__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Goodwill_Geste__c.Freigeber__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Goodwill_Geste__c.Freigabedatum__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Goodwill_Geste__c.Ablehnungsgrund__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Goodwill_Geste__c.Erledigungsdatum__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Goodwill_Geste__c.Ist_Ueberfaellig__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <tabSettings>
+        <tab>Goodwill_Geste__c</tab>
+        <visibility>Visible</visibility>
+    </tabSettings>
+    <userPermissions>
+        <enabled>true</enabled>
+        <name>RunReports</name>
+    </userPermissions>
+</PermissionSet>
