@@ -60,7 +60,9 @@ let fx: Fixtures;
 
 test.beforeAll(() => {
   const out = rawOut(`sf apex run --file ${SEED_FILE} --target-org ${ORG}`);
-  const m = out.match(/SCR560-E2E-SEEDED pre=(\S+) alpha=(\S+) beta=(\S+)/);
+  // NICHT auf die Readback-Kommentarzeile im Seed-File matchen (die enthaelt
+  // Platzhalter '...') — nur die echte USER_DEBUG-Zeile mit 001-Ids.
+  const m = out.match(/DEBUG\|SCR560-E2E-SEEDED pre=(TEST-\S+) alpha=(001\S+) beta=(001\S+)/);
   if (!m) throw new Error(`Seed-Readback nicht gefunden. Output: ${out.slice(-800)}`);
   fx = { pre: m[1], alpha: m[2], beta: m[3] };
   // Preflight: beide Fixtures existieren mit der erwarteten Anmeldung (Haus 467)

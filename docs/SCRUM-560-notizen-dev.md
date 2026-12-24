@@ -12,4 +12,11 @@
 - timeFrameFilter-Entscheidung am Deploy-Report (Haus 532): Report explizit mit CreatedDate/INTERVAL_CUSTOM 2000-2099 gesetzt (All-Zeit, wie 555) — im Handoff vermerken.
 - CLI-Befund (2.150.6, gemessen): `deploy validate --test-level NoTestRun` wird vom CLI ABGELEHNT (nur RunAllTestsInOrg|RunLocalTests|RunSpecifiedTests|RunRelevantTests) — `deploy start --test-level NoTestRun` funktioniert. Metadata-Phasen daher: deploy start NoTestRun (wie Haus 555); Apex-Phase wird über den separaten Testlauf (Phase 5) verifiziert, nicht über validate.
 - Phase 1 deployt (Test-Org, NoTestRun): 6 Felder Created, Agent_Field_Access Changed — Success.
+- Phase 2-5 deployt (Test-Org): VR+PS+4 Layouts (Layout-Mitglieder MUESSEN URL-kodiert %28/%29 im Manifest sein, Haus 555), Apex, CRT+Report, Tests.
+- Deploy-Befunde: (a) Base-Layout hat platformActionList zwischen layoutSections und quickActionList — Insertion VOR platformActionList (Schema: layoutSections dupliciert sonst); (b) PS/VR/Field-description ≤255; (c) Report-Name ≤40 Zeichen → SCRUM560_Kunden_Mit_Anmeldepflicht (34); (d) CustomField: <helpText> ungültig, <inlineHelpText> richtig.
+- Testlauf 707WU00001caVW2: 9/10 — Fix: Checkbox-Default FALSE ist im Insert-Pfad NICHT „erfasst" (isBlankValueBoolean) → Lauf 707WU00001caYJz: 10/10 Pass, Outcome Passed.
+- Apex-Compile-Befunde (gemessen): SOQL-WHERE nimmt KEINE Ausdrücke (Bind-Variable), Schema.SObjectType.fields.get(f) (kein .getMap()), WITH USER_MODE steht NACH dem WHERE.
+- PS-Zuweisung Test-Org erlediert + Read-back: PermissionSetAssignment 2 Zeilen (devops-agent 005WU000017tEKLYA2, Meerwais Osmani 005WU000017tBhRYAU → PS 0PSWU00000Z6R7p4AF); fls-check.sh: Besuch_Anmeldung_Ansprechpartner__c sichtbar für devops-agent.
+- E2E: Seed-Regex darf NICHT auf die Kommentar-Zeile im Seed-File matchen (Platzhalter '...') — nur USER_DEBUG-Zeile (DEBUG|... alpha=(001\S+)). Lauf: 2/2 passed (AC1 Record-Page, AC5 Report vs SOQL-Ground-Truth + Beta-Gegenprobe), afterAll-Sweep rest=0. Report-ID 00OWU00000SOJe52AH.
+- E2E-Ausführung aus dem Worktree: node_modules nach Main-Checkout symlnkln (gitignoret), auth/storage-state.json von globalSetup erzeugt.
 - Offene Org-Schritte (nicht blockierend, im Handoff benennen): Lightning-Platzierung (App Builder) + Sales-Ordner-Freigabe.
