@@ -236,8 +236,10 @@ test.describe('SCRUM-561 Gutmachungs-Geste', () => {
 
     // AC1 Sichtbarkeit am Kunden: Related-List auf der Account-Seite.
     // Related Lists liegen im RELATED-Tab (Default beim Oeffnen), nicht in
-    // Details. Heading und Zeilen rendern NACHEINANDER (Haus 4b2/546):
-    // bis BEIDES im Snapshot ist pollen, nicht beim Heading aufhoeren.
+    // Details. Die Layout-Related-List listet Geste_Typ/Wert/Status/Zusagedatum
+    // (Account-Account Layout, SCRUM-561-Delta) — der Record-Name GG-xxxx ist
+    // KEINE Spalte und wird deshalb nicht gerendert (gemessen per Screenshot
+    // 24.12., Lauf 2). Assertion: Heading + Zeilenwerte der Fixture.
     await page.goto(`/lightning/r/Account/${fx.alphaAccount}/view`, { waitUntil: 'domcontentloaded', timeout: 60000 });
     await page.locator('.slds-global-header, one-appnav').first()
       .waitFor({ state: 'visible', timeout: 60000 });
@@ -246,14 +248,19 @@ test.describe('SCRUM-561 Gutmachungs-Geste', () => {
     let accSnap = '';
     for (;;) {
       accSnap = await page.ariaSnapshot();
-      if (accSnap.includes('Gutmachungs-Gesten') && accSnap.includes(fx.alphaName)) break;
+      // Heading mit Zaehler (1) + Zeilenwerte: Gutschrift, 50 EUR (locale-
+      // tolerant 50,00/50.00), Zugesagt
+      if (accSnap.includes('Gutmachungs-Gesten') && /Gutmachungs-Gesten[^\n]*\(1\)/.test(accSnap)
+          && accSnap.includes('Gutschrift') && /50[.,]00/.test(accSnap) && accSnap.includes('Zugesagt')) break;
       if (Date.now() > accDeadline) {
-        throw new Error(`AC1 UI: Related-List zeigt ${fx.alphaName} nicht (Heading vorhanden: ${accSnap.includes('Gutmachungs-Gesten')}) nach 45s`);
+        throw new Error(`AC1 UI: Related-List zeigt die Fixture-Geste nicht (Heading: ${accSnap.includes('Gutmachungs-Gesten')}) nach 45s`);
       }
       await page.waitForTimeout(1500);
     }
-    expect(accSnap.includes(fx.alphaName),
-      `AC1 UI: Geste ${fx.alphaName} fehlt in der Related-List auf der Kunden-Seite`).toBe(true);
+    expect(accSnap, 'AC1 UI: Related-List-Heading mit Zaehler (1) fehlt').toMatch(/Gutmachungs-Gesten[^\n]*\(1\)/);
+    expect(accSnap.includes('Gutschrift'), 'AC1 UI: Zeile fehlt (Geste-Typ Gutschrift)').toBe(true);
+    expect(/50[.,]00/.test(accSnap), 'AC1 UI: Zeilenwert 50 EUR fehlt').toBe(true);
+    expect(accSnap.includes('Zugesagt'), 'AC1 UI: Zeilenwert Status Zugesagt fehlt').toBe(true);
   });
 
   test('AC3/AC4: Status-Werte der Live-Trigger-Fixtures auf den Record-Pages', async ({ page }) => {
