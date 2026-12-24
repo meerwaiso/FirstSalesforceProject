@@ -111,11 +111,17 @@ public without sharing class FollowupMonitoringHandler {
         }
         Date today = Date.today();
 
+        // SCRUM-563: IN :Set wirft 'tmpVar1' im Testkontext (Haus-Präzedenz
+        // SCRUM-488, Fix in DiscountApprovalService.loadMappings Zeile ~199) —
+        // List-Kopie vor dem Bind. Entdeckt durch SCRUM-562-VolumenTests (Split nach
+        // SCRUM-563, siehe Ticket).
+        List<Id> oppIdList = new List<Id>(opportunityIds);
+
         Map<Id, Opportunity> current = new Map<Id, Opportunity>(
             [SELECT Id, IsClosed, Amount,
                     Followup_Required__c, Next_Followup_Date__c, Overdue_Followup_Count__c,
                     Last_Customer_Interaction__c, Followup_Status__c, Needs_Manager_Attention__c
-             FROM Opportunity WHERE Id IN :opportunityIds]);
+             FROM Opportunity WHERE Id IN :oppIdList]);
 
         Set<Id> closed = new Set<Id>();
         for (Opportunity o : current.values()) {
@@ -130,9 +136,14 @@ public without sharing class FollowupMonitoringHandler {
         Map<Id, Date> maxCompleted = new Map<Id, Date>();
 
         // Q2: one query for all obligations of the affected parents.
-        for (Followup_Obligation__c ob : [SELECT Opportunity__c, Status__c, Due_Date__c, Completed_Date__c
-                                          FROM Followup_Obligation__c
-                                          WHERE Opportunity__c IN :opportunityIds]) {
+        // Query AUS dem For-Each-Header gezogen: Inline-SOQL im Header +
+        // Bind wirft im Testkontext 'tmpVar1' (Laufzeit-Befund
+        // 707WU00001ceM1p Zeile 139 — List-Kopie allein half nicht).
+        List<Followup_Obligation__c> obligations = [
+            SELECT Opportunity__c, Status__c, Due_Date__c, Completed_Date__c
+            FROM Followup_Obligation__c
+            WHERE Opportunity__c IN :oppIdList];
+        for (Followup_Obligation__c ob : obligations) {
             Id parentId = ob.Opportunity__c;
             if (parentId == null || closed.contains(parentId)) {
                 continue;
