@@ -160,7 +160,7 @@ public without sharing class DiscountApprovalService {
         Rahmenvertrag__c v = contractGate(o);
         if (v == null) { return ''; }
         return ' Framework agreement "' + v.Name + '" agreed level '
-            + (v.Aktive_Stufe_Nr__c == null ? 0 : v.Aktive_Stufe_Nr__c) + ' at '
+            + (v.Aktive_Stufe_Nr__c == null ? 0 : v.Aktive_Stufe_Nr__c.intValue()) + ' at '
             + (v.Gueltiger_Rabatt_Prozent__c == null ? 0 : v.Gueltiger_Rabatt_Prozent__c.toPlainString())
             + ' %; gap to the next level: '
             + (v.Fehlbetrag_Bis_Naechste_Stufe_EUR__c == null ? 0 : v.Fehlbetrag_Bis_Naechste_Stufe_EUR__c.toPlainString())

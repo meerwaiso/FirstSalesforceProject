@@ -13,11 +13,11 @@
      Report-Ordner-Freigabe "Sales" für Sales/Manager/PO ist ein
      ORG-SCHRITT (kein Source-Element, Haus 394/550/561). -->
 <Report xmlns="http://soap.sforce.com/2006/04/metadata">
+    <!-- GRUPPIERUNGSFELD Kunde__c.Name steht in <groupingsDown> und darf
+         NICHT zusätzlich in <columns> (Org verweigert 'groupings in the
+         selected columns list' — Haus-553-Beleg 0AfWU00000e9dMT0AY). -->
     <columns>
         <field>Rahmenvertrag__c$Name</field>
-    </columns>
-    <columns>
-        <field>Rahmenvertrag__c$Kunde__c.Name</field>
     </columns>
     <columns>
         <field>Rahmenvertrag__c$Start_Datum__c</field>
