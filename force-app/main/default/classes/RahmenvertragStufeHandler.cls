@@ -51,7 +51,7 @@ public without sharing class RahmenvertragStufeHandler {
         }
         Map<Id, List<Rahmenvertrag_Stufe__c>> siblings = loadSiblings(contractIds);
 
-        List<Rahmenvertrag_Stufe__c> history = new List<Rahmenvertrag_Stufe__c>();
+        List<Rahmenvertrag_Historie__c> history = new List<Rahmenvertrag_Historie__c>();
         for (Rahmenvertrag_Stufe__c s : newRecs) {
             if (!validateValue(s)) { continue; }
             String lockMsg = parentLockMessage(s.Vertrag__c, parents);
