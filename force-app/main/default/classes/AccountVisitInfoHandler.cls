@@ -92,8 +92,7 @@ public with sharing class AccountVisitInfoHandler {
 
     private static Boolean anyUserFieldNotBlank(Account acct) {
         for (String f : USER_FIELDS) {
-            Object v = acct.get(f);
-            if (v != null && String.valueOf(v) != '') {
+            if (!isBlankValue(acct.get(f))) {
                 return true;
             }
         }
@@ -102,11 +101,26 @@ public with sharing class AccountVisitInfoHandler {
 
     private static Boolean anyAuditFieldNotBlank(Account acct) {
         for (String f : AUDIT_FIELDS) {
-            Object v = acct.get(f);
-            if (v != null && String.valueOf(v) != '') {
+            if (!isBlankValue(acct.get(f))) {
                 return true;
             }
         }
         return false;
+    }
+
+    /**
+     * Blank-Semantik fuer den INSERT-Pfad: null und leerer Text zaehlen als
+     * blank; eine Checkbox mit Default FALSE ist NICHT erfasste Information
+     * (gemessen 2026-12-24: acct.get() liefert fuer Checkboxen immer ein
+     * Boolean — false duerfe den Nachweis nicht ausloesen, AC6).
+     */
+    private static Boolean isBlankValue(Object v) {
+        if (v == null) {
+            return true;
+        }
+        if (v instanceof Boolean) {
+            return !((Boolean) v);
+        }
+        return String.valueOf(v) == '';
     }
 }
