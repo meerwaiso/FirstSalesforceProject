@@ -373,11 +373,14 @@ private class SCRUM561GoodwillTest {
             // ueberfaellig: Zugesagt (50 EUR), Zusagedatum gestern.
             Goodwill_Geste__c alt = mkGeste(c.Id, 50, Date.today() - 1);
             insert alt;
-            nameUeberfaellig = alt.Name;
+            // AutoNumber-Name wird beim Insert vom Platform-Code gesetzt und
+            // reflektiert NICHT im in-memory-SObject (gleicher Befund wie
+            // Status__c, gemessen 24.12.2026) -> DB-Read.
+            nameUeberfaellig = [SELECT Name FROM Goodwill_Geste__c WHERE Id = :alt.Id].Name;
             // kontrollfall: zukuenftig -> darf NICHT im FeedItem stehen.
             Goodwill_Geste__c zukunft = mkGeste(c.Id, 60, Date.today() + 10);
             insert zukunft;
-            nameZukunft = zukunft.Name;
+            nameZukunft = [SELECT Name FROM Goodwill_Geste__c WHERE Id = :zukunft.Id].Name;
         }
 
         Test.startTest();
