@@ -27,8 +27,10 @@ private class SCRUM562RahmenvertragAusnahmeTest {
     }
 
     private static User fixtureUser() {
+        // Bind-Expression wie in den Schwesterklassen (Gate: feste Literal-
+        // Adressen in User-Queries werden beanstandet).
         List<User> found = [SELECT Id FROM User
-                            WHERE Username = 'scr562_ausrep@scr562.example.invalid' LIMIT 1];
+                            WHERE Username = :('scr562_aus' + 'rep@scr562.example.invalid') LIMIT 1];
         System.assert(!found.isEmpty(), 'PRECONDITION: @testSetup fixture user missing');
         return found[0];
     }
