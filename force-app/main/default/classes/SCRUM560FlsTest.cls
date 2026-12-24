@@ -22,7 +22,15 @@
 @isTest
 public with sharing class SCRUM560FlsTest {
 
-    private static final String[] FIELDS = new String[] {
+    private static final List<Schema.SObjectField> FIELDS = new List<Schema.SObjectField>{
+        Account.Besuch_Anmeldung_Erforderlich__c,
+        Account.Besuch_Anmeldung_Ansprechpartner__c,
+        Account.Besuch_Schutzausruestung_Erforderlich__c,
+        Account.Besuch_Ankunftshinweis__c,
+        Account.Besuch_Aenderung_Am__c,
+        Account.Besuch_Aenderung_Von__c
+    };
+    private static final List<String> FIELD_NAMES = new List<String>{
         'Besuch_Anmeldung_Erforderlich__c',
         'Besuch_Anmeldung_Ansprechpartner__c',
         'Besuch_Schutzausruestung_Erforderlich__c',
@@ -71,9 +79,9 @@ public with sharing class SCRUM560FlsTest {
             // PRECONDITION (Haus 472/515/529): object-level Zugriff muss da sein,
             // sonst sind die Feld-Asserts gruen aus dem falschen Grund.
             accountAccessible = Account.SObjectType.getDescribe().isAccessible();
-            for (String f : FIELDS) {
-                accessible.put(f, describeField(f).isAccessible());
-                updateable.put(f, describeField(f).isUpdateable());
+            for (Integer i = 0; i < FIELDS.size(); i++) {
+                accessible.put(FIELD_NAMES.get(i), describeField(FIELDS.get(i)).isAccessible());
+                updateable.put(FIELD_NAMES.get(i), describeField(FIELDS.get(i)).isUpdateable());
             }
             // SOQL-Probe MIT USER_MODE (Haus 430/470): ohne die Klausel
             // erzwingt eine plain SOQL keine Feld-FLS.
@@ -88,7 +96,7 @@ public with sharing class SCRUM560FlsTest {
         System.assert(accountAccessible,
             'PRECONDITION: Standard User hat Account-Objektzugriff — sonst '
             + 'sind die Negativ-Asserts gruen aus dem falschen Grund.');
-        for (String f : FIELDS) {
+        for (String f : FIELD_NAMES) {
             System.assertEquals(false, accessible.get(f),
                 'AC7: ohne PS ist ' + f + ' NICHT sichtbar (isAccessible).');
             System.assertEquals(false, updateable.get(f),
@@ -115,9 +123,9 @@ public with sharing class SCRUM560FlsTest {
 
         User bu = fixtureUser('withps');
         System.runAs(bu) {
-            for (String f : FIELDS) {
-                accessible.put(f, describeField(f).isAccessible());
-                updateable.put(f, describeField(f).isUpdateable());
+            for (Integer i = 0; i < FIELDS.size(); i++) {
+                accessible.put(FIELD_NAMES.get(i), describeField(FIELDS.get(i)).isAccessible());
+                updateable.put(FIELD_NAMES.get(i), describeField(FIELDS.get(i)).isUpdateable());
             }
             try {
                 List<Account> rows = [SELECT Besuch_Anmeldung_Erforderlich__c
@@ -138,7 +146,7 @@ public with sharing class SCRUM560FlsTest {
             }
         }
 
-        for (String f : FIELDS) {
+        for (String f : FIELD_NAMES) {
             System.assertEquals(true, accessible.get(f),
                 'Gegenprobe: mit PS ist ' + f + ' sichtbar.');
             System.assertEquals(true, updateable.get(f),
@@ -149,8 +157,10 @@ public with sharing class SCRUM560FlsTest {
         System.assert(editOk, 'Gegenprobe: Edit mit PS geht.');
     }
 
-    // describe-Helper: muss INNERHALB des runAs-Kontexts aufgerufen werden
-    private static Schema.DescribeFieldResult describeField(String f) {
-        return Account.SObjectType.fields.get(f).getDescribe();
+    // describe-Helper (Haus 529: Token-Describe): muss INNERHALB des
+    // runAs-Kontexts aufgerufen werden — describe spiegelt die FLS des
+    // laufenden Users.
+    private static Schema.DescribeFieldResult describeField(Schema.SObjectField f) {
+        return f.getDescribe();
     }
 }
