@@ -71,4 +71,14 @@ Worktree: /home/fino/Desktop/SoftwareProjects/Salesforce/wt-561, Branch feature/
 
 ## Status-Log
 - 24.12.: Ticket übernommen (Assignee developer-agent, Status In Bearbeitung — verifiziert per jira_get_issue). Worktree wt-561 angelegt bei ad3ba3b (= origin).
-- 24.12.: Phase 1+2+3 deployt+verifiziert. Phase 4/5 Dateien committed (dcac6bd), Test-Run 5/15 rot → 3 fixiert (s. Befunde), Re-Deploy + Re-Test offen.
+- 24.12.: Phase 1+2+3 deployt+verifiziert. Phase 4/5 Dateien committed (dcac6bd), Test-Run 5/15 rot → 3 fixiert (s. Befunde), Re-Deploy + Re-Test offen.- 24.12. (2. Runde): Review REQUEST_CHANGES (Kommentar 25025): Guard c
+  verglich nur 5 Intake-Felder -> fremder User mit System-PS konnte
+  Freigeber/Freigabedatum/Erledigungsdatum/Account ueberschreiben.
+  Fix: Guard c0 vergleicht ALLE Felder (geaenderteFelder(), 12 Felder +
+  OwnerId); Nicht-Owner ohne Teamleiter-PS: jede Aenderung = addError;
+  Teamleiter an fremder Geste: nur Status__c/Ablehnungsgrund__c.
+  Negativtest in guard_fremde_geste_unveraenderlich + Read-back.
+  Test-Run 707WU00001ccIuv = 15/15 Pass. CI Run 51636100909 (Head
+  129b02c) = success. LEHRE: Wenn das Design "jede Feldaenderung" sagt,
+  muss der Guard alle Felder vergleichen — nicht die im Kopf gezaelte
+  Teilmenge.
