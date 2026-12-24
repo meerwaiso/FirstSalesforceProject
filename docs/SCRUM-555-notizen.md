@@ -251,13 +251,33 @@ Repo-Survey-Basis: origin/master @ ea35171 (fetch 2026-12-23). Org: Test-Org via
 - erneuerungBatch-Test: Batch laeuft ohne runAs → Runner-Kontext → unveraendert
   (Audit-Kommentar ergaenzt). Quarter-Key-Grenze (CUR_KEY, L18) bleibt
   latentes Rand-Edge nur an Quartals-/Jahresgrenzen — bestehend, nicht
- Current-Failure.
+  Current-Failure.
+
 - **Nebenbefund entschieden** (Tester delegierte an Developer/PO): Panel rendert
   jetzt Picklist-**Labels** statt API-Werte — Map aus den exakten Feld-Labels
   (Telefon -> Telefonat, Besuch -> Vor-Ort-Besuch, Nur_Nennung -> Nur namentliche
   Nennung); gilt fuer Spalte "Referenzart" UND Kontaktblock ("Vereinbarte
   Referenzart") — Konsistenz zum Report ( rendert dieselben Labels). PO kann
   in der Review ablehnen.
-- **Jest-Test** (Haus-Praezedenz __tests__/default/lwc/, Shape scr428ContactForm:
-  virtueller Apex-Mock): Regression-Pin "kein Invalid Date" + Label-Map +
-  ISO-Parse; `npm run test:unit` vor Commit gruen.
+- **Jest-Test** (__tests__/default/lwc/referenzKundenPanel/, virtueller
+  Apex-Mock in LAZY-DELEGATE-Form nach Haus commissionFinanceOverview —
+  direkte Kapssel der Mock-Variable in der Factory liefert unkonfigurierte
+  Stubs, gemessen): Regression-Pin "kein Invalid Date" + Label-Map +
+  ISO-Parse. Gruener Lauf-WEG (gemessen): `npx sfdx-lwc-jest --
+  __tests__/default/lwc` — `npm run test:unit` (Root-Jest-Config) zieht die
+  Playwright-e2e-Specs mit rein und laeuft rot.
+
+### SCRUM-558 Fix verifiziert (24.12. nach Deploy)
+- Deploy: validate Succeeded (0AfWU00000eBQsz0AG); deploy start 31/31 Tests
+  (ReferenzanfrageTest + SCRUM555FlsTest), 0 Failing. Commit 83c0c64, Push ok.
+- Live-Probe (anon Apex als devops-agent, Opportunity 006WU00000VwfTyYAJ):
+  3 Zeilen — Alpha/Telefon/**2027-12-23**/same=true,
+  Delta/Nur_Nennung/**2027-02-21**/same=true, Beta/Besuch/**2027-01-22**/
+  same=false. Datums-Werte deckungsgleich mit der Bug-Ground-Truth;
+  Wire-Format jetzt ISO (von new Date() parsebar — Node-Check:
+  '2027-12-23' → 23.12.2027 de-DE). AC4-Reihenfolge unveraendert.
+- Jest-Duruchlauf: Panel-Test gruen, Suite gesamt 19/19 Tests. VORBEFUND:
+  Suite scr428ContactForm rot seit Bestand (jest.mock-Factory ohne
+  mock*-Praefix → "out-of-scope variables"; bekannt, User-Ticket 24.09) —
+  nicht von diesem Fix betroffen; CI laeuft Jest nicht (Jobs: Metadata/
+  Apex/Lint-advisory/README/Drift).
