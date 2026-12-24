@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-562 Service-PS: object-read auf Rahmenvertrag__c (Existenz
+     sichtbar), KEINE kritischen Feldrechte (Design ADR-12): Beträge,
+     Rabatt, Level, Gap, Gefährdung, Erneuerungs-Felder, Marker und der
+     Vorgaenger-Lookup bekommen bewusst KEINEN Eintrag. Kein Zugriff auf
+     Stufe/Ausnahme/Historie. Required-Felder (Kunde/Start/Ende/Zusage)
+     sind plattformseitig per object-CRUD sichtbar und FLS-ausgenommen
+     (gemessen SCRUM-505/552) — der negative FLS-Test assert
+     isAccessible()==false auf die nicht-required kritischen Felder;
+     falls Org-Defaults dort leaken, ist das ein Deploy-Blocker
+     (Design ADR-12).
+     Layout-Zuweisung: layoutAssignments ist im PermissionSet-Schema
+     dieser Org nicht zulaessig (pre-push-Gate gemessen 24.12.2026);
+     Vertraulichkeit traegt FLS, Layout = Org-Step.
+     Zuweisung an BEIDE Org-User + Read-back wie bei der Sales-PS. -->
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>SCRUM562_Rahmenvertraege_Service</fullName>
+    <description>SCRUM-562: Service-PS fuer Rahmenvertraege — nur Read auf den Vertrag (Existenz), keine Beträge/Discounts/Level, kein Zugriff auf Stufen, Ausnahmen oder Historie.</description>
+    <hasActivationRequired>false</hasActivationRequired>
+    <label>SCRUM-562 Rahmenverträge Service</label>
+    <objectPermissions>
+        <allowCreate>false</allowCreate>
+        <allowDelete>false</allowDelete>
+        <allowEdit>false</allowEdit>
+        <allowRead>true</allowRead>
+        <modifyAllRecords>false</modifyAllRecords>
+        <object>Rahmenvertrag__c</object>
+        <viewAllRecords>false</viewAllRecords>
+    </objectPermissions>
+    <tabSettings>
+        <tab>Rahmenvertrag__c</tab>
+        <visibility>Visible</visibility>
+    </tabSettings>
+</PermissionSet>
