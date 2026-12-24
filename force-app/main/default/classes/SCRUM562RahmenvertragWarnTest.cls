@@ -21,6 +21,12 @@ private class SCRUM562RahmenvertragWarnTest {
             Email = 'scr562_wmgr@scr562.example.invalid', Username = 'scr562_wmgr@scr562.example.invalid',
             EmailEncodingKey = 'UTF-8', LanguageLocaleKey = 'en_US', LocaleSidKey = 'en_US',
             TimeZoneSidKey = 'Europe/Berlin');
+        // mgr MUSS vor rep1s KONSTRUKTION inserten sein: ManagerId = mgr.Id
+        // wird bei der Konstruktion ausgewertet — vor dem Insert ist mgr.Id
+        // noch null (Laufzeit-Befund 707WU00001ce4I0 + ceGsT: Manager nicht
+        // aufloesbar, 1 statt 2 Empfaenger). Rollenzuordnung (Tests 6/6d):
+        // rep1 hat Manager mgr, rep2 hat KEINEN (Fallback: Owner-only).
+        insert mgr;
         User rep1 = new User(ProfileId = p.Id, LastName = 'SCRUM562WarnRep1', Alias = 's562wr1',
             Email = 'scr562_wrep1@scr562.example.invalid', Username = 'scr562_wrep1@scr562.example.invalid',
             EmailEncodingKey = 'UTF-8', LanguageLocaleKey = 'en_US', LocaleSidKey = 'en_US',
@@ -29,10 +35,6 @@ private class SCRUM562RahmenvertragWarnTest {
             Email = 'scr562_wrep2@scr562.example.invalid', Username = 'scr562_wrep2@scr562.example.invalid',
             EmailEncodingKey = 'UTF-8', LanguageLocaleKey = 'en_US', LocaleSidKey = 'en_US',
             TimeZoneSidKey = 'Europe/Berlin');
-        // mgr MUSS vor rep1 inserten sein: rep1.ManagerId = mgr.Id wird vor
-        // dem Insert ausgewertet — im selben Batch ist mgr.Id noch null
-        // (Laufzeit-Befund 707WU00001ce4I0: Manager nicht aufloesbar).
-        insert mgr;
         insert new List<User>{ rep1, rep2 };
         Map<String, Id> psIds = new Map<String, Id>();
         for (PermissionSet ps : [SELECT Id, Name FROM PermissionSet

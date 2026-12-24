@@ -109,8 +109,12 @@ private class SCRUM562RahmenvertragHistorieTest {
                 Stufe_Nr__c = 1, Schwelle_EUR__c = 0, Rabatt_Prozent__c = 5);
             insert s;
             stufeId = s.Id;
-            s.Rabatt_Prozent__c = 8;
-            update s;
+            // FRISCHER SObject: ein Update auf dem cacheden Insert-Objekt
+            // schreibt ALLE gemerkten Felder — inklusive der Master-Detail-
+            // Ref Vertrag__c, und deren Schreiben scheitert fuer PS-User
+            // (CANNOT_INSERT_UPDATE_ACTIVATE_ENTITY, gemessen Diag2:
+            // fieldNames Vertrag__c). Haus-Regel: update fresh sObjects.
+            update new Rahmenvertrag_Stufe__c(Id = s.Id, Rabatt_Prozent__c = 8);
             delete s;
         }
         System.runAs(rep) {
