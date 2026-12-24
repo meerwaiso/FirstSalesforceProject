@@ -49,5 +49,26 @@ Worktree: /home/fino/Desktop/SoftwareProjects/Salesforce/wt-561, Branch feature/
 - Formula-Field in fieldPermissions: erst bei Phase-3-Deploy prüfen; falls abgelehnt → Eintrag entfernen.
 - Case__c.Case_Number als ReportType-Spalte: Shape SCRUM550 nutzt Account__c.Name; Case_Number-Token bei Custom-Object-ReportType verifizieren (falls Deploy ablehnt: Case__c.Case_Number vs CASE_NUMBER anpassen).
 
+## Befunde 24.12. (Test-Run 707WU00001cc0WK: 5/15 rot → fixiert)
+- **ORG-QUECK LAST_N_MONTHS**: `CreatedDate = LAST_N_MONTHS:1/2/12` liefert in
+  der Test-Org 0 Zeilen (anon. Apex gemessen; LAST_N_DAYS:30/365, TODAY,
+  THIS_MONTH funktionieren). Handler-SummenQuery deshalb auf
+  LAST_N_DAYS:365 umgestellt (beide Aggregates). Ursache ungeklärt —
+  wenn ein Report/LV später LAST_N_MONTHS braucht: messen, nicht trusten.
+- **Before-Trigger-Write reflektiert NICHT im in-memory-SObject** (gemessen:
+  after insert, g.Status__c == null in-memory, DB-Wert korrekt). Tests
+  muessten per DB-Read asserten (ac5/ac6/guard_wert fixes).
+- **Database.executeBatch laeuft auf deserialisierter KOPIE** (House SCRUM436
+  Zeile 249/276): @testVisible-Zaehler (getReminded) bleibt 0 → ac7
+  assertet jetzt ueber FeedItem-Side-Effect.
+- Probe-Falle: anonyme User-Anlage scheitert an LICENSE_LIMIT_EXCEEDED —
+  Func-Tests duerfen nur im Test-Kontext User anlegen (dort ok).
+- PS-Zuweisung TEST-ORG erledigt: 4 PS x 2 User (devops-agent@cline.test,
+  meerwais.osmani@resourceful-bear-6f1u4j.com) = 8 Assignments,
+  Readback PermissionSetAssignment 24.12.
+- Phase-4-Apex war bereits in der Org (Klassen+Trigger verifiziert),
+  Handler war IDENTICAL zu lokal vor dem LAST_N_DAYS-Fix.
+
 ## Status-Log
 - 24.12.: Ticket übernommen (Assignee developer-agent, Status In Bearbeitung — verifiziert per jira_get_issue). Worktree wt-561 angelegt bei ad3ba3b (= origin).
+- 24.12.: Phase 1+2+3 deployt+verifiziert. Phase 4/5 Dateien committed (dcac6bd), Test-Run 5/15 rot → 3 fixiert (s. Befunde), Re-Deploy + Re-Test offen.

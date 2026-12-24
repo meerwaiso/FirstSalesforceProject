@@ -227,7 +227,10 @@ private class SCRUM561GoodwillTest {
             Goodwill_Geste__c g = mkGeste(c.Id, 300, Date.today() + 7);
             insert g;
             gid = g.Id;
-            System.assertEquals('Freigabe ausstehend', g.Status__c);
+            // Before-Trigger-Writes reflektieren NICHT im in-memory-SObject
+            // (gemessen 24.12.2026: in-memory null, DB 'Zugesagt') -> DB-Read.
+            System.assertEquals('Freigabe ausstehend',
+                [SELECT Status__c FROM Goodwill_Geste__c WHERE Id = :gid].Status__c);
         }
 
         // NEGATIV: Service-User (kein Teamleiter) darf nicht zusagen.
@@ -306,7 +309,9 @@ private class SCRUM561GoodwillTest {
             Goodwill_Geste__c g = mkGeste(c.Id, 50, Date.today() + 7);
             insert g;
             gid = g.Id;
-            System.assertEquals('Zugesagt', g.Status__c);
+            // in-memory nach Before-Trigger-Write = null (gemessen) -> DB-Read.
+            System.assertEquals('Zugesagt',
+                [SELECT Status__c FROM Goodwill_Geste__c WHERE Id = :gid].Status__c);
         }
 
         // NEGATIV: fremder Service-User darf nicht erledigen.
@@ -380,9 +385,9 @@ private class SCRUM561GoodwillTest {
         Id batchId = Database.executeBatch(batch, GoodwillReminderBatch.DEFAULT_BATCH_SIZE);
         Test.stopTest();
 
-        System.assertEquals(1, batch.getReminded(),
-            'AC7: genau EIN FeedItem (ein ueberfaelliger Owner)');
-
+        // House-Befund SCRUM436 (Zeile 249/276): executeBatch laeuft auf einer
+        // DESERIALISIERTEN KOPIE — @testVisible-Zaehler der Instanz bleibt 0.
+        // Assert ueber die Side Effect (FeedItem), nicht ueber den Zaehler.
         List<FeedItem> posts = [
             SELECT Id, Body, ParentId FROM FeedItem WHERE ParentId = :svc.Id];
         System.assertEquals(1, posts.size(),
@@ -493,7 +498,9 @@ private class SCRUM561GoodwillTest {
             Goodwill_Geste__c g = mkGeste(c.Id, 100, Date.today() + 7);
             insert g;
             gid = g.Id;
-            System.assertEquals('Zugesagt', g.Status__c);
+            // in-memory nach Before-Trigger-Write = null (gemessen) -> DB-Read.
+            System.assertEquals('Zugesagt',
+                [SELECT Status__c FROM Goodwill_Geste__c WHERE Id = :gid].Status__c);
         }
 
         // erst von der Teamleiter-Freigabe profitiert? Nein — 100 war ohne

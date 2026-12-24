@@ -9,9 +9,13 @@
  *   b) Initialstatus (ADR-3, Schwellen STRIKT): Wert_Euro__c > 100 ODER
  *      12-Monats-Summe des Accounts > 500 -> 'Freigabe ausstehend',
  *      sonst 'Zugesagt' (AC2: ohne zusaetzliche Freigabe gilt sie sofort).
- *   c) 12-Monats-Summe: EINE Aggregate-Query, CreatedDate = LAST_N_MONTHS:12,
+ *   c) 12-Monats-Summe: EINE Aggregate-Query, CreatedDate = LAST_N_DAYS:365,
  *      zaehlt nur Status Zugesagt/Erledigt (PO-Annahme A1; ausstehend ist
  *      noch kein Versprechen, abgelehnt zaehlt nicht).
+ *      ORG-QUECK: CreatedDate = LAST_N_MONTHS:N liefert in der Test-Org
+ *      0 Zeilen (gemessen 24.12.2026: LAST_N_MONTHS:1/2/12 -> 0,
+ *      LAST_N_DAYS:30/TODAY -> alle Records) — daher 365 Tage statt
+ *      Monaten; fuers Threshold-Logik-aquivalent.
  *
  * before update (Guard, ADR-4/ADR-5):
  *   a) Freigabe-Entscheidung (Status -> Zugesagt/Abgelehnt) nur fuer
@@ -94,7 +98,7 @@ public with sharing class GoodwillGesteHandler {
                     SELECT Account__c, SUM(Wert_Euro__c) s
                     FROM Goodwill_Geste__c
                     WHERE Account__c IN :accIds
-                      AND CreatedDate = LAST_N_MONTHS:12
+                      AND CreatedDate = LAST_N_DAYS:365
                       AND Status__c IN ('Zugesagt', 'Erledigt')
                     GROUP BY Account__c]) {
                 sums.put((Id) ar.get('Account__c'), (Decimal) ar.get('s'));
@@ -136,7 +140,7 @@ public with sharing class GoodwillGesteHandler {
                     SELECT Account__c, SUM(Wert_Euro__c) s
                     FROM Goodwill_Geste__c
                     WHERE Account__c IN :accIdsForReval
-                      AND CreatedDate = LAST_N_MONTHS:12
+                      AND CreatedDate = LAST_N_DAYS:365
                       AND Status__c IN ('Zugesagt', 'Erledigt')
                     GROUP BY Account__c]) {
                 sums.put((Id) ar.get('Account__c'), (Decimal) ar.get('s'));
