@@ -749,6 +749,11 @@ public with sharing class ReferenzanfrageTest {
         }
         System.assertEquals(true, res.get('success'),
             'requestReference: Erfolg — ' + res.get('message'));
+        // SCRUM-559-Pin: Erfolgs-Meldung traegt die echte Request-Nummer —
+        // AutoNumber wird nach Insert nicht ins In-Memory-Objekt zurueckgeschrieben,
+        // der Service zieht Name per Re-Query nach (vorher: 'Anfrage null ...').
+        System.assert(String.valueOf(res.get('message')).contains('RAQ-'),
+            'AC5/SCRUM-559: message enthaelt Request-Nummer: ' + res.get('message'));
         System.assertEquals(1, [SELECT COUNT() FROM Referenzanfrage__c WHERE Account__c = :a.Id],
             'requestReference hat die Anfrage angelegt.');
 

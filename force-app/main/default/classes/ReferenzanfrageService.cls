@@ -184,6 +184,11 @@ public without sharing class ReferenzanfrageService {
             throw new ReferenzanfrageException(errors.get(0));
         }
         insert r;   // Trigger: after-insert Share + Account-Writeback + Notify
+        // SCRUM-559: AutoNumber wird nach dem Insert NICHT in das In-Memory-Objekt
+        // zurueckgeschrieben (gemessen: r.Name == null; Re-Query liefert den Wert) —
+        // der Controller haengt r.Name in die Erfolgs-Meldung ('Anfrage null ...').
+        // Name einmal je Anfrage nachziehen (+1 SOQL, Anfrage-Volumen gering).
+        r.Name = [SELECT Name FROM Referenzanfrage__c WHERE Id = :r.Id LIMIT 1].Name;
         return r;
     }
 
