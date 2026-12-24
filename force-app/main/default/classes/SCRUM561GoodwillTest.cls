@@ -475,6 +475,32 @@ private class SCRUM561GoodwillTest {
                 'Guard e: Teamleiter aendert keine Intake-Felder fremder Gesten');
         }
 
+        // NEGATIV (Review-Befund Architect 25025, Guard c0): ein fremder
+        // Service-User mit System-PS darf die vom Trigger geschriebenen Felder
+        // einer FREMDEN Geste nicht direkt ueberschreiben (frueher durchgelassen,
+        // weil Guard c nur die 5 Intake-Felder verglich).
+        System.runAs(fremd) {
+            Goodwill_Geste__c g = [SELECT Freigeber__c, Erledigungsdatum__c, Account__c
+                                   FROM Goodwill_Geste__c WHERE Id = :gid];
+            g.Freigeber__c = fremd.Id;
+            g.Erledigungsdatum__c = Date.today();
+            Boolean refused = false;
+            try {
+                update g;
+            } catch (Exception e) {
+                refused = true;
+            }
+            System.assertEquals(true, refused,
+                'Guard c0: fremder User darf Freigeber/Erledigungsdatum fremder Geste nicht setzen');
+        }
+        // Read-back: die Fremdfelder sind unveraendert.
+        Goodwill_Geste__c geprueft = [SELECT Freigeber__c, Erledigungsdatum__c
+                                      FROM Goodwill_Geste__c WHERE Id = :gid];
+        System.assertNotEquals(fremd.Id, geprueft.Freigeber__c,
+            'Guard c0: Freigeber darf nicht auf den fremden User gesetzt sein');
+        System.assertEquals(null, geprueft.Erledigungsdatum__c,
+            'Guard c0: Erledigungsdatum darf nicht vom fremden User gesetzt sein');
+
         // POSITIV: Owner aendert sein Intake-Feld (Status Zugesagt) -> ok.
         System.runAs(owner) {
             Goodwill_Geste__c g = [SELECT Grund__c FROM Goodwill_Geste__c WHERE Id = :gid];

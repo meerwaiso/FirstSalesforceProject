@@ -156,6 +156,40 @@ public with sharing class GoodwillGesteHandler {
             Boolean statusChanged = g.Status__c != old.Status__c;
             Boolean intakeChanged = istIntakeGeaendert(g, old);
 
+            // ---- c0) Fremde Geste: JEDE Feldanderung pruefen --------------
+            // Review-Befund Architect 25025: der bisherige Guard c verglich nur
+            // die 5 Intake-Felder — ein Nicht-Owner mit System-PS konnte
+            // Freigeber__c, Freigabedatum__c, Erledigungsdatum__c und Account__c
+            // direkt ueberschreiben. Jetzt: Vergleich ALLER Felder (laeuft VOR
+            // den Trigger-Writes der Branches a/b/d — die vergleichen nie mit
+            // old). Nicht-Owner + kein Teamleiter: keine Aenderung an fremder
+            // Geste. Teamleiter (fremd): nur Freigabe-Felder Status__c/
+            // Ablehnungsgrund__c.
+            if (!isOwner) {
+                List<String> fremdChanged = geaenderteFelder(g, old);
+                if (!fremdChanged.isEmpty()) {
+                    if (isTeamleiter == null) {
+                        isTeamleiter = istTeamleiterInhaber(runningUser);
+                    }
+                    if (!isTeamleiter) {
+                        g.addError('Fremde Gesten duerfen von Nicht-Teamleitung nicht geaendert werden (Feld: '
+                                + fremdChanged.get(0) + ').');
+                        continue;
+                    }
+                    List<String> unerlaubt = new List<String>();
+                    for (String f : fremdChanged) {
+                        if (f != 'Status__c' && f != 'Ablehnungsgrund__c') {
+                            unerlaubt.add(f);
+                        }
+                    }
+                    if (!unerlaubt.isEmpty()) {
+                        g.addError('Die Teamleitung darf an fremden Gesten nur Status und Ablehnungsgrund aendern (Feld: '
+                                + unerlaubt.get(0) + ').');
+                        continue;
+                    }
+                }
+            }
+
             // ---- a) Freigabe-Entscheidung --------------------------------
             if (statusChanged
                     && (g.Status__c == STATUS_ZUGESAGT || g.Status__c == STATUS_ABGELEHNT)) {
@@ -243,6 +277,31 @@ public with sharing class GoodwillGesteHandler {
                 || g.Grund__c != old.Grund__c
                 || g.Zusagedatum__c != old.Zusagedatum__c
                 || g.Case__c != old.Case__c;
+    }
+
+    /**
+     * Alle vergleichbaren Felder zwischen new und old — fuer Guard c0
+     * (fremde Geste unveraenderlich, Review-Befund 25025). Bewusst VOLLSTAENDIG:
+     * auch die vom Trigger geschriebenen Felder (Freigeber, Freigabedatum,
+     * Erledigungsdatum, Account) — ein USER darf sie an einer fremden Geste
+     * nicht direkt setzen; der Trigger schreibt sie selbst (nach c0).
+     * OwnerId zaehlt mit (Transfer nur ueber separaten Mechanismus).
+     */
+    private static List<String> geaenderteFelder(Goodwill_Geste__c g, Goodwill_Geste__c old) {
+        List<String> changed = new List<String>();
+        if (g.Geste_Typ__c != old.Geste_Typ__c) changed.add('Geste_Typ__c');
+        if (g.Wert_Euro__c != old.Wert_Euro__c) changed.add('Wert_Euro__c');
+        if (g.Grund__c != old.Grund__c) changed.add('Grund__c');
+        if (g.Zusagedatum__c != old.Zusagedatum__c) changed.add('Zusagedatum__c');
+        if (g.Case__c != old.Case__c) changed.add('Case__c');
+        if (g.Account__c != old.Account__c) changed.add('Account__c');
+        if (g.Status__c != old.Status__c) changed.add('Status__c');
+        if (g.Ablehnungsgrund__c != old.Ablehnungsgrund__c) changed.add('Ablehnungsgrund__c');
+        if (g.Freigeber__c != old.Freigeber__c) changed.add('Freigeber__c');
+        if (g.Freigabedatum__c != old.Freigabedatum__c) changed.add('Freigabedatum__c');
+        if (g.Erledigungsdatum__c != old.Erledigungsdatum__c) changed.add('Erledigungsdatum__c');
+        if (g.OwnerId != old.OwnerId) changed.add('OwnerId');
+        return changed;
     }
 
     /**
