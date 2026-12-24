@@ -344,8 +344,11 @@ private class SCRUM459FollowupMonitorTest {
         // ergebnis hat (recalculate leitet Overdue aus Due_Date < today ab).
         insert mk(o.Id, 'Outstanding', Date.today() - 5, null, 'Call customer');
         Test.startTest();
-        o.Amount = 2500; // Amount-Wanderung -> Guard feuert -> recalculate
-        update o;        // vor dem Fix: DmlException 'tmpVar1'
+        // FRISCHER SObject (nur Id + Amount): ein Update auf dem byName-Cache
+        // schriebe alle gemerkten Felder — inklusive IsClosed, das der
+        // vor-Update-Guard als 'fields being inaccessible' abweist
+        // (Handler-Kommentar ~Zeile 201, gemessen 2026-10-31).
+        update new Opportunity(Id = o.Id, Amount = 2500); // Amount-Wanderung -> Guard feuert
         Test.stopTest();
         Opportunity reloaded = byName('459 AC2');
         System.assertEquals(true, reloaded.Followup_Required__c,
