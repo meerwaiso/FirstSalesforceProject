@@ -329,4 +329,30 @@ private class SCRUM459FollowupMonitorTest {
             System.assertEquals('Call customer, sensitive note', obs[0].Next_Action__c, 'RB: sensitive text readable via the PS');
         }
     }
+
+    // SCRUM-563 regression: ein Opportunity-UPDATE mit Amount-Wanderung (der
+    // Guard IsClosed/Amount in onOpportunityUpdate) feuert die Followup-Kette.
+    // Die Obligations-Query in recalculate — aus dem For-Each-Header gezogen
+    // (Handler ~Zeile 142) — muss den Testkontext ohne 'tmpVar1' durchlaufen.
+    // Vor dem Fix war dieser Pfad nicht ausfuehrbar (gemessen in SCRUM-562,
+    // Lauf 707WU00001ceM1p; die findenden Tests liegen in SCRUM-562 — hier
+    // sitzt die Regressionstest fuer den geänderten Pfad in der Feature-Heimat).
+    @isTest
+    static void scrum563_oppAmountChangeRunsRecalculateChain() {
+        Opportunity o = byName('459 AC2');
+        // Eine ueberfaellige Obligation, damit die Kette ein echtes Ableitungs-
+        // ergebnis hat (recalculate leitet Overdue aus Due_Date < today ab).
+        insert mk(o.Id, 'Outstanding', Date.today() - 5, null, 'Call customer');
+        Test.startTest();
+        o.Amount = 2500; // Amount-Wanderung -> Guard feuert -> recalculate
+        update o;        // vor dem Fix: DmlException 'tmpVar1'
+        Test.stopTest();
+        Opportunity reloaded = byName('459 AC2');
+        System.assertEquals(true, reloaded.Followup_Required__c,
+            'SCRUM-563: recalculate lief — ausstehende Obligation setzt Followup-Required.');
+        System.assertEquals('Overdue', reloaded.Followup_Status__c,
+            'SCRUM-563: die Kette wurde durchlaufen — ueberfaellige Obligation ergibt Overdue.');
+        System.assertEquals(1, (Integer) reloaded.Overdue_Followup_Count__c,
+            'SCRUM-563: genau eine ueberfaellige Obligation zaehlt.');
+    }
 }
