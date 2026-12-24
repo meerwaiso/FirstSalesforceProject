@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>SCRUM560_Besuchsinformation</fullName>
-    <description>SCRUM-560: Besuchsinformation am Kunden lesen und pflegen. Account explizit R/E; alle 6 Besuchsfelder R/E — Nachweis-Felder editable=true, weil Trigger-DML im FLS-Modus des agierenden Users läuft (Haus 505/550). „Niemals manuell“ per Trigger-Guard + Layout-Readonly. Profile unverändert.</description>
+    <description>SCRUM-560: Besuchsinformation am Kunden lesen/pflegen. Account R/E; alle 6 Besuchsfelder R/E (Nachweis-Felder editable=true: Trigger schreibt im User-FLS-Kontext, Haus 505/550). Manuelle Nachweis-Edits per Trigger-Guard blockiert. Profile unveraendert.</description>
     <hasActivationRequired>false</hasActivationRequired>
     <label>SCRUM560 Besuchsinformation</label>
     <objectPermissions>
