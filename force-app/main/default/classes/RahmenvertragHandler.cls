@@ -53,7 +53,6 @@ public without sharing class RahmenvertragHandler {
         }
         Map<Id, Id> ownerToManager = resolveManagers(ownerIds);
 
-        List<Rahmenvertrag_Historie__c> history = new List<Rahmenvertrag_Historie__c>();
         for (Rahmenvertrag__c v : newRecs) {
             if (v.Vorgaenger_Vertrag__c != null) {
                 Rahmenvertrag__c p = vorgaenger.get(v.Vorgaenger_Vertrag__c);
@@ -62,16 +61,24 @@ public without sharing class RahmenvertragHandler {
                 String cycle = cycleMessage(v);
                 if (cycle != null) { v.addError(cycle); continue; }
             }
-            // Historie der Anfangsbedingung (alt leer → neu).
+            // Historie der Anfangsbedingung wandert nach AFTER INSERT:
+            // v.Id existiert im before-Kontext nicht (REQUIRED_FIELD_MISSING
+            // auf Vertrag__c, gemessen 24.12.). Guards/Gate/Zyklus bleiben
+            // hier — addError-Records erreichen after insert nie.
+        }
+        // Recalc-Enqueue für neu angelegte Verträge (Backfill + Level sofort).
+        RahmenvertragVolumeEnqueuer.fromContractInsert(newRecs);
+    }
+
+    /** after insert: Anlage-Historie der Anfangsbedingung (Id jetzt gesetzt). */
+    public static void handleAfterInsert(List<Rahmenvertrag__c> newRecs) {
+        List<Rahmenvertrag_Historie__c> history = new List<Rahmenvertrag_Historie__c>();
+        for (Rahmenvertrag__c v : newRecs) {
             history.add(buildHistory(v.Id, 'Zugesagtes_Volumen_EUR__c', null, fmt(v.Zugesagtes_Volumen_EUR__c)));
             history.add(buildHistory(v.Id, 'Start_Datum__c', null, fmt(v.Start_Datum__c)));
             history.add(buildHistory(v.Id, 'Ende_Datum__c', null, fmt(v.Ende_Datum__c)));
-            // Backfill (Scope 10): Recalc bei Vertrags-Insert deckt bereits
-            // gewonnene Deals im Term ab — Enqueue direkt (ADR-4).
         }
         insertHistory(history);
-        // Recalc-Enqueue für neu angelegte Verträge (Backfill + Level sofort).
-        RahmenvertragVolumeEnqueuer.fromContractInsert(newRecs);
     }
 
     /** before update. */

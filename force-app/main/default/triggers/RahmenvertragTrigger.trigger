@@ -8,7 +8,7 @@
  *                Historie-Diff, Recalc-Enqueue.
  * before delete: Audit-Lock (abgelaufene Verträge nicht löschbar).
  */
-trigger RahmenvertragTrigger on Rahmenvertrag__c (before insert, before update, before delete) {
+trigger RahmenvertragTrigger on Rahmenvertrag__c (before insert, after insert, before update, before delete) {
     if (Trigger.isBefore) {
         if (Trigger.isInsert) {
             RahmenvertragHandler.handleBeforeInsert(Trigger.new);
@@ -17,5 +17,9 @@ trigger RahmenvertragTrigger on Rahmenvertrag__c (before insert, before update, 
         } else if (Trigger.isDelete) {
             RahmenvertragHandler.handleBeforeDelete(Trigger.old);
         }
+    } else if (Trigger.isAfter && Trigger.isInsert) {
+        // Die Anlage-Historie der eigenen Bedingungen braucht die Vertrag-Id
+        // — die existiert erst NACH dem Insert (before: v.Id == null).
+        RahmenvertragHandler.handleAfterInsert(Trigger.new);
     }
 }
