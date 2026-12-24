@@ -120,8 +120,12 @@ public without sharing class DiscountApprovalService {
         return best;
     }
 
-    /** Rabatt über dem No_Approval-Schwellen des Bands (O-4: ohne Band = jeder Rabatt) → Freigabe nötig. */
+    /** Rabatt über dem No_Approval-Schwellen des Bands (O-4: ohne Band = jeder Rabatt) → Freigabe nötig.
+     *  SCRUM-562 ADR-6: vierte Freigabe-Quelle davor — deckender laufender Rahmenvertrag mit
+     *  Discount ueber dem vereinbarten Level. Die Vertragsgate-Bewertung ist UNABHAENGIG von der
+     *  509-Config (ohne Config gilt der Close-Won-Block als Fallback im Handler). */
     public static Boolean needsApproval(Opportunity o) {
+        if (contractGateAboveLevel(o)) { return true; }
         if (getConfig() == null) { return false; }
         if (alreadyClosed(o)) { return false; }              // 445 AC13: geschlossenestage braucht keinen Antrag
         Decimal d = o.Discount_in_Pct__c;
@@ -131,9 +135,42 @@ public without sharing class DiscountApprovalService {
         return d > upto;
     }
 
+    // ------------------------------------------------- SCRUM-562 Vertragsgate (ADR-6)
+
+    /**
+     * Deckender laufender Rahmenvertrag, dessen vereinbarter Rabatt
+     * (Gueltiger_Rabatt_Prozent__c) vom Chancen-Discount UNTERSCHRIFFEN wird.
+     * null = kein Vertragsgate. Bulk-tauglich ueber den Transaktions-Cache in
+     * RahmenvertragVolumeService (eine SOQL je Kontext).
+     */
+    public static Rahmenvertrag__c contractGate(Opportunity o) {
+        if (o == null || o.AccountId == null || o.Discount_in_Pct__c == null) { return null; }
+        Rahmenvertrag__c v = RahmenvertragVolumeService.findCoveringContract(o.AccountId);
+        if (v == null) { return null; }
+        Decimal agreed = (v.Gueltiger_Rabatt_Prozent__c == null) ? 0 : v.Gueltiger_Rabatt_Prozent__c;
+        return (o.Discount_in_Pct__c > agreed) ? v : null;
+    }
+
+    public static Boolean contractGateAboveLevel(Opportunity o) {
+        return contractGate(o) != null;
+    }
+
+    /** Gate-Meldung-Zusatz (Close-Won): vereinbartes Level + Gap bis naechste Stufe. */
+    public static String contractGateHint(Opportunity o) {
+        Rahmenvertrag__c v = contractGate(o);
+        if (v == null) { return ''; }
+        return ' Framework agreement "' + v.Name + '" agreed level '
+            + (v.Aktive_Stufe_Nr__c == null ? 0 : v.Aktive_Stufe_Nr__c) + ' at '
+            + (v.Gueltiger_Rabatt_Prozent__c == null ? 0 : v.Gueltiger_Rabatt_Prozent__c.toPlainString())
+            + ' %; gap to the next level: '
+            + (v.Fehlbetrag_Bis_Naechste_Stufe_EUR__c == null ? 0 : v.Fehlbetrag_Bis_Naechste_Stufe_EUR__c.toPlainString())
+            + ' EUR.';
+    }
+
     /** Won-Gate: prueft wie needsApproval, ignoriert aber die (gerade gesetzte) Closed-Won-Stufe —
      *  sonst verbliert das Gate sich in sich selbst (newStage == Closed Won => alreadyClosed => kein Gate). */
     public static Boolean needsApprovalForGate(Opportunity o) {
+        if (contractGateAboveLevel(o)) { return true; }
         if (getConfig() == null) { return false; }
         Decimal d = o.Discount_in_Pct__c;
         if (d == null) { return false; }

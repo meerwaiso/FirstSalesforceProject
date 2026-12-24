@@ -15,3 +15,12 @@
 - Test-Org-User: `devops-agent` (CLI) + Meerwais Osmani (Human). House-Regel: jedes PS wird BEIDEN zugewiesen (Developer in Test-Org, DevOps in Prod) + Read-back.
 - OWD: `sharingModel` steht in der object-meta.xml (source-deploybar); exaktes Enum für "Public Read Only" vor Deploy gegen metadataRegistry/Describe verifizieren — nicht raten.
 - Renewal-Gate Identität: Mapping/ManagerId-Datenstand in Test-Org VON DEVELOPER MESSEN (SCRUM-467-Lektion: Diskriminator existieren lassen, nicht annehmen). Fallback-Verhalten im Design dokumentiert.
+
+## Developer-Notizen (SCRUM-562 Implementierung)
+
+- Org-Step 5 gemessen 24.12.2026: `Discount_Approval_Config__c` existiert in Test-Org (1 Datensatz) → voller 509-Request-Lifecycle verfuegbar.
+- Org-Step 6 gemessen 24.12.2026: `DiscountApprovalManager__c` = 2 Zeilen (Rep__c→Manager__c), 4 User mit `ManagerId != null` → Manager-Aufloesung STRICT testbar; Fallback bleibt fuer unmapped Reps.
+- sharingModel-Hausform fuer "Public Read Only" im Repo: `<sharingModel>Read</sharingModel>` (Feiertag__c, Kontingent_Config__c, MarketingConsentLog__c — alle deployed). metadataRegistry der CLI enthalt keine Enum-Werte; Deploy-Validator ist das Oracle.
+- `sf data query --json` dieser CLI-Version (2.150.6) liefert leeres `records`-Array fuer COUNT()-Zeilen — `totalSize` bzw. Non-JSON-Summenzeile zaehlen.
+- CLI-MD-Form (Haus OpenOpportunityHistory__c/Realignment_Mapping__c): referenceTo/relationshipLabel/relationshipName/relationshipOrder/reparentableMasterDetail/writeRequiresMasterRead.
+- Commit d23bdd3: Datenmodell (4 Objekte, 29 Dateien) + Tab.
