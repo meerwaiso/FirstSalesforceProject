@@ -17,13 +17,17 @@ global with sharing class RahmenvertragErneuerungBatch implements Database.Batch
     @testVisible public static Integer noticeCount = 0;
 
     global Database.QueryLocator start(Database.BatchableContext bc) {
+        // NEXT_N_DAYS verlangt ein Integer-Literal (Compiler-Fehler
+        // 'Missing INTEGER_LITERAL') — der Config-Wert kommt als
+        // gebundenes Cutoff-Datum ins WHERE.
         Integer reminderDays = RahmenvertragVolumeService.renewalReminderDays();
+        Date cutoff = Date.today().addDays(reminderDays);
         return Database.getQueryLocator([
             SELECT Id, Name, Kunde__c, OwnerId, Start_Datum__c, Ende_Datum__c,
                    Zugesagtes_Volumen_EUR__c, Erreichtes_Volumen_EUR__c
             FROM Rahmenvertrag__c
             WHERE Ende_Datum__c >= TODAY
-              AND Ende_Datum__c <= NEXT_N_DAYS:reminderDays
+              AND Ende_Datum__c <= :cutoff
               AND Erneuerungserinnerung_Gesendet_Am__c = null
         ]);
     }
