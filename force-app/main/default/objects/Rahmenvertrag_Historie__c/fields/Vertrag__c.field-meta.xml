@@ -10,6 +10,5 @@
     <reparentableMasterDetail>false</reparentableMasterDetail>
     <writeRequiresMasterRead>false</writeRequiresMasterRead>
     <type>MasterDetail</type>
-    <required>true</required>
     <trackTrending>false</trackTrending>
 </CustomField>

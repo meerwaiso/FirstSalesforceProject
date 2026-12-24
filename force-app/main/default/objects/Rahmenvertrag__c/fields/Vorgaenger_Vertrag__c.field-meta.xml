@@ -6,7 +6,6 @@
     <referenceTo>Rahmenvertrag__c</referenceTo>
     <relationshipLabel>Folgeverträge</relationshipLabel>
     <relationshipName>Folgevertraege</relationshipName>
-    <relationshipOrder>0</relationshipOrder>
     <type>Lookup</type>
     <required>false</required>
     <trackTrending>false</trackTrending>

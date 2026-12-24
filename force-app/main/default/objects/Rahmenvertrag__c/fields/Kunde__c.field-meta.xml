@@ -4,6 +4,8 @@
     <description>SCRUM-562: Vertragskunde (Stammgesellschaft bei Konzernvertraegen). Der Vertrag deckt den Teilbaum dieses Kontos ab, ausgenommen ueber Rahmenvertrag_Ausnahme__c ausgeschlossene Konten.</description>
     <label>Kunde</label>
     <referenceTo>Account</referenceTo>
+    <relationshipLabel>Rahmenverträge</relationshipLabel>
+    <relationshipName>Rahmenvertraege</relationshipName>
     <type>Lookup</type>
     <required>true</required>
     <trackTrending>false</trackTrending>

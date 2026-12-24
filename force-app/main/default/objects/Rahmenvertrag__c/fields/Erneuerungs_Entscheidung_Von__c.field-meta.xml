@@ -6,7 +6,6 @@
     <referenceTo>User</referenceTo>
     <relationshipLabel>Erneuerungsentscheider</relationshipLabel>
     <relationshipName>Erneuerungsentscheidungen</relationshipName>
-    <relationshipOrder>0</relationshipOrder>
     <type>Lookup</type>
     <required>false</required>
     <trackTrending>false</trackTrending>

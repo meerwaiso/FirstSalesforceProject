@@ -3,7 +3,6 @@
     <fullName>Erneuerungsbegruendung__c</fullName>
     <description>SCRUM-562 ADR-8: Begruendung der Erneuerungsentscheidung bei verfehlter Zusage. Pflicht im Renewal-Gate.</description>
     <label>Erneuerungsbegründung</label>
-    <length>255</length>
     <type>TextArea</type>
     <required>false</required>
     <trackTrending>false</trackTrending>

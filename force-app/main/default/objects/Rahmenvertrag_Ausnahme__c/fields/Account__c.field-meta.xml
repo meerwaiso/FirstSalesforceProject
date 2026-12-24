@@ -4,6 +4,8 @@
     <description>SCRUM-562: Dieses Konto und sein Teilbaum zaehlen nicht zum Volumen. Vorab-Ausschluss erlaubt; nicht-deckende Zeile ist wirkungslos, nicht falsch.</description>
     <label>Ausgeschlossener Konto</label>
     <referenceTo>Account</referenceTo>
+    <relationshipLabel>Rahmenvertrag-Ausnahmen</relationshipLabel>
+    <relationshipName>RahmenvertragAusnahmen</relationshipName>
     <type>Lookup</type>
     <required>true</required>
     <trackTrending>false</trackTrending>
