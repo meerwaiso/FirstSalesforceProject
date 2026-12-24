@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Besuch_Aenderung_Von__c</fullName>
+    <label>Besuchsinformation geändert von</label>
+    <description>Name des Benutzers, der die Besuchsinformation zuletzt geaendert hat (SCRUM-560 AC3), als Snapshot bei der Aenderung. Ausschliesslich systemgepflegt (AccountVisitInfoTrigger); manueller Edit wird per addError-Guard abgelehnt. Bewusst kein Lookup(User): keine Leseseitige User-FLS-Abhaengigkeit (Haus-Präzedenz SCRUM-504 ADR-2, analog Last_Contact_By__c).</description>
+    <externalId>false</externalId>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Text</type>
+    <length>255</length>
+    <unique>false</unique>
+</CustomField>

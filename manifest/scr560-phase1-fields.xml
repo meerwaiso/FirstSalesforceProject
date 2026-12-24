@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-560 Phase 1: 6 Account-Felder (Besuch_*). Haus-Reihenfolge:
+     CustomField FIRST. Validate/Deploy mit --test-level NoTestRun (keine
+     Tests haengen an den neuen Feldern; Apex/VR/PS/Layout/Report kommen in
+     den spaeteren Phasen, wenn die Felder in der Org existieren).
+     Agent_Field_Access: Pre-Push-Gate (agent-field-access.py --check) —
+     Manifest mit Custom Fields braucht PS-Member Agent_Field_Access; die
+     Datei wurde mit scripts/agent-field-access.py neu generiert (462 Felder). -->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <version>67.0</version>
+    <types>
+        <members>Account.Besuch_Anmeldung_Erforderlich__c</members>
+        <members>Account.Besuch_Anmeldung_Ansprechpartner__c</members>
+        <members>Account.Besuch_Schutzausruestung_Erforderlich__c</members>
+        <members>Account.Besuch_Ankunftshinweis__c</members>
+        <members>Account.Besuch_Aenderung_Am__c</members>
+        <members>Account.Besuch_Aenderung_Von__c</members>
+        <name>CustomField</name>
+    </types>
+    <types>
+        <members>Agent_Field_Access</members>
+        <name>PermissionSet</name>
+    </types>
+</Package>

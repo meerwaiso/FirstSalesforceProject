@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Besuch_Anmeldung_Erforderlich__c</fullName>
+    <defaultValue>false</defaultValue>
+    <label>Anmeldung erforderlich</label>
+    <description>Kennzeichen: Der Kunde verlangt Anmeldung von Besuchern vorab (SCRUM-560). Ist das Kennzeichen gesetzt, muss Besuch_Anmeldung_Ansprechpartner__c gefuellt sein (Pflichtregel Besuch_Anmeldung_Ansprechpartner_Pflicht). Aenderung des Feldes setzt den systemgepflegten Aenderungsnachweis (AccountVisitInfoTrigger).</description>
+    <type>Checkbox</type>
+</CustomField>
