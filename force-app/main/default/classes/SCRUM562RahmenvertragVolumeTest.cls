@@ -34,6 +34,15 @@ private class SCRUM562RahmenvertragVolumeTest {
                                WHERE Name = 'SCRUM467_TestObjectAccess' LIMIT 1];
         System.assert(ps467 != null, 'precondition: SCRUM467_TestObjectAccess deployed');
         insert new PermissionSetAssignment(AssigneeId = rep.Id, PermissionSetId = ps467.Id);
+        // Haus-459: die AfterUpdate-Kette liest ausserdem Followup_Obligation__c-
+        // Felder (recalculate Q2) — 467/520 geben nur Objekt-CRUD, KEINE
+        // Feldrechte auf diesem Objekt (Laufzeit-Befund 707WU00001cdsfJ:
+        // 'No such column Opportunity__c'). Die 459-Read-PS deckt genau
+        // diese Felder (Opportunity__c/Status__c/Due_Date__c/Completed_Date__c).
+        PermissionSet ps459 = [SELECT Id FROM PermissionSet
+                               WHERE Name = 'SCRUM459_FollowupMonitoring_Read' LIMIT 1];
+        System.assert(ps459 != null, 'precondition: SCRUM459_FollowupMonitoring_Read deployed');
+        insert new PermissionSetAssignment(AssigneeId = rep.Id, PermissionSetId = ps459.Id);
     }
 
     private static User fixtureUser(String role) {

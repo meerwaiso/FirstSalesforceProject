@@ -17,6 +17,9 @@ private class SCRUM562DiscountGateTest {
         // Haus-467: Opportunity-Saves/Updates laufen über die orgweite
         // AfterUpdate-Kette (FollowupMonitoringHandler, USER-Mode-FLS).
         'SCRUM467_TestObjectAccess',
+        // Haus-459: die Kette liest Followup_Obligation__c-Felder — 467/520
+        // geben dort KEINE Feldrechte (Laufzeit-Befund 707WU00001cdsfJ).
+        'SCRUM459_FollowupMonitoring_Read',
         'SCRUM445_Discount_Read', 'SCRUM445_Discount_Owner', 'SCRUM509_DiscountApproval_Rep',
         'SCRUM445_DirectManager_Read', 'SCRUM445_Discount_System',
         'SCRUM509_DiscountApproval_Write'
