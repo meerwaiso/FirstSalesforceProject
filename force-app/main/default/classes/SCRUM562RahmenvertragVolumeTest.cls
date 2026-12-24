@@ -327,4 +327,50 @@ private class SCRUM562RahmenvertragVolumeTest {
         System.assertEquals(1, RahmenvertragVolumeService.aggregateSoqlCount,
             'Bulk: exactly ONE aggregate SOQL for the 200-deal contract (not per deal).');
     }
+
+    // ---------- 1d: Delete + Undelete eines Won-Deals — Summe korrigiert
+    // sich wieder (AC1: "turns out not to have been a deal after all") ----------
+    @isTest
+    static void deletedAndUndeletedDealsCorrectTheTotal() {
+        User rep = fixtureUser('rep');
+        Id accountId = null; Id contractId = null; Id dealId = null;
+        System.runAs(rep) {
+            Account a = new Account(Name = 'V562 Vol Del');
+            insert a;
+            accountId = a.Id;
+            Rahmenvertrag__c v = mkContract(accountId, Date.today().addDays(-10),
+                                            Date.today().addDays(355), 200000);
+            insert v;
+            contractId = v.Id;
+            Opportunity deal = new Opportunity(Name = 'V562 vol-del', AccountId = accountId,
+                StageName = 'Closed Won', CloseDate = Date.today(), Amount = 90000);
+            insert deal;
+            dealId = deal.Id;
+        }
+        RahmenvertragVolumeService.resetCaches();
+        RahmenvertragVolumeService.recalc(new Set<Id>{ accountId });
+        System.runAs(rep) {
+            Rahmenvertrag__c v = [SELECT Erreichtes_Volumen_EUR__c FROM Rahmenvertrag__c
+                                  WHERE Id = :contractId];
+            System.assertEquals(90000, v.Erreichtes_Volumen_EUR__c, 'precondition: deal counted.');
+        }
+        // EIN startTest/stopTest-Paar (Haus-Regel: zweites Paar wirft
+        // FinalException — Laufzeit-Befund 707WU00001ceE9D). Beide Jobs
+        // (Delete-Enqueue + Undelete-Enqueue) laufen bei stopTest; die
+        // Zwischensumme nach dem Delete ist therefore nicht assert-bar —
+        // gedeckt sind die Trigger-Zweige after delete + after undelete.
+        Test.startTest();
+        System.runAs(rep) {
+            delete [SELECT Id FROM Opportunity WHERE Id = :dealId];
+            Database.undelete([SELECT Id FROM Opportunity WHERE Id = :dealId
+                               ALL ROWS]);
+        }
+        Test.stopTest();
+        System.runAs(rep) {
+            Rahmenvertrag__c v = [SELECT Erreichtes_Volumen_EUR__c FROM Rahmenvertrag__c
+                                  WHERE Id = :contractId];
+            System.assertEquals(90000, v.Erreichtes_Volumen_EUR__c,
+                'AC1: after delete + undelete the won deal counts again.');
+        }
+    }
 }

@@ -260,4 +260,52 @@ private class SCRUM562RahmenvertragWarnTest {
             'AC6 fallback: without a resolvable manager, only the owner is informed.');
         System.assert(notified.contains(rep2.Id), 'AC6 fallback: the owner is informed.');
     }
+
+    // ---------- 6e: Scheduler startet beide Batches (Haus-544-Muster:
+    // execute(null) direkt — der Scheduler hat keine eigene Logik) ----------
+    @isTest
+    static void schedulerStartsBothBatches() {
+        User rep = fixtureUser('rep1');
+        Id riskAccountId = null; Id renewAccountId = null;
+        Id riskId = null; Id renewId = null;
+        System.runAs(rep) {
+            Account ra = new Account(Name = 'V562 Sched Risk');
+            insert ra;
+            riskAccountId = ra.Id;
+            // Risk-Kandidat: Mitte ueberschritten, 25 % < 50 %
+            riskId = mkContract(riskAccountId, Date.today().addDays(-200),
+                                Date.today().addDays(165), 200000, 50000);
+            Account ea = new Account(Name = 'V562 Sched Renew');
+            insert ea;
+            renewAccountId = ea.Id;
+            // Erneuerungs-Kandidat: Ende in 30 Tagen (< 90), Zusage erreicht
+            renewId = mkContract(renewAccountId, Date.today().addDays(-300),
+                                 Date.today().addDays(30), 100000, 100000);
+        }
+        RahmenvertragVolumeService.resetCaches();
+        RahmenvertragVolumeService.recalc(new Set<Id>{ riskAccountId, renewAccountId });
+        RahmenvertragNotifier.sentInTest.clear();
+        Test.startTest();
+        new RahmenvertragWarnScheduler().execute(null);
+        Test.stopTest();
+        // BEIDE Batches liefen: Risk-Warnung (25 % < 50 %) + Erneuerungs-
+        // erinnerung (30 Tage < 90). Der Renewal-Vertrag ist bei 100 % nicht
+        // riskant, aber die Erinnerung gilt unabhaengig davon.
+        Set<Id> notified = new Set<Id>();
+        for (RahmenvertragNotifier.Notice n : RahmenvertragNotifier.sentInTest) {
+            notified.add(n.userId);
+        }
+        System.assert(notified.contains(rep.Id),
+            'AC6: the scheduler fired both batches — the owner is informed.');
+        System.runAs(rep) {
+            Rahmenvertrag__c risk = [SELECT Risikowarnung_Gesendet_Am__c
+                                     FROM Rahmenvertrag__c WHERE Id = :riskId];
+            Rahmenvertrag__c renew = [SELECT Erneuerungserinnerung_Gesendet_Am__c
+                                      FROM Rahmenvertrag__c WHERE Id = :renewId];
+            System.assertNotEquals(null, risk.Risikowarnung_Gesendet_Am__c,
+                'AC6: the risk batch ran (marker set).');
+            System.assertNotEquals(null, renew.Erneuerungserinnerung_Gesendet_Am__c,
+                'AC6: the renewal batch ran (marker set).');
+        }
+    }
 }
