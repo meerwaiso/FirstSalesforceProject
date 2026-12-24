@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-560 Phase 5: die zwei Testklassen (PR-Gate, Haus-Lehre 359/555).
+     Deploy MIT NoTestRun (Haus-Memory: Test, die neue PS-Metadaten
+     abfragen, scheitern bei Deploy mit Tests an stale PS — gruen wird
+     erst der separate Testlauf). Danach:
+     sf apex run test --tests AccountVisitInfoTest --tests SCRUM560FlsTest.
+     CLI 2.150.6: --tests je Klasse wiederholen. -->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <version>67.0</version>
+    <types>
+        <members>AccountVisitInfoTest</members>
+        <members>SCRUM560FlsTest</members>
+        <name>ApexClass</name>
+    </types>
+</Package>
