@@ -213,10 +213,13 @@ test('[SCRUM-555 AC4] Panel: gültige Referenzen, gleiche Branche zuerst, G2/G4/
   const idx = (part: string) => rows.findIndex((r) => r.includes(part));
   expect(idx(fx.pre + '-Delta'), 'Delta nicht vor Beta').toBeLessThan(idx(fx.pre + '-Beta'));
   expect(idx(fx.pre + '-Theta'), 'Theta nicht vor Beta').toBeLessThan(idx(fx.pre + '-Beta'));
-  // D3-Pin (SCRUM-558 gefixt): kein 'Invalid Date', Datum im de-Format gerendert
+  // D3-Pin (SCRUM-558 gefixt): kein 'Invalid Date'; Datum im Browser-Locale-Format
+  // (gemessen 08:40: Test-Browser en-US rendert M/D/YYYY — toLocaleDateString()
+  // folgt der Browser-Locale, de-User bekommen DD.MM.YYYY; house 451/507)
   const panelTxt = await panel.innerText();
   expect(panelTxt, 'Panel rendert Invalid Date (SCRUM-558-Regression)').not.toContain('Invalid Date');
-  expect(panelTxt, 'Zustimmung-bis-Spalte rendert kein DD.MM.YYYY-Datum').toMatch(/\d{2}\.\d{2}\.\d{4}/);
+  expect(panelTxt, 'Zustimmung-bis-Spalte rendert kein Datum (irgendein Locale-Format)')
+    .toMatch(/\d{1,2}\/\d{1,2}\/\d{4}|\d{2}\.\d{2}\.\d{4}/);
   // G2 (abgelaufen), G4 (Zähler=2), G5 (offener High-Case), unmarkierte Konten: nicht gelistet
   for (const gone of [fx.pre + '-Zeta', fx.pre + '-Eta', fx.pre + '-Epsilon', fx.pre + '-Gamma', fx.pre + '-Echo']) {
     expect(rows.some((r) => r.includes(gone)), `${gone} darf nicht als Referenz gelistet sein (G2/G4/G5/unmarkiert)`).toBe(false);
