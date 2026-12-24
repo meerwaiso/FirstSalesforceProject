@@ -221,4 +221,14 @@ PR #301, Head c6916d0, CI-Smoke grün auf genau diesem Head (Architect-Review Ru
   Assertion entfernt; Report 2 laeuft dann ueber Name + Total + Spalten.
 - Lehrstelle: Zusatz-Assertions aus Proben-Momentaufnahmen ('Hint war weg')
   buendeln ein nicht-deterministisches UI Artefakt mit — AC-nahe Assertions
-  (Total/Spalten/Name) sind die haltbaren.
+  (Total/Spalten/Name) sind die haltbare.
+- Lauf 6 (01:06, Head 0d64b5e): **8/8 GRUEN** (3m38s) — Prae-Verifikation
+  COMPLETE auf Pre-Fix-Head. Alle 8 UI-Fluesse belegen: AC4 (Liste/Order/
+  Guards), AC1 (Markierung/Default/Persistenz), AC5 (Anfrage->Zusage->
+  Kontaktdaten), AC5b (Ablehnungs-Guard + Begruendung + Panel-Text), AC9+AC10
+  (Protokoll->Writeback), AC3 (Widerruf->sofort raus), AC11 R1+R2 (Ground-
+  Truth-Totals/Spalten/Name). Runde 3 = Re-Run auf FIXIEM Head + 2 Assert-
+  Verschärfungen (558 Datums-Spalte, 559 RAQ-Nummer) + Apex-Scoped-Re-Run +
+  Coverage-Tabelle + HTML-Report + R2-Sweep + Sign-off. Spec-Commits 91432be/
+  b393409/d824c51/0d64b5e sind lauter tests/-Delta — Approval traegt (DevOps-
+  Delta-Regel).
