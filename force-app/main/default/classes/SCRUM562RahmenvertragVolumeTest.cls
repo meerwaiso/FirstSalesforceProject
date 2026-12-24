@@ -110,6 +110,11 @@ private class SCRUM562RahmenvertragVolumeTest {
         System.runAs(rep) {
             Opportunity d = [SELECT StageName FROM Opportunity WHERE Id = :dealId];
             d.StageName = 'Closed Lost';
+            // Org-ValRule LossReason_PflichtBeiClosedLost: Verlustgrund Pflicht
+            // (Haus-Wert aus CampaignRollupServiceTest). Die Volumen-Korrektur
+            // laeuft ueber RahmenvertragVolumeTrigger (Stage-Wanderung), nicht
+            // ueber die Followup-IsClosed-Guard-Kette.
+            d.Loss_Reason__c = 'ZuTeuer';
             update d;
         }
         RahmenvertragVolumeService.resetCaches();
