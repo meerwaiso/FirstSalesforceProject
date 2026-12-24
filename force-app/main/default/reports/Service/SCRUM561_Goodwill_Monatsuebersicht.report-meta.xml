@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-561 AC8: Monatsuebersicht "was haben wir verschenkt, wie viel,
+     fuer welche Grunds" — Summary-Report mit Grouping nach Grund__c und
+     Summe ueber Wert_Euro__c (ADR-8: Report, kein Dashboard).
+     Shape Haus SCRUM550_Monatsreport_Servicestunden: Gruppierungsfeld
+     NICHT in <columns> (Org verweigert 'groupings in the selected
+     columns list'); Object__c$Field-Tokens; params co=1; scope
+     organization; timeFrameFilter explizit (sonst ergaenzt die Org
+     DUE_DATE/INTERVAL_CUSTOM und driftet — Memory/Haus 553/555/560).
+     Monatsfenster: Spec-Intent "zeig den laufenden Monat" ->
+     INTERVAL_THISMONTH auf CreatedDate (Haus-Prezedenz SCRUM536).
+     Report-Level-Sharing (AC8 oeffnen fuer Service/Teamleitung/PO) ist
+     ORG-SCHRITT, nicht Source (Haus 394/550) — siehe Jira-Handoff. -->
+<Report xmlns="http://soap.sforce.com/2006/04/metadata">
+    <columns>
+        <field>Goodwill_Geste__c$Name</field>
+    </columns>
+    <columns>
+        <field>Goodwill_Geste__c$Account__c.Name</field>
+    </columns>
+    <columns>
+        <field>Goodwill_Geste__c$Case__c.CaseNumber</field>
+    </columns>
+    <columns>
+        <field>Goodwill_Geste__c$Geste_Typ__c</field>
+    </columns>
+    <columns>
+        <aggregateTypes>Sum</aggregateTypes>
+        <field>Goodwill_Geste__c$Wert_Euro__c</field>
+    </columns>
+    <columns>
+        <field>Goodwill_Geste__c$Zusagedatum__c</field>
+    </columns>
+    <columns>
+        <field>Goodwill_Geste__c$Status__c</field>
+    </columns>
+    <columns>
+        <field>Goodwill_Geste__c$Ist_Ueberfaellig__c</field>
+    </columns>
+    <description>SCRUM-561 AC8: Monatsuebersicht der Gutmachungs-Gesten — eine Zeile je Geste, gruppiert nach Grund, Summe je Grund und Gesamt ueber Wert_Euro__c. Laufender Monat (CreatedDate). Oeffnet fuer Service, Teamleitung und PO (Report-Level-Sharing = Org-Schritt).</description>
+    <format>Summary</format>
+    <groupingsDown>
+        <field>Goodwill_Geste__c$Grund__c</field>
+        <sortOrder>Asc</sortOrder>
+    </groupingsDown>
+    <name>SCRUM561_Goodwill_Monatsuebersicht</name>
+    <params>
+        <name>co</name>
+        <value>1</value>
+    </params>
+    <reportType>SCRUM561_GoodwillUebersicht__c</reportType>
+    <scope>organization</scope>
+    <showDetails>true</showDetails>
+    <showGrandTotal>true</showGrandTotal>
+    <showSubTotals>true</showSubTotals>
+    <timeFrameFilter>
+        <dateColumn>Goodwill_Geste__c$CreatedDate</dateColumn>
+        <interval>INTERVAL_THISMONTH</interval>
+    </timeFrameFilter>
+</Report>

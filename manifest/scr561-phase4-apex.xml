@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-561 Phase 4: Apex — Handler + Trigger + Scheduler + Batch
+     (ApexClass/ApexTrigger) und die zwei Testklassen. Deployt NACH
+     Phase 1-3 (Felder, PS und Trigger-FLS existieren). Testlevel:
+     RunSpecifiedTests mit den eigenen Testklassen (je Klasse wiederholt —
+     CLI 2.150.6: eine Liste = EIN Name). -->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <version>67.0</version>
+    <types>
+        <members>GoodwillGesteHandler</members>
+        <members>GoodwillReminderScheduler</members>
+        <members>GoodwillReminderBatch</members>
+        <members>SCRUM561GoodwillTest</members>
+        <members>SCRUM561GoodwillFlsTest</members>
+        <name>ApexClass</name>
+    </types>
+    <types>
+        <members>GoodwillGesteTrigger</members>
+        <name>ApexTrigger</name>
+    </types>
+</Package>

@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-561 AC8: Report-Typ fuer die Monatsuebersicht der Goodwill-Gesten.
+     Shape Haus SCRUM550_Monatsreport_Servicestunden (Base-Object = Custom-
+     Object, 1-Ebenen-Relationen wie Account__c.Name). Cross-Object-Spalte
+     Case__c.CaseNumber folgt dem Haus-Muster Account__c.Name (API-Name,
+     NICHT der ListView-Token CASES.CASE_NUMBER — Design-Verifikations-
+     punkt, Deploy-Validator ist das Oracle). -->
+<ReportType xmlns="http://soap.sforce.com/2006/04/metadata">
+    <baseObject>Goodwill_Geste__c</baseObject>
+    <category>other</category>
+    <deployed>true</deployed>
+    <description>SCRUM-561 AC8: Eine Zeile je Gutmachungs-Geste (Kunde, Case, Typ, Wert, Grund, Zusagedatum, Status, Ueberfaellig) — Basis fuer den Monatsuebersicht-Report Service/SCRUM561_Goodwill_Monatsuebersicht (Grouping nach Grund, Summe Wert).</description>
+    <label>Goodwill Monatsuebersicht</label>
+    <sections>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Name</field>
+            <table>Goodwill_Geste__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Account__c.Name</field>
+            <table>Goodwill_Geste__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Case__c.CaseNumber</field>
+            <table>Goodwill_Geste__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Geste_Typ__c</field>
+            <table>Goodwill_Geste__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Wert_Euro__c</field>
+            <table>Goodwill_Geste__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Grund__c</field>
+            <table>Goodwill_Geste__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Zusagedatum__c</field>
+            <table>Goodwill_Geste__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Status__c</field>
+            <table>Goodwill_Geste__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Ist_Ueberfaellig__c</field>
+            <table>Goodwill_Geste__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>CreatedDate</field>
+            <table>Goodwill_Geste__c</table>
+        </columns>
+        <masterLabel>Goodwill Uebersicht</masterLabel>
+    </sections>
+</ReportType>
