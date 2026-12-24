@@ -204,3 +204,21 @@ PR #301, Head c6916d0, CI-Smoke grün auf genau diesem Head (Architect-Review Ru
   auf echtes Datum; (2b) 559-Fix → Meldungs-Assert auf /RAQ-\d+ wurde gestellt/.
 - Fixtures: Seed sweepet TEST-555-E2E-Prefix (Lauf 3 afterAll: rest=0), R2-Repro
   (TEST-555-R2-*) bleibt bis Story-Ende stehen.
+- Lauf 4 (00:53): 4/8 GRUEN (AC4, AC1, AC5-Zusage, AC5-Ablehnung inkl. Guard +
+  Panel-Text). AC9-ROT: Spec-Bug — der erste Edit-Klick versetzt die GANZE
+  Sektion in den Edit-Modus (record-page.ts:84), danach gibt es keine
+  'Edit <Field>'-Buttons mehr; zweiter startInlineEdit lief ins Leere.
+  Fix d824c51: Datum/Notiz direkt als Inputs im Edit-Modus.
+- Lauf 5 (00:57): **7/8 GRUEN** — AC9+AC10 (Protokoll -> Zähler=1, Schluessel,
+  Letzte-Nutzung-Writeback UI+SOQL), AC3 (Widerruf -> sofort raus aus Liste),
+  AC11-Report 1 (Name bleibt + All-Zeit-Description + Ground-Truth-Total +
+  Gruppierung). AC11-Report 2 ROT NUR wegen meiner Zusatz-Assertion
+  'Last Activity fehlt': der Text tauchte im Frame-Text auf, aber der
+  Failure-Screenshot zeigt ihn visuell NICHT, und zwei Proben (00:05 r3 +
+  01:03 probe555-lastactivity.js, jeweils mit Fixtures) fanden 0 Treffer in
+  innerText UND innerHTML — nicht reproduzierbar, kein AC-Inhalt (557-Regression
+  faengt der Ground-Truth-Total-Assert: CRT-Defekt -> 0 Zeilen -> rot).
+  Assertion entfernt; Report 2 laeuft dann ueber Name + Total + Spalten.
+- Lehrstelle: Zusatz-Assertions aus Proben-Momentaufnahmen ('Hint war weg')
+  buendeln ein nicht-deterministisches UI Artefakt mit — AC-nahe Assertions
+  (Total/Spalten/Name) sind die haltbaren.

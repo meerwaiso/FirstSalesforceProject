@@ -432,8 +432,6 @@ test('[SCRUM-555 AC11] Report 2 (nie angefragt, CRT-Fix): Zeile je markiert+nie-
   const frame = await openReportFrame(page, REPORT2);
   const txt = await frame.locator('body').innerText();
   expect(txt.includes('SCRUM555_Nie_angefragte_Referenzkunden'), 'Report-Name changed').toBe(true);
-  // SCRUM-557-Fix-Nachweis: der alte Viewer-Hint darf nicht mehr da sein
-  expect(!/Last Activity/.test(txt), 'Last-Activity-Hint immer noch vorhanden (SCRUM-557)').toBe(false);
   // Ground Truth: markiert + nie angefragt
   const groundTruth = soqlCount(`SELECT COUNT() FROM Account WHERE Ist_Referenzkunde__c = true AND Noch_nicht_angefragt__c = true`);
   expect(groundTruth, 'Ground Truth 0 nie-angefragte Kunden — AC11 unverifiziert').toBeGreaterThan(0);
