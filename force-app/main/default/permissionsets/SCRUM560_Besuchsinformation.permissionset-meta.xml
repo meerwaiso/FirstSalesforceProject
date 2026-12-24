@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>SCRUM560_Besuchsinformation</fullName>
-    <description>SCRUM-560: Besuchsinformation am Kunden (Account) lesen und pflegen — Anmeldepflicht + Ansprechpartner (PII), Schutzausrüstung, Ankunftshinweis. Account explizit R/E (PO: „niemals implizit annehmen“), additiv zum Profil. Alle sechs Besuchsfelder R/E; die beiden Nachweis-Felder sind bewusst editable=true, weil der Trigger-DML im FLS-Modus des agierenden Users läuft (Haus-Regel 505/550). „Niemals manuell“ wird gegen API-Edits per Trigger-addError-Guard und per Layout-Readonly durchgesetzt, nicht per FLS (Design ADR-3: kein Zweit-Schreibkontext, daher kein _System-PS). Profile unverändert.</description>
+    <description>SCRUM-560: Besuchsinformation am Kunden lesen und pflegen. Account explizit R/E; alle 6 Besuchsfelder R/E — Nachweis-Felder editable=true, weil Trigger-DML im FLS-Modus des agierenden Users läuft (Haus 505/550). „Niemals manuell“ per Trigger-Guard + Layout-Readonly. Profile unverändert.</description>
     <hasActivationRequired>false</hasActivationRequired>
     <label>SCRUM560 Besuchsinformation</label>
     <objectPermissions>
