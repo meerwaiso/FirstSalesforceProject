@@ -281,3 +281,33 @@ Repo-Survey-Basis: origin/master @ ea35171 (fetch 2026-12-23). Org: Test-Org via
   mock*-Praefix → "out-of-scope variables"; bekannt, User-Ticket 24.09) —
   nicht von diesem Fix betroffen; CI laeuft Jest nicht (Jobs: Metadata/
   Apex/Lint-advisory/README/Drift).
+
+### SCRUM-559 (24.12., nach Architect 25003 — Head bfecda8 nicht final)
+- **Cause (Tester-Beleg + eigene Messung):** AutoNumber wird nach Insert NICHT
+  ins In-Memory-Objekt zurueckgeschrieben (Repro im Ticket: `insert r;` →
+  `r.Name == null`, Re-Query liefert RAQ-0004) → Controller
+  (ReferenzAnfrageController Z.134) haengt "null" in die Erfolgs-Meldung.
+- **Lehre (gemessen am roten Validate):** AutoNumber-/Name-Felder sind in Apex
+  NICHT writeable — `r.Name = ...` wirft "Field is not writeable:
+  Referenzanfrage__c.Name". Fix daher: `createRequest` gibt das re-gequeryte
+  Record zurueck (Id/Name/Account__c/Opportunity__c/Status__c/CreatedDate),
+  Controller bleibt unveraendert. Alle Test-Caller verwerfen den Rueckgabewert
+  (geprüft), Controller nutzt nur Name → Teil-Record gefahrlos.
+- **Regression-Pin:** Erfolgspfad-Test
+  `controller_getMyRequests_und_requestReferenceErfolg` assertiert jetzt
+  `message.contains('RAQ-')`.
+- **Manifest:** `manifest/scrum559-fix.xml` (Service + Test) — das alte
+  `manifest/package.xml` ist das Smartphone-Erblech ("No source-backed
+  components") und fuehrte den ersten Fehlversuch herbei; Haus-Muster fuer
+  Fixes ist ein ticket-eigenes Manifest (vgl. scrum555-phase6b-fix.xml).
+- **Deploy:** validate Succeeded (0AfWU00000eBSYD0A4, RunSpecifiedTests
+  ReferenzanfrageTest), deploy start: **Passing 26 / Failing 0 / Total 26**
+  (ReferenzanfrageTest — der RAQ-Pin lief auf echtem deployten Code;
+  SCRUM555FlsTest unveraendert/ungenotigt, laeuft in CI-Runde).
+- **Live-UI-Probe bewusst NICHT gefahren:** ein Probe-Request auf einer
+  Fixture-Opportunity wuerde Delta ("nie angefragt", Report-2-Ground-Truth)
+  bzw. Alpha (E2E-Flow) mid-round verfaelschen — die UI-Bestaetigung haengt
+  an Runde 3 (E2E-Spec klickt "Anfragen" durch).
+- **Commits:** 9981f2d (erster Ansatz, rot im Validate: Name nicht writeable),
+  b0eb35a (Korrektur: re-gequerytes Record + Manifest), Doku-Commit folgt —
+  der Branch-HEAD nach dem Doku-Commit ist der kombinierte Review-Head.
