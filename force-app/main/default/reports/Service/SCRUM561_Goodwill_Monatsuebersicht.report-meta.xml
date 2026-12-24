@@ -40,6 +40,7 @@
     <description>SCRUM-561 AC8: Monatsuebersicht der Gutmachungs-Gesten — eine Zeile je Geste, gruppiert nach Grund, Summe je Grund und Gesamt ueber Wert_Euro__c. Laufender Monat (CreatedDate). Oeffnet fuer Service, Teamleitung und PO (Report-Level-Sharing = Org-Schritt).</description>
     <format>Summary</format>
     <groupingsDown>
+        <dateGranularity>Day</dateGranularity>
         <field>Goodwill_Geste__c$Grund__c</field>
         <sortOrder>Asc</sortOrder>
     </groupingsDown>
