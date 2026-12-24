@@ -38,3 +38,9 @@
 - **Coverage-Gate (apex-gate.sh Stufe 1, Scope = Ticket-Tests):** WarnScheduler 0 % + VolumeTrigger 72,2 % → Scheduler-Test (Haus-544-Muster: execute(null) direkt) + Trigger-Delete/Undelete-Test (ein Fenster). **FollowupMonitoringHandler (fremde Klasse, im Delta): 46,8 % unter Ticket-Scope** — die Haus-459/495-Tests decken sie org-wide (RunLocalTests/Prod-Gate gruen), aber der PR-Gate-Scope (nur Ticket-Tests) sieht sie nicht.
 - **PS-Zuweisung Test-Org:** Sales+Service je an devops-agent@cline.test und Meerwais Osmani (4/4 read-back via PermissionSetAssignment); Feld-Readback (Zugesagtes/Gueltiger_Rabatt/Fehlbetrag) als CLI-User fehlerfrei.
 - **Diag-Methodik:** dreiteilige Temporaer-Klassen (DiagTest/Diag2Test/Diag3Test) mit assert(false, report) als Report-Kanal — vor Push/Handoff wieder entfernt (test-hygiene-gate beanstandet Literal-Adressen; Destructive-Deploy via --pre-destructive-changes, Flag --post-destructive existiert NICHT in CLI 2.150.6).
+
+## Spec v2 — Nutzerbestätigung 24.12. (Architect)
+- Midpoint-Schwelle: UNTER 40 % der Zusage (nicht 50 %); 45 % warnt nicht; Wert muss leicht änderbar sein -> MDT `SCRUM562_WarnConfig__mdt` (Single-Record `Standard`, Haus 428 + customMetadata-Record per Source-Deploy).
+- Approval statt Hardblock: bestätigt -> 509-Pfad bleibt wie designt (keine Änderungsanforderung).
+- Gebaute Stellen mit hart 0.5 (Stand 4e70c82): RahmenvertragVolumeService.cls:26 (AT_RISK_FRACTION), :391 (computeRisk); RahmenvertragRiskBatch.cls:7/:42/:59 (Filter + Meldungstext). Umstellen auf eine Config-Lesestelle + @TestVisible-Seam; Fallback-Konstante DEFAULT_AT_RISK_FRACTION = 0.4.
+- Default-Record (40/90) kommt mit dem Deploy (customMetadata-XML) -> kein Org-Step für die Record-Anlage; Readback per MDT-SOQL im Developer-Handoff.
