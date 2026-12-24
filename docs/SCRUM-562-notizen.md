@@ -44,3 +44,10 @@
 - Approval statt Hardblock: bestätigt -> 509-Pfad bleibt wie designt (keine Änderungsanforderung).
 - Gebaute Stellen mit hart 0.5 (Stand 4e70c82): RahmenvertragVolumeService.cls:26 (AT_RISK_FRACTION), :391 (computeRisk); RahmenvertragRiskBatch.cls:7/:42/:59 (Filter + Meldungstext). Umstellen auf eine Config-Lesestelle + @TestVisible-Seam; Fallback-Konstante DEFAULT_AT_RISK_FRACTION = 0.4.
 - Default-Record (40/90) kommt mit dem Deploy (customMetadata-XML) -> kein Org-Step für die Record-Anlage; Readback per MDT-SOQL im Developer-Handoff.
+
+### Spec-v2-Umbau 40 %-Config (24.12., Laufzeit-Befunde)
+
+- **NEXT_N_DAYS verlangt ein Integer-LITERAL** — `NEXT_N_DAYS:variable` wirft 'Missing INTEGER_LITERAL' + Kaskaden-Parsefehler. Config-Wert als gebundenes Cutoff-Datum (`Date cutoff = today().addDays(days)` → `<= :cutoff`).
+- **MDT-SOQL im Testkontext (Queueable bei stopTest):** 'sObject type X__mdt is not supported' — ARTEFAKT des Test-Job-Kontexts. Gemessen: Runner-Kontext (direkter Call) funktioniert; ECHTER Org-Job-Kontext funktioniert (RV-0001: Ist_Gefaehrdet=true, AsyncApexJob Completed, MDT-Record 40/90 per SOQL read-back). Fix gemaess Design: @TestVisible-Seam in allen Testmethoden, die computeRisk erreichen (WarnTest 6 Methoden).
+- **WarnConfig-MDT:** Record `Standard` (40/90) kommt per Source-Deploy in die Org (Haus-428-Muster: objects/-Dir + customMetadata/-Record, Manifest-Member CustomObject/CustomField/CustomMetadata) — kein Org-Step; Readback per MDT-SOQL im Handoff (40/90 bestaetigt).
+- **Volumen-Aggregation pro Konto (ADR-3):** Grenz-Tests mit mehreren Verträgen brauchen GETRENNT KONTEN je Fall — drei Verträge auf einem Konto teilen sich die Deal-Summe (248000 EUR → keiner unter 40 %).
