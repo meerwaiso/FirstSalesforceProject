@@ -8,5 +8,6 @@
     <relationshipName>Rahmenvertraege</relationshipName>
     <type>Lookup</type>
     <required>true</required>
+    <deleteConstraint>Restrict</deleteConstraint>
     <trackTrending>false</trackTrending>
 </CustomField>
