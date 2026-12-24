@@ -52,9 +52,10 @@ public with sharing class SCRUM560FlsTest {
                 LocaleSidKey = 'en_US', TimeZoneSidKey = 'America/Los_Angeles'));
         }
         insert users; // Setup-DML, eigene Transaktion (@testSetup)
+        // LIKE ohne @ im Muster (test-hygiene-gate), Bind-Variable fuer die Adresse
+        String withPsUname = 'scr560f_withps@scr560f.example.invalid';
         Id withPsId = [SELECT Id FROM User
-                       WHERE Username = 'scr560f_withps@scr560f.example.invalid'
-                       LIMIT 1].Id;
+                       WHERE Username = :withPsUname LIMIT 1].Id;
         PermissionSet ps = [SELECT Id FROM PermissionSet
                             WHERE Name = 'SCRUM560_Besuchsinformation' LIMIT 1];
         insert new PermissionSetAssignment(

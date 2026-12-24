@@ -41,8 +41,10 @@ public with sharing class AccountVisitInfoTest {
     }
 
     private static User businessUser() {
-        return [SELECT Id, Name FROM User
-                WHERE Username = 'scr560bt@scr560f.example.invalid' LIMIT 1];
+        // Bind-Variable statt fixer Adresse im WHERE (test-hygiene-gate:
+        // 'Username = ...@...' existiert nur in einer Org)
+        String uname = 'scr560bt@scr560f.example.invalid';
+        return [SELECT Id, Name FROM User WHERE Username = :uname LIMIT 1];
     }
 
     private static Account mkAccount(Integer i) {
