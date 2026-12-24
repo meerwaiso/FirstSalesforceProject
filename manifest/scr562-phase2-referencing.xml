@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <!-- SCRUM-562 Phase 2 (REFERENCING): Apex + Trigger + Layouts + Report -->
+    <types>
+        <members>DiscountApprovalHandler</members>
+        <members>DiscountApprovalService</members>
+        <members>RahmenvertragAusnahmeHandler</members>
+        <members>RahmenvertragErneuerungBatch</members>
+        <members>RahmenvertragHandler</members>
+        <members>RahmenvertragNotifier</members>
+        <members>RahmenvertragRiskBatch</members>
+        <members>RahmenvertragStufeHandler</members>
+        <members>RahmenvertragVolumeEnqueuer</members>
+        <members>RahmenvertragVolumeRecalcJob</members>
+        <members>RahmenvertragVolumeService</members>
+        <members>RahmenvertragWarnScheduler</members>
+        <members>SCRUM562DiscountGateTest</members>
+        <members>SCRUM562RahmenvertragFlsTest</members>
+        <members>SCRUM562RahmenvertragGuardTest</members>
+        <members>SCRUM562RahmenvertragHistorieTest</members>
+        <members>SCRUM562RahmenvertragLevelTest</members>
+        <members>SCRUM562RahmenvertragVolumeTest</members>
+        <members>SCRUM562RahmenvertragWarnTest</members>
+        <name>ApexClass</name>
+    </types>
+    <types>
+        <members>RahmenvertragStufeTrigger</members>
+        <members>RahmenvertragVolumeTrigger</members>
+        <members>RahmenvertragAusnahmeTrigger</members>
+        <members>RahmenvertragTrigger</members>
+        <name>ApexTrigger</name>
+    </types>
+    <types>
+        <members>Rahmenvertrag__c-Rahmenvertrag (Sales) Layout</members>
+        <members>Rahmenvertrag__c-Rahmenvertrag (Service) Layout</members>
+        <name>Layout</name>
+    </types>
+    <types>
+        <members>SCRUM562_Rahmenvertraege</members>
+        <name>ReportType</name>
+    </types>
+    <types>
+        <members>Sales/SCRUM562_Rahmenvertraege_Uebersicht</members>
+        <name>Report</name>
+    </types>
+    <version>67.0</version>
+</Package>
