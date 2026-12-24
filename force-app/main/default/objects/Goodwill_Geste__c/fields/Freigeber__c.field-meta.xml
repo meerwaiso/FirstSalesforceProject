@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Freigeber__c</fullName>
+    <description>SCRUM-561: Wer hat freigeben/abgelehnt (Lookup User). Vom Guard-Trigger bei der Entscheidung gesetzt (auch bei Ablehnung — wer hat entschieden). Trigger-Write im User-Kontext: FLS-editierbar via SCRUM561_Goodwill_System.</description>
+    <label>Freigeber</label>
+    <referenceTo>User</referenceTo>
+    <relationshipName>Goodwill_Geste_Freigeber</relationshipName>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Lookup</type>
+    <writeRequiresMasterRead>false</writeRequiresMasterRead>
+</CustomField>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Erledigungsdatum__c</fullName>
+    <description>SCRUM-561: Wann der Kunde die Geste erhalten hat (AC6). Vom Guard-Trigger bei Status-Wechsel nach Erledigt gesetzt (Date.today()). Trigger-Write im User-Kontext: FLS-editierbar via SCRUM561_Goodwill_System.</description>
+    <label>Erledigungsdatum</label>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Date</type>
+</CustomField>

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-561: Objekt fuer Gutmachungs-Gesten (Goodwill) auf einem Case.
+     OWD ReadWrite statt PO-Vorschlag Public Read Only (ADR-2): Owner-Edit
+     braucht RW; Rollenlogik ueber Guard-Trigger + FLS (House-Pattern
+     Followup_Obligation__c / SCRUM-459). -->
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>SCRUM-561: Eine Gutmachungs-Geste (Goodwill) auf einem Case — Typ, Wert, Grund, Zusagedatum. Statusmaschine ueber GoodwillGesteTrigger/Handler; 12-Monats-Summe je Account steuert die Freigabe-Schwelle.</description>
+    <enableActivities>false</enableActivities>
+    <enableHistory>true</enableHistory>
+    <label>Gutmachungs-Geste</label>
+    <nameField>
+        <displayFormat>GG-{0000}</displayFormat>
+        <label>Geste-Nr.</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Gutmachungs-Gesten</pluralLabel>
+    <sharingModel>ReadWrite</sharingModel>
+    <visibility>Public</visibility>
+</CustomObject>

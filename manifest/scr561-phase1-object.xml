@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-561 Phase 1: das neue Objekt Goodwill_Geste__c (OWD ReadWrite,
+     AutoNumber GG-{0000}). Haus-Reihenfolge: CustomObject/CustomField FIRST.
+     Validate/Deploy mit --test-level NoTestRun (keine Tests haengen noch an
+     den neuen Feldern; Apex/PS/Report kommen in den spaeteren Phasen). -->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <version>67.0</version>
+    <types>
+        <members>Goodwill_Geste__c</members>
+        <name>CustomObject</name>
+    </types>
+</Package>

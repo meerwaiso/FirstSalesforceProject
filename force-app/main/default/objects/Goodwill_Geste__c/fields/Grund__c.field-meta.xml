@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Grund__c</fullName>
+    <description>SCRUM-561: Warum wir die Geste angeboten haben (Freitext). Datenklassifizierung (PO): Geschaeftlich sensibel, KEINE personenbezogenen Daten eintragen. Basis fuer die Gruppierung im Monatsuebersicht-Report.</description>
+    <label>Grund</label>
+    <length>255</length>
+    <required>true</required>
+    <trackTrending>false</trackTrending>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

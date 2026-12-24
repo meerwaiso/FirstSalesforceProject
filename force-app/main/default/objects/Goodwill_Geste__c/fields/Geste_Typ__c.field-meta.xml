@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Geste_Typ__c</fullName>
+    <description>SCRUM-561: Was angeboten wurde — Gutschrift, kostenloser Servicebesuch oder kostenloses Ersatzteil (PO-Anforderung).</description>
+    <label>Geste-Typ</label>
+    <required>true</required>
+    <trackTrending>false</trackTrending>
+    <type>Picklist</type>
+    <valueSet>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>Gutschrift</fullName>
+                <default>false</default>
+                <label>Gutschrift</label>
+            </value>
+            <value>
+                <fullName>Servicebesuch</fullName>
+                <default>false</default>
+                <label>Servicebesuch</label>
+            </value>
+            <value>
+                <fullName>Ersatzteil</fullName>
+                <default>false</default>
+                <label>Ersatzteil</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

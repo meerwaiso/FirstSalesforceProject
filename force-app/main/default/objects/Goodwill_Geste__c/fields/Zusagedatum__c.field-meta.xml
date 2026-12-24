@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Zusagedatum__c</fullName>
+    <description>SCRUM-561: Bis wann der Kunde die Geste erhalten soll (PO: &quot;by when the customer should have it&quot;). Grundlage der Ueberfaelligkeits-Pruefung im Reminder-Batch.</description>
+    <label>Zusagedatum</label>
+    <required>true</required>
+    <trackTrending>false</trackTrending>
+    <type>Date</type>
+</CustomField>
