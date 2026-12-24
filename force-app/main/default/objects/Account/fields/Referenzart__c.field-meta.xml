@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Referenzart__c</fullName>
+    <description>SCRUM-555: Wozu der Kunde bereit ist — Telefonat, Vor-Ort-Besuch oder nur namentliche Nennung. Pflege nur Kontoinhaber/Vertriebsleitung (Trigger-Guard).</description>
+    <label>Referenzart</label>
+    <type>Picklist</type>
+    <valueSet>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>Telefon</fullName>
+                <default>false</default>
+                <label>Telefonat</label>
+            </value>
+            <value>
+                <fullName>Besuch</fullName>
+                <default>false</default>
+                <label>Vor-Ort-Besuch</label>
+            </value>
+            <value>
+                <fullName>Nur_Nennung</fullName>
+                <default>false</default>
+                <label>Nur namentliche Nennung</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

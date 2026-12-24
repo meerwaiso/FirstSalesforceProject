@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-555 AC11: Report-Typ fuer die Quartalsauswertung — Base-Object
+     Referenzanfrage__c, Shape Haus SCRUM483/550. Relation Opportunity
+     (StageName/Amount) fuer &quot;beigetragen zu gewonnenen Deals&quot;. Tokens per
+     Deploy-Validierung verifiziert (gruen, 2026-12-23). Diese Datei ist die
+     Org-Version (Retrieve nach Deploy, Haus ADR-7) — Drift-Gate-Paritaet. -->
+<ReportType xmlns="http://soap.sforce.com/2006/04/metadata">
+    <baseObject>Referenzanfrage__c</baseObject>
+    <category>other</category>
+    <deployed>true</deployed>
+    <description>SCRUM-555 AC11: Eine Zeile je Referenzanfrage mit Kunde, Chance (Stage/Amount), Status und Gespraechsprotokoll — Basis fuer den Quartalsreport SCRUM555_Referenznutzung_Quartal.</description>
+    <label>SCRUM555 Referenznutzung</label>
+    <sections>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Account__c.Name</field>
+            <table>Referenzanfrage__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Opportunity__c.StageName</field>
+            <table>Referenzanfrage__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Opportunity__c.Amount</field>
+            <table>Referenzanfrage__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Status__c</field>
+            <table>Referenzanfrage__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Gespraech_Stattgefunden__c</field>
+            <table>Referenzanfrage__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Gespraech_Datum__c</field>
+            <table>Referenzanfrage__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Gespraech_Ergebnis__c</field>
+            <table>Referenzanfrage__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Gespraech_Notiz__c</field>
+            <table>Referenzanfrage__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Entscheidung_Begruendung__c</field>
+            <table>Referenzanfrage__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Eskaliert_Am__c</field>
+            <table>Referenzanfrage__c</table>
+        </columns>
+        <masterLabel>SCRUM555 Referenznutzung</masterLabel>
+    </sections>
+</ReportType>

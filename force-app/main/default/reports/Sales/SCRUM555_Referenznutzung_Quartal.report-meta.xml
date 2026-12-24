@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-555 AC11 Report 1: Nutzungsumfrage je Referenzanfrage, gruppiert
+     nach Kunde (Flach, Haus 550). PO-ENTSCHIEDUNG 24985 (2026-12-23):
+     All-Zeit-Sicht — der haert codierte Quartalsfilter (THIS_QUARTER/
+     NEXT_QUARTER auf Gespraech_Datum__c) ist ENTFERNT; "einmal pro Quartal"
+     = Review-Rhythmus, nicht Daten-Scope; ad-hoc-Filterung bleibt User-
+     Sache im UI. timeFrameFilter bleibt dasweite All-Zeit-Fenster
+     (INTERVAL_CUSTOM 2000-2099). Org hat dateGranularity Day auf die
+     Gruppierung ergaenzt — Retrieval-Version carried (Haus ADR-7,
+     Drift-Gate-Paritaet). Report-Tab-Sichtbarkeit = Org-Schritt. -->
+<Report xmlns="http://soap.sforce.com/2006/04/metadata">
+    <columns>
+        <field>Referenzanfrage__c$Status__c</field>
+    </columns>
+    <columns>
+        <field>Referenzanfrage__c$Gespraech_Stattgefunden__c</field>
+    </columns>
+    <columns>
+        <field>Referenzanfrage__c$Gespraech_Datum__c</field>
+    </columns>
+    <columns>
+        <field>Referenzanfrage__c$Gespraech_Ergebnis__c</field>
+    </columns>
+    <columns>
+        <field>Referenzanfrage__c$Opportunity__c.StageName</field>
+    </columns>
+    <columns>
+        <field>Referenzanfrage__c$Opportunity__c.Amount</field>
+    </columns>
+    <description>SCRUM-555 AC11: Referenznutzung — eine Zeile je erfasstem Referenzgespraech (All-Zeit-Sicht, PO 24985; Review-Rhythmus Quartal, ad-hoc-Filter im UI), gruppiert nach Kunde. Zeigt gewonnene Deals (StageName/Amount) und uebermassig genutzte Kunden.</description>
+    <format>Summary</format>
+    <groupingsDown>
+        <dateGranularity>Day</dateGranularity>
+        <field>Referenzanfrage__c$Account__c.Name</field>
+        <sortOrder>Asc</sortOrder>
+    </groupingsDown>
+    <name>SCRUM555_Referenznutzung_Quartal</name>
+    <params>
+        <name>co</name>
+        <value>1</value>
+    </params>
+    <reportType>SCRUM555_Referenznutzung__c</reportType>
+    <scope>organization</scope>
+    <showDetails>true</showDetails>
+    <showGrandTotal>true</showGrandTotal>
+    <showSubTotals>true</showSubTotals>
+    <timeFrameFilter>
+        <dateColumn>Referenzanfrage__c$Gespraech_Datum__c</dateColumn>
+        <endDate>2099-12-31</endDate>
+        <interval>INTERVAL_CUSTOM</interval>
+        <startDate>2000-01-01</startDate>
+    </timeFrameFilter>
+</Report>

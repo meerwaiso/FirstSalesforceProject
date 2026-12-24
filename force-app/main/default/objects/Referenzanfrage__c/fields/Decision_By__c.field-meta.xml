@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Decision_By__c</fullName>
+    <description>[BEFUND 2026-12-23: relationshipName-Element im Metadata PFLICHT (Validate: Must specify), WERT wird ignoriert — Org = Default (Haus-Messung: Handover_Acct_From -> Handed_Over_From__r; Phase 1: Referenzanfragen_Entschieden -> Decision_By__r). SOQL-Pfad = Decision_By__r.] SCRUM-555: Wer hat entschieden — optional (required=false), wird bei der Entscheidung gesetzt; fieldPermissions-Eintraege zulaessig (nicht required, Haus 505a).</description>
+    <label>Entschieden von</label>
+    <referenceTo>User</referenceTo>
+    <relationshipName>Referenzanfragen_Entschieden</relationshipName>
+    <relationshipLabel>Entschiedene Referenzanfragen</relationshipLabel>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

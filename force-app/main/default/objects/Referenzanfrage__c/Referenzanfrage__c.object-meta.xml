@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <label>Referenzanfrage</label>
+    <pluralLabel>Referenzanfragen</pluralLabel>
+    <sharingModel>Private</sharingModel>
+    <deploymentStatus>Deployed</deploymentStatus>
+    <nameField>
+        <displayFormat>RAQ-{0000}</displayFormat>
+        <label>Anfrage-Nr.</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <description>SCRUM-555: Anfrage fuer ein Referenzgespraech — Lebenszyklus von der Anfrage ueber die Entscheidung des Kontoinhabers (Zusage/Ablehnung mit Begruendung) bis zum Gespraechsprotokoll. OWD Private; Zugriff fuer Kontoinhaber/Teamleitung ueber Apex-managed Shares (Haus 509) und viewAll-PS. Zeitstempel der Anfrage = CreatedDate; Eskalationsfrist 3 Werktage.</description>
+</CustomObject>

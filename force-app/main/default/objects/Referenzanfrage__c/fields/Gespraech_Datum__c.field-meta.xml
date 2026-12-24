@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Gespraech_Datum__c</fullName>
+    <description>SCRUM-555: Datum des Gespraechs (Protokoll) — Basis fuer den Quartalszaehler-Schluessel und den Quartalsreport.</description>
+    <label>Gespraechsdatum</label>
+    <required>false</required>
+    <type>Date</type>
+</CustomField>

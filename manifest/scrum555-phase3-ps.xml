@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-555 Phase 3: 4 Permission Sets (Read/Set/Teamleitung/System).
+     Deployt NACH Phase 1 (Felder muessen existieren). Zuweisung an
+     devops-agent@cline.de + Meerwais Osmani ist Org-Schritt mit Read-back
+     (Haus-Regel: Deploy != Assign). -->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <version>67.0</version>
+    <types>
+        <members>SCRUM555_Referenz_Read</members>
+        <members>SCRUM555_Referenz_Set</members>
+        <members>SCRUM555_Teamleitung</members>
+        <members>SCRUM555_System</members>
+        <name>PermissionSet</name>
+    </types>
+</Package>

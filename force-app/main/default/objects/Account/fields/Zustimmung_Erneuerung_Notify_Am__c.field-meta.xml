@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Zustimmung_Erneuerung_Notify_Am__c</fullName>
+    <description>SCRUM-555: Einmal-je-Ablauf-Merkmal fuer den Erneuerungs-Batch (Haus-550-Notify-Pattern): Datum, an dem der Kontoinhaber zur Erneuerung aufgefordert wurde. Reset durch Account-Trigger bei Erneuerung von Zustimmung_Gueltig_Bis__c.</description>
+    <label>Erneuerungshinweis am</label>
+    <required>false</required>
+    <type>Date</type>
+</CustomField>

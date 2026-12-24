@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Letzte_Referenznutzung_Opportunity__c</fullName>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <description>SCRUM-555: Systemgepflegt — Opportunity der letzten erfassten Referenznutzung (AC10: letzte Nutzung mit Zeitpunkt und Opportunity auf dem Kunden sichtbar). User-Edit blockt der Trigger-Guard.</description>
+    <label>Letzte Referenznutzung Opportunity</label>
+    <referenceTo>Opportunity</referenceTo>
+    <relationshipLabel>Letzte Referenznutzung Opportunity</relationshipLabel>
+    <relationshipName>Letzte_Referenznutzung_Opp</relationshipName>
+    <required>false</required>
+    <type>Lookup</type>
+</CustomField>

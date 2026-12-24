@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Widerruf_Am__c</fullName>
+    <description>SCRUM-555: Widerruf der Referenzzustimmung durch den Kontoinhaber. Setzt die Sperre fuer neue Anfragen sofort (AC3, Query-Zeit-Guard G3).</description>
+    <label>Widerruf am</label>
+    <required>false</required>
+    <type>Date</type>
+</CustomField>

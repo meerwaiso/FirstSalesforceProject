@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Ansprechpartner_Name__c</fullName>
+    <description>SCRUM-555: Ansprechpartner am Referenzkunden. PII — Read/Edit nur ueber Permission Set SCRUM555_Referenz_Set (nicht im Read-PS, ADR-6).</description>
+    <label>Ansprechpartner Name</label>
+    <length>120</length>
+    <required>false</required>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

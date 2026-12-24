@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-555 Phase 5: Report-Typ + 2 Reports (AC11 Quartalsauswertung).
+     Deployt NACH Phase 1 (Objekt/Felder existieren). Report-Typ vor Reports
+     (Dependency) —gleiches Manifest, falls die Reihenfolge im Deploy nicht
+     aufgeht, hierauf achten. Tokens vor Commit ueber Deploy-Validierung
+     verifiziert (Haus-Regel; Analytics-API-Shape an Haus-Reports 550/453/
+     537/467 verifiziert). -->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <version>67.0</version>
+    <types>
+        <members>SCRUM555_Referenznutzung</members>
+        <name>ReportType</name>
+    </types>
+    <types>
+        <members>Sales/SCRUM555_Referenznutzung_Quartal</members>
+        <members>Sales/SCRUM555_Nie_angefragte_Referenzkunden</members>
+        <name>Report</name>
+    </types>
+</Package>
