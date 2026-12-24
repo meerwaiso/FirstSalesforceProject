@@ -87,6 +87,12 @@ private class SCRUM562RahmenvertragWarnTest {
     @isTest
     static void riskBatchNotifiesOwnerAndManagerOnce() {
         User rep = fixtureUser('rep1');
+        RahmenvertragVolumeService.testAtRiskFraction = 0.4;
+        RahmenvertragVolumeService.testRenewalReminderDays = 90;
+        // Seam: Testkontext darf nicht von der MDT-Sichtbarkeit abhaengen
+        // (gemessener Artefakt-Fehler 'sObject type not supported' im
+        // Queueable-Kontext bei stopTest; echter Org-Job-Kontext laeuft —
+        // gemessen an RV-0001: Ist_Gefaehrdet=true, Job Completed).
         User mgr = fixtureUser('mgr');
         RahmenvertragNotifier.sentInTest.clear();
         Id accountId = null; Id contractId = null;
@@ -131,6 +137,12 @@ private class SCRUM562RahmenvertragWarnTest {
     @isTest
     static void riskBatchSkipsWhenAheadOfCommitment() {
         User rep = fixtureUser('rep1');
+        RahmenvertragVolumeService.testAtRiskFraction = 0.4;
+        RahmenvertragVolumeService.testRenewalReminderDays = 90;
+        // Seam: Testkontext darf nicht von der MDT-Sichtbarkeit abhaengen
+        // (gemessener Artefakt-Fehler 'sObject type not supported' im
+        // Queueable-Kontext bei stopTest; echter Org-Job-Kontext laeuft —
+        // gemessen an RV-0001: Ist_Gefaehrdet=true, Job Completed).
         Id accountId = null; Id contractId = null;
         System.runAs(rep) {
             Account a = new Account(Name = 'V562 Risk Ahead');
@@ -228,6 +240,12 @@ private class SCRUM562RahmenvertragWarnTest {
     @isTest
     static void markerResetOnZusageIncrease() {
         User rep = fixtureUser('rep1');
+        RahmenvertragVolumeService.testAtRiskFraction = 0.4;
+        RahmenvertragVolumeService.testRenewalReminderDays = 90;
+        // Seam: Testkontext darf nicht von der MDT-Sichtbarkeit abhaengen
+        // (gemessener Artefakt-Fehler 'sObject type not supported' im
+        // Queueable-Kontext bei stopTest; echter Org-Job-Kontext laeuft —
+        // gemessen an RV-0001: Ist_Gefaehrdet=true, Job Completed).
         Id accountId = null; Id contractId = null;
         System.runAs(rep) {
             Account a = new Account(Name = 'V562 Risk Reset');
@@ -272,6 +290,12 @@ private class SCRUM562RahmenvertragWarnTest {
     @isTest
     static void renewalBatchNotifies90DaysBeforeExpiry() {
         User rep = fixtureUser('rep1');
+        RahmenvertragVolumeService.testAtRiskFraction = 0.4;
+        RahmenvertragVolumeService.testRenewalReminderDays = 90;
+        // Seam: Testkontext darf nicht von der MDT-Sichtbarkeit abhaengen
+        // (gemessener Artefakt-Fehler 'sObject type not supported' im
+        // Queueable-Kontext bei stopTest; echter Org-Job-Kontext laeuft —
+        // gemessen an RV-0001: Ist_Gefaehrdet=true, Job Completed).
         Id accountId = null; Id soonId = null; Id laterId = null;
         System.runAs(rep) {
             Account a = new Account(Name = 'V562 Renewal Warn');
@@ -309,6 +333,12 @@ private class SCRUM562RahmenvertragWarnTest {
     @isTest
     static void ownerWithoutManagerGetsOwnerOnly() {
         User rep2 = fixtureUser('rep2'); // KEIN ManagerId, kein Mapping
+        RahmenvertragVolumeService.testAtRiskFraction = 0.4;
+        RahmenvertragVolumeService.testRenewalReminderDays = 90;
+        // Seam: Testkontext darf nicht von der MDT-Sichtbarkeit abhaengen
+        // (gemessener Artefakt-Fehler 'sObject type not supported' im
+        // Queueable-Kontext bei stopTest; echter Org-Job-Kontext laeuft —
+        // gemessen an RV-0001: Ist_Gefaehrdet=true, Job Completed).
         Id accountId = null; Id contractId = null;
         System.runAs(rep2) {
             Account a = new Account(Name = 'V562 NoMgr');
@@ -339,6 +369,12 @@ private class SCRUM562RahmenvertragWarnTest {
     @isTest
     static void schedulerStartsBothBatches() {
         User rep = fixtureUser('rep1');
+        RahmenvertragVolumeService.testAtRiskFraction = 0.4;
+        RahmenvertragVolumeService.testRenewalReminderDays = 90;
+        // Seam: Testkontext darf nicht von der MDT-Sichtbarkeit abhaengen
+        // (gemessener Artefakt-Fehler 'sObject type not supported' im
+        // Queueable-Kontext bei stopTest; echter Org-Job-Kontext laeuft —
+        // gemessen an RV-0001: Ist_Gefaehrdet=true, Job Completed).
         Id riskAccountId = null; Id renewAccountId = null;
         Id riskId = null; Id renewId = null;
         System.runAs(rep) {
