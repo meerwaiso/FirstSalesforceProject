@@ -86,7 +86,10 @@ test.beforeAll(() => {
   // 5 alphaAccount, 6 betaGeste, 7 betaName, 8 betaStatus, 9 gammaKlein,
   // 10 gammaStatus, 11 deltaGeste, 12 deltaName, 13 deltaStatus,
   // 14 deltaUeberfaellig, 15 deltaAccount, 16 owner
-  const m = out.match(/DEBUG\|SCR561-E2E-SEEDED pre=(TEST-\S+)\s+alphaGeste=(a0l\S+) alphaName=(\S+) alphaStatus=(\S+)\s+alphaAccount=(001\S+)\s+betaGeste=(a0l\S+) betaName=(\S+) betaStatus=(\S+)\s+gammaKlein=(a0l\S+) gammaStatus=(\S+)\s+deltaGeste=(a0l\S+) deltaName=(\S+) deltaStatus=(\S+) deltaUeberfaellig=(\S+)\s+deltaAccount=(001\S+)\s+owner=(005\S+)/);
+  // ACHTUNG: 'Freigabe ausstehend' enthaelt ein Leerzeichen — (\S+) matcht
+  // nur 'Freigabe' und wirft das Segment danach aus dem Takt. Statuswerte
+  // deshalb explizit (Picklist-Werte aus der Feld-Metadaten).
+  const m = out.match(/DEBUG\|SCR561-E2E-SEEDED pre=(TEST-\S+)\s+alphaGeste=(a0l\S+) alphaName=(\S+) alphaStatus=(Zugesagt|Freigabe ausstehend|Abgelehnt|Erledigt)\s+alphaAccount=(001\S+)\s+betaGeste=(a0l\S+) betaName=(\S+) betaStatus=(Zugesagt|Freigabe ausstehend|Abgelehnt|Erledigt)\s+gammaKlein=(a0l\S+) gammaStatus=(Zugesagt|Freigabe ausstehend|Abgelehnt|Erledigt)\s+deltaGeste=(a0l\S+) deltaName=(\S+) deltaStatus=(Zugesagt|Freigabe ausstehend|Abgelehnt|Erledigt) deltaUeberfaellig=(true|false)\s+deltaAccount=(001\S+)\s+owner=(005\S+)/);
   if (!m) throw new Error(`Seed-Readback nicht gefunden. Output: ${out.slice(-800)}`);
   fx = {
     pre: m[1],
