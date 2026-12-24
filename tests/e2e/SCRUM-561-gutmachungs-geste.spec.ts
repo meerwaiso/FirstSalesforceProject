@@ -236,12 +236,22 @@ test.describe('SCRUM-561 Gutmachungs-Geste', () => {
 
     // AC1 Sichtbarkeit am Kunden: Related-List auf der Account-Seite.
     // Related Lists liegen im RELATED-Tab (Default beim Oeffnen), nicht in
-    // Details — daher KEIN openRecordDetails hier, sondern direkt die Seite.
+    // Details. Heading und Zeilen rendern NACHEINANDER (Haus 4b2/546):
+    // bis BEIDES im Snapshot ist pollen, nicht beim Heading aufhoeren.
     await page.goto(`/lightning/r/Account/${fx.alphaAccount}/view`, { waitUntil: 'domcontentloaded', timeout: 60000 });
     await page.locator('.slds-global-header, one-appnav').first()
       .waitFor({ state: 'visible', timeout: 60000 });
     await dismissGuidance(page);
-    const accSnap = await snapshotUntil(page, /Gutmachungs-Gesten/, 45000);
+    const accDeadline = Date.now() + 45000;
+    let accSnap = '';
+    for (;;) {
+      accSnap = await page.ariaSnapshot();
+      if (accSnap.includes('Gutmachungs-Gesten') && accSnap.includes(fx.alphaName)) break;
+      if (Date.now() > accDeadline) {
+        throw new Error(`AC1 UI: Related-List zeigt ${fx.alphaName} nicht (Heading vorhanden: ${accSnap.includes('Gutmachungs-Gesten')}) nach 45s`);
+      }
+      await page.waitForTimeout(1500);
+    }
     expect(accSnap.includes(fx.alphaName),
       `AC1 UI: Geste ${fx.alphaName} fehlt in der Related-List auf der Kunden-Seite`).toBe(true);
   });
