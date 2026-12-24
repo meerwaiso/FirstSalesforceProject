@@ -54,9 +54,8 @@ public with sharing class SCRUM560FlsTest {
     }
 
     private static User fixtureUser(String role) {
-        return [SELECT Id, Name FROM User
-                WHERE Username = ('scr560f_' + role + '@scr560f.example.invalid')
-                LIMIT 1];
+        String uname = 'scr560f_' + role + '@scr560f.example.invalid';
+        return [SELECT Id, Name FROM User WHERE Username = :uname LIMIT 1];
     }
 
     // ---------------------------------------------------------------- Negativ (AC7)
@@ -73,9 +72,7 @@ public with sharing class SCRUM560FlsTest {
             // sonst sind die Feld-Asserts gruen aus dem falschen Grund.
             accountAccessible = Account.SObjectType.getDescribe().isAccessible();
             for (String f : FIELDS) {
-                accessible.put(f, Account.SObjectType.fields
-                    .getMap().containsKey(f)
-                    ? describeField(f).isAccessible() : false);
+                accessible.put(f, describeField(f).isAccessible());
                 updateable.put(f, describeField(f).isUpdateable());
             }
             // SOQL-Probe MIT USER_MODE (Haus 430/470): ohne die Klausel
@@ -124,8 +121,8 @@ public with sharing class SCRUM560FlsTest {
             }
             try {
                 List<Account> rows = [SELECT Besuch_Anmeldung_Erforderlich__c
-                                      FROM Account WITH USER_MODE
-                                      WHERE Id = :a.Id];
+                                      FROM Account
+                                      WHERE Id = :a.Id WITH USER_MODE];
                 selectOk = (rows.size() == 1);
             } catch (Exception e) {
                 selectOk = false;
@@ -154,6 +151,6 @@ public with sharing class SCRUM560FlsTest {
 
     // describe-Helper: muss INNERHALB des runAs-Kontexts aufgerufen werden
     private static Schema.DescribeFieldResult describeField(String f) {
-        return Account.SObjectType.fields.getMap().get(f).getDescribe();
+        return Account.SObjectType.fields.get(f).getDescribe();
     }
 }
