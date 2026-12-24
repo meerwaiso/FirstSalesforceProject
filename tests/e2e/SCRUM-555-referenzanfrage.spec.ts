@@ -26,10 +26,9 @@ import { requireData } from './preflight';
  * exact). Save-Button per Polling-Assert (SCRUM-506: isVisible() ist ein
  * Punkt-Read und rent).
  *
- * Known Defect D3 (Bug SCRUM-558, 23.12. gemessen): Spalte 'Zustimmung bis'
- * rendert 'Invalid Date' (Apex Date.format() liefert Locale-String, new Date()
- * parst DD.MM.YYYY nicht). Die Spec assertiert die Daten-Spalte NICHT — sonst
- * würde ein korrektes Feature durch den bekannten Defekt rot werden.
+ * D3 (Bug SCRUM-558) GEFIXT (83c0c64, Wire-Format ISO): Die AC4-Spec pinnt
+ * jetzt 'kein Invalid Date' + DD.MM.YYYY-Render in der Zustimmung-bis-Spalte
+ * (Regressionsschutz; Vorbehalt 23.12. war: Spec liess die Spalte offen).
  *
  * Fixtures: tests/e2e/scr555-e2e-seed.apex (frische Namen pro Lauf, Prefix-
  * Sweep). afterAll: scr555-e2e-clean.apex sweepet E2E- UND R2-Fixtures
@@ -214,6 +213,10 @@ test('[SCRUM-555 AC4] Panel: gültige Referenzen, gleiche Branche zuerst, G2/G4/
   const idx = (part: string) => rows.findIndex((r) => r.includes(part));
   expect(idx(fx.pre + '-Delta'), 'Delta nicht vor Beta').toBeLessThan(idx(fx.pre + '-Beta'));
   expect(idx(fx.pre + '-Theta'), 'Theta nicht vor Beta').toBeLessThan(idx(fx.pre + '-Beta'));
+  // D3-Pin (SCRUM-558 gefixt): kein 'Invalid Date', Datum im de-Format gerendert
+  const panelTxt = await panel.innerText();
+  expect(panelTxt, 'Panel rendert Invalid Date (SCRUM-558-Regression)').not.toContain('Invalid Date');
+  expect(panelTxt, 'Zustimmung-bis-Spalte rendert kein DD.MM.YYYY-Datum').toMatch(/\d{2}\.\d{2}\.\d{4}/);
   // G2 (abgelaufen), G4 (Zähler=2), G5 (offener High-Case), unmarkierte Konten: nicht gelistet
   for (const gone of [fx.pre + '-Zeta', fx.pre + '-Eta', fx.pre + '-Epsilon', fx.pre + '-Gamma', fx.pre + '-Echo']) {
     expect(rows.some((r) => r.includes(gone)), `${gone} darf nicht als Referenz gelistet sein (G2/G4/G5/unmarkiert)`).toBe(false);
@@ -255,10 +258,9 @@ test('[SCRUM-555 AC5] Anfrage per Panel -> Owner zusagt -> Status + Kontaktdaten
   // Anfrage auf Delta
   const deltaRow = rowByText(panel, fx.pre + '-Delta');
   await deltaRow.getByRole('button', { name: 'Anfragen' }).click();
-  // Meldungstext absichtlich ohne RAQ-Nummer: SCRUM-559 (r.Name nach Insert = null,
-  // Low) darf Runde 3 nicht rot machen. Nach dem 559-Fix auf /RAQ-\d+ nachschärfen.
-  await expect(panel.getByText(/wurde gestellt/).first(),
-    'Erfolgsmeldung nach Anfrage fehlt').toBeVisible({ timeout: 30000 });
+  // SCRUM-559 gefixt (b0eb35a): Meldung traegt jetzt die RAQ-Nummer — verschaerft
+  await expect(panel.getByText(/Anfrage RAQ-\d+ wurde gestellt/).first(),
+    'Erfolgsmeldung nach Anfrage fehlt (oder ohne RAQ-Nummer — SCRUM-559)').toBeVisible({ timeout: 30000 });
   // Meine Anfragen: Status Offen (Reload erfolgt durch das Panel selbst)
   await expect(panel.getByText(new RegExp(fx.pre + '-Delta.*Status: Offen')).first(),
     'Meine-Anfragen-Zeile mit Status: Offen fehlt').toBeVisible({ timeout: 30000 });
@@ -289,7 +291,7 @@ test('[SCRUM-555 AC5] Ablehnung ohne Begründung blockiert, mit Begründung durc
   const panel = await openPanel(page, fx.opp);
   const betaRow = rowByText(panel, fx.pre + '-Beta');
   await betaRow.getByRole('button', { name: 'Anfragen' }).click();
-  await expect(panel.getByText(/wurde gestellt/).first()).toBeVisible({ timeout: 30000 });
+  await expect(panel.getByText(/Anfrage RAQ-\d+ wurde gestellt/).first()).toBeVisible({ timeout: 30000 });
   const reqs = soql(`SELECT Id FROM Referenzanfrage__c WHERE Account__c = '${fx.beta}' AND Opportunity__c = '${fx.opp}' AND Status__c = 'Offen' ORDER BY CreatedDate DESC LIMIT 1`);
   expect(reqs.length, 'Beta-Anfrage nicht angelegt').toBe(1);
   const reqId = reqs[0].Id;
