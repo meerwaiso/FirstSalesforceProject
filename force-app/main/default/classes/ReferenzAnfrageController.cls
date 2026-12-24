@@ -17,7 +17,7 @@ public without sharing class ReferenzAnfrageController {
         @AuraEnabled public Boolean sameIndustry;
         @AuraEnabled public String referenzart;
         @AuraEnabled public String ownerName;
-        @AuraEnabled public String gueltigBis;
+        @AuraEnabled public String gueltigBis;   // ISO 'JJJJ-MM-TT' via String.valueOf (SCRUM-558)
     }
 
     public class MyRequestRow {
@@ -91,8 +91,13 @@ public without sharing class ReferenzAnfrageController {
             row.sameIndustry = (oppIndustry != null && oppIndustry == a.Industry);
             row.referenzart = a.Referenzart__c;
             row.ownerName = (a.Owner != null) ? a.Owner.Name : null;
+            // SCRUM-558: ISO-Datum als String (String.valueOf(date) gibt
+            // 'JJJJ-MM-TT' — gemessen 24.12.2026 in Test-Org; Haus-Präzedenz
+            // SCRUM504LastContactController). Der fruehere .format()-String
+            // ('23.12.2027', lokalizaungsabhaengig) war von JS new Date()
+            // nicht parsebar -> "Invalid Date" im Panel.
             row.gueltigBis = (a.Zustimmung_Gueltig_Bis__c != null)
-                    ? a.Zustimmung_Gueltig_Bis__c.format() : null;
+                    ? String.valueOf(a.Zustimmung_Gueltig_Bis__c) : null;
             if (row.sameIndustry) { sameFirst.add(row); } else { otherFirst.add(row); }
         }
         sameFirst = sortByName(sameFirst);

@@ -217,3 +217,47 @@ Repo-Survey-Basis: origin/master @ ea35171 (fetch 2026-12-23). Org: Test-Org via
   bleibt Tester-Runde-2: DOM-Read-back (Aktivierungs-Beweis), E2E-Spec,
   Apex-Re-Run, Coverage-Tabelle. Design Org-Setup-Schritt 2 nachgezogen
   (Commit a6ea07e, Architect-Konsequenz c).
+
+## Runde 3 — SCRUM-558 (Panel "Invalid Date") — Fix 2026-12-24
+- **Root Cause (Tester-messiert, am Code bestaetigt)**: Controller sendete
+  `Zustimmung_Gueltig_Bis__c.format()` (Locale-String "23.12.2027"), LWC
+  Zeile 38 parse mit `new Date()` -> "Invalid Date". Einzige `.format()`-Stelle
+  im Controller (Sweep: keine weitere Date-Parallelen im Panel — myRequests/
+  contact sind reine Strings).
+- **Fix (gemessen, nicht angenommen)**: `String.valueOf(Date)` liefert im
+  Test-Org exakt ISO `2027-12-23` (Probe 24.12. 07:38 UTC: SV=2027-12-23,
+  FMT=23.12.2027) — Haus-Präzedenz SCRUM504LastContactController nutzt
+  genau dieses Muster. RefRow.gueltigBis bleibt **String**, Zuweisung
+  `String.valueOf(...)` mit Null-Guard; LWC-Zeile 46 unveraendert
+  (`new Date(ISO).toLocaleDateString()`; Node-Check: '2027-12-23' parsebar →
+  23.12.2027, '23.12.2027' → Invalid Date = Root-Cause-Beleg). Die im
+  Zwischenstand verworfene Date-typigkeit ("Aura serialisiert ISO") war
+  UNEVALUIERT und wurde verworfen — Wire-Format jetzt determiniert.
+  Apex-Test `controller_verfuegbareReferenzenGleicheBrancheZuerst`:
+  Wire-Formatpin ergaenzt (assertEquals ISO vs rows[0].gueltigBis).
+
+### Deploy-Blocker 24.12.: Zeitfenster-Flake in ReferenzanfrageTest (4 Tests)
+- Validate (RunSpecifiedTests ReferenzanfrageTest) war ROT im Fenster 00-08 UTC:
+  Test-Runner devops-agent@cline.test = **Europe/Berlin** (gemessen per User-
+  Query), Fixture-User = America/Los_Angeles (UTC in dieser Org abgelehnt —
+  restricted picklist, Haus SCRUM-359). Dazwischen liegt "heute" der beiden
+  Kontexte auf unterschiedlichen Kalendertagen.
+- Betroffen (jeweils Schreiben in runAs(LA-User) vs. Vergleich mit
+  Runner-"heute"): ac1 (Trigger-Default), g2 (Guard vergleicht
+  Runner-Tag-1 gegen LA-Tag = gleich → nicht blockt), protokoll AC10
+  (Writeback-Stempel), widerruf AC3. Fix-Muster: Kontext-Tag direkt in dem
+  runAs-Block erfassen (ctxToday) und dagegen asserten; bei g2 Margin -2
+  (laeuft in JEDEM Kontext als vergangen).
+- erneuerungBatch-Test: Batch laeuft ohne runAs → Runner-Kontext → unveraendert
+  (Audit-Kommentar ergaenzt). Quarter-Key-Grenze (CUR_KEY, L18) bleibt
+  latentes Rand-Edge nur an Quartals-/Jahresgrenzen — bestehend, nicht
+ Current-Failure.
+- **Nebenbefund entschieden** (Tester delegierte an Developer/PO): Panel rendert
+  jetzt Picklist-**Labels** statt API-Werte — Map aus den exakten Feld-Labels
+  (Telefon -> Telefonat, Besuch -> Vor-Ort-Besuch, Nur_Nennung -> Nur namentliche
+  Nennung); gilt fuer Spalte "Referenzart" UND Kontaktblock ("Vereinbarte
+  Referenzart") — Konsistenz zum Report ( rendert dieselben Labels). PO kann
+  in der Review ablehnen.
+- **Jest-Test** (Haus-Praezedenz __tests__/default/lwc/, Shape scr428ContactForm:
+  virtueller Apex-Mock): Regression-Pin "kein Invalid Date" + Label-Map +
+  ISO-Parse; `npm run test:unit` vor Commit gruen.

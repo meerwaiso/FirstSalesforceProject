@@ -4,6 +4,14 @@ import requestReference from '@salesforce/apex/ReferenzAnfrageController.request
 import getMyRequests from '@salesforce/apex/ReferenzAnfrageController.getMyRequests';
 import getContactData from '@salesforce/apex/ReferenzAnfrageController.getContactData';
 
+// SCRUM-558 Nebenbefund: API-Werte durch Picklist-Labels ersetzen
+// (Labels exakt aus Referenzart__c.field-meta.xml; Report rendert sie ebenfalls).
+const REFERENZART_LABELS = {
+    Telefon: 'Telefonat',
+    Besuch: 'Vor-Ort-Besuch',
+    Nur_Nennung: 'Nur namentliche Nennung'
+};
+
 /**
  * [SCRUM-555] Referenz-Panel auf der Opportunity (Haus discountApprovalPanel:
  * Zustand rein aus Apex-Aufrufen, kein networkidle/DOM-Timer).
@@ -36,6 +44,7 @@ export default class ReferenzKundenPanel extends LightningElement {
             this.references = (res.references || []).map((r) => ({
                 ...r,
                 gueltigBisLabel: r.gueltigBis ? new Date(r.gueltigBis).toLocaleDateString() : '',
+                referenzartLabel: REFERENZART_LABELS[r.referenzart] || r.referenzart || '',
             }));
             this.myRequests = await getMyRequests({ opportunityId: this.recordId });
         } catch (e) {
@@ -72,6 +81,10 @@ export default class ReferenzKundenPanel extends LightningElement {
         this.contact = null;
         try {
             this.contact = await getContactData({ requestId });
+            if (this.contact && this.contact.referenzart) {
+                this.contact.referenzartLabel =
+                    REFERENZART_LABELS[this.contact.referenzart] || this.contact.referenzart;
+            }
         } catch (e) {
             this.error = this.prettyError(e);
         }

@@ -94,13 +94,21 @@ public with sharing class ReferenzanfrageTest {
     static void ac1_erstmarkierungSetztGueltigBis365() {
         Account a = new Account(Name = 'SCR555 AC1', OwnerId = fixtureUser('own1').Id);
         insert a;
+        // Zeitfenster-Fix (24.12. gemessen beim SCRUM-558-Deploy): der Trigger-
+        // Default wird im runAs(own1)-Kontext gesetzt (Fixture-TZ America/Los_
+        // Angeles), der Test-Runner laeuft in Europe/Berlin — zwischen 00:00
+        // und 08:00 UTC ist "heute" in beiden Kontexten DIFFERENT (Haus-Lehre:
+        // Date.today() ist user-TZ). Der Erwartungswert muss der Kontext-Tag
+        // sein, nicht der Runner-Tag.
+        Date ctxToday;
         System.runAs(fixtureUser('own1')) {
+            ctxToday = Date.today();
             a.Ist_Referenzkunde__c = true;
             update a;
         }
         Account back = [SELECT Ist_Referenzkunde__c, Zustimmung_Gueltig_Bis__c
                         FROM Account WHERE Id = :a.Id];
-        System.assertEquals(Date.today().addDays(ReferenzanfrageService.CONSENT_VALIDITY_DAYS),
+        System.assertEquals(ctxToday.addDays(ReferenzanfrageService.CONSENT_VALIDITY_DAYS),
             back.Zustimmung_Gueltig_Bis__c, 'AC1: Erstmarkierung setzt Default heute+365.');
     }
 
@@ -127,7 +135,11 @@ public with sharing class ReferenzanfrageTest {
         Account a = mkRefAccount('SCR555 G2', 'Electronics');
         ReferenzanfrageService.beginSystemWrite();
         try {
-            update new Account(Id = a.Id, Zustimmung_Gueltig_Bis__c = Date.today().addDays(-1));
+            // Zeitfenster-Fix (24.12. gemessen): der Guard laeuft im runAs(rep1)-
+            // Kontext (Fixture-TZ LA) — im 00-08-UTC-Fenster ist dessen "heute"
+            // der Runner-Tag MINUS 1. Gespeichert werden muss deshalb
+            // Runner-Tag-2, damit der Wert in JEDEM Kontext vergangen ist.
+            update new Account(Id = a.Id, Zustimmung_Gueltig_Bis__c = Date.today().addDays(-2));
         } finally {
             ReferenzanfrageService.endSystemWrite();
         }
@@ -375,11 +387,16 @@ public with sharing class ReferenzanfrageTest {
         System.runAs(fixtureUser('own1')) {
             ReferenzanfrageService.decide(reqId, true, null);
         }
-        // Protokoll durch Request-Owner
+        // Protokoll durch Request-Owner. Zeitfenster-Fix (24.12.): Writeback
+        // und Protokoll-Datum entstehen im runAs(rep1)-Kontext (Fixture-TZ LA)
+        // — im 00-08-UTC-Fenster weicht dessen "heute" vom Runner-Tag (Berlin)
+        // ab; der Vergleich muss der Kontext-Tag sein.
+        Date ctxToday;
         System.runAs(fixtureUser('rep1')) {
+            ctxToday = Date.today();
             update new Referenzanfrage__c(Id = reqId,
                 Gespraech_Stattgefunden__c = true,
-                Gespraech_Datum__c = Date.today(),
+                Gespraech_Datum__c = ctxToday,
                 Gespraech_Ergebnis__c = 'Positiv',
                 Gespraech_Notiz__c = 'Sehr gut');
         }
@@ -390,7 +407,7 @@ public with sharing class ReferenzanfrageTest {
             'Protokoll: Quartals-Schluessel aktualisiert.');
         System.assertEquals(1, back.Referenz_Nutzungen_Quartal__c.intValue(),
             'Protokoll: lazyer Reset (2020-Q1/2) + 1 = 1 im aktuellen Quartal.');
-        System.assertEquals(Date.today(), back.Letzte_Referenznutzung_Am__c, 'AC10: Datum.');
+        System.assertEquals(ctxToday, back.Letzte_Referenznutzung_Am__c, 'AC10: Datum (Kontext-Tag).');
         System.assertEquals(o.Id, back.Letzte_Referenznutzung_Opportunity__c, 'AC10: Opportunity.');
     }
 
@@ -523,6 +540,10 @@ public with sharing class ReferenzanfrageTest {
         Database.executeBatch(new ReferenzErneuerungBatch(), 50);
         Test.stopTest();
         Account nach = [SELECT Zustimmung_Erneuerung_Notify_Am__c FROM Account WHERE Id = :a.Id];
+        // Audit-Hinweis (24.12.): Batch laeuft hier im Runner-Kontext
+        // (executeBatch ohne runAs) — Runner-"heute" ist der richtige
+        // Erwartungswert, kein Zeitfenster-Risiko (im Gegensatz zu AC1/AC3,
+        // die in runAs(Fixture-User-LA) schreiben).
         System.assertEquals(Date.today(), nach.Zustimmung_Erneuerung_Notify_Am__c,
             'AC2: Merkmal gesetzt (Einmal-Gate).');
         System.assertEquals(mailsBefore + 1, ReferenzanfrageNotify.sentCount,
@@ -591,10 +612,15 @@ public with sharing class ReferenzanfrageTest {
     @isTest
     static void accountTrigger_widerrufUndErneuerungOwner() {
         Account a = mkRefAccount('SCR555 WR', 'Electronics');
+        // Zeitfenster-Fix (24.12.): Widerruf wird im runAs(own1)-Kontext
+        // (Fixture-TZ LA) gesetzt — Erwartung muss der Kontext-Tag sein,
+        // nicht der Runner-Tag (Berlin weicht im 00-08-UTC-Fenster ab).
+        Date ctxToday;
         System.runAs(fixtureUser('own1')) {
-            update new Account(Id = a.Id, Widerruf_Am__c = Date.today());
+            ctxToday = Date.today();
+            update new Account(Id = a.Id, Widerruf_Am__c = ctxToday);
         }
-        System.assertEquals(Date.today(),
+        System.assertEquals(ctxToday,
             [SELECT Widerruf_Am__c FROM Account WHERE Id = :a.Id].Widerruf_Am__c,
             'Owner setzt Widerruf (AC3).');
     }
@@ -647,6 +673,10 @@ public with sharing class ReferenzanfrageTest {
             'AC4: gleiche Branche zuerst.');
         System.assertEquals(true, rows[0].sameIndustry);
         System.assertEquals(false, rows[1].sameIndustry);
+        // SCRUM-558: Wire-Formatpin — ISO 'JJJJ-MM-TT' (String.valueOf),
+        // kein Locale-String (der new Date() im Panel nicht parsebar war).
+        System.assertEquals(String.valueOf(Date.today().addMonths(6)), rows[0].gueltigBis,
+            'SCRUM-558: gueltigBis als ISO-String am Wire.');
     }
 
     @isTest

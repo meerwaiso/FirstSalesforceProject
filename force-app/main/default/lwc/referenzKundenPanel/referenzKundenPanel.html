@@ -39,7 +39,7 @@
                                         </template>
                                     </td>
                                     <td>{ref.industry}</td>
-                                    <td>{ref.referenzart}</td>
+                                    <td>{ref.referenzartLabel}</td>
                                     <td>{ref.gueltigBisLabel}</td>
                                     <td>
                                         <lightning-button label="Anfragen" disabled={busy}
@@ -78,7 +78,7 @@
                             <strong>Ansprechpartner:</strong> {contact.name}<br />
                             Telefon: {contact.telefon}<br />
                             E-Mail: {contact.email}<br />
-                            Vereinbarte Referenzart: {contact.referenzart}
+                            Vereinbarte Referenzart: {contact.referenzartLabel}
                         </template>
                         <template if:false={contact.allowed}>
                             <span class="slds-text-color_error">{contact.warning}</span>
