@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-560 Phase 2: Validierungsregel + Permission Set + 4 Account-
+     Layouts. Deployt NACH Phase 1 (Felder existieren). Layouts = Delta
+     (Branch-Datei = master + nur dieses Ticket, Haus 468/469 — kein
+     Org-Retrieve wholesale). PS SCRUM560_Besuchsinformation: Account
+     R/E + alle 6 Besuchsfelder R/E (Nachweis-Felder editable=true,
+     Design ADR-3 / Haus 505/550). NoTestRun (keine Testklasse haengt
+     hier noch an den neuen Metadaten; Tests kommen in Phase 5). -->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <version>67.0</version>
+    <types>
+        <members>Account.Besuch_Anmeldung_Ansprechpartner_Pflicht</members>
+        <name>ValidationRule</name>
+    </types>
+    <types>
+        <members>SCRUM560_Besuchsinformation</members>
+        <name>PermissionSet</name>
+    </types>
+    <types>
+        <members>Account-Account Layout</members>
+        <members>Account-Account %28Sales%29 Layout</members>
+        <members>Account-Account %28Support%29 Layout</members>
+        <members>Account-Account %28Marketing%29 Layout</members>
+        <name>Layout</name>
+    </types>
+</Package>

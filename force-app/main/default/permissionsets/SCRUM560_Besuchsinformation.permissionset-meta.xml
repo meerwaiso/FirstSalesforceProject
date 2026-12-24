@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>SCRUM560_Besuchsinformation</fullName>
+    <description>SCRUM-560: Besuchsinformation am Kunden lesen/pflegen. Account R/E; alle 6 Besuchsfelder R/E (Nachweis-Felder editable=true: Trigger schreibt im User-FLS-Kontext, Haus 505/550). Manuelle Nachweis-Edits per Trigger-Guard blockiert. Profile unveraendert.</description>
+    <hasActivationRequired>false</hasActivationRequired>
+    <label>SCRUM560 Besuchsinformation</label>
+    <objectPermissions>
+        <allowCreate>false</allowCreate>
+        <allowDelete>false</allowDelete>
+        <allowEdit>true</allowEdit>
+        <allowRead>true</allowRead>
+        <modifyAllRecords>false</modifyAllRecords>
+        <object>Account</object>
+        <viewAllRecords>false</viewAllRecords>
+    </objectPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Account.Besuch_Anmeldung_Erforderlich__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Account.Besuch_Anmeldung_Ansprechpartner__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Account.Besuch_Schutzausruestung_Erforderlich__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Account.Besuch_Ankunftshinweis__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Account.Besuch_Aenderung_Am__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Account.Besuch_Aenderung_Von__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+</PermissionSet>

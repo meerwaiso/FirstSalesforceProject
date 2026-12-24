@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-560 AC5: Liste "Kunden mit Anmeldepflicht". Shape geklont aus
+     Sales/SCRUM555_Nie_angefragte_Referenzkunden.report-meta.xml:
+     reportType-Referenz MIT __c-Suffix, Columns als Account$-Tokens,
+     Checkbox-Filterwert 1 (CRT-Haus-Prezedenz SCRUM483/555; Standard-
+     Typen nutzen True — Kontexte unterscheiden sich), scope organization
+     (Liste aller Kunden, nicht "meine"), Tabular (AC5 ist eine flache
+     Liste — kein groupingsDown, nicht überdesignen wie 555).
+     timeFrameFilter: kein Datum als Zeitbezug in AC5, aber Haus 532/555 —
+     ein neuer Report ohne explizites timeFrameFilter bekommt es von der
+     Org mit DUE_DATE; hier explizit CreatedDate + INTERVAL_CUSTOM
+     2000-2099 (All-Zeit-Sicht, PO 24985). "Geteilte Liste" (Ordner-
+     Freigabe Sales) ist Org-Schritt, nicht Source (Haus 477/555). -->
+<Report xmlns="http://soap.sforce.com/2006/04/metadata">
+    <columns>
+        <field>Account$Name</field>
+    </columns>
+    <columns>
+        <field>Account$Besuch_Anmeldung_Ansprechpartner__c</field>
+    </columns>
+    <columns>
+        <field>Account$Besuch_Schutzausruestung_Erforderlich__c</field>
+    </columns>
+    <columns>
+        <field>Account$Besuch_Aenderung_Am__c</field>
+    </columns>
+    <description>SCRUM-560 AC5: Kunden mit Anmeldepflicht — Kunde, Ansprechpartner:in für die Anmeldung, Schutzausrüstung erforderlich, zuletzt geändert am. All-Zeit-Sicht für die Terminplanung.</description>
+    <filter>
+        <criteriaItems>
+            <column>Account$Besuch_Anmeldung_Erforderlich__c</column>
+            <columnToColumn>false</columnToColumn>
+            <isUnlocked>false</isUnlocked>
+            <operator>equals</operator>
+            <value>1</value>
+        </criteriaItems>
+        <language>en_US</language>
+    </filter>
+    <format>Tabular</format>
+    <name>SCRUM560_Kunden_Mit_Anmeldepflicht</name>
+    <params>
+        <name>co</name>
+        <value>1</value>
+    </params>
+    <reportType>SCRUM560_Besuchsinformation__c</reportType>
+    <scope>organization</scope>
+    <showDetails>true</showDetails>
+    <timeFrameFilter>
+        <dateColumn>Account$CreatedDate</dateColumn>
+        <endDate>2099-12-31</endDate>
+        <interval>INTERVAL_CUSTOM</interval>
+        <startDate>2000-01-01</startDate>
+    </timeFrameFilter>
+</Report>

@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-560 AC5: eigener Report-Typ (base Account) fuer die Liste
+     "Kunden mit Anmeldepflicht". Grund (Haus-Befund SCRUM-557, gemessen
+     2026-12-23): der Standard-Typ AccountList exposelt keine Custom-
+     Account-Felder — Filter darauf lieferten 0 Zeilen. Shape geklont aus
+     SCRUM555_Referenzkonto (sections/columns mit checkedByDefault/field/
+     table + masterLabel). Besuch_Anmeldung_Erforderlich__c und CreatedDate
+     sind Columns, damit der Report-Filter (Checkbox, Haus-Prezedenz 483/555)
+     bzw. dateColumn Account$CreatedDate (Haus 532: muss Typ-Spalte sein)
+     aufloest. -->
+<ReportType xmlns="http://soap.sforce.com/2006/04/metadata">
+    <baseObject>Account</baseObject>
+    <category>other</category>
+    <deployed>true</deployed>
+    <description>SCRUM-560 AC5: Eine Zeile pro Account mit Besuchsinformation (Anmeldepflicht, Ansprechpartner, Schutzausrüstung, Änderungsnachweis) — Basis für den Report SCRUM560_Kunden_Mit_Anmeldepflicht.</description>
+    <label>SCRUM-560 Besuchsinformation</label>
+    <sections>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Name</field>
+            <table>Account</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Besuch_Anmeldung_Ansprechpartner__c</field>
+            <table>Account</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Besuch_Schutzausruestung_Erforderlich__c</field>
+            <table>Account</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Besuch_Aenderung_Am__c</field>
+            <table>Account</table>
+        </columns>
+        <columns>
+            <checkedByDefault>false</checkedByDefault>
+            <field>Besuch_Anmeldung_Erforderlich__c</field>
+            <table>Account</table>
+        </columns>
+        <columns>
+            <checkedByDefault>false</checkedByDefault>
+            <field>CreatedDate</field>
+            <table>Account</table>
+        </columns>
+        <masterLabel>SCRUM-560 Besuchsinformation</masterLabel>
+    </sections>
+</ReportType>

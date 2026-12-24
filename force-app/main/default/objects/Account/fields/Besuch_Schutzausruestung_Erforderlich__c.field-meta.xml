@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Besuch_Schutzausruestung_Erforderlich__c</fullName>
+    <defaultValue>false</defaultValue>
+    <label>Schutzausrüstung erforderlich</label>
+    <description>Kennzeichen: Beim Kunden Besuch ist Schutzausrüstung Pflicht, z. B. Sicherheitsschuhe (SCRUM-560). Aenderung des Feldes setzt den systemgepflegten Aenderungsnachweis (AccountVisitInfoTrigger).</description>
+    <type>Checkbox</type>
+</CustomField>

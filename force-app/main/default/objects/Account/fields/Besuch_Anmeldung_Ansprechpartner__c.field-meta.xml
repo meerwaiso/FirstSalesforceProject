@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Besuch_Anmeldung_Ansprechpartner__c</fullName>
+    <label>Ansprechpartner:in für die Anmeldung</label>
+    <description>Wer vor Ort für die Anmeldung des Besuchs Ansprechpartner:in ist (Name, ggf. Telefon) — Pflicht, solange Besuch_Anmeldung_Erforderlich__c gesetzt ist (SCRUM-560 AC2). Personenbezogen (PII): Zugriff ausschliesslich ueber Permission Set SCRUM560_Besuchsinformation (Design ADR-6). Bewusst Text statt Kontakt-Lookup (ADR-2: anmeldeverantwortliche Person ist oft kein Salesforce-Kontakt; keine Cross-Objekt-FLS-Abhaengigkeit).</description>
+    <externalId>false</externalId>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Text</type>
+    <length>255</length>
+    <unique>false</unique>
+</CustomField>

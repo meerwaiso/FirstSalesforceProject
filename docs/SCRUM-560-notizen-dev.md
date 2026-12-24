@@ -1,0 +1,24 @@
+# SCRUM-560 — Notizen (Developer-Phase)
+
+- Worktree: /home/fino/wt-560, Branch feature/SCRUM-560-besuchsinformation (Basis origin/master b34920f + Design-Commit 86c906b).
+- Shared-Checkout steht auf feature/SCRUM-424-first-response mit fremden Files — nicht angefasst.
+- Git-Identity des Checkouts ist devops-agent → Commit mit `git -c user.name='developer-agent' -c user.email='developer-agent@cline.de'` (Haus-Praxis aus Architekt-Notizen).
+- agent-field-access.py NEU generiert: 462 Felder, +6 Besuch_* (Pre-Push-Gate: Manifest mit CustomField braucht PS-Member Agent_Field_Access).
+- Phase-Manifeste: scr560-phase1-fields / phase2-referencing (VR+PS+4 Layouts) / phase3-apex / phase4-report / phase5-tests.
+- Layouts: neuer Block "Besuchsinformation" vor <quickActionList> in allen 4 Layouts (Sales L322, Support L290, Marketing L251, Base L633 vorher).
+- Feld-Gate-Befund: <helpText> in CustomField NICHT erlaubt → <inlineHelpText> verwendet (Ankunftshinweis). VR-description ≤255 Zeichen.
+- Test-Org-Deploy-Reihenfolge: Phase 1 (Felder, NoTestRun) → 2 (VR/PS/Layouts) → 3 (Apex) → 4 (CRT+Report) → 5 (Tests, NoTestRun) → sf apex run test --tests AccountVisitInfoTest --tests SCRUM560FlsTest (CLI 2.150.6: --tests je Klasse wiederholen).
+- PS-Zuweisung Test-Org (Haus-Regel, Read-back verpflichtend): devops-agent + Meerwais Osmani.
+- timeFrameFilter-Entscheidung am Deploy-Report (Haus 532): Report explizit mit CreatedDate/INTERVAL_CUSTOM 2000-2099 gesetzt (All-Zeit, wie 555) — im Handoff vermerken.
+- CLI-Befund (2.150.6, gemessen): `deploy validate --test-level NoTestRun` wird vom CLI ABGELEHNT (nur RunAllTestsInOrg|RunLocalTests|RunSpecifiedTests|RunRelevantTests) — `deploy start --test-level NoTestRun` funktioniert. Metadata-Phasen daher: deploy start NoTestRun (wie Haus 555); Apex-Phase wird über den separaten Testlauf (Phase 5) verifiziert, nicht über validate.
+- Phase 1 deployt (Test-Org, NoTestRun): 6 Felder Created, Agent_Field_Access Changed — Success.
+- Phase 2-5 deployt (Test-Org): VR+PS+4 Layouts (Layout-Mitglieder MUESSEN URL-kodiert %28/%29 im Manifest sein, Haus 555), Apex, CRT+Report, Tests.
+- Deploy-Befunde: (a) Base-Layout hat platformActionList zwischen layoutSections und quickActionList — Insertion VOR platformActionList (Schema: layoutSections dupliciert sonst); (b) PS/VR/Field-description ≤255; (c) Report-Name ≤40 Zeichen → SCRUM560_Kunden_Mit_Anmeldepflicht (34); (d) CustomField: <helpText> ungültig, <inlineHelpText> richtig.
+- Testlauf 707WU00001caVW2: 9/10 — Fix: Checkbox-Default FALSE ist im Insert-Pfad NICHT „erfasst" (isBlankValueBoolean) → Lauf 707WU00001caYJz: 10/10 Pass, Outcome Passed.
+- Apex-Compile-Befunde (gemessen): SOQL-WHERE nimmt KEINE Ausdrücke (Bind-Variable), Schema.SObjectType.fields.get(f) (kein .getMap()), WITH USER_MODE steht NACH dem WHERE.
+- PS-Zuweisung Test-Org erlediert + Read-back: PermissionSetAssignment 2 Zeilen (devops-agent 005WU000017tEKLYA2, Meerwais Osmani 005WU000017tBhRYAU → PS 0PSWU00000Z6R7p4AF); fls-check.sh: Besuch_Anmeldung_Ansprechpartner__c sichtbar für devops-agent.
+- E2E: Seed-Regex darf NICHT auf die Kommentar-Zeile im Seed-File matchen (Platzhalter '...') — nur USER_DEBUG-Zeile (DEBUG|... alpha=(001\S+)). Lauf: 2/2 passed (AC1 Record-Page, AC5 Report vs SOQL-Ground-Truth + Beta-Gegenprobe), afterAll-Sweep rest=0. Report-ID 00OWU00000SOJe52AH.
+- E2E-Ausführung aus dem Worktree: node_modules nach Main-Checkout symlnkln (gitignoret), auth/storage-state.json von globalSetup erzeugt.
+- Offene Org-Schritte (nicht blockierend, im Handoff benennen): Lightning-Platzierung (App Builder) + Sales-Ordner-Freigabe.
+- **Lightning-Sichtbarkeit EMPIRISCH GEPRÜFT (E2E AC1, 2/2 passed)**: Account hat keine eigene FlexiPage — die Details-Tab rendert die Classic-Layout-Sektion (Haus 4b/529). Sektion „Besuchsinformation" + alle 4 User-Feld-Labels + Readonly-Nachweis + Fixture-Wert in der Lightning-Record-Page sichtbar. Kein App-Builder-Schritt für Test-Org nötig; Prod-Verifikation bei DevOps (529-Notiz: Prod könnte eigene Record-Page haben).
+- **Sales-Ordner-Freigabe — BEFUND WIDRÜSPRÜCHLICH, nicht abschließend verifizierbar**: Repo deklariert `accessType=Public` (Haus seit SCRUM-378; 529-Release-Notiz: genau dieser Deploy war der Prod-Sync-Mechanismus). Deploy der Repo-Version nach Test-Org: Succeeded, `changed:true`. Unmittelbares Retrieve danach: `<accessType>`-Element FEHLT (auch bei Marketing identisches Muster). Metadata-API-Deploy sagt „geändert", Retrieve sagt „nicht Public" — mit Metadata-API allein nicht auflösbar (Folder-SOQL unsupported, ui-api 401 mit Bearer-Token). Was verifiziert IST: Report öffnet sich in der UI (E2E AC5 als CLI-User), Ordner-Deploy nach Repo-Deklaration erfolgreich. Rest-Prüfung (ob Public in der Org durchgreift) = UI-Stichprobe für Tester/Architect — im Handoff benannt.

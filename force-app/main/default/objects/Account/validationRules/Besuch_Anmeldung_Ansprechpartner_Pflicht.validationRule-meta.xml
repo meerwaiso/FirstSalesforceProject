@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Besuch_Anmeldung_Ansprechpartner_Pflicht</fullName>
+    <active>true</active>
+    <description>SCRUM-560 AC2: „Anmeldung erforderlich“ ohne Ansprechpartner blockiert das Speichern. Shape = Haus-Muster LockReason_PflichtBeiGesperrt; die ValRule wertet auf dem Endstand nach dem Before-Update-Trigger aus.</description>
+    <errorConditionFormula>AND(Besuch_Anmeldung_Erforderlich__c, ISBLANK(Besuch_Anmeldung_Ansprechpartner__c))</errorConditionFormula>
+    <errorMessage>Bitte tragen Sie ein, wer für die Anmeldung Ansprechpartner:in ist, solange „Anmeldung erforderlich“ gesetzt ist.</errorMessage>
+</ValidationRule>
