@@ -428,8 +428,15 @@ test('[SCRUM-555 AC11] Report 1 (Nutzung, All-Zeit): Zeile je erfasstem Gespräc
   expect(groundTruth, 'Ground Truth 0 erfasste Gespräche — AC11 unverifiziert').toBeGreaterThan(0);
   const total = await stableTotal(frame);
   expect(total, `Report-Total ${total} != Ground Truth ${groundTruth}`).toBe(groundTruth);
-  // Gruppierung nach Kunde sichtbar (Haus 550: groupingsDown FLAT)
-  expect(/Account: Account Name/.test(txt), 'Gruppierung nach Account Name fehlt').toBe(true);
+  // Gruppierung nach Kunde sichtbar (Haus 550: groupingsDown FLAT).
+  // Header rendert NACH dem Total-Poll (Render-Race gemessen Runde 3: Erstleset
+  // direkt nach openReportFrame sah den Header nicht — Probe 7 s spaeter: da).
+  let groupTxt = txt;
+  for (let i = 0; i < 6 && !/Account: Account Name/.test(groupTxt); i++) {
+    await page.waitForTimeout(2500);
+    groupTxt = await frame.locator('body').innerText();
+  }
+  expect(/Account: Account Name/.test(groupTxt), 'Gruppierung nach Account Name fehlt').toBe(true);
 });
 
 test('[SCRUM-555 AC11] Report 2 (nie angefragt, CRT-Fix): Zeile je markiert+nie-ange fragtem Kunden', async ({ page }) => {
