@@ -10,4 +10,6 @@
 - Test-Org-Deploy-Reihenfolge: Phase 1 (Felder, NoTestRun) → 2 (VR/PS/Layouts) → 3 (Apex) → 4 (CRT+Report) → 5 (Tests, NoTestRun) → sf apex run test --tests AccountVisitInfoTest --tests SCRUM560FlsTest (CLI 2.150.6: --tests je Klasse wiederholen).
 - PS-Zuweisung Test-Org (Haus-Regel, Read-back verpflichtend): devops-agent + Meerwais Osmani.
 - timeFrameFilter-Entscheidung am Deploy-Report (Haus 532): Report explizit mit CreatedDate/INTERVAL_CUSTOM 2000-2099 gesetzt (All-Zeit, wie 555) — im Handoff vermerken.
+- CLI-Befund (2.150.6, gemessen): `deploy validate --test-level NoTestRun` wird vom CLI ABGELEHNT (nur RunAllTestsInOrg|RunLocalTests|RunSpecifiedTests|RunRelevantTests) — `deploy start --test-level NoTestRun` funktioniert. Metadata-Phasen daher: deploy start NoTestRun (wie Haus 555); Apex-Phase wird über den separaten Testlauf (Phase 5) verifiziert, nicht über validate.
+- Phase 1 deployt (Test-Org, NoTestRun): 6 Felder Created, Agent_Field_Access Changed — Success.
 - Offene Org-Schritte (nicht blockierend, im Handoff benennen): Lightning-Platzierung (App Builder) + Sales-Ordner-Freigabe.
