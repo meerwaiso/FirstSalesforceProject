@@ -380,4 +380,60 @@ public with sharing class SCRUM564RecallCoreTest {
         System.assert(threwRecall, 'Recall-Delete verweigert');
     }
 
+    // ------------------------------------------------------------------
+    // AC6 (Review F3): Ein unbestätigter Kontakt LAESST den RCU auf
+    // Not_Informed — erst die Personenbestätigung (hier per Korrektur,
+    // da Eintraege immutabel sind) macht den Kunden informiert. Ohne
+    // diesen Assert waere die Handler-Bedingung nicht falsifizierbar.
+    // ------------------------------------------------------------------
+    @isTest
+    static void unconfirmedContact_doesNotInform_confirmedCorrectionDoes() {
+        User head = userByRole('Head');
+        User qm = userByRole('Qm');
+        User svc = userByRole('Svc');
+        Product2 p = mkProduct('SCR564CORE9', 1);
+        insert p; // Running-User-Kontext (Admin im Test), wie seedRecallWithDevices
+        Account a = mkAccount('SCR564CORE9', 1);
+        Recall__c recall;
+        System.runAs(qm) {
+            insert a;
+            insert mkDevice(p, a, 'SCR564CORE9-S-0000', Date.today());
+            recall = mkRecall(p, 'SCR564CORE9', 'SCR564CORE9-S-0000', 'SCR564CORE9-S-0000', 'Standard');
+            insert recall;
+            recall.Status__c = 'Pending_Approval';
+            update recall;
+        }
+        System.runAs(head) {
+            Recall__c r = [SELECT Id, Status__c FROM Recall__c WHERE Id = :recall.Id];
+            r.Status__c = 'Approved';
+            update r;
+        }
+        Recall_Customer__c rcu = [SELECT Id, Status__c FROM Recall_Customer__c
+                                  WHERE Recall__c = :recall.Id AND Account__c = :a.Id LIMIT 1];
+        System.assertEquals('Not_Informed', rcu.Status__c, 'Fixture-Voraussetzung');
+
+        // Erster Kontakt: Anruf ohne Personenbestätigung (Anrufbeantwortung zaehlt nicht)
+        System.runAs(svc) {
+            insert new Recall_Contact__c(Recall_Customer__c = rcu.Id, Channel__c = 'Telefon',
+                                         Person_Confirmed__c = false, Statement__c = 'SCR564CORE9: Anrufbeantworter');
+        }
+        Recall_Customer__c afterUnconfirmed = [SELECT Id, Status__c, Informed_At__c FROM Recall_Customer__c WHERE Id = :rcu.Id];
+        System.assertEquals('Not_Informed', afterUnconfirmed.Status__c,
+            'AC6: unbestaetigter Kontakt laesst den Kunden NICHT informiert');
+        System.assertEquals(null, afterUnconfirmed.Informed_At__c, 'Informed_At bleibt leer');
+
+        // Korrektur mit Personenbestätigung (Immutabilität: neue Zeile via Supersedes)
+        Recall_Contact__c original = [SELECT Id FROM Recall_Contact__c WHERE Recall_Customer__c = :rcu.Id LIMIT 1];
+        System.runAs(svc) {
+            insert new Recall_Contact__c(Recall_Customer__c = rcu.Id, Channel__c = 'Telefon',
+                                         Person_Confirmed__c = true, Supersedes__c = original.Id,
+                                         Correction_Reason__c = 'SCR564CORE9: rueckwirkende Bestaetigung',
+                                         Statement__c = 'SCR564CORE9: Kunde bestaetigt');
+        }
+        Recall_Customer__c afterConfirmed = [SELECT Id, Status__c, Informed_At__c, Informed_By__c FROM Recall_Customer__c WHERE Id = :rcu.Id];
+        System.assertEquals('Informed', afterConfirmed.Status__c, 'AC6: bestaetigte Korrekturinformierung setzt Informed');
+        System.assertNotEquals(null, afterConfirmed.Informed_At__c);
+        System.assertEquals(svc.Id, afterConfirmed.Informed_By__c, 'Informed_By = der Erfasser');
+    }
+
 }

@@ -266,6 +266,11 @@
         <field>Account.Gefaehrlicher_Recall_Aktiv__c</field>
         <readable>true</readable>
     </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Case.Recall_Gefahr_Anzeige__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
     <hasActivationRequired>false</hasActivationRequired>
     <label>SCRUM564 Recall Read</label>
 </PermissionSet>

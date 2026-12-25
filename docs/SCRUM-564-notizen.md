@@ -43,3 +43,13 @@
 - PS-Ids Test-Org: QM_Head 0PSWU00000Z74M54AJ, QM_Manage 0PSWU00000Z74M64AJ, Recall_Read 0PSWU00000Z74M74AJ, Recall_System 0PSWU00000Z74M84AJ, Sales_Entry 0PSWU00000Z74M94AJ, Service_Entry 0PSWU00000Z74MA4AZ. User: devops-agent 005WU000017tEKLYA2, Meerwais 005WU000017tBhRYAU.
 - Cron: 'SCRUM-564 RecallDeadline' 0 0 7 * * ? WAITING in Test-Org (07:00 frei gemessen). Prod = DevOps-Release-Step.
 - FLS-Read-back: fls-check.sh gruen (Recall__c.Status__c, RCU.Deadline_At__c, Account.Gefaehrlicher_Recall_Aktiv__c) fuer beide User; 12/12 PSA-Zuweisungen read-back.
+## Review-Runde 1 (Architect REQUEST_CHANGES, 25.12.2026) — Fixes + Befunde
+
+- OWD ReadWrite: vom Architect BESTAETIGT (SCRUM-561/Goodwill_Geste__c = dieselbe Haus-Entscheidung). ADR-4 im Design-Doc in-place nachgezogen (Fix-Commit).
+- F1 (fls-gate): JEDES neue Feld braucht fieldPermissions in einem fachlichen PS — auch Formel-Felder (Gap A). Case.Recall_Gefahr_Anzeige__c fehlte -> readable-Eintrag (editable=false) in SCRUM564_Recall_Read; fls-check.sh Case Recall_Gefahr_Anzeige__c gruen nach Deploy.
+- F2: Neue Klasse SCRUM564ControllerTest (4 Tests) fuer RecallOverviewController + RecallCaseController. Falle: AutoNumber-Name reflected NICHT im In-memory-Objekt nach Insert (Haus 561) -> nach dem Seed fresh queryen, sonst assertEquals(null, 'RCL-xxxxxx').
+- F3: CoreTest-Methode unconfirmedContact_doesNotInform_confirmedCorrectionDoes — Handler-Bedingung (Person_Confirmed=true => Informed) jetzt in beide Richtungen falsifizierbar.
+- F4-Answer (gemessen am Code): RecallCustomerHandler.handleAfterUpdate recomputed nur bei Account__c-Wechsel -> status-only RCU-Update (Service-Pfad) läuft ins leere Set => KEIN Account-Write in Service-Kontext. Flag-Read-FLS kommt uebrigens via Recall_Read (alle User).
+- O1 (non-blocking, PO-Entscheidung): Sales_Entry hat Delivered_Device__c allowEdit=true aber allowCreate=false — Q1-Default sagt „QM + Sales erfassen Geraete". Nicht unilateral geaendert.
+- Prod-Fixes aus Phase-5-Tests (Commit 7be5770): RecallScopeService-Delta-Persistenz; RecallDeadlineService Query (Recall__r.Name fehlte) + Doppel-Add in toUpdate (queued-Flag); RecallEntryGuard with->without sharing (Deputy-Query liest Absence__c nicht unter Sharing — Haus-Pattern: alle Absence-lesenden Routing-Klassen sind without sharing); RecallDeadlineBatch.start() nur Id -> volle Felder.
+- Jira: Transition „In Überprüfung" (Review) = 31. Tests gesamt: 28/28 (Core 9, Scope 3, Imm 3, DLB 5, Fls 4, Controller 4).

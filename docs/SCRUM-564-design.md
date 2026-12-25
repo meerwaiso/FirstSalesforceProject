@@ -35,11 +35,31 @@ SCRUM-467). „Head of Quality" und „Service-Kollege vs. Account-Manager" werd
 identifiziert (Query `PermissionSetAssignment` im Apex-Guard), nicht über ein benanntes User-Feld.
 Q2-Default des PO. Antwortet der User „benannter User", ist das eine Config-Zeile, kein Model-Wechsel.
 
+## ADR-4 — OWD ReadWrite für die Register-Objekte (Abweichung, vom Architect bestätigt 2026-12-25)
+
+Der ursprünglich geplante OWD **Public Read Only** blockiert die Cross-Owner-Writes, die der
+Workflow braucht: Head of Quality genehmigt einen QM-Recall (fremder Owner), Service/Batch
+ändert fremde RCU/ADP-Zeilen (Kontakt → Informed, Resolution → Finished), der
+Danger-Flag-Recompute schreibt den Account. Unter Read-OWD scheitern alle drei mit
+`INSUFFICIENT_ACCESS_ON_CROSS_REFERENCE_ENTITY`. `modifyAllRecords` ist kein Weg —
+Salesforce verlangt dafür Delete-CRUD auf dem Objekt, was dem Audit-Design („Einträge
+werden nie gelöscht") widerspricht.
+
+**Entschieden:** OWD **ReadWrite** für `Recall__c` und `Delivered_Device__c`;
+`Recall_Customer__c`, `Affected_Device__c` und `Device_Customer_History__c` erben den Wert
+via `ControlledByParent`. Die Objekt-Edit-Rechte bleiben über die Permission Sets gesteuert
+(nur QM_Manage/QM_Head/Recall_System haben Recall-Edit-CRUD; Sales/Service nur Read auf
+Recall), und die Apex-Guards erzwingen, wer was tun darf. Haus-Präzedenz: dieselbe
+Entscheidung für SCRUM-561/Goodwill_Geste__c. Bestätigt von @architect-agent am
+2026-12-25 im Review zu PR #306. Die beiden Entry-Objekte bleiben **Private**
+(personengeladene Kontaktdaten) — QM-Head-PS behält View All auf beide.
+
 ## Datenmodell (7 neue Objekte)
 
 Naming: englische API-Namen wie `Demo_Devic__c`/`Loan_Record__c` (Haus), Labels deutsch.
 AutoNumber-Formate wie `DEV-{0000}` (Demo_Devic__c-Pattern).
-OWD: **Public Read Only** für die fünf Register-/Rückruf-Objekte (User: „Everybody in sales and
+OWD: ~~Public Read Only~~ **ReadWrite** für `Recall__c`/`Delivered_Device__c` (ADR-4,
+Architect-bestäätigt 2026-12-25; der User-Text „Everybody in sales and
 service may see recalls and the delivered devices"); **Private** für die beiden Entry-Objekte
 (Kontaktdaten personengeladen → sensitive, PO-Klassifizierung). QM-Head-PS bekommt View All auf
 beide Entry-Objekte (Audit-Sicht für Management/Behörden). Kein Account-/Case-Sharing-Change.
