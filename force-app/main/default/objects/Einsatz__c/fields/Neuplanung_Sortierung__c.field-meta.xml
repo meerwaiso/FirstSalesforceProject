@@ -3,9 +3,11 @@
     <fullName>Neuplanung_Sortierung__c</fullName>
     <label>Neuplanungssortierung</label>
     <description>SCRUM-565 (D11): Sortierschluessel Umbuchungsliste: SLA-Endtermin aufsteigend, Dringlich vor Normal. ISBLANK-Guard: leerer SLA sortiert ans Ende statt #Error.</description>
-    <type>Formula</type>
-    <formula>IF(ISBLANK(SLA_Endtermin__c), 999999999, (SLA_Endtermin__c - DATE(2025,1,1)) * 10 + IF(Dringlichkeit__c = &quot;Dringlich&quot;, 0, 1))</formula>
-    <formulaType>Number</formulaType>
+    <type>Number</type>
     <precision>9</precision>
     <scale>0</scale>
+    <formula>IF(ISBLANK(SLA_Endtermin__c), 999999999, (SLA_Endtermin__c - DATE(2025,1,1)) * 10 + IF(Dringlichkeit__c = &quot;Dringlich&quot;, 0, 1))</formula>
+    <formulaTreatBlanksAs>BlankAsZero</formulaTreatBlanksAs>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
 </CustomField>

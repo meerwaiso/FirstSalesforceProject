@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Reservation_Upcoming_4W__c</fullName>
+    <defaultValue>false</defaultValue>
     <label>Upcoming within 4 weeks</label>
     <description>SCRUM-553 AC11: true for a Reserved reservation starting today or within the next 28 days. Drives the filter of the report SCRUM553_Reservierungen_Naechste_4_Wochen (demand overview per device for purchasing decisions); no automation reads it.</description>
     <formula>AND(
