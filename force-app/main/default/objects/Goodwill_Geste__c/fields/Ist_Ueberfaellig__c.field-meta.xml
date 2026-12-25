@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Ist_Ueberfaellig__c</fullName>
-    <defaultValue>false</defaultValue>
     <description>SCRUM-561 AC7: true wenn die Geste zugesagt ist und das Zusagedatum in der Vergangenheit liegt. Treiber fuer die Ueberfaellige-Gesten-ListView und die Sichtbarkeit fuer die Teamleitung; der Reminder-Batch filtert explizit auf Status__c/Zusagedatum__c (Formula im SOQL-WHERE nicht indexierbar). Shape Haus Demo_Devic__c.Overdue_Today__c (SCRUM-468).</description>
     <formula>AND( ISPICKVAL( Status__c , &quot;Zugesagt&quot;), NOT( ISBLANK( Zusagedatum__c )), Zusagedatum__c &lt; TODAY())</formula>
     <label>Ist Ueberfaellig</label>
