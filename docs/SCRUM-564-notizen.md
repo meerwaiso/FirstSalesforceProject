@@ -79,3 +79,19 @@
   sobald Platzierung steht.
 - AC15-UI-Negativtest nicht moeglich (2/2 Lizenzen, beide User tragen alle PS) — Haus-Nachweis
   = Apex-runAs (SCRUM564FlsTest 4/4, eigener Lauf).
+
+## Tester-Notizen Runde 2 (Panel-E2Es AC12/AC13, 25.12.2026)
+
+- Platzierung steht (Developer 8fcd4d4): Recall_RecordPage + Case_Recall_RecordPage per
+  View-Override aktiv; beide Panels rendern (ariaSnapshot-Probe: Heading "Rückruf-Übersicht" /
+  "Offene Rückrufe (Kunde)", Overdue-Zeile Kunde C sichtbar).
+- AC12-Fixture GESTEMPTELT pro Lauf (Haus 561): der Test verbraucht den RCU (Not_Informed ->
+  Informed); RCU-Zeilen sind system-managed (weder Edit noch Delete) -> keine Zuruecksetzung
+  moeglich. Akkumulation in Test-Org dokumentiert; Sweep nicht moeglich (RCT immutabel, RCU sperret Account-Loeschung).
+- Neue Befunde (gemessen): SOQL-DateTime-Kriterium OHNE Huehrzeichen ("should not be
+  enclosed in quotes"); Relationship-Felder in sf-data-query-JSON VERSCHACHELT
+  ({'Account__r': {'Name': ...}}); Checkbox in LWC-Form: styled span.slds-checkbox INTERCEPTS
+  Pointer-Events auf dem input -> Klick auf Labeltext + toBeChecked-Assertion;
+  LongTextArea-Felder im Record-Inline-Edit rendern als textarea OHNE name-Attribut.
+- AC13-Zaehler: UI-Kacheln == Rollup-Feld == manuelle Fachzaehlung (Semantik aus field-meta:
+  Informed = Status != Not_Informed, Finished = Status == Finished) — Dreifach-Assertion.
