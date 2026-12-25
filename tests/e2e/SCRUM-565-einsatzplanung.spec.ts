@@ -143,9 +143,10 @@ test.describe('[SCRUM-565] Einsatzplanung E2E', () => {
     await page.locator('div.slds-global-header, one-appnav').first().waitFor({ state: 'visible', timeout: 60000 });
     const frame = await reportFrame(page);
     const total = await stableTotal(frame);
-    // Ground truth: Zur_Neuplanung-Einsätze in der Org.
-    const gt = soql(`SELECT COUNT() c FROM Einsatz__c WHERE Status__c = 'Zur_Neuplanung'`);
-    const orgCount = Number(gt[0]?.c ?? gt[0]?.expr0 ?? 0);
+    // Ground truth: Zur_Neuplanung-Einsaetze in der Org.
+    // (COUNT(Id) mit Alias — COUNT() ohne Alias liefert leere records, Memory.)
+    const gt = soql(`SELECT COUNT(Id) total FROM Einsatz__c WHERE Status__c = 'Zur_Neuplanung'`);
+    const orgCount = Number(gt[0]?.total ?? 0);
     expect(total, 'Report-Total = SOQL-Ground-Truth (Zur_Neuplanung)').toBe(orgCount);
     expect(orgCount, 'Ground truth mindestens 1 Fixture').toBeGreaterThanOrEqual(1);
     const text = await frame.evaluate(() => document.body.innerText);
