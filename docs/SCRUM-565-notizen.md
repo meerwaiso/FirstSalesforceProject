@@ -82,3 +82,38 @@ und gegen die Orgs gemessen (CLI: `sf data query --target-org Test-Org/Prod-Org`
   identisch). Lokale Zeit via `DateTime.format()`/`Date.valueOf(format)` + `Time.newInstance(h,m,s,ms)`.
 - Zweiter Trigger auf `Absence__c` (EinsatzAbsenceTrigger) statt Erweiterung des
   SCRUM-457-Mirrors (AbsenceSyncTrigger) — Mirror bleibt unangetastet.
+
+## Developer-Befunde Teil 2 (25.12.2026, Testläufe + Org-Messungen)
+- **GEMESSEN (Probe G7, deployeter Debug-Trigger):** `Trigger.new.IsClosed` ist im
+  **before-update**-Trigger noch `false`, auch wenn `Status='Closed'` gesetzt wurde —
+  die Plattform leitet IsClosed erst nach den before-Triggern ab. Ein Guard, der
+  `old.IsClosed==false && new.IsClosed==true` prüft, feuert NIE. Fix: Closed-Erkennung
+  über `CaseStatus` (`SELECT ApiName FROM CaseStatus WHERE IsClosed = true`, einmalig
+  gecached; CaseStatus hat ApiName+IsClosed, KEIN Value/Category-Feld).
+- **GEMESSEN (Proben R1–R5, Wegwerf-Testklasse):** Nach einem `PermissionSetAssignment`-Insert
+  (Setup-DML) darf in derselben Test-Methode **kein** Non-Setup-DML mehr außerhalb von
+  `System.runAs` stehen — auch nicht in späteren runAs-Blöcken (`MIXED_DML_OPERATION`,
+  "original object: PermissionSetAssignment"). User-Insert allein ist unproblematisch.
+  Haus-Muster: Setup-DML (User+PSA) zuerst im Systemkontext, GESAMTES Business-DML in
+  einem runAs-Block (SCRUM410/418/428/457/488/536).
+- **GEMESSEN (Probe G8):** `TRANSFER_REQUIRES_READ` beim Owner-Default
+  (`OwnerId = Techniker__c`) → der Ziel-User braucht im Test die PS mit Read auf
+  `Einsatz__c`; ohne Grant schlägt der Insert fehl.
+- **GEMESSEN (Probe G8, OWD Private):** Bei Owner=Techniker kann ein Disponent mit nur
+  `viewAllRecords=true` + `modifyAllRecords=false` KEINEN fremden Einsatz ändern
+  (`INSUFFICIENT_ACCESS_ON_CROSS_REFERENCE_ENTITY`). AC "Disponenten dürfen alle Einsätze
+  ändern" erzwingt `modifyAllRecords=true` — die Plattform verlangt dafür
+  `allowDelete=true` ("Modify All depends on Delete"). Design-Zeile 217 ("kein Delete")
+  ist damit technisch nicht haltbar; Absage-statt-Löschen bleibt als Prozessregel.
+  **Abweichung im Ticket dokumentiert, vom User delegiert entschieden.**
+- **GEMESSEN:** `TriggerDescription` ist in dieser Org weder per SOQL noch per
+  `Schema.TriggerDescription` accessible; Tooling-Objekt heißt `ApexTrigger`
+  (`sf data query --use-tooling-api -q "SELECT Name, Status FROM ApexTrigger ..."`).
+- **Wegwerf-Klassen** (`SCRUM565GateFDebugTest`, `SCRUM565MixedDmlProbeTest`) aus dem Repo
+  entfernt; Löschen aus der Org per destructiveChanges ist per Agent-Deny-Regel gesperrt →
+  als harmlose Pass-Stubs (`stub_noop`) in der Org belassen, **manuelle Bereinigung nötig**.
+- **Testlauf 25.12.:** 24/24 grün (SCRUM565PlanungGateTest 14, VorschlagTest, CaseGuardTest).
+  Alle 6 PS zugewiesen an devops-agent + Meerwais Osmani (Read-back: 12 PSA-Zeilen).
+  SLA-Scheduler registriert: Job `08eWU00000y9xTCYAY`, CRON `0 30 1 * * ?`.
+- **Phase-4-Manifest** (Reports/LWC/CRT) im Repo, noch NICHT validiert/deployt —
+  Report-Risiko: `dateGranularity=Month` ohne Repo-Präzedenz (21× `Day`).
