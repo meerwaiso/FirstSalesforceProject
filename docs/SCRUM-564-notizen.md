@@ -107,3 +107,28 @@
   Release eine bewusste Entscheidung sein** (Page korrekt komponieren ODER die Regression
   bewusst acceptieren) — nicht als Default aus Test-Org uebernehmen; im Release-Manifest/
   Notizen vermerken (DevOps-Step).
+
+## Feiertags-Delta (25.12.2026, User-Antwort Q3 / ADR-2 revidiert, Head nach 048ba67)
+
+- Delta: `RecallDeadlineService.isWorkingDay` prismt jetzt die Feiertags-Menge aus
+  `Feiertag__c.Datum__c`. Haus-Pattern = `KontingentService.loadHolidays` (SCRUM-550): EIN
+  Query `WITH SYSTEM_MODE` (umgeht Object-/Feld-Zugriff im Trigger-Pfad — Deadline-
+  Neuberechnung laeuft als Business-User ueber DeliveredDeviceHandler/RecallScopeService),
+  lazy static cache = einmal pro Lauf/Transaktion, `@TestVisible resetHolidayCacheForTest()`
+  fuer Determinismus (Static-Leak zwischen Testmethoden waere sonst unkontrolliert).
+- **Feiertag__c ist ein Bestands-Objekt aus SCRUM-550** (Repo: objects/Feiertag__c/, OWD
+  `Read` = Public Read Only, AutoNumber FEIERTAG-{0000}, Pflege per PS SCRUM550_Innendienst)
+  — NICHT re-deployen, nur lesen. Tabelle in Test-Org UND Prod-Org leer (gemessen vom
+  Architect; Design-Doc Datenluecke) — Mechanismus greift erst mit gepflegten Feiertagen.
+  Offene Daten-Entscheidung beim User/PO: wer pflegt, welches Bundesland.
+- Grenzfall-Falle (gemessen, erster Testlauf): Der Anker Fr 25.12.2026 ist in diesem Haus-
+  kalender ein WERKTAG (org-verifiziert) und das Fenster laeuft ab dem Tag NACH dem Anker —
+  Baseline 2-Tage-Frist = 29.12., nicht 28.12. Ausserdem: zwei Feiertags-Fixtures in EINER
+  Methode verunreinigen sich gegenseitig (beide im Cache) -> jeder Grenzfall in EIGENE
+  Testmethode (DB-Rollback zwischen Methoden => sauberes Einzel-Fixture).
+- Tests: DeadlineBatchTest jetzt 8/8 (workingDayMath + holidayOnFirstWorkingDay_shiftsTwoDay-
+  Window [29.12->30.12] + holidayInsideTenDayWindow_shiftsDeadline [08.01->11.01] + 5 bestehend);
+  ScopeChange + Core als Regressionsinsuranz auf die deadlineFrom-Pfaeide gruen.
+- SCHREIB-Falle (2. Vorkommen in diesem Ticket): CJK-Artefakte ('返回' Runde F5, '因此'
+  dieses Delta) einschleichen German-Kommentaren — vor Commit neue/gepatchte Kommentare nach
+  nicht-lateinischen Zeichen scannen.
