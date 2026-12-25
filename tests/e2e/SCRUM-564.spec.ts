@@ -178,4 +178,117 @@ test.describe('SCRUM-564 Product Recall E2E', () => {
     await expect(page.getByText(/TEST-564 E2E Resolution/i).first(),
       'Nach Edit-Versuch bleibt der Original-Eintrag sichtbar').toBeVisible({ timeout: 30000 });
   });
+
+  test('[AC13] Recall-Übersicht: Zähler == Live-SOQL, Overdue-Liste zeigt den überfälligen Kunden', async ({ page }) => {
+    test.setTimeout(240000);
+    const rec = soql(`SELECT Id, Name, Affected_Customer_Count__c, Affected_Device_Count__c, Informed_Customer_Count__c, Finished_Customer_Count__c FROM Recall__c WHERE Id = 'a0wWU000000C601YAC'`);
+    expect(rec.length, 'Recall-Fixture fehlt').toBe(1);
+    const r = rec[0];
+    // Manuelle Zaehlung nach Rollup-Semantik (field-meta: Informed = Status != Not_Informed,
+    // Finished = Status == Finished) — UI muss BEIDES matchen (Rollup-Feld und Fachwaehrheit).
+    const rcus = soql(`SELECT Status__c FROM Recall_Customer__c WHERE Recall__c = '${r.Id}'`);
+    const adps = soql(`SELECT Id FROM Affected_Device__c WHERE Recall__c = '${r.Id}'`);
+    const manual = {
+      customers: rcus.length,
+      devices: adps.length,
+      informed: rcus.filter((x) => x.Status__c !== 'Not_Informed').length,
+      finished: rcus.filter((x) => x.Status__c === 'Finished').length,
+    };
+    // Overdue-Erwartung live aus SOQL (Semantik: Status Not_Informed + Frist in der Vergangenheit).
+    const overdue = soql(`SELECT Account__r.Name FROM Recall_Customer__c WHERE Recall__c = '${r.Id}' AND Status__c = 'Not_Informed' AND Deadline_At__c != null AND Deadline_At__c < ${isoNow()}`);
+    expect(overdue.length >= 1, 'Fixture muss mindestens einen ueberfaelligeren Kunden haben (AC13 ist sonst ungetestet)').toBeTruthy();
+
+    await page.goto(`/lightning/r/Recall__c/${r.Id}/view`, { waitUntil: 'domcontentloaded' });
+    await page.locator('div.slds-global-header, one-appnav').first().waitFor({ state: 'visible', timeout: 60000 });
+
+    // Verifiziert per ariaSnapshot-Probe 25.12.: Heading "Rueckruf-Uebersicht" [level=2],
+    // vier Kacheln mit span.slds-text-heading_large + Label-Paragraph.
+    await expect(page.getByRole('heading', { name: 'Rückruf-Übersicht' }),
+      'Übersichtspanel muss auf der Recall-Seite gerendert sein (Platzierung Recall_RecordPage)').toBeVisible({ timeout: 60000 });
+
+    const tile = (label: string) => page.locator('div.slds-tile').filter({ hasText: label }).locator('span.slds-text-heading_large').first();
+    const expectTile = async (label: string, expected: number, soqlValue: number) => {
+      await expect(tile(label), `Kachel-Label "${label}" muss existieren`).toBeVisible({ timeout: 30000 });
+      const shown = Number((await tile(label).innerText()).trim());
+      expect(shown, `Zähler "${label}": UI muss dem Rollup-Feld (${soqlValue}) entsprechen`).toBe(soqlValue);
+      expect(shown, `Zähler "${label}": Rollup muss der manuellen Fachzaehlung (${expected}) entsprechen`).toBe(expected);
+    };
+    await expectTile('Kunden betroffen', manual.customers, Number(r.Affected_Customer_Count__c));
+    await expectTile('Geräte betroffen', manual.devices, Number(r.Affected_Device_Count__c));
+    await expectTile('Kunden informiert', manual.informed, Number(r.Informed_Customer_Count__c));
+    await expectTile('Kunden abgeschlossen', manual.finished, Number(r.Finished_Customer_Count__c));
+
+    // Overdue-Liste: Ueberschrift + genau die SOQL-Zeilen (Kunde, Frist, Verantwortlich).
+    await expect(page.getByRole('heading', { name: /Überfällig/ }),
+      'Overdue-Abschnitt mussueberschrift haben').toBeVisible({ timeout: 30000 });
+    for (const row of overdue) {
+      await expect(page.getByRole('cell', { name: row['Account__r.Name'] }),
+        `Overdue-Zeile fuer ${row['Account__r.Name']} muss in der Liste stehen (SOQL erwartet ${overdue.length} Zeile(n))`).toBeVisible({ timeout: 30000 });
+    }
+    const dataRows = await page.locator('table tbody tr').count();
+    expect(dataRows, 'Overdue-Tabelle: UI-Zeilen == SOQL-Zeilen').toBe(overdue.length);
+  });
+
+  test('[AC12] Case-Panel: offener Recall sichtbar + Kontakt erfassen setzt Kunde auf Informed', async ({ page }) => {
+    test.setTimeout(300000);
+    // Frisch gestempelte Fixture dieses Seeds (LIKE + neuesterCreatedDate, Haus 561).
+    const caseB = soql(`SELECT Id, CaseNumber, AccountId FROM Case WHERE Subject LIKE 'TEST-564 E2E Fall B %' ORDER BY CreatedDate DESC LIMIT 1`);
+    expect(caseB.length, 'Case-Fixture B fehlt nach Seed').toBe(1);
+    const rcuB = soql(`SELECT Id, Status__c, Recall__c FROM Recall_Customer__c WHERE Account__c = '${caseB[0].AccountId}'`);
+    expect(rcuB.length, 'RCU-Fixture B fehlt nach Seed').toBe(1);
+    const recall = soql(`SELECT Name FROM Recall__c WHERE Id = '${rcuB[0].Recall__c}'`);
+    const recallName = recall[0].Name;
+
+    // Vorbedingung: Fixture-RCU ist frisch (Not_Informed) — der Test wechselt sie auf Informed.
+    // RCT-Eintraege sind immutabel (AC14) und koennen NICHT geloescht werden: jeder Lauf legt
+    // einen Kontakt-Zusatz an (dokumentierter Leak, Haus-Sweep nicht moeglich) — daher Delta-
+    // Assertion statt Absolutzaehlung.
+    const contactsBefore = soql(`SELECT COUNT() FROM Recall_Contact__c WHERE Recall_Customer__c = '${rcuB[0].Id}'`);
+    const before = soql(`SELECT Status__c FROM Recall_Customer__c WHERE Id = '${rcuB[0].Id}'`);
+    expect(before[0].Status__c, 'Fixture-RCU B muss vor dem Test Not_Informed sein').toBe('Not_Informed');
+
+    await page.goto(`/lightning/r/Case/${caseB[0].Id}/view`, { waitUntil: 'domcontentloaded' });
+    await page.locator('div.slds-global-header, one-appnav').first().waitFor({ state: 'visible', timeout: 60000 });
+
+    // Verifiziert per ariaSnapshot-Probe 25.12.: Heading "Offene Rueckrufe (Kunde)",
+    // strong RCL-Name, Badge "Gefahr fuer Personen", "Kunde-Status: Not_Informed",
+    // Button "Kontakt erfassen"; Formular: Kanal-Combobox, Checkbox "Echtperson bestaetigt ...",
+    // Textarea "Aeusserung des Kunden", Buttons Speichern/Abbrechen.
+    await expect(page.getByRole('heading', { name: 'Offene Rückrufe (Kunde)' }),
+      'Recall-Panel muss auf der Case-Seite gerendert sein (Platzierung Case_Recall_RecordPage)').toBeVisible({ timeout: 60000 });
+    await expect(page.getByText(recallName).first(), `Der offene Recall ${recallName} muss im Panel stehen`).toBeVisible({ timeout: 30000 });
+    await expect(page.getByText('Gefahr für Personen').first(), 'Gefahr-Badge muss zeigen (Severity Gefahr_fuer_Personen)').toBeVisible({ timeout: 30000 });
+    await expect(page.getByText('Kunde-Status: Not_Informed').first(), 'Kundenstatus muss im Panel stehen').toBeVisible({ timeout: 30000 });
+
+    await page.getByRole('button', { name: 'Kontakt erfassen' }).click();
+    // Checkbox: das styled span.slds-checkbox INTERCEPTS Pointer-Events auf dem input
+    // (gemessen) — Klick auf das Labeltext-Element toggelt nativ, danach State pruefen.
+    const confirmedLabel = page.getByText(/Echtperson bestätigt/).first();
+    await expect(confirmedLabel, 'Bestaetigungs-Checkbox muss im Formular erscheinen').toBeVisible({ timeout: 30000 });
+    await confirmedLabel.click();
+    await expect(page.getByLabel(/Echtperson bestätigt/), 'Checkbox muss nach Label-Klick gecheckt sein').toBeChecked();
+    const stamp = new Date().toISOString();
+    const statement = `TEST-564 E2E Kontakt aus dem Case ${stamp}`;
+    const stmt = page.getByLabel(/Äußerung des Kunden/);
+    await expect(stmt, 'Statement-Textarea muss im Formular erscheinen').toBeVisible({ timeout: 30000 });
+    await stmt.fill(statement);
+    await page.getByRole('button', { name: 'Speichern' }).click();
+
+    // Falsifizierbarer Kern: der Kontakt wurde erfasst und der Kunde zaehlt als informiert.
+    await page.waitForTimeout(5000);
+    const after = soql(`SELECT Status__c, Informed_At__c, Informed_By__c FROM Recall_Customer__c WHERE Id = '${rcuB[0].Id}'`);
+    expect(after[0].Status__c, 'AC12/AC6: bestätigter Kontakt aus dem Case muss den Kunden auf Informed setzen').toBe('Informed');
+    expect(after[0].Informed_At__c, 'Informed-Zeitpunkt muss gesetzt sein').not.toBeNull();
+    expect(after[0].Informed_By__c, 'Informed-Verantwortlicher muss gesetzt sein').not.toBeNull();
+    const contactsAfter = soql(`SELECT COUNT() FROM Recall_Contact__c WHERE Recall_Customer__c = '${rcuB[0].Id}'`);
+    expect(Number(contactsAfter[0].expr0), 'Genau EIN neuer Kontakt-Eintrag (Delta, RCT ist immutabel)').toBe(Number(contactsBefore[0].expr0) + 1);
+    const newest = soql(`SELECT Statement__c FROM Recall_Contact__c WHERE Recall_Customer__c = '${rcuB[0].Id}' ORDER BY CreatedDate DESC LIMIT 1`);
+    expect(newest[0].Statement__c, 'Der erfasste Kontakt traegt das eingegebene Statement').toBe(statement);
+  });
 });
+
+function isoNow(): string {
+  // SOQL-Datetime-Kriterium: OHNE Huehrzeichen (gemessen: "must be of type dateTime
+  // and should not be enclosed in quotes") — 2026-12-25T12:00:00Z.
+  return new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
+}

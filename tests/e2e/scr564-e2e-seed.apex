@@ -81,5 +81,31 @@ if (a.Gefaehrlicher_Recall_Aktiv__c != true) {
     update a;
 }
 
+
+// --- AC12/AC13-Fixtures (Account B mit Case, Account C mit ueberfaelliger Frist) ---
+
+// AC12-Fixture: GESTEMPTELT pro Lauf (Haus 561) — der Test verbraucht den Fixture-RCU
+// (Not_Informed -> Informed); RCU-Zeilen sind system-managed und weder editier- noch
+// loeschbar, daher kann eine Fixture nicht zurueckgesetzt werden. Jeder Lauf legt einen
+// frischen Account+RCU+Case an (Akkumulation in Test-Org dokumentiert, Sweep nicht moeglich).
+Long stamp = DateTime.now().getTime();
+Account b = new Account(Name = 'TEST-564 E2E Kunde B ' + stamp, BillingCity = 'Dresden');
+insert b;
+insert new Recall_Customer__c(Recall__c = r.Id, Account__c = b.Id, Status__c = 'Not_Informed');
+insert new Case(Subject = 'TEST-564 E2E Fall B ' + stamp, AccountId = b.Id, Origin = 'Web',
+    Status = 'New', Priority = 'High', Description = 'TEST-564 E2E: Service-Fall zu Geraet bei Kunde B (AC12-Panel).');
+
+// AC13-Fixture: Account C + RCU (Not_Informed, Frist gestern) -> Overdue-Liste.
+List<Account> cL = [SELECT Id FROM Account WHERE Name = 'TEST-564 E2E Kunde C'];
+Account c = cL.isEmpty() ? null : cL[0];
+if (c == null) { c = new Account(Name = 'TEST-564 E2E Kunde C', BillingCity = 'Koeln'); insert c; }
+List<Recall_Customer__c> rcuCL = [SELECT Id FROM Recall_Customer__c WHERE Recall__c = :r.Id AND Account__c = :c.Id];
+if (rcuCL.isEmpty()) {
+    insert new Recall_Customer__c(Recall__c = r.Id, Account__c = c.Id, Status__c = 'Not_Informed',
+        Deadline_At__c = DateTime.now().addDays(-1));
+}
+
+System.debug('SEED2_OK stamp=' + stamp + ' accountB=' + b.Id + ' accountC=' + c.Id);
+
 System.debug('SEED_OK recall=' + r.Id + ' account=' + a.Id + ' rcu=' + rcu.Id
     + ' rct=' + rct.Id + ' adp1=' + adp1.Id + ' rrs=' + rrs.Id + ' d1=' + d1.Id);
