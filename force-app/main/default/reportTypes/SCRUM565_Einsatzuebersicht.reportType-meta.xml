@@ -24,12 +24,12 @@
         </columns>
         <columns>
             <checkedByDefault>true</checkedByDefault>
-            <field>Kunde__c</field>
+            <field>Kunde__c.Name</field>
             <table>Einsatz__c</table>
         </columns>
         <columns>
             <checkedByDefault>true</checkedByDefault>
-            <field>Fall__c</field>
+            <field>Fall__c.CaseNumber</field>
             <table>Einsatz__c</table>
         </columns>
         <columns>
@@ -54,7 +54,7 @@
         </columns>
         <columns>
             <checkedByDefault>true</checkedByDefault>
-            <field>Techniker__c</field>
+            <field>Techniker__c.Name</field>
             <table>Einsatz__c</table>
         </columns>
         <columns>

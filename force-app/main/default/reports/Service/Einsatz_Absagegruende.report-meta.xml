@@ -19,7 +19,7 @@
     <columns>
         <field>Einsatz__c$Fall__c.CaseNumber</field>
     </columns>
-    <description>SCRUM-565: Absagegruende — je Grund die Anzahl abgesagter Technikerbesuche (Fehleinsätze und warum). Der Absage-Grund ist beim Status Abgesagt pflicht (Validierungsregel Absage_Grund_Pflicht); der Fall darf durch die Absage nicht versehentlich geschlossen werden (Fall-Sperre CaseEinsatzGuard).</description>
+    <description>SCRUM-565: Absagegruende — Anzahl abgesagter Besuche je Grund (Fehleinsätze und warum). Absage-Grund ist bei Status Abgesagt pflicht; der Fall darf nicht versehentlich geschlossen werden.</description>
     <filter>
         <criteriaItems>
             <column>Einsatz__c$Status__c</column>

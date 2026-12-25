@@ -20,7 +20,7 @@
                     <tbody>
                         <template for:each={vorschlaege} for:item="v" for:index="idx">
                             <tr key={v.userId}>
-                                <td>{idx, number}</td>
+                                <td>{idx}</td>
                                 <td>{v.name}</td>
                                 <td>
                                     <template if:true={v.kenntKunden}>

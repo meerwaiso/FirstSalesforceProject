@@ -15,5 +15,10 @@
         <members>meineEinsaetze</members>
         <name>LightningComponentBundle</name>
     </types>
+    <types>
+        <members>Einsatz_Planung_RecordPage</members>
+        <members>Meine_Einsaetze_AppPage</members>
+        <name>FlexiPage</name>
+    </types>
     <version>62.0</version>
 </Package>

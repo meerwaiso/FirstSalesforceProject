@@ -31,7 +31,7 @@
         <aggregateTypes>Sum</aggregateTypes>
         <field>Einsatz__c$Geschaetzte_Dauer__c</field>
     </columns>
-    <description>SCRUM-565: Monatsreport fuer das Service-Meeting — je Monat und Techniker: Anzahl Besuche, gelöst beim ersten Versuch (Geloest), SLA-eingehalten, Summe der geschaetzten Dauer (Auslastung). Die Anzahl je Gruppe liefert die Subtotal-Zeile; Checkbox-Felder sind nicht aufsummierbar (Plattform).</description>
+    <description>SCRUM-565: Monatsreport fuer das Service-Meeting — je Monat und Techniker: Anzahl Besuche, gelöst beim ersten Versuch, SLA-eingehalten, Auslastung. Checkbox-Felder nicht aufsummierbar (Plattform).</description>
     <format>Summary</format>
     <groupingsDown>
         <dateGranularity>Month</dateGranularity>
