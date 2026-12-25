@@ -117,3 +117,26 @@ und gegen die Orgs gemessen (CLI: `sf data query --target-org Test-Org/Prod-Org`
   SLA-Scheduler registriert: Job `08eWU00000y9xTCYAY`, CRON `0 30 1 * * ?`.
 - **Phase-4-Manifest** (Reports/LWC/CRT) im Repo, noch NICHT validiert/deployt —
   Report-Risiko: `dateGranularity=Month` ohne Repo-Präzedenz (21× `Day`).
+
+## Developer-Befunde Teil 3 (25.12., Review-Runde)
+- **Phase 4 deployt** (Reports/LWC/ReportType/FlexiPages, 8 Komponenten, 0 Fehler):
+  - `Einsatz_Planung_RecordPage` (RecordPage, Template `flexipage:recordHomeTemplateDesktop`, Region `main`)
+  - `Meine_Einsaetze_AppPage` (AppPage, Template **`flexipage:defaultAppHomeTemplate`**, Region `main` —
+    `appHomeTemplateDesktop` existiert NICHT, Validator-Fehler)
+  - ReportType-Cross-Objekt-Felder muessen im ReportType als Spalte deklariert sein
+    (`Kunde__c.Name`, `Fall__c.CaseNumber`, `Techniker__c.Name` — Haus-Prezedenz SCRUM561),
+    sonst `Invalid field name: Einsatz__c$Kunde__c.Name` im Report.
+  - Report-`description` max 255 Zeichen (CI-Hartfehler).
+  - LWC-Template: `{idx, number}` ungueltig (LWC1196 Komma-Operator) — `{idx}` geht.
+- **CI-Rot-Falle:** Apex-Gate-Stufe 2 "in sync" — Testklassen muessen VOR dem CI-Lauf
+  in der Test-Org deployed sein, sonst "Test-Org holds a different version".
+- **Coverage-Gate:** >=75% je geaenderter Klasse; VorschlagTest +3, CaseGuardTest +5 Tests.
+- **GEMESSEN:** `Database.Stateful`-Batch serialisiert Zaehler zwischen Chunk-Transaktionen —
+  `Database.executeBatch` im Test sieht die Zaehler NICHT; start/execute/finish direkt aufrufen.
+- **GEMESSEN:** `applyPlanungGates` respektiert `suppressPlanungGuards` jetzt auch beim Insert.
+- **GEMESSEN:** `Test.getQueueableJobs()` existiert in dieser Apex-Version NICHT (Compile-Fehler) —
+  Idempotenz ueber Zweitlauf-Assert statt Job-Count.
+- **Delete-Guard** (Review 25097a): `EinsatzTrigger before delete` -> `EinsatzHandler.beforeDelete`;
+  nur Status Abgesagt loeschbar. Historie ist Master-Detail — Kinder vor Eltern loeschen.
+- **CI GRUEN** auf Head `18f6210` (Run 51825032550); Tests 32/32 in Test-Org.
+- Ticket: "Inueberpruefung", Assignee architect-agent (Kommentar 25099).
