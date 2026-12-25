@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Affected_Customer_Count__c</fullName>
-    <label>Affected customers</label>
     <description>SCRUM-564 Product Recall: rollup COUNT of Recall_Customer__c rows (AC13 overview).</description>
+    <label>Affected customers</label>
     <summaryForeignKey>Recall_Customer__c.Recall__c</summaryForeignKey>
     <summaryOperation>count</summaryOperation>
+    <trackTrending>false</trackTrending>
     <type>Summary</type>
 </CustomField>

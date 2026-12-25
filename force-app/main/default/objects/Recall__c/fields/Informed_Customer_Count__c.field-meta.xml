@@ -1,14 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Informed_Customer_Count__c</fullName>
-    <label>Informed customers</label>
     <description>SCRUM-564 Product Recall: rollup COUNT of Recall_Customer__c rows with Status != Not_Informed (AC13).</description>
-    <summaryForeignKey>Recall_Customer__c.Recall__c</summaryForeignKey>
-    <summaryOperation>count</summaryOperation>
+    <label>Informed customers</label>
     <summaryFilterItems>
         <field>Recall_Customer__c.Status__c</field>
         <operation>notEqual</operation>
         <value>Not_Informed</value>
     </summaryFilterItems>
+    <summaryForeignKey>Recall_Customer__c.Recall__c</summaryForeignKey>
+    <summaryOperation>count</summaryOperation>
+    <trackTrending>false</trackTrending>
     <type>Summary</type>
 </CustomField>

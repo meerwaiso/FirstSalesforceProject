@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Delivery_To__c</fullName>
-    <label>Delivered to</label>
     <description>SCRUM-564 Product Recall: delivery-window scope mode, inclusive.</description>
+    <label>Delivered to</label>
     <required>false</required>
+    <trackTrending>false</trackTrending>
     <type>Date</type>
 </CustomField>

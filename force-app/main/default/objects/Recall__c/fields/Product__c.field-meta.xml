@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Product__c</fullName>
-    <label>Product</label>
+    <deleteConstraint>SetNull</deleteConstraint>
     <description>SCRUM-564 Product Recall: affected product; scope filters devices on it. Required per design, enforced by RecallHandler guard: Product2 forbids restrict/cascade delete options, so metadata cannot mark it required.</description>
+    <label>Product</label>
+    <referenceTo>Product2</referenceTo>
     <relationshipLabel>Recalls</relationshipLabel>
     <relationshipName>Recalls</relationshipName>
-    <referenceTo>Product2</referenceTo>
     <required>false</required>
-    <trackFeedHistory>false</trackFeedHistory>
-    <trackHistory>false</trackHistory>
+    <trackTrending>false</trackTrending>
     <type>Lookup</type>
 </CustomField>
