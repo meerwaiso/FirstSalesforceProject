@@ -1,5 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <actionOverrides>
+        <actionName>View</actionName>
+        <content>Einsatz_Planung_RecordPage</content>
+        <formFactor>Large</formFactor>
+        <skipRecordTypeSelect>false</skipRecordTypeSelect>
+        <type>Flexipage</type>
+    </actionOverrides>
     <deploymentStatus>Deployed</deploymentStatus>
     <description>SCRUM-565: Einsatzplanung fuer Servicetechniker. Besuch beim Kunden, geplant durch Disposition; Qualifikations-Hartsperre, Termin-/Fahrtzeit-Konflikte, Umbuchung bei Ausfall, SLA 2/5 Arbeitstage. OWD Private; Zugriff ueber Owner (Techniker), Apex-managed Shares fuer Vertrieb (Haus 509) und viewAll-PS.</description>
     <enableHistory>false</enableHistory>

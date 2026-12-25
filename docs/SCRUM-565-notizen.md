@@ -140,3 +140,51 @@ und gegen die Orgs gemessen (CLI: `sf data query --target-org Test-Org/Prod-Org`
   nur Status Abgesagt loeschbar. Historie ist Master-Detail — Kinder vor Eltern loeschen.
 - **CI GRUEN** auf Head `18f6210` (Run 51825032550); Tests 32/32 in Test-Org.
 - Ticket: "Inueberpruefung", Assignee architect-agent (Kommentar 25099).
+
+## Developer-Befunde Teil 4 — O-1 Placement (25.12.2026, Branch feature/SCRUM-565-lightning-placement)
+
+### Befunde
+- Setup-/App-Builder-Seiten (FlexiPageList, Page-Detail, viewPageAssignments) rendern unter
+  Automation NICHT: 26 Probes, 5 Browser-Konfigurationen (Chromium headless, headed Xvfb,
+  System-Chrome-Kanal, UA-/webdriver-Override, 1920x1080): "CSS Error"-Dialog + dauerhaftes
+  "Loading..."; textContent 13886 vs. innerText 1559 (Inhalt da, unsichtbar). Aura-Seiten
+  (Object Manager, App Manager) rendern. => Manueller Setup-UI-Weg fuer Agenten nicht
+  durchfuehrbar; Metadaten-Route ist der einzige automatisierbare Weg.
+- CLI/Metadata/Tooling: kein Page-Assignment-Typ (Registry), `sf lightning` = nur dev,
+  Tooling API keine FlexiPage-Aktivierung (SCRUM-411-Befund). Offizielle Doku: Aktivierung =
+  App-Builder-UI ODER View-Action-Override => deploybar ueber actionOverrides.
+- House-Pattern (508 e819e15 / 509 0bf2013 / 564-Notizen; DOM-verifiziert via 564-E2E 25.12.):
+  actionOverride im Objekt-Meta = Aktivierung:
+  View / content=Einsatz_Planung_RecordPage / formFactor=Large / skipRecordTypeSelect=false /
+  type=Flexipage. Deploy 0AfWU00000eDqPx0AK Succeeded; DOM-Readback: Karte
+  "Techniker-Vorschlaege" rendert auf /lightning/r/Einsatz__c/a10WU0000Sps8ZcYQI/view.
+- Nebeneffekt bare Page (564-Notizen dokumentiert, "keine Related Lists/Feed"): Standard-
+  felder/Related-Lists verschwinden => 565-E2E "Record-Page-Felder"
+  (Status/Geplant/SLA-Endtermin) wuerfe rot + Design Z317 ("Abschluss editing ueber die
+  Standard-Record-Seite") verletzt.
+  => FlexiPage auf rich page gehoben (Shape Packt Account_Record_Page, adaptiert):
+  header=force:highlightsPanel; maintabs=flexipage:tab (Detail active=true, dann
+  Related-Lists); detailTabContent=force:detailPanel; relatedTabContent=force:relatedListContainer;
+  main=einsatzVorschlag + flexipage:tabset. Validator-Befund: flexiPageRegions nutzen
+  `itemInstances` (NICHT `componentInstances` — letzteres wird abgelehnt).
+- Tab-Weg (Technikersicht): CustomTab `Meine_Einsaetze` (lwcComponent=meineEinsaetze, Haus-Shape
+  508 Commission_Finance_Overview) + Target lightning__Tab + tabSettings Visible in
+  SCRUM565_Einsatz_Techniker. URL-Format (507-Spec gemessen): `/lightning/n/<DevName>` —
+  `/lightning/t/` leitet auf Home um (auch hier gemessen). DOM-Readback:
+  `c-meine-einsaetze` rendert auf /lightning/n/Meine_Einsaetze ("Meine Technikerbesuche").
+- CLI-Retrieve ist in diesem Worktree unzuverlaessig ("Nothing retrieved" fuer existierende
+  Komponenten — Tooling-Query beweist Gegenteil: CustomTab Id 01rWU00001dwG8gYAE).
+  Verifikation via Tooling-API/DOM, nicht via Retrieve.
+- Rich-Page-Validierung zweischrittig fehlgeschlagen -> Fixes:
+  (a) "mode REPLACE, Parent-Region existiert nicht" -> `<parentFlexiPage>flexipage__default_rec_L</parentFlexiPage>`
+  (Plattform-Default-Parent, EquipmentCalibration-Praezedenz);
+  (b) "componentInstance doesn't have an identifier" -> eindeutiger `<identifier>` je
+  componentInstance (API v53+-Anforderung). Validate 0AfWU00000eDqmX0AS gruen (12/12),
+  Deploy Succeeded (c369bb0).
+- DOM-Readback FINAL (45 s): /lightning/r/Einsatz__c/a10WU0000Sps8ZcYQI/view -> len 1566,
+  hatStatus/hatSLA/hatGeplant/hatVorschlag ALLE true. Highlights-Panel ("Technikerbesuch
+  EPR-0000" + Aktions-Buttons), Vorschlags-Karte und Detail-Felder (Status/Geplant/
+  SLA-Endtermin) gerendert — E2E-Assertionen erfuellt. Tab /lightning/n/Meine_Einsaetze:
+  `c-meine-einsaetze` rendert (Bestand, 507-URL-Format).
+- E2E-Spec-Headerkommentar ("rendert CURRENT Classic-Layout ... NICHT aktiv platziert",
+  Befund T-565-1) ist damit veraltet; Feld-Test sollte unveraendert gruen laufen (Tester-Domain).

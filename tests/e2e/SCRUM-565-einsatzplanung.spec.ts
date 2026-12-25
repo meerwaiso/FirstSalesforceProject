@@ -7,18 +7,21 @@ import path from 'node:path';
  *
  * Geprüft (DOM/Report-Live-Reads, keine SOQL-Only-Beweise):
  *  - AC14: Fall-Record-Page zeigt den nächsten Einsatz (Datum + Techniker).
- *  - AC7:  Report "Einsatz_Neuplanung" rendert die Umbuchungsliste (Fixture).
+ *  - AC7:  Report "Einsatz_Neuplanung" rendert die Umbuchungsliste (Fixture)
+ *          + Sortierung (SLA aufsteigend, Gleichstand Dringlich vor Normal).
  *  - AC16: Report "Einsatz_Monat" rendert die Monatsübersicht (Gruppen + Total).
  *  - Record-Page-Felder: Status/SLA-Endtermin auf der Einsatz-Record-Page.
+ *  - Placement (PR #310): Vorschlags-Karte auf der Rich Page + Tab
+ *    "Meine Einsaetze" unter /lightning/n/.
  *
  * FIXTURE-SEED: tests/e2e/probes/SCRUM565_seed.apex (idempotent, via sf apex run).
  * DOM-Fakten (geprobe 25.12.2026, Test-Org):
  *  - Report rendert im Frame mit url-Teilerhalt; Zeilen via innerText des Frames.
  *  - Case-Page: Tabs Activity|Details|Chatter, Related-List "Technikerbesuche (Fall)".
- *  - Einsatz-Record-Page rendert CURRENT Classic-Layout (Feld-Edit-Buttons) —
- *    die FlexiPage Einsatz_Planung_RecordPage ist NICHT aktiv platziert
- *    (Befund T-565-1, separater Bug-Ticket; LWC-Karte "Techniker-Vorschlaege"
- *    wird deshalb NICHT gerendert —hier NICHT getestet, s. Coverage-Tabelle).
+ *  - Placement (PR #310, Befund T-565-1 aufgelöst): Die Einsatz-Record-Page rendert
+ *   JETZT die Rich Page (actionOverride) mit Detail-Feldern UND der Karte
+ *    "Techniker-Vorschlaege"; der Tab Meine_Einsaetze rendert c-meine-einsaetze
+ *    unter /lightning/n/Meine_Einsaetze (/lightning/t/ leitet auf Home um).
  */
 
 const REPORT_NEUPLANUNG = '00OWU00000SPFVD2A5';
@@ -183,13 +186,34 @@ test.describe('[SCRUM-565] Einsatzplanung E2E', () => {
   });
 
   // ---- Record-Page-Felder (Basis für Disposition) ---------------------------
-  test('Einsatz-Record-Page zeigt Status + SLA-Endtermin der Fixture', async ({ page }) => {
+  test('Einsatz-Record-Page (Rich Page) zeigt Felder + Vorschlags-Karte', async ({ page }) => {
     await page.goto(`/lightning/r/Einsatz__c/${einsatzGeplantId}/view`, { waitUntil: 'domcontentloaded', timeout: 60000 });
     await page.locator('div.slds-global-header, one-appnav').first().waitFor({ state: 'visible', timeout: 60000 });
-    await page.waitForTimeout(4000);
+    // Rich Page + Aura-Karte brauchen Render-Zeit; bis zu 30 s pollen.
+    await expect
+      .poll(async () => (await page.evaluate(() => document.body.innerText)).includes('Techniker-Vorschlaege'), {
+        timeout: 30000, message: 'Rich Page rendert die Vorschlags-Karte (PR #310)',
+      })
+      .toBe(true);
+    await page.waitForTimeout(2000);
     const body = await page.evaluate(() => document.body.innerText);
     expect(body, 'Record-Page zeigt Status Feld').toMatch(/Status/);
     expect(body, 'Record-Page zeigt Wert Geplant').toMatch(/Geplant/);
     expect(body, 'Record-Page zeigt SLA-Endtermin').toMatch(/SLA-Endtermin/i);
+  });
+
+  // ---- Placement (PR #310): Tab "Meine Einsaetze" unter /lightning/n/ -------
+  test('Tab Meine_Einsaetze rendert die Technikersicht-Karte', async ({ page }) => {
+    await page.goto('/lightning/n/Meine_Einsaetze', { waitUntil: 'domcontentloaded', timeout: 60000 });
+    await page.locator('div.slds-global-header, one-appnav').first().waitFor({ state: 'visible', timeout: 60000 });
+    // Karten-Titel ist im Template unconditional — sein Erscheinen beweist,
+    // dass c-meine-einsaetze gerendert wird (nicht Classic/Home).
+    await expect
+      .poll(async () => (await page.evaluate(() => document.body.innerText)).includes('Meine Technikerbesuche'), {
+        timeout: 30000, message: 'Tab /lightning/n/Meine_Einsaetze rendert die Karte',
+      })
+      .toBe(true);
+    const comp = await page.locator('c-meine-einsaetze').count();
+    expect(comp, 'c-meine-einsaetze im DOM').toBeGreaterThan(0);
   });
 });

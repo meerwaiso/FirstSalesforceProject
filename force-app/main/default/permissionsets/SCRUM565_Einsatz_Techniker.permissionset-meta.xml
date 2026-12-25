@@ -247,4 +247,8 @@
         <field>Techniker_Qualifikation__c.Techniker__c</field>
         <readable>true</readable>
     </fieldPermissions>
+    <tabSettings>
+        <tab>Meine_Einsaetze</tab>
+        <visibility>Visible</visibility>
+    </tabSettings>
 </PermissionSet>

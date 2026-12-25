@@ -5,6 +5,7 @@
     <masterLabel>Meine Einsaetze</masterLabel>
     <description>SCRUM-565: Technikersicht — eigene Besuche heute bis +7 Tage mit Kunde, Adresse, Ansprechpartner, Geraeten und Problem-Beschreibung. Platzierung (App-Page/Utility Bar) = Org-Step 3.</description>
     <targets>
+        <target>lightning__Tab</target>
         <target>lightning__AppPage</target>
         <target>lightning__UtilityBar</target>
     </targets>
