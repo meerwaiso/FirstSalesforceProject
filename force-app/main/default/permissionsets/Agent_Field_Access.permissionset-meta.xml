@@ -2765,6 +2765,11 @@
     </fieldPermissions>
     <fieldPermissions>
         <editable>true</editable>
+        <field>Techniker_Qualifikation__c.Techniker__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
         <field>User.SCRUM428_Verfuigung__c</field>
         <readable>true</readable>
     </fieldPermissions>
