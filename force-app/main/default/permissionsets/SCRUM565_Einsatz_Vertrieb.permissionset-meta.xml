@@ -5,146 +5,146 @@
     <description>SCRUM-565: Vertrieb sieht Einsätze seiner Kunden via Apex-Shares (kein viewAll); interne Notizen/Taetigkeit unsichtbar (D10).</description>
     <label>SCRUM565 Einsatz Vertrieb</label>
     <objectPermissions>
-        <allowCreate>0</allowCreate>
-        <allowDelete>0</allowDelete>
-        <allowEdit>0</allowEdit>
-        <allowRead>1</allowRead>
+        <allowCreate>false</allowCreate>
+        <allowDelete>false</allowDelete>
+        <allowEdit>false</allowEdit>
+        <allowRead>true</allowRead>
         <modifyAllRecords>false</modifyAllRecords>
         <object>Einsatz__c</object>
-        <viewAllRecords>0</viewAllRecords>
+        <viewAllRecords>false</viewAllRecords>
     </objectPermissions>
     <objectPermissions>
-        <allowCreate>0</allowCreate>
-        <allowDelete>0</allowDelete>
-        <allowEdit>0</allowEdit>
-        <allowRead>1</allowRead>
+        <allowCreate>false</allowCreate>
+        <allowDelete>false</allowDelete>
+        <allowEdit>false</allowEdit>
+        <allowRead>true</allowRead>
         <modifyAllRecords>false</modifyAllRecords>
         <object>Einsatz_Geraet__c</object>
-        <viewAllRecords>0</viewAllRecords>
+        <viewAllRecords>false</viewAllRecords>
     </objectPermissions>
     <fieldPermissions>
-        <editable>0</editable>
+        <editable>false</editable>
         <field>Einsatz__c.Fall__c</field>
-        <readable>1</readable>
+        <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
-        <editable>0</editable>
+        <editable>false</editable>
         <field>Einsatz__c.Auftrag_Beschreibung__c</field>
-        <readable>1</readable>
+        <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
-        <editable>0</editable>
+        <editable>false</editable>
         <field>Einsatz__c.Geschaetzte_Dauer__c</field>
-        <readable>1</readable>
+        <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
-        <editable>0</editable>
+        <editable>false</editable>
         <field>Einsatz__c.Dringlichkeit__c</field>
-        <readable>1</readable>
+        <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
-        <editable>0</editable>
+        <editable>false</editable>
         <field>Einsatz__c.Qualifikation_Benoetigt__c</field>
-        <readable>1</readable>
+        <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
-        <editable>0</editable>
+        <editable>false</editable>
         <field>Einsatz__c.Techniker__c</field>
-        <readable>1</readable>
+        <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
-        <editable>0</editable>
+        <editable>false</editable>
         <field>Einsatz__c.Start_Zeitpunkt__c</field>
-        <readable>1</readable>
+        <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
-        <editable>0</editable>
+        <editable>false</editable>
         <field>Einsatz__c.Ende_Zeitpunkt__c</field>
-        <readable>1</readable>
+        <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
-        <editable>0</editable>
+        <editable>false</editable>
         <field>Einsatz__c.Status__c</field>
-        <readable>1</readable>
+        <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
-        <editable>0</editable>
+        <editable>false</editable>
         <field>Einsatz__c.SLA_Endtermin__c</field>
-        <readable>1</readable>
+        <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
-        <editable>0</editable>
+        <editable>false</editable>
         <field>Einsatz__c.Neuplanung_Sortierung__c</field>
-        <readable>1</readable>
+        <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
-        <editable>0</editable>
+        <editable>false</editable>
         <field>Einsatz__c.Ausnahme_Grund__c</field>
-        <readable>1</readable>
+        <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
-        <editable>0</editable>
+        <editable>false</editable>
         <field>Einsatz__c.Absage_Grund__c</field>
-        <readable>1</readable>
+        <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
-        <editable>0</editable>
+        <editable>false</editable>
         <field>Einsatz__c.Aenderungs_Grund__c</field>
-        <readable>1</readable>
+        <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
-        <editable>0</editable>
+        <editable>false</editable>
         <field>Einsatz__c.Ankunft_Zeitpunkt__c</field>
-        <readable>1</readable>
+        <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
-        <editable>0</editable>
+        <editable>false</editable>
         <field>Einsatz__c.Abgang_Zeitpunkt__c</field>
-        <readable>1</readable>
+        <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
-        <editable>0</editable>
+        <editable>false</editable>
         <field>Einsatz__c.Geloest__c</field>
-        <readable>1</readable>
+        <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
-        <editable>0</editable>
+        <editable>false</editable>
         <field>Einsatz__c.Ursprung_Einsatz__c</field>
-        <readable>1</readable>
+        <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
-        <editable>0</editable>
+        <editable>false</editable>
         <field>Einsatz__c.Erinnerung_Disposition_Gesendet__c</field>
-        <readable>1</readable>
+        <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
-        <editable>0</editable>
+        <editable>false</editable>
         <field>Einsatz__c.Eskalation_Leitung_Gesendet__c</field>
-        <readable>1</readable>
+        <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
-        <editable>0</editable>
+        <editable>false</editable>
         <field>Einsatz__c.Fall_Besitzer_Informiert__c</field>
-        <readable>1</readable>
+        <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
-        <editable>0</editable>
+        <editable>false</editable>
         <field>Einsatz__c.Qualifikations_Warnung_Gesendet__c</field>
-        <readable>1</readable>
+        <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
-        <editable>0</editable>
+        <editable>false</editable>
         <field>Einsatz__c.SLA_Eingehalten__c</field>
-        <readable>1</readable>
+        <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
-        <editable>0</editable>
+        <editable>false</editable>
         <field>Case.Naechster_Einsatz_Datum__c</field>
-        <readable>1</readable>
+        <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
-        <editable>0</editable>
+        <editable>false</editable>
         <field>Case.Naechster_Einsatz_Techniker__c</field>
-        <readable>1</readable>
+        <readable>true</readable>
     </fieldPermissions>
 </PermissionSet>
