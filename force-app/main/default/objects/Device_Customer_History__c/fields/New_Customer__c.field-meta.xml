@@ -3,6 +3,8 @@
     <fullName>New_Customer__c</fullName>
     <label>New customer</label>
     <description>SCRUM-564 Product Recall: customer after the change.</description>
+    <relationshipLabel>New customer histories</relationshipLabel>
+    <relationshipName>New_Customer_Histories</relationshipName>
     <referenceTo>Account</referenceTo>
     <required>false</required>
     <trackFeedHistory>false</trackFeedHistory>

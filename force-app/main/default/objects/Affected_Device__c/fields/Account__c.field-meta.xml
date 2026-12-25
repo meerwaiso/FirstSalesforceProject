@@ -7,6 +7,7 @@
     <relationshipName>Affected_Device_Accounts</relationshipName>
     <referenceTo>Account</referenceTo>
     <required>true</required>
+    <deleteConstraint>Restrict</deleteConstraint>
     <trackFeedHistory>false</trackFeedHistory>
     <trackHistory>false</trackHistory>
     <type>Lookup</type>

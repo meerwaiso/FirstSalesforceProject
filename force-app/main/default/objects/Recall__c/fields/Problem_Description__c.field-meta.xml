@@ -2,9 +2,9 @@
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Problem_Description__c</fullName>
     <label>Problem description</label>
-    <description>SCRUM-564 Product Recall: what went wrong; required.</description>
+    <description>SCRUM-564 Product Recall: what went wrong. Required per design - enforced by RecallHandler guard (LongTextArea cannot be required in metadata).</description>
     <length>32768</length>
     <visibleLines>3</visibleLines>
-    <required>true</required>
+    <required>false</required>
     <type>LongTextArea</type>
 </CustomField>

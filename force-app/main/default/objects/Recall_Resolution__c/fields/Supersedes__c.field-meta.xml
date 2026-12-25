@@ -3,6 +3,8 @@
     <fullName>Supersedes__c</fullName>
     <label>Supersedes</label>
     <description>SCRUM-564 Product Recall: correction references the original entry (AC14 pattern like Recall_Contact__c).</description>
+    <relationshipLabel>Superseded resolution entries</relationshipLabel>
+    <relationshipName>Recall_Resolution_Supersedes</relationshipName>
     <referenceTo>Recall_Resolution__c</referenceTo>
     <required>false</required>
     <trackFeedHistory>false</trackFeedHistory>

@@ -3,6 +3,8 @@
     <fullName>Supersedes__c</fullName>
     <label>Supersedes</label>
     <description>SCRUM-564 Product Recall: correction references the original entry (AC14); immutable rows are never changed, a correction is added.</description>
+    <relationshipLabel>Superseded contact entries</relationshipLabel>
+    <relationshipName>Recall_Contact_Supersedes</relationshipName>
     <referenceTo>Recall_Contact__c</referenceTo>
     <required>false</required>
     <trackFeedHistory>false</trackFeedHistory>

@@ -3,7 +3,7 @@
     <fullName>Affected_Device_Count__c</fullName>
     <label>Affected devices</label>
     <description>SCRUM-564 Product Recall: rollup COUNT of Affected_Device__c rows (AC13 overview).</description>
-    <summaryForeignKey>Recall__c</summaryForeignKey>
+    <summaryForeignKey>Affected_Device__c.Recall__c</summaryForeignKey>
     <summaryOperation>count</summaryOperation>
     <type>Summary</type>
 </CustomField>

@@ -3,6 +3,8 @@
     <fullName>Approved_By__c</fullName>
     <label>Approved by</label>
     <description>SCRUM-564 Product Recall: system sets the approving head of quality.</description>
+    <relationshipLabel>Approved by users</relationshipLabel>
+    <relationshipName>Recall_Approved_By</relationshipName>
     <referenceTo>User</referenceTo>
     <required>false</required>
     <trackFeedHistory>false</trackFeedHistory>

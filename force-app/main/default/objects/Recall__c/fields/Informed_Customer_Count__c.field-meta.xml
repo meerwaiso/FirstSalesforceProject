@@ -3,10 +3,10 @@
     <fullName>Informed_Customer_Count__c</fullName>
     <label>Informed customers</label>
     <description>SCRUM-564 Product Recall: rollup COUNT of Recall_Customer__c rows with Status != Not_Informed (AC13).</description>
-    <summaryForeignKey>Recall__c</summaryForeignKey>
+    <summaryForeignKey>Recall_Customer__c.Recall__c</summaryForeignKey>
     <summaryOperation>count</summaryOperation>
     <summaryFilterItems>
-        <field>Status__c</field>
+        <field>Recall_Customer__c.Status__c</field>
         <operation>notEqual</operation>
         <value>Not_Informed</value>
     </summaryFilterItems>

@@ -3,6 +3,8 @@
     <fullName>Former_Customer__c</fullName>
     <label>Former customer</label>
     <description>SCRUM-564 Product Recall: customer before the change.</description>
+    <relationshipLabel>Former customer histories</relationshipLabel>
+    <relationshipName>Former_Customer_Histories</relationshipName>
     <referenceTo>Account</referenceTo>
     <required>false</required>
     <trackFeedHistory>false</trackFeedHistory>

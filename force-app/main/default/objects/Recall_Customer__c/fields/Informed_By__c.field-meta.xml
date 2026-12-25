@@ -3,6 +3,8 @@
     <fullName>Informed_By__c</fullName>
     <label>Informed by</label>
     <description>SCRUM-564 Product Recall: system sets the confirming user.</description>
+    <relationshipLabel>Informed by users</relationshipLabel>
+    <relationshipName>Recall_Customer_Informed_By</relationshipName>
     <referenceTo>User</referenceTo>
     <required>false</required>
     <trackFeedHistory>false</trackFeedHistory>
