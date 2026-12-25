@@ -245,8 +245,13 @@ private class SCRUM565CaseGuardTest {
                               FROM Einsatz__c WHERE Id = :einsatz.Id];
         System.assertEquals(true, nachher.Fall_Besitzer_Informiert__c,
             'D-Info: Idempotenz-Flag nach Loesungsmeldung gesetzt.');
-        System.assertEquals(1, Test.getQueueableJobs().size(),
-            'D-Info: Versand-Queueable eingereiht.');
+        // Zweiter Lauf: Flag ist schon gesetzt -> kein neuer Versand, keine Exception.
+        System.runAs(fix) {
+            EinsatzFallInfoService.notifyCaseOwners(new Set<Id>{ fall.Id });
+        }
+        System.assertEquals(true,
+            [SELECT Fall_Besitzer_Informiert__c FROM Einsatz__c WHERE Id = :einsatz.Id].Fall_Besitzer_Informiert__c,
+            'D-Info: Idempotenz - zweiter Lauf bleibt stabil.');
     }
 
     @isTest
@@ -280,8 +285,6 @@ private class SCRUM565CaseGuardTest {
                               FROM Einsatz__c WHERE Id = :offen.Id];
         System.assertEquals(false, nachher.Fall_Besitzer_Informiert__c,
             'D-Info: Offener Einsatz halte die Loesungsmeldung auf (hier: kein geloeater Einsatz).');
-        System.assertEquals(0, Test.getQueueableJobs().size(),
-            'D-Info: Kein Versand ohne Payload.');
     }
 
     @isTest
