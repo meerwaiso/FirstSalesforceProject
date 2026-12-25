@@ -439,8 +439,11 @@ private class SCRUM565PlanungGateTest {
         }
 
         System.runAs(disp) {
-            Einsatz__c fresh = [SELECT Id, Start_Zeitpunkt__c FROM Einsatz__c WHERE Id = :geplant.Id];
+            // GEMESSEN 25.12.: Ende-Zeitpunkt muss mit verschoben werden,
+            // sonst feuert die VR Ende_Nach_Start VOR Gate f (Testdaten-Fehler).
+            Einsatz__c fresh = [SELECT Id, Start_Zeitpunkt__c, Ende_Zeitpunkt__c FROM Einsatz__c WHERE Id = :geplant.Id];
             fresh.Start_Zeitpunkt__c = tagUm(montag, 14);
+            fresh.Ende_Zeitpunkt__c = tagUm(montag, 16);
             Boolean threw = false;
             try {
                 update fresh;
@@ -450,8 +453,9 @@ private class SCRUM565PlanungGateTest {
             System.assert(threw, 'Gate f: Planungsaenderung ohne Grund muss blockieren (Audit wer/wann/warum).');
 
             // Mit Grund -> geht, und die Historie wird geschrieben.
-            Einsatz__c fresh2 = [SELECT Id, Start_Zeitpunkt__c FROM Einsatz__c WHERE Id = :geplant.Id];
+            Einsatz__c fresh2 = [SELECT Id, Start_Zeitpunkt__c, Ende_Zeitpunkt__c FROM Einsatz__c WHERE Id = :geplant.Id];
             fresh2.Start_Zeitpunkt__c = tagUm(montag, 14);
+            fresh2.Ende_Zeitpunkt__c = tagUm(montag, 16);
             fresh2.Aenderungs_Grund__c = 'Technikerwanted umgebucht (Krankheit).';
             update fresh2;
 
