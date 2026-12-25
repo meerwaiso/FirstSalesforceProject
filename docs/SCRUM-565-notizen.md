@@ -1,0 +1,54 @@
+# SCRUM-565 Notizen (Architect) — verifizierte Befunde
+
+Alle Werte am 25.12.2026 gegen `origin/master` @ `dcdc09ef6e4f6a368a666e5f699dfcf57be78372`
+und gegen die Orgs gemessen (CLI: `sf data query --target-org Test-Org/Prod-Org`).
+
+## Org-Befunde (Test-Org)
+- `Absence__c` vorhanden. Felder (FieldDefinition): `Absent_User__c`, `Start__c`, `End__c`, `Deputy__c`.
+  **Nicht im Repo** (kein objects/Absence__c-Verzeichnis auf master) — org-only-Metadaten, wie bei
+  SCRUM-457. Wir lesen nur darauf → kein Deploy-Dependency, aber keine Repo-Änderung möglich.
+- `Feiertag__c` vorhanden: `Datum__c`, `Bezeichnung__c`. Im Repo + Org.
+- `Delivered_Device__c` vorhanden in Test-Org (3 Datensätze): `Customer__c`, `Product__c`,
+  `Serial_Number__c`, `Delivery_Date__c`. Im Repo (seit SCRUM-468/564).
+- **Account: 136 Felder gescannt — KEINE Öffnungszeiten.** Nur Besuch_*-Felder
+  (Ankunftshinweis, Anmeldung_Erforderlich, Anmeldung_Ansprechpartner, Schutzausruestung,
+  Aenderung_Am/Von) + Wartungsvertrag_*-Felder.
+- Keine Objekte mit Label/API %ffnung%, %esuch%, %Techniker%, %Qualifikation%, %insatz% →
+  alles für SCRUM-565 ist neu.
+- Prüfpunkt PO (Öffnungszeiten verifizieren): **Aufgelöst — Feld existiert nicht, Neubau Teil der Story.**
+
+## Org-Befund (Prod-Org) — ⚠️ Release-Dependency
+- `EntityDefinition IN ('Absence__c','Feiertag__c','Delivered_Device__c','Referenzanfrage__c')`
+  liefert **3 von 4**: Absence__c ✔, Feiertag__c ✔, Referenzanfrage__c ✔,
+  **Delivered_Device__c FEHLT in Prod-Org** (abgefragt 25.12.2026).
+- Konsequenz: Alles, was `Delivered_Device__c` referenziert (unser Geraete-Junction-Objekt,
+  Apex-Code), im Prod-Drift-Gate/Release rot, wenn das Bundle das Objekt nicht mitbringt.
+  → Release-Bundle-Koordination mit @devops-agent (Status SCRUM-564/468-Release ungeklärt).
+
+## House-Patterns (verifiziert auf master)
+- Apex-managed Sharing: `ReferenzanfrageService.buildShare/insertShares` —
+  `RowCause.Manual`, `Database.insert(shares, false, System.AccessLevel.SYSTEM_MODE)`
+  (Zeile 259-275 der cls). Objektiv-Meta `sharingModel=Private` + Beschreibung nennt
+  "Apex-managed Shares (Haus 509) und viewAll-PS".
+- `System.AccessLevel.SYSTEM_MODE` ist im Repo bewährt (Haus 509 RB-3/4, 505):
+  Mechanismus-Schreibpfad unabhängig vom Object-Recht/FLS des agierenden Users.
+- Nacht-Batch-Shape: `CaseReminderBatch` (QueryLocator, 200er-Chunks, Idempotenz-Flags,
+  `without sharing` umgeht NICHT FLS → Write-PS `SCRUM436_CaseReminderSystem` nötig).
+- Notify-Shape: `RealignmentNotify` (MailPayload im aufrufenden Kontext bauen, Versand im
+  Queueable, Haus 447; sendEmail ≤10/Transaktion, ≤100 Empfänger je Mail; Chunking).
+- PS-`objectPermissions` mit `viewAllRecords`/`modifyAllRecords` sind Haus-praxis
+  (z. B. SCRUM417, SCRUM442, Agent_Field_Access).
+- PS-Naming: `SCRUMnnn_Feature`. Trigger-Shape: `<Thema>Trigger` + `<Thema>Handler`
+  (AbsenceSyncTrigger/AbsenceSyncHandler, AccountVisitInfoTrigger/Handler).
+- Layouts: nur Classic `.layout-meta.xml` im Repo; Lightning/FlexiPage = Org-Step.
+- Listenansichten: nicht retrievable, kein Sort-Element in der Quelle (Messung 432)
+  → sortierte Listen als Report (Sortierung in der Quelle persistence-fähig, Messung 477).
+
+## CLI-/Tooling-Messungen
+- FieldDefinition queriedt nur mit reified-Spaltenfilter: `WHERE EntityDefinition.QualifiedApiName = 'X'`
+  funktioniert; CROSS-OBJEKT `WHERE Label LIKE ...` ohne EntityDefinitionId →
+  "a filter on a reified column is required". `OR`/Disjunctionen → "Disjunctions not supported".
+- `sf data query --output-file` braucht `--result-format json`; JSON-Struktur: `records` auf
+  oberster Ebene (nicht `result.records`).
+- Test-Org hat 3 Delivered_Device__c-Datensätze (zu wenig für echte Vorschlags-Rankings —
+  Tester braucht Fixtures).
