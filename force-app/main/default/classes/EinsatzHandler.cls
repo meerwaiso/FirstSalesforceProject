@@ -133,8 +133,6 @@ public without sharing class EinsatzHandler {
                     + 'veraendert werden. Korrektur bitte ueber Einsatz-Korrektur anlegen.');
             }
         }
-        if (hasAnyError(newList)) { return; }
-
         applyPlanungGates(newList, oldMap);
         roleGuards(newList, oldMap);
     }
@@ -195,15 +193,14 @@ public without sharing class EinsatzHandler {
         }
     }
 
-    private static boolean hasAnyError(List<Einsatz__c> records) {
-        for (Einsatz__c e : records) { if (e.hasError()) { return true; } }
-        return false;
-    }
-
     /**
      * Planungs-Hartsperren a-d + f (alle bulkified, <=4 SOQL pro Event, keine
      * SOQL in Loops). Gate f: Aenderungs_Grund__c Pflicht bei
      * Planungsaenderung eines BESTEHENDEN Satzes.
+     *
+     * Anmerkung: Mehrere addError je Satz sind zulässig — die Gates sind
+     * bewusst nicht auf "erster Fehler stoppt" verkürzt (SObject hat kein
+     * hasError()).
      */
     private static void applyPlanungGates(List<Einsatz__c> newList, Map<Id, Einsatz__c> oldMap) {
         if (newList == null || newList.isEmpty()) { return; }
@@ -321,7 +318,7 @@ public without sharing class EinsatzHandler {
             }
 
             // Gate b: keine Abwesenheit (Techniker + Status Geplant/In_Einsatz).
-            if (planungskontext && !e.hasError() && e.Techniker__c != null
+            if (planungskontext && e.Techniker__c != null
                 && e.Status__c != null
                 && (e.Status__c == ST_GEPLANT || e.Status__c == ST_IN_EINSATZ)
                 && e.Start_Zeitpunkt__c != null && e.Ende_Zeitpunkt__c != null) {
@@ -332,7 +329,7 @@ public without sharing class EinsatzHandler {
             }
 
             // Gate c: keine Ueberlappung; >=1h Fahrt bei unterschiedlichem Kunden.
-            if (planungskontext && !e.hasError() && e.Techniker__c != null
+            if (planungskontext && e.Techniker__c != null
                 && e.Start_Zeitpunkt__c != null && e.Ende_Zeitpunkt__c != null
                 && einsaetzeByTech.containsKey(e.Techniker__c)) {
                 String fehler = uberlappungOderFahrt(e, einsaetzeByTech.get(e.Techniker__c));
@@ -340,7 +337,7 @@ public without sharing class EinsatzHandler {
             }
 
             // Gate d: ausserhalb Oeffnungszeiten -> Ausnahme_Grund Pflicht.
-            if (planungskontext && !e.hasError() && startTag != null && e.Kunde__c != null
+            if (planungskontext && startTag != null && e.Kunde__c != null
                 && e.Start_Zeitpunkt__c != null) {
                 List<Oeffnungszeiten__c> fenster = ozByKunde.get(e.Kunde__c);
                 if (outserhalbOeffnungszeiten(fenster, startTag, e.Start_Zeitpunkt__c)
@@ -357,7 +354,7 @@ public without sharing class EinsatzHandler {
             // ("If a visit is moved or given to somebody else ... why") —
             // und der Techniker hat laut FLS-Matrix kein Edit-Recht auf
             // Aenderungs_Grund__c, die Kette wuerde sonst totkicken.
-            if (!e.hasError() && old != null
+            if (old != null
                 && planungGeaendertFuerGrund(old, e)
                 && String.isBlank(e.Aenderungs_Grund__c)) {
                 e.addError('SCRUM-565: Eine Planungsaenderung braucht einen Grund '

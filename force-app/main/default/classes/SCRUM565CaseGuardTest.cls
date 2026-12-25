@@ -124,7 +124,7 @@ private class SCRUM565CaseGuardTest {
 
     // ---- D13: Folge-Einsatz bei ungelöstem Abschluss ------------------------
     @isTest
-    static void testFollowUp_un geloestErzeugtFolgeEinsatz() {
+    static void testFollowUp_ungeloestErzeugtFolgeEinsatz() {
         Account kunde = new Account(Name = 'Kunde Guard FU');
         insert kunde;
         Date montag = kommenderMontag();

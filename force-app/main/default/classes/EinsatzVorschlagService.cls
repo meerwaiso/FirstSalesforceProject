@@ -201,9 +201,11 @@ public without sharing class EinsatzVorschlagService {
             if (a.kenntKunden != b.kenntKunden) {
                 return a.kenntKunden ? -1 : 1; // kennt Kunde zuerst (DESC)
             }
-            int frei = b.freieStunden.compareTo(a.freieStunden); // meiste Zeit zuerst
+            // meiste Zeit zuerst (DESC)
+            Integer frei = b.freieStunden.compareTo(a.freieStunden);
             if (frei != 0) { return frei; }
-            return a.userId.compareTo(b.userId); // Tie-Break: Id AUFSTEIGEND
+            // Tie-Break: Id AUFSTEIGEND (Id hat kein compareTo — String-Vergleich)
+            return String.valueOf(a.userId).compareTo(String.valueOf(b.userId));
         }
     }
 
