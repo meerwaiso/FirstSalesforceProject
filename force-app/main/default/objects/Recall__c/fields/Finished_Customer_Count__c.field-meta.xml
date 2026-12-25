@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Finished_Customer_Count__c</fullName>
+    <label>Finished customers</label>
+    <description>SCRUM-564 Product Recall: rollup COUNT of Recall_Customer__c rows with Status = Finished (AC13).</description>
+    <summaryForeignKey>Recall__c</summaryForeignKey>
+    <summaryOperation>count</summaryOperation>
+    <summaryFilterItems>
+        <field>Status__c</field>
+        <operation>equals</operation>
+        <value>Finished</value>
+    </summaryFilterItems>
+    <type>Summary</type>
+</CustomField>

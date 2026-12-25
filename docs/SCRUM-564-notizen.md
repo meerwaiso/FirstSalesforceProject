@@ -12,3 +12,20 @@
 - FLS-Fallback 459/505: Trigger-DML laeuft im FLS-Modus des agierenden Users → jede PS, die einen Schreibpfad feuern kann, braucht Edit-FLS auf jedem geschriebenen Feld (auch required=false-Lookups, SCRUM-550-Befund).
 - Jira: transition-ID fuer "In Bearbeitung" = 21 (SCRUM-Board). Assignee-String: developer-agent.
 - Offene Defaults im Design: Q1 QM+Sales, Q2 Rolle via PS, Q3 Mo-Fr, Q4 zwei Stufen; O-2 Move-Alt-Kunde bleibt Open; O-6 Service liest keine fremden Statements.
+## Developer-Notizen (SCRUM-564 Implementierung)
+
+- Worktree: /home/fino/Desktop/SoftwareProjects/Salesforce/wt-564, Branch feature/SCRUM-564-product-recall (von 9c2d2fa).
+- DESIGN-KONFLIKT (gemessen, Repo-Beweis): MD-Kinder koennen NICHT Private sein — alle 7 MD-Kinder-Objekte im Repo sind ControlledByParent (grep sharingModel). Design will aber Private fuer RCT/RRS (sensitive Personendaten, O-6).
+  -> LOESUNG (Implementierung): RCT.Recall_Customer__c und RRS.Affected_Device__c als LOOKUP (required=true) statt MD, OWD Private bleibt so erosbar wie designt. Alles andere wie Design. In Jira-Kommentar an Architect-flagged (Review kann ablehnen).
+- OWD-Enums in object-meta (verifiziert via Repo + Metadata-Doku): Read = Public Read Only, Private, ReadWrite, ControlledByParent. 5 Register-Objekte = Read; RCU/ADP/History = ControlledByParent (MD-Kinder von Read-Eltern); RCT/RRS = Private.
+- apiVersion 62.0 (alle cls-meta.xml), Meta-Shape: <apiVersion>62.0</apiVersion>.
+- Rollup-Summary-Feld: Element heisst summaryForeignKey (NICHT summaryForeignKeyField — write_file-Lintblocker), Operationen: equals/notEqual/lessThan/... (NICHT 'equal'). ZWEI Rollups auf Recall__c mit selbem summaryForeignKey 'Recall__c' (RCU und ADP haben beide ein MD-Feld Recall__c) — Ambiguitaet? Phase-1-Deploy klrt. Fallback: zaehlen im Controller (Aggregate-SOQL).
+- Guard-Patterns (verifiziert): Refused save = record.addError('msg') (DemoDevicGuard); Throws = eigene Klasse 'public class XException extends Exception {}' (DiscountApprovalService:21); Immutabilitaet = Trigger.oldMap-Check in before update/delete (CommissionStatementLockTrigger — CHECK OLD STATUS, nicht new).
+- Workingdays: CaseReminderService.workingDaysBetween (Epoch-Anker 1970-01-01=Do, Math.mod(off,7), Mo-Fr = w>=4 || w<=1; Apex Date hat KEIN dayOfWeek()).
+- Absence-Aufloesung: AbsenceSyncHandler.consider — latest End__c gewinnt, Ties -> String(Id) vergleich; Fenster offen wenn End__c >= today; Felder: Absent_User__c, Deputy__c, Start__c, End__c. Absence__c ist ORG-ONLY (nicht im Repo) — Apex darf es lesen (Objekt existiert in Test-Org), aber nie re-deployen. ACHTUNG: Test-Klassen die Absence__c fixturen -> Objekt existiert in Test-Org, OK.
+- Mail-Limits: RealignmentNotify.sendCapped — Limits.getLimitEmailInvocations() - getEmailInvocations(), Chunk <= 10 Owner, je Chunk EIN sendEmail, <= 100 To je Message; bei erschöpftem Limit kein Hard-Fail.
+- Escalation: ReferenzEscalationBatch — User.ManagerId, Fallback ohne Manager = Log.
+- Case-Formula: objects/Case/fields/*.field-meta.xml ohne Case.object-meta.xml deploybar (Wartungsvertrag-Anzeige liegt so im Repo). Text-Formula OHNE <length>.
+- Description in field-meta: NICHT <length>/<x> als Rohtext — unescaped <...> bricht XML (write_file-Lint fing das).
+- Validate-Test-Level: Default RunLocalTests; NoTestRun nicht fuer validate zulaessig (Help gemessen). Deploy start hat --test-level NoTestRun.
+- Phase-1-Deploy-Strategie: validate (RunLocalTests default) -> deploy start. Bei Budget-UNKNOWN_EXCEPTION: Budget pruefen, nicht in vollen Fenster retryen.

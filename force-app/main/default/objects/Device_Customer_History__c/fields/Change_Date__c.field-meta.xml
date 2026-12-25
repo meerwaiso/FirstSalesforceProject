@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Change_Date__c</fullName>
+    <label>Change date</label>
+    <description>SCRUM-564 Product Recall: system sets Date.today() at insert.</description>
+    <required>false</required>
+    <type>Date</type>
+</CustomField>

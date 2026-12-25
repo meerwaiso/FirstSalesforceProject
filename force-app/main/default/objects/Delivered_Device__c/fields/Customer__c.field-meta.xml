@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Customer__c</fullName>
+    <label>Customer</label>
+    <description>SCRUM-564 Product Recall: the customer this device stands with today. Change writes a Device_Customer_History__c row and mid-recall move logic.</description>
+    <relationshipLabel>Delivered devices</relationshipLabel>
+    <relationshipName>Delivered_Devices</relationshipName>
+    <referenceTo>Account</referenceTo>
+    <required>true</required>
+    <trackFeedHistory>false</trackFeedHistory>
+    <trackHistory>false</trackHistory>
+    <type>Lookup</type>
+</CustomField>

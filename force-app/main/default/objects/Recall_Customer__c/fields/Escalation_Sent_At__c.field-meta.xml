@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Escalation_Sent_At__c</fullName>
+    <label>Escalation sent</label>
+    <description>SCRUM-564 Product Recall: set once when deadline passed without contact (manager + head of quality), never again.</description>
+    <required>false</required>
+    <type>DateTime</type>
+</CustomField>
