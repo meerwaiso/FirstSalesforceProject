@@ -122,8 +122,11 @@ test.describe('SCRUM-564 Product Recall E2E', () => {
     const edit = page.getByRole('button', { name: 'Edit Customer statement' });
     await expect(edit, 'Feld-Edit-Button fuer Statement muss vorhanden sein').toBeVisible({ timeout: 30000 });
     await edit.click();
-    const stmtInput = page.locator('input[name="Statement__c"], textarea[name="Statement__c"]').first();
-    await expect(stmtInput, 'Statement-Feld muss im Edit-Modus erreichbar sein').toBeVisible({ timeout: 30000 });
+    // LongTextArea rendert als textarea OHNE name-Attribut (gemessen, SCRUM-506-Variante):
+    // Locator = textarea, Richtigkeit gegen den Inhalt verifiziert.
+    const stmtInput = page.locator('textarea').first();
+    await expect(stmtInput, 'Statement-Textarea muss im Edit-Modus erreichbar sein').toBeVisible({ timeout: 30000 });
+    expect(await stmtInput.inputValue(), 'Richtiges Feld erwischt: Textarea traegt den Original-Statement').toContain('TEST-564 E2E Erstkontakt');
     await stmtInput.fill('TEST-564 MUTATED — dieser Wert darf NICHT persistieren');
     const save = page.getByRole('button', { name: 'Save', exact: true }).first();
     await expect(save, 'Save-Button muss erscheinen').toBeVisible({ timeout: 15000 });
@@ -156,8 +159,10 @@ test.describe('SCRUM-564 Product Recall E2E', () => {
     const edit = page.getByRole('button', { name: 'Edit Notes' });
     await expect(edit, 'Feld-Edit-Button fuer Notes muss vorhanden sein').toBeVisible({ timeout: 30000 });
     await edit.click();
-    const notesInput = page.locator('input[name="Notes__c"], textarea[name="Notes__c"]').first();
-    await expect(notesInput, 'Notes-Feld muss im Edit-Modus erreichbar sein').toBeVisible({ timeout: 30000 });
+    // LongTextArea rendert als textarea OHNE name-Attribut (gemessen): Locator + Inhalts-Check.
+    const notesInput = page.locator('textarea').first();
+    await expect(notesInput, 'Notes-Textarea muss im Edit-Modus erreichbar sein').toBeVisible({ timeout: 30000 });
+    expect(await notesInput.inputValue(), 'Richtiges Feld erwischt: Textarea traegt den Original-NOTES').toContain('TEST-564 E2E Resolution');
     await notesInput.fill('TEST-564 MUTATED — dieser Wert darf NICHT persistieren');
     const save = page.getByRole('button', { name: 'Save', exact: true }).first();
     await expect(save, 'Save-Button muss erscheinen').toBeVisible({ timeout: 15000 });
