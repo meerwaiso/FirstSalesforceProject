@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-565 AC-Absagegruende (Design-Komponente 6): Gruppierung
+     Absage_Grund__c (Fehleinsätze und warum). Filter Status=Abgesagt,
+     damit die Gruppe leerer Absage_Grund__c-Werte (VR verlangt den Grund
+     nur bei Abgesagt) nicht als eigene Zeile missverstanden wird.
+     timeFrameFilter explizit INTERVAL_CUSTOM 2000-2099 (Memory). -->
+<Report xmlns="http://soap.sforce.com/2006/04/metadata">
+    <!-- GRUPPIERUNGSFELDER NICHT in <columns> (Haus-Befund 467/520):
+         Absage_Grund__c ist groupingsDown. -->
+    <columns>
+        <field>Einsatz__c$Name</field>
+    </columns>
+    <columns>
+        <field>Einsatz__c$Kunde__c.Name</field>
+    </columns>
+    <columns>
+        <field>Einsatz__c$Start_Zeitpunkt__c</field>
+    </columns>
+    <columns>
+        <field>Einsatz__c$Fall__c.CaseNumber</field>
+    </columns>
+    <description>SCRUM-565: Absagegruende — je Grund die Anzahl abgesagter Technikerbesuche (Fehleinsätze und warum). Der Absage-Grund ist beim Status Abgesagt pflicht (Validierungsregel Absage_Grund_Pflicht); der Fall darf durch die Absage nicht versehentlich geschlossen werden (Fall-Sperre CaseEinsatzGuard).</description>
+    <filter>
+        <criteriaItems>
+            <column>Einsatz__c$Status__c</column>
+            <columnToColumn>false</columnToColumn>
+            <isUnlocked>false</isUnlocked>
+            <operator>equals</operator>
+            <value>Abgesagt</value>
+        </criteriaItems>
+        <language>en_US</language>
+    </filter>
+    <format>Summary</format>
+    <groupingsDown>
+        <field>Einsatz__c$Absage_Grund__c</field>
+        <sortOrder>Asc</sortOrder>
+    </groupingsDown>
+    <name>Einsatz_Absagegruende</name>
+    <params>
+        <name>co</name>
+        <value>1</value>
+    </params>
+    <reportType>SCRUM565_Einsatzuebersicht__c</reportType>
+    <scope>organization</scope>
+    <showDetails>true</showDetails>
+    <showGrandTotal>true</showGrandTotal>
+    <showSubTotals>true</showSubTotals>
+    <timeFrameFilter>
+        <dateColumn>Einsatz__c$Start_Zeitpunkt__c</dateColumn>
+        <endDate>2099-12-31</endDate>
+        <interval>INTERVAL_CUSTOM</interval>
+        <startDate>2000-01-01</startDate>
+    </timeFrameFilter>
+</Report>

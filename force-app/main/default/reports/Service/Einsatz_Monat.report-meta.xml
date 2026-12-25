@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-565 AC-Monatsauswertung (Design-Komponente 6): Gruppierung Monat
+     (Start) + Techniker; Kennzahlen Anzahl Einsätze (Records/Subtotals),
+     Geloest beim ersten Versuch, SLA_Eingehalten, Summe Geschaetzte_Dauer
+     (Auslastung). Checkbox-Felder (Geloest/SLA_Eingehalten) kann die Org
+     NICHT aufsummieren (kein SUM auf Checkbox) — sie erscheinen als
+     Zeilenspalten, die Anzahl je Gruppe liefert die Record-Count-Subtotal.
+     Restrisiko: dateGranularity Month hat keinen Repo-Prezedenz (alle 21
+     Vorkommen = Day) — Deploy-Validator ist das Oracle (Haus ADR-7).
+     timeFrameFilter explizit INTERVAL_CUSTOM 2000-2099 (Memory). -->
+<Report xmlns="http://soap.sforce.com/2006/04/metadata">
+    <!-- GRUPPIERUNGSFELDER NICHT in <columns> (Haus-Befund 467/520):
+         Start_Zeitpunkt__c (Month) und Techniker__c.Name sind
+         groupingsDown. -->
+    <columns>
+        <field>Einsatz__c$Name</field>
+    </columns>
+    <columns>
+        <field>Einsatz__c$Status__c</field>
+    </columns>
+    <columns>
+        <field>Einsatz__c$Dringlichkeit__c</field>
+    </columns>
+    <columns>
+        <field>Einsatz__c$Geloest__c</field>
+    </columns>
+    <columns>
+        <field>Einsatz__c$SLA_Eingehalten__c</field>
+    </columns>
+    <columns>
+        <aggregateTypes>Sum</aggregateTypes>
+        <field>Einsatz__c$Geschaetzte_Dauer__c</field>
+    </columns>
+    <description>SCRUM-565: Monatsreport fuer das Service-Meeting — je Monat und Techniker: Anzahl Besuche, gelöst beim ersten Versuch (Geloest), SLA-eingehalten, Summe der geschaetzten Dauer (Auslastung). Die Anzahl je Gruppe liefert die Subtotal-Zeile; Checkbox-Felder sind nicht aufsummierbar (Plattform).</description>
+    <format>Summary</format>
+    <groupingsDown>
+        <dateGranularity>Month</dateGranularity>
+        <field>Einsatz__c$Start_Zeitpunkt__c</field>
+        <sortOrder>Desc</sortOrder>
+    </groupingsDown>
+    <groupingsDown>
+        <field>Einsatz__c$Techniker__c.Name</field>
+        <sortOrder>Asc</sortOrder>
+    </groupingsDown>
+    <name>Einsatz_Monat</name>
+    <params>
+        <name>co</name>
+        <value>1</value>
+    </params>
+    <reportType>SCRUM565_Einsatzuebersicht__c</reportType>
+    <scope>organization</scope>
+    <showDetails>true</showDetails>
+    <showGrandTotal>true</showGrandTotal>
+    <showSubTotals>true</showSubTotals>
+    <timeFrameFilter>
+        <dateColumn>Einsatz__c$Start_Zeitpunkt__c</dateColumn>
+        <endDate>2099-12-31</endDate>
+        <interval>INTERVAL_CUSTOM</interval>
+        <startDate>2000-01-01</startDate>
+    </timeFrameFilter>
+</Report>

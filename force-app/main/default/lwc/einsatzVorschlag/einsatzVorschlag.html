@@ -1,0 +1,54 @@
+<template>
+    <lightning-card title="Techniker-Vorschlaege" icon-name="standard:candidate">
+        <template if:true={isLoading}>
+            <lightning-spinner alternative-text="Lade Vorschlaege"></lightning-spinner>
+        </template>
+        <template if:true={error}>
+            <div class="slds-text-color_error slds-p-around_small">{error}</div>
+        </template>
+        <template if:true={hasVorschlaege}>
+            <div class="slds-p-around_small">
+                <table class="slds-table slds-table_cell-buffer slds-table_bordered">
+                    <thead>
+                        <tr>
+                            <th scope="col">#</th>
+                            <th scope="col">Techniker</th>
+                            <th scope="col">kennt den Kunden</th>
+                            <th scope="col">freie Stunden</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <template for:each={vorschlaege} for:item="v" for:index="idx">
+                            <tr key={v.userId}>
+                                <td>{idx, number}</td>
+                                <td>{v.name}</td>
+                                <td>
+                                    <template if:true={v.kenntKunden}>
+                                        <lightning-icon icon-name="utility:success" size="x-small"></lightning-icon>
+                                    </template>
+                                    <template if:false={v.kenntKunden}>
+                                        <lightning-icon icon-name="utility:info" size="x-small"></lightning-icon>
+                                    </template>
+                                </td>
+                                <td>{v.freieStunden}</td>
+                            </tr>
+                        </template>
+                    </tbody>
+                </table>
+                <p class="slds-text-body_small slds-p-top_small">
+                    Vorschlaege sind suggestiv — die Disposition entscheidet und traegt den
+                    Techniker manuell ein.
+                </p>
+            </div>
+        </template>
+        <template if:false={hasVorschlaege}>
+            <template if:false={isLoading}>
+                <template if:false={error}>
+                    <div class="slds-p-around_small slds-text-body_regular">
+                        Keine passende Techniker-Kandidaten gefunden.
+                    </div>
+                </template>
+            </template>
+        </template>
+    </lightning-card>
+</template>

@@ -470,6 +470,46 @@ public without sharing class EinsatzHandler {
         recomputeCaseRollup(oldList);
     }
 
+    // ============================================================ CASE CLOSE GUARD
+    /**
+     * Fall-Sperre (D6): IsClosed false->true nur, wenn kein Einsatz mit
+     * Status Geplant/In_Einsatz/Zur_Neuplanung fuer den Fall existiert.
+     * Anfrage blockiert NICHT; Zur_Neuplanung schon (freigegebene Einsätze
+     * duerfen nicht verwaist). Bulkified: 1 SOQL pro Event.
+     */
+    public static void caseCloseGuard(List<Case> newList, Map<Id, Case> oldMap) {
+        if (newList == null || newList.isEmpty()) { return; }
+        Set<Id> neuGeschlossen = new Set<Id>();
+        for (Case c : newList) {
+            Case old = oldMap.get(c.Id);
+            if (old != null && old.IsClosed == false && c.IsClosed == true) {
+                neuGeschlossen.add(c.Id);
+            }
+        }
+        if (neuGeschlossen.isEmpty()) { return; }
+
+        Map<Id, List<Einsatz__c>> offenByFall = new Map<Id, List<Einsatz__c>>();
+        for (Einsatz__c e : [
+                SELECT Id, Fall__c, Status__c
+                FROM Einsatz__c
+                WHERE Fall__c IN :neuGeschlossen
+                  AND Status__c IN ('Geplant', 'In_Einsatz', 'Zur_Neuplanung')]) {
+            if (!offenByFall.containsKey(e.Fall__c)) {
+                offenByFall.put(e.Fall__c, new List<Einsatz__c>());
+            }
+            offenByFall.get(e.Fall__c).add(e);
+        }
+        if (offenByFall.isEmpty()) { return; }
+
+        for (Case c : newList) {
+            if (!offenByFall.containsKey(c.Id)) { continue; }
+            c.addError('SCRUM-565: Der Fall hat noch offene(n) Technikerbesuch '
+                + '(Geplant/In_Einsatz/Zur_Neuplanung) und kann daher nicht '
+                + 'geschlossen werden. Bitte den Einsatz zuerst abschliessen '
+                + 'oder absagen.');
+        }
+    }
+
     // ============================================================ HELPERS
 
     private static boolean planungGeaendert(Einsatz__c old, Einsatz__c neu) {
