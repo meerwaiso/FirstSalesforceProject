@@ -92,16 +92,19 @@ public class RecallHandler {
 
         // Close guard needs the RCU states: ONE grouped query, no SOQL in loops.
         if (!closeCheckIds.isEmpty()) {
-            Map<Id, Boolean> allFinished = new Map<Id, Boolean>();
+            // House finding 2026-09-19: SUM(CASE WHEN ...) wird vom Org-Compiler
+            // abgelehnt — zaehlen in Apex aus der geholten Liste.
             Map<Id, Integer> openByRecall = new Map<Id, Integer>();
-            for (AggregateResult ar : [
-                SELECT Recall__c, SUM(CASE WHEN Status__c = 'Finished' THEN 0 ELSE 1 END) openCnt
+            for (Recall_Customer__c r : [
+                SELECT Recall__c, Status__c
                 FROM Recall_Customer__c
                 WHERE Recall__c IN :closeCheckIds
-                GROUP BY Recall__c
             ]) {
-                Object o = ar.get('openCnt');
-                openByRecall.put((Id) ar.get('Recall__c'), o == null ? 0 : Integer.valueOf(o));
+                Integer cur = openByRecall.containsKey(r.Recall__c) ? openByRecall.get(r.Recall__c) : 0;
+                if (r.Status__c != 'Finished') {
+                    cur++;
+                }
+                openByRecall.put(r.Recall__c, cur);
             }
             for (Recall__c r : newRecords) {
                 if (closeCheckIds.contains(r.Id)) {

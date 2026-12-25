@@ -123,16 +123,21 @@ public class RecallResolutionHandler {
             if (!toResolve.isEmpty()) {
                 update toResolve;
             }
-            // 2) recount the parent recall customers from the DB state
-            Map<String, AggregateResult> aggByPair = new Map<String, AggregateResult>();
-            for (AggregateResult ar : [
-                SELECT Recall__c, Account__c, COUNT(Id) total,
-                       SUM(CASE WHEN Status__c = 'Open' THEN 1 ELSE 0 END) openCnt
+            // 2) recount the parent recall customers from the DB state.
+            // House finding 2026-09-19: SUM(CASE WHEN ...) wird vom
+            // Org-Compiler abgelehnt — zaehlen in Apex aus der geholten Liste.
+            Map<String, Integer> totalByPair = new Map<String, Integer>();
+            Map<String, Integer> openByPair = new Map<String, Integer>();
+            for (Affected_Device__c a : [
+                SELECT Recall__c, Account__c, Status__c
                 FROM Affected_Device__c
                 WHERE Recall__c IN :recallIds
-                GROUP BY Recall__c, Account__c
             ]) {
-                aggByPair.put(RecallScopeService.rcuKey((Id) ar.get('Recall__c'), (Id) ar.get('Account__c')), ar);
+                String k = RecallScopeService.rcuKey(a.Recall__c, a.Account__c);
+                totalByPair.put(k, (totalByPair.containsKey(k) ? totalByPair.get(k) : 0) + 1);
+                if (a.Status__c == 'Open') {
+                    openByPair.put(k, (openByPair.containsKey(k) ? openByPair.get(k) : 0) + 1);
+                }
             }
             List<Recall_Customer__c> rcuUpdate = new List<Recall_Customer__c>();
             for (Recall_Customer__c r : [
@@ -144,13 +149,8 @@ public class RecallResolutionHandler {
                 if (!pairs.contains(key)) {
                     continue;
                 }
-                AggregateResult ar = aggByPair.get(key);
-                if (ar == null) {
-                    continue;
-                }
-                Integer total = Integer.valueOf(ar.get('total'));
-                Object o = ar.get('openCnt');
-                Integer open = o == null ? 0 : Integer.valueOf(o);
+                Integer total = totalByPair.containsKey(key) ? totalByPair.get(key) : 0;
+                Integer open = openByPair.containsKey(key) ? openByPair.get(key) : 0;
                 r.Device_Total__c = total;
                 r.Device_Open__c = open;
                 if (open == 0 && total > 0 && r.Status__c != 'Finished') {

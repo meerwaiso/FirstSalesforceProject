@@ -271,17 +271,19 @@ public class DeliveredDeviceHandler {
         if (accountIds.isEmpty()) {
             return;
         }
+        // House finding 2026-09-19 (CaseEscalationKunde): SUM(CASE WHEN ...) wird
+        // vom Org-Compiler abgelehnt — zaehlen in Apex aus der geholten Liste.
         Map<Id, Integer> totalByAccount = new Map<Id, Integer>();
         Map<Id, Integer> openByAccount = new Map<Id, Integer>();
-        for (AggregateResult ar : [
-            SELECT Account__c, COUNT(Id) total, SUM(CASE WHEN Status__c = 'Open' THEN 1 ELSE 0 END) openCnt
+        for (Affected_Device__c a : [
+            SELECT Account__c, Status__c
             FROM Affected_Device__c
             WHERE Recall__c IN :recallIds AND Account__c IN :accountIds
-            GROUP BY Account__c
         ]) {
-            totalByAccount.put((Id) ar.get('Account__c'), Integer.valueOf(ar.get('total')));
-            Object o = ar.get('openCnt');
-            openByAccount.put((Id) ar.get('Account__c'), o == null ? 0 : Integer.valueOf(o));
+            totalByAccount.put(a.Account__c, (totalByAccount.containsKey(a.Account__c) ? totalByAccount.get(a.Account__c) : 0) + 1);
+            if (a.Status__c == 'Open') {
+                openByAccount.put(a.Account__c, (openByAccount.containsKey(a.Account__c) ? openByAccount.get(a.Account__c) : 0) + 1);
+            }
         }
         for (Recall_Customer__c r : rcuInsert) {
             r.Device_Total__c = totalByAccount.containsKey(r.Account__c) ? totalByAccount.get(r.Account__c) : 0;
