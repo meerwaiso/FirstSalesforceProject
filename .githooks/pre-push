@@ -1,11 +1,13 @@
 #!/bin/sh
-# pre-push — the two org-free PR checks, run locally before the push reaches CI.
+# pre-push — the org-free PR checks, run locally before the push reaches CI.
 #
-# Same commands as the CI job "Apex tests independent of the org" (ci.yml):
+# Same checks as in ci.yml, plus one that predicts a red Apex gate:
 #   scripts/test-hygiene-gate.py      no SeeAllData, no fixed users in new test code
 #   scripts/agent-field-access.py     Agent_Field_Access matches the fields in force-app
-# Both need no org and take well under a second. On SCRUM-544 (19.12.2026) five
-# of nine CI runs were red on exactly these two checks; each cost ~10 minutes.
+#   scripts/fls-gate.py               every new field is granted by a business permission set
+#   scripts/untested-class-gate.py    no new class that no test can reach (0% coverage)
+# All need no org and take about two seconds together. SCRUM-544 (19.12.2026): five of
+# nine CI runs were red on the first two. SCRUM-564 (25.12.2026): three in a row on the last two.
 #
 # Active once per clone:  git config core.hooksPath .githooks   (npm install does it)
 # The path is relative, so every worktree uses its own checked-out copy.
@@ -33,6 +35,9 @@ done
 rc=0
 python3 scripts/test-hygiene-gate.py --base "$base" || rc=1
 python3 scripts/agent-field-access.py --check --base "$base" || rc=1
+# Without --org it lists every field as "ok, B not checked": show its report only when red.
+fls=$(python3 scripts/fls-gate.py --base "$base" 2>&1) || { printf '%s\n' "$fls" | grep -vE ' A: ok |übersprungen'; rc=1; }
+python3 scripts/untested-class-gate.py --base "$base" || rc=1
 if [ "$rc" -ne 0 ]; then
   echo
   echo "pre-push: blocked — the same check would turn CI red. Fix it, commit, push again."
