@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>SLA_Endtermin__c</fullName>
+    <label>SLA-Endtermin</label>
+    <description>SCRUM-565: Wird bei Insert vom Trigger berechnet (D5: Arbeitstage Mo-Fr abzueglich Feiertag__c; Dringlich 2, Normal 5; Ende des n. Arbeitstags). Write per SYSTEM_MODE (Haus 509).</description>
+    <type>Date</type>
+</CustomField>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Naechster_Einsatz_Techniker__c</fullName>
+    <label>Naechster Einsatz (Techniker)</label>
+    <description>SCRUM-565: Rollup — Name des Technikers des naechsten offenen Einsatzes; Service-Kollegen sehen direkt am Fall, wer kommt.</description>
+    <type>Text</type>
+    <length>120</length>
+    <unique>false</unique></CustomField>

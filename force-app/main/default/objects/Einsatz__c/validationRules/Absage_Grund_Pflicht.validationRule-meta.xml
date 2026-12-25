@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Absage_Grund_Pflicht</fullName>
+    <active>true</active>
+    <description>SCRUM-565: Absage ohne Grund ist undokumentiert — der Grund wandert in die Monatsauswertung (Fehleinsätze).</description>
+    <errorConditionFormula>ISPICKVAL(Status__c, &quot;Abgesagt&quot;) &amp;&amp; ISBLANK(Absage_Grund__c)</errorConditionFormula>
+    <errorMessage>Bei einer Absage muss ein Grund angegeben werden.</errorMessage>
+</ValidationRule>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Naechster_Einsatz_Datum__c</fullName>
+    <label>Naechster Einsatz (Datum)</label>
+    <description>SCRUM-565: Rollup — Startdatum des naechsten offenen Einsatzes (Geplant/In_Einsatz), Write per SYSTEM_MODE aus EinsatzTrigger (Haus 509).</description>
+    <type>Date</type>
+</CustomField>

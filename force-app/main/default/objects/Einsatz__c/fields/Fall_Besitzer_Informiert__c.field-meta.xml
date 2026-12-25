@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Fall_Besitzer_Informiert__c</fullName>
+    <label>Fallbesitzer informiert</label>
+    <description>SCRUM-565: Idempotenz-Flag Fallbesitzer-Info bei Loesung (System).</description>
+    <type>Checkbox</type>
+</CustomField>

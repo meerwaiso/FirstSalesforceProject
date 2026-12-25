@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>SCRUM-565: Besuch-Zeiten je Kunde und Wochentag (Neubau — im Repo und in der Test-Org existierten keine Oeffnungszeiten-Felder, 136 Account-Felder gescannt). Mehrere Fenster pro Wochentag erlaubt; kein Fenster = keine Warnung (D1). Pflege: Disposition/Serviceleitung.</description>
+    <enableHistory>false</enableHistory>
+    <label>Oeffnungszeiten</label>
+    <pluralLabel>Oeffnungszeiten</pluralLabel>
+    <nameField>
+        <displayFormat>OZ-{0000}</displayFormat>
+        <label>Oeffnungszeiten-Nr.</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <sharingModel>Private</sharingModel>
+</CustomObject>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Ende_Zeitpunkt__c</fullName>
+    <label>Endzeitpunkt</label>
+    <description>SCRUM-565: Ende des Einsatzes (Validierung: Ende > Start).</description>
+    <type>DateTime</type>
+</CustomField>

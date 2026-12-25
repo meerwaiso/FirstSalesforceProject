@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Absage_Grund__c</fullName>
+    <label>Absage-Grund</label>
+    <description>SCRUM-565: Pflicht bei Status Abgesagt (Validierungsregel).</description>
+    <type>Text</type>
+    <length>255</length>
+    <unique>false</unique></CustomField>

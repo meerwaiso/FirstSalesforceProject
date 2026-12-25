@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Techniker__c</fullName>
+    <label>Techniker</label>
+    <description>SCRUM-565: Zugewiesener Techniker (Disposition). Owner-Default des Einsatzes.</description>
+    <type>Lookup</type>
+    <referenceTo>User</referenceTo>
+    <relationshipLabel>Technikerbesuche (Techniker)</relationshipLabel>
+    <relationshipName>Technikerbesuche_Techniker</relationshipName></CustomField>

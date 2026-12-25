@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Eskalation_Leitung_Gesendet__c</fullName>
+    <label>Eskalation Leitung gesendet</label>
+    <description>SCRUM-565: Idempotenz-Flag SLA-Eskalation an Serviceleitung (System).</description>
+    <type>Checkbox</type>
+</CustomField>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Qualifikation_Benoetigt__c</fullName>
+    <label>Qualifikation benoetigt</label>
+    <description>SCRUM-565: Benoetigte Qualifikation (D2: Text, kein Picklist). Match gegen Techniker_Qualifikation__c trim + case-insensitive.</description>
+    <type>Text</type>
+    <length>120</length>
+    <unique>false</unique></CustomField>
