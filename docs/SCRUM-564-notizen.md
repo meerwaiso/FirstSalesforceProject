@@ -132,3 +132,21 @@
 - SCHREIB-Falle (2. Vorkommen in diesem Ticket): CJK-Artefakte ('返回' Runde F5, '因此'
   dieses Delta) einschleichen German-Kommentaren — vor Commit neue/gepatchte Kommentare nach
   nicht-lateinischen Zeichen scannen.
+
+## Case-Page-Komposition (25.12.2026, User-Followup Punkt 2 — PR #307)
+
+- User-Befund: die Panel-only Case_Recall_RecordPage wuerde die ganze Case-Seite in Prod
+  ersetzen → Standard-Teile im selben PR nachziehen. Kompositions-Quelle = **Org-Retrieve
+  von Opportunity_Record_Page** (nicht aus dem Kopf gebaut): header → force:highlightsPanel
+  (collapsed=false, numVisibleActions=3, enableActions*=false, hideChatter/Slack=false),
+  main → caseRecallPanel + flexipage:tabset(maintabs: activityTabContent →
+  runtime_sales_activities:activityPanel, detailTabContent → force:detailPanel,
+  feedTabContent → forceChatter:recordFeedContainer), sidebar → flexipage:tabset(sidebartabs:
+  relatedTabContent → force:relatedListContainer, override=NONE, 10 rows, actionBar=true).
+  Template recordHomeTemplateDesktop TRAEGT header+main+sidebar (Org-verifiziert via
+  Opportunity-Seite + erfolgreicher Deploy). pathAssistant/subheader bewusst weglassen
+  (User nannte keine Path-Komponente; subheader gehoert zum WithSubheader-Template).
+- Validate + Deploy Succeeded; Read-back: 12 Komponenten / 9 Regions+Facets in der Org.
+- FlexiPage-Description ≤255 gilt auch hier (Erstentwurf 262 → 224 gekuerzt; 508-Befund
+  bestaetigt). UI-Rendering-Check = Tester-E2E-Scope; Developer-Verifikationsebene =
+  Metadata-Read-back.
