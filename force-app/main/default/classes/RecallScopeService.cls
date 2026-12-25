@@ -155,7 +155,7 @@ public without sharing class RecallScopeService {
         Map<Id, Recall_Customer__c> existingRcu = new Map<Id, Recall_Customer__c>();
         Map<String, Recall_Customer__c> rcuByKey = new Map<String, Recall_Customer__c>();
         for (Recall_Customer__c r : [
-            SELECT Id, Recall__c, Account__c, Status__c, Device_Total__c, Device_Open__c
+            SELECT Id, Recall__c, Account__c, Status__c, Device_Total__c, Device_Open__c, Deadline_At__c
             FROM Recall_Customer__c
             WHERE Recall__c IN :deadlineAnchorByRecall.keySet()
         ]) {
@@ -197,15 +197,14 @@ public without sharing class RecallScopeService {
                 List<Delivered_Device__c> accountDevices = byAccount.get(accountId);
                 String key = rcuKey(r.Id, accountId);
                 Recall_Customer__c rcu = rcuByKey.get(key);
-                boolean reopened = false;
                 if (rcu == null) {
                     rcu = new Recall_Customer__c(
                         Recall__c = r.Id,
                         Account__c = accountId,
                         Status__c = 'Not_Informed',
                         Deadline_At__c = deadline,
-                        Device_Total__c = 0,
-                        Device_Open__c = 0
+                        Device_Total__c = accountDevices.size(),
+                        Device_Open__c = accountDevices.size()
                     );
                     rcuInsert.add(rcu);
                     rcuByKey.put(key, rcu);
@@ -236,15 +235,16 @@ public without sharing class RecallScopeService {
                         rcu.Informed_At__c = null;
                         rcu.Informed_By__c = null;
                         rcu.Finished_At__c = null;
-                        rcuUpdate.add(rcu);
-                        reopened = true;
+                    } else if (rcu.Deadline_At__c == null) {
+                        rcu.Deadline_At__c = deadline;
                     }
                     rcu.Device_Total__c = total;
                     rcu.Device_Open__c = open;
-                    if (!reopened && rcu.Deadline_At__c == null) {
-                        rcu.Deadline_At__c = deadline;
-                        rcuUpdate.add(rcu);
-                    }
+                    // Always persist: a delta can change the counts of an
+                    // existing, non-Finished customer row (house bug found
+                    // 2026-12-25 — the recompute was set in memory but the
+                    // row was only queued for reopen / null-deadline cases).
+                    rcuUpdate.add(rcu);
                 }
                 // ADP rows for the matched devices of this account.
                 for (Delivered_Device__c d : accountDevices) {

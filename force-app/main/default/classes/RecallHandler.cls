@@ -166,8 +166,13 @@ public class RecallHandler {
             if (!roles.contains(PS_QM_HEAD)) {
                 return 'SCRUM-564: only the head of quality (SCRUM564_QM_Head) may approve a recall.';
             }
-            // Compiler typing (deploy-verified 2026-12-25): CreatedBy reads as User here.
-            if (r.CreatedBy != null && r.CreatedBy.Id == UserInfo.getUserId()) {
+            // Self-approval block. Trigger.new.CreatedBy is not reliable across
+            // all DML contexts, so re-read CreatedById fresh — approval is a
+            // low-frequency, single-record op, the targeted SOQL is cheap.
+            // (House pattern DiscountApprovalService.guardDecidable compares a
+            // dedicated creator field read from a freshly queried record.)
+            Id creatorId = [SELECT CreatedById FROM Recall__c WHERE Id = :r.Id LIMIT 1].CreatedById;
+            if (creatorId != null && creatorId == UserInfo.getUserId()) {
                 return 'SCRUM-564: self-approval is not allowed — the person who prepared the recall '
                     + 'cannot approve it (house rule, AC4).';
             }
