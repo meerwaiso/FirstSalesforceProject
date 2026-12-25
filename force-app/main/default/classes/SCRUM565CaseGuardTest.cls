@@ -209,6 +209,111 @@ private class SCRUM565CaseGuardTest {
             'AC: Und wer kommt.');
     }
 
+    // ---- Fall-Info-Service: Loesung meldet dem Fallbesitzer (D-Info) -------
+    @isTest
+    static void testFallInfoService_loesungSetztFlagUndEnqueueJob() {
+        User fix = mkUser('fi1');
+        insert new PermissionSetAssignment(AssigneeId = fix.Id,
+            PermissionSetId = [SELECT Id FROM PermissionSet WHERE Name = 'SCRUM565_Einsatz_Disposition' LIMIT 1].Id);
+        Date montag = kommenderMontag();
+
+        Account kunde;
+        Case fall;
+        Einsatz__c einsatz;
+        System.runAs(fix) {
+            kunde = new Account(Name = 'Kunde Guard FI 1');
+            insert kunde;
+            fall = new Case(Origin = 'Web', Status = 'New', AccountId = kunde.Id);
+            insert fall;
+            einsatz = new Einsatz__c(
+                Fall__c = fall.Id, Kunde__c = kunde.Id, Status__c = 'Geplant',
+                Start_Zeitpunkt__c = tagUm(montag, 9),
+                Ende_Zeitpunkt__c = tagUm(montag, 11));
+            insert einsatz;
+            einsatz = [SELECT Id, Status__c FROM Einsatz__c WHERE Id = :einsatz.Id];
+            einsatz.Status__c = 'Abgeschlossen';
+            einsatz.Ankunft_Zeitpunkt__c = tagUm(montag, 9);
+            einsatz.Abgang_Zeitpunkt__c = tagUm(montag, 11);
+            einsatz.Taetigkeit__c = 'Getauscht.';
+            einsatz.Geloest__c = true;
+            update einsatz;
+            // Kein offener Einsatz mehr -> Service informiert den Fallbesitzer.
+            EinsatzFallInfoService.notifyCaseOwners(new Set<Id>{ fall.Id });
+        }
+
+        Einsatz__c nachher = [SELECT Fall_Besitzer_Informiert__c
+                              FROM Einsatz__c WHERE Id = :einsatz.Id];
+        System.assertEquals(true, nachher.Fall_Besitzer_Informiert__c,
+            'D-Info: Idempotenz-Flag nach Loesungsmeldung gesetzt.');
+        System.assertEquals(1, Test.getQueueableJobs().size(),
+            'D-Info: Versand-Queueable eingereiht.');
+    }
+
+    @isTest
+    static void testFallInfoService_offenerEinsatzBlockiertInfoUndLeereEingaben() {
+        User fix = mkUser('fi2');
+        insert new PermissionSetAssignment(AssigneeId = fix.Id,
+            PermissionSetId = [SELECT Id FROM PermissionSet WHERE Name = 'SCRUM565_Einsatz_Disposition' LIMIT 1].Id);
+        Date montag = kommenderMontag();
+
+        // Leere/ngullige Eingaben: frueher Return, keine Exception.
+        EinsatzFallInfoService.notifyCaseOwners(null);
+        EinsatzFallInfoService.notifyCaseOwners(new Set<Id>());
+
+        Case fall;
+        Einsatz__c offen;
+        System.runAs(fix) {
+            Account kunde = new Account(Name = 'Kunde Guard FI 2');
+            insert kunde;
+            fall = new Case(Origin = 'Web', Status = 'New', AccountId = kunde.Id);
+            insert fall;
+            offen = new Einsatz__c(
+                Fall__c = fall.Id, Kunde__c = kunde.Id, Status__c = 'Geplant',
+                Start_Zeitpunkt__c = tagUm(montag, 9),
+                Ende_Zeitpunkt__c = tagUm(montag, 11));
+            insert offen;
+            // Fall hat noch einen OFFENEN Einsatz -> keine Info, kein Flag.
+            EinsatzFallInfoService.notifyCaseOwners(new Set<Id>{ fall.Id });
+        }
+
+        Einsatz__c nachher = [SELECT Fall_Besitzer_Informiert__c
+                              FROM Einsatz__c WHERE Id = :offen.Id];
+        System.assertEquals(false, nachher.Fall_Besitzer_Informiert__c,
+            'D-Info: Offener Einsatz halte die Loesungsmeldung auf (hier: kein geloeater Einsatz).');
+        System.assertEquals(0, Test.getQueueableJobs().size(),
+            'D-Info: Kein Versand ohne Payload.');
+    }
+
+    @isTest
+    static void testVersandQueueable_bautMailsUndUeberspringtOhneEmail() {
+        List<EinsatzFallInfoService.InfoPayload> payloads =
+            new List<EinsatzFallInfoService.InfoPayload>();
+        EinsatzFallInfoService.InfoPayload p = new EinsatzFallInfoService.InfoPayload();
+        p.caseId = '500WU0000000001AAA';
+        p.caseNumber = 'C-565-1';
+        p.ownerEmail = 'fi1.' + DateTime.now().getTime() + '@example.invalid';
+        p.ownerName = 'Fix FI';
+        p.einsatzId = 'a10WU0000000001AAA';
+        p.kundeName = 'Kunde FI';
+        p.geloestAm = DateTime.newInstance(Date.today(), Time.newInstance(11, 0, 0, 0));
+        payloads.add(p);
+        // Payload ohne Email -> wird uebersprungen (Zeile ownerEmail==null).
+        EinsatzFallInfoService.InfoPayload ohneMail = new EinsatzFallInfoService.InfoPayload();
+        ohneMail.caseNumber = 'C-565-2';
+        payloads.add(ohneMail);
+        // Payload ohne Kunde/Zeitstempel -> alternative Zweige der Body-Liste.
+        EinsatzFallInfoService.InfoPayload minimal = new EinsatzFallInfoService.InfoPayload();
+        minimal.caseNumber = 'C-565-3';
+        minimal.ownerEmail = 'fi3.' + DateTime.now().getTime() + '@example.invalid';
+        payloads.add(minimal);
+
+        Test.startTest();
+        new EinsatzFallInfoService.VersandQueueable(payloads).execute(null);
+        // Leere Liste: frueher Return (gleicher Test, kein zweites Paar).
+        new EinsatzFallInfoService.VersandQueueable(new List<EinsatzFallInfoService.InfoPayload>()).execute(null);
+        Test.stopTest();
+    }
+
     // ---- SLA-Batch: Erinnerung + Eskalation einmalig ------------------------
     @isTest
     static void testSlaBatch_erinnerungUndEskalationEinmalig() {

@@ -54,6 +54,111 @@ private class SCRUM565VorschlagTest {
         return DateTime.newInstance(tag, Time.newInstance(stunde, 0, 0, 0));
     }
 
+    // ---- Aura-Entry-Pfade (Coverage-Gate 25.12.: >=75% je Klasse) ----------
+    @isTest
+    static void testGetVorschlaege_auraEntryUndFehlerPfade() {
+        User tech = mkUser('gv');
+        grantPs(tech, 'SCRUM565_Einsatz_Techniker');
+        Date montag = kommenderMontag();
+
+        Einsatz__c geplant;
+        System.runAs(tech) {
+            Account kunde = new Account(Name = 'Kunde GV 565');
+            insert kunde;
+            geplant = new Einsatz__c(
+                Kunde__c = kunde.Id, Techniker__c = tech.Id, Status__c = 'Geplant',
+                Start_Zeitpunkt__c = tagUm(montag, 9),
+                Ende_Zeitpunkt__c = tagUm(montag, 11),
+                Geschaetzte_Dauer__c = 2);
+            insert geplant;
+        }
+
+        System.runAs(tech) {
+            List<EinsatzVorschlagService.Vorschlag> ergebnis =
+                EinsatzVorschlagService.getVorschlaege(geplant.Id);
+            System.assert(ergebnis != null, 'getVorschlaege liefert eine Liste.');
+
+            Boolean threwOhneId = false;
+            try {
+                EinsatzVorschlagService.getVorschlaege(null);
+            } catch (AuraHandledException ex) {
+                threwOhneId = true;
+            }
+            System.assert(threwOhneId, 'Ohne EinsatzId: AuraHandledException.');
+
+            Boolean threwUnbekannt = false;
+            try {
+                EinsatzVorschlagService.getVorschlaege('a100000000000001AAA');
+            } catch (AuraHandledException ex) {
+                threwUnbekannt = true;
+            }
+            System.assert(threwUnbekannt, 'Unbekannter Einsatz: AuraHandledException.');
+        }
+    }
+
+    @isTest
+    static void testGetMeineEinsaetze_technikersichtMitAdresseUndGeraeten() {
+        User tech = mkUser('gm');
+        grantPs(tech, 'SCRUM565_Einsatz_Techniker');
+        User disp = mkUser('gmd');
+        grantPs(disp, 'SCRUM565_Einsatz_Disposition');
+
+        // Product2 + Delivered_Device + Junction braucht Create-Rechte:
+        // nur Disposition hat C/E auf Einsatz_Geraet__c (Techniker: nur R).
+        System.runAs(disp) {
+            Product2 prod = new Product2(Name = 'Pumpe GV 565',
+                ProductCode = 'GV565' + DateTime.now().getTime());
+            insert prod;
+            Account kunde = new Account(
+                Name = 'Kunde GM 565',
+                ShippingStreet = 'Lindener Str. 1',
+                ShippingCity = 'Hannover',
+                ShippingPostalCode = '30519',
+                Besuch_Anmeldung_Ansprechpartner__c = 'Frau Meyer');
+            insert kunde;
+            Delivered_Device__c geraet = new Delivered_Device__c(
+                Customer__c = kunde.Id, Product__c = prod.Id,
+                Serial_Number__c = 'SN-GV-565');
+            insert geraet;
+            Einsatz__c e = new Einsatz__c(
+                Kunde__c = kunde.Id, Techniker__c = tech.Id, Status__c = 'Geplant',
+                Start_Zeitpunkt__c = DateTime.newInstance(
+                    Date.today(), Time.newInstance(9, 0, 0, 0)),
+                Ende_Zeitpunkt__c = DateTime.newInstance(
+                    Date.today(), Time.newInstance(11, 0, 0, 0)),
+                Auftrag_Beschreibung__c = 'Pumpe leckt');
+            insert e;
+            insert new Einsatz_Geraet__c(Einsatz__c = e.Id, Geraet__c = geraet.Id);
+        }
+
+        System.runAs(tech) {
+            List<EinsatzVorschlagService.MeineEinsatz> reihe =
+                EinsatzVorschlagService.getMeineEinsaetze();
+            System.assertEquals(1, reihe.size(), 'Genau der eigene Einsatz von heute.');
+            System.assertEquals('SN-GV-565 (Pumpe GV 565)', reihe[0].geraete,
+                'Geraete-Zelle: Serial + Produktname.');
+            System.assert(reihe[0].adresse.contains('Lindener Str. 1'),
+                'Adresse enthaelt Strasse.');
+            System.assertEquals('Frau Meyer', reihe[0].ansprechpartner,
+                'Ansprechpartner aus Besuch_Anmeldung_Ansprechpartner__c.');
+        }
+    }
+
+    @isTest
+    static void testPruefeZugriff_ohnePs_blockt() {
+        User ohnePs = mkUser('gz');
+        // Kein grantPs — pruefeZugriff muss AuraHandledException werfen.
+        System.runAs(ohnePs) {
+            Boolean threw = false;
+            try {
+                EinsatzVorschlagService.getMeineEinsaetze();
+            } catch (AuraHandledException ex) {
+                threw = true;
+            }
+            System.assert(threw, 'User ohne SCRUM565-PS: AuraHandledException.');
+        }
+    }
+
     // ---- Ranking D3/D4 -----------------------------------------------------
     @isTest
     static void testRanking_kenntKundenZuerstDannFreieZeitDannId() {
