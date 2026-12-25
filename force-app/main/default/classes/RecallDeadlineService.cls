@@ -198,12 +198,24 @@ public without sharing class RecallDeadlineService {
                 usersById.put(u.Id, u);
             }
         }
-        // All head-of-quality holders for the escalation copy.
-        List<User> heads = [
-            SELECT PSA.AssigneeId, PSA.Assignee.Name, PSA.Assignee.Email
-            FROM PermissionSetAssignment PSA
+        // All head-of-quality holders for the escalation copy. PSA has no
+        // Assignee relationship field (deploy-verified 2026-12-25) — two-step:
+        // assignment rows, then the users.
+        List<User> heads = new List<User>();
+        List<PermissionSetAssignment> headAssignments = [
+            SELECT AssigneeId
+            FROM PermissionSetAssignment
             WHERE PermissionSet.Name = 'SCRUM564_QM_Head'
         ];
+        if (!headAssignments.isEmpty()) {
+            Set<Id> headIds = new Set<Id>();
+            for (PermissionSetAssignment p : headAssignments) {
+                if (p.AssigneeId != null) { headIds.add(p.AssigneeId); }
+            }
+            if (!headIds.isEmpty()) {
+                heads = [SELECT Id, Name, Email FROM User WHERE Id IN :headIds];
+            }
+        }
 
         List<Recall_Customer__c> toUpdate = new List<Recall_Customer__c>();
         List<Recall_Customer__c> escalated = new List<Recall_Customer__c>();
@@ -264,8 +276,8 @@ public without sharing class RecallDeadlineService {
         // house assumption; a user without the set simply gets no row.)
         if (!escalated.isEmpty() && !heads.isEmpty()) {
             for (User h : heads) {
-                if (h.Assignee != null && h.Assignee.Email != null) {
-                    mails.add(buildMail(h.Assignee.Email,
+                if (h.Email != null) {
+                    mails.add(buildMail(h.Email,
                         'ESKALATION(sam): SCRUM-564 Recall-Deadlines ueberschritten',
                         'The following recall customers passed their notification deadline without '
                         + 'confirmed contact: ' + escalationSummary(escalated)

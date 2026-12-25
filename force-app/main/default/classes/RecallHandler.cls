@@ -151,9 +151,9 @@ public class RecallHandler {
     }
 
     private static String validateTransition(Recall__c before, Recall__c r, Set<Id> closeCheckIds) {
-        String from = before.Status__c;
-        String to = r.Status__c;
-        if (from == 'Prepared' && to == 'Pending_Approval') {
+        String fromStatus = before.Status__c; // 'from' is a reserved token (SOQL parser breaks on it)
+        String toStatus = r.Status__c;
+        if (fromStatus == 'Prepared' && toStatus == 'Pending_Approval') {
             Set<String> roles = RecallEntryGuard.actingRoles();
             if (!RecallEntryGuard.isQuality(roles)) {
                 return 'SCRUM-564: only quality management may submit a recall for approval.';
@@ -161,29 +161,30 @@ public class RecallHandler {
             refuseInvalidScopeRecord(r);
             return null;
         }
-        if (from == 'Pending_Approval' && to == 'Approved') {
+        if (fromStatus == 'Pending_Approval' && toStatus == 'Approved') {
             Set<String> roles = RecallEntryGuard.actingRoles();
             if (!roles.contains(PS_QM_HEAD)) {
                 return 'SCRUM-564: only the head of quality (SCRUM564_QM_Head) may approve a recall.';
             }
-            if (r.CreatedBy != null && r.CreatedBy == UserInfo.getUserId()) {
+            // Compiler typing (deploy-verified 2026-12-25): CreatedBy reads as User here.
+            if (r.CreatedBy != null && r.CreatedBy.Id == UserInfo.getUserId()) {
                 return 'SCRUM-564: self-approval is not allowed — the person who prepared the recall '
                     + 'cannot approve it (house rule, AC4).';
             }
             return null;
         }
-        if (from == 'Pending_Approval' && to == 'Prepared') {
+        if (fromStatus == 'Pending_Approval' && toStatus == 'Prepared') {
             Set<String> roles = RecallEntryGuard.actingRoles();
             if (!roles.contains(PS_QM_HEAD)) {
                 return 'SCRUM-564: only the head of quality (SCRUM564_QM_Head) may reject a recall.';
             }
             return null;
         }
-        if (from == 'Approved' && to == 'Closed') {
+        if (fromStatus == 'Approved' && toStatus == 'Closed') {
             closeCheckIds.add(r.Id);
             return null; // reason/role checked after the grouped query
         }
-        return 'SCRUM-564: status transition ' + from + ' -> ' + to + ' is not allowed.';
+        return 'SCRUM-564: status transition ' + fromStatus + ' -> ' + toStatus + ' is not allowed.';
     }
 
     private static boolean scopeFieldsChanged(Recall__c before, Recall__c r) {
