@@ -55,3 +55,26 @@
 - Jira: Transition „In Überprüfung" (Review) = 31. Tests gesamt: 28/28 (Core 9, Scope 3, Imm 3, DLB 5, Fls 4, Controller 4).
 - O1 erledigt (PO-Entscheidung, Kommentar 25069): Sales_Entry Delivered_Device__c allowCreate false->true — Q1-Default „QM und Sales erfassen Geraete". Deploy Succeeded; Org-Read-back per Retrieve bestaetigt true. Kein Test assertet die Ablehnung (grep verifiziert) -> keine Testaenderung; kein Apex-Code beruehrt.
 - F5 (Review Runde 2, einziger Blocker): RecallDeadlineScheduler hatte 0 % Coverage (Gate >= 75 %) — Head 1 starb beim FLS-Gate VOR der Coverage-Stufe, deshalb vorher nicht sichtbar. Fix-Form des Architekten (SCRUM-442-Präzedenz): Test-Methode scheduler_execute_startsDeadlineBatch in SCRUM564DeadlineBatchTest — new RecallDeadlineScheduler().execute(null) in EINEM startTest/stopTest-Paar; der Batch laeuft im Test-Kontext bei stopTest synchron. DeadlineBatchTest jetzt 6/6.
+
+## Tester-Notizen (SCRUM-564 Testen, 25.12.2026)
+
+- Worktree: ../wt-564t, Branch tester/SCRUM-564 (von Head 5811cab abgezweigt — Test-Artefakte
+  duerfen den freigegebenen Feature-Head nicht still veraendern; Haus-Pattern tester/*-Branches).
+- Org-Stand beim Teststart (gemessen): PSA 12/12 (6 PS je User), FlexiPage %Recall% = 0 Zeilen
+  -> LWC-Platzierung OFFEN (Developer-Org-Step, Kommentar 25073). LWC-Bundles selbst deployet
+  (LightningComponentBundle: caseRecallPanel, recallOverview).
+- Apex-eigener-Lauf 707WU00001ck5PH: 29/29 Pass (Core 9, Scope 3, Imm 3, DLB 6, Fls 4, Controller 4), Fail Rate 0%.
+- Seed-Befunde: Problem_Description__c ist NICHT SOQL-filterbar ("can not be filtered in a query
+  call") -> In-Memory-Match. Default-Felder (Status__c) reflektieren nicht im In-memory-Objekt
+  nach Insert (Haus 561 bestaetigt) -> fresh re-query vor Statuswechsel. RCT/RRS sind immutabel
+  -> KOENNEN NICHT GELoescht werden: Seed ist idempotent (Prefix TEST-564), nie delete-and-recreate.
+- AC11-Fixture: Account-Flag Gefaehrlicher_Recall_Aktiv__c direkt geseedet (true) — die
+  Berechnung ist Apex-abgedeckt (CoreTest.dangerFlag_onDuringGefahrRecall_offAfterClose);
+  E2E beweist nur die Layout-Sichtbarkeit. Recall-Fixture bleibt Pending_Approval (Selbstfreigabe-
+  Block: devops-agent kann eigenen Recall nicht approvEN — das ist AC4 live).
+- RCT/RRS-RecordPages haben einen Edit-Button (Probe gemessen) — Immutabilität wird im DML-Layer
+  erzwungen; E2E-AC14 = Edit-Versuch + SOQL-Readback "Wert unveraendert" + Originaltext bleibt.
+- Case-Fixture: 00003570 / 500WU000036hiX3YAI (Subject 'TEST-564 E2E Fall Geraet') fuer AC12,
+  sobald Platzierung steht.
+- AC15-UI-Negativtest nicht moeglich (2/2 Lizenzen, beide User tragen alle PS) — Haus-Nachweis
+  = Apex-runAs (SCRUM564FlsTest 4/4, eigener Lauf).
