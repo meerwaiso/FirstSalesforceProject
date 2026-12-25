@@ -8,14 +8,14 @@
  *  - Payload IM AUFRUFENDEN KONTEXT bauen, Versand im Queueable (Haus
  *    447/547, gemessen: ein Job, der seine Trigger-Records per SOQL
  *    re-readet, kann 0 Zeilen sehen). Der Job queryt NUR User/Case-fremde
- *    Daten NICHT — alles kommt im Payload mit.
+ *    Daten NICHT - alles kommt im Payload mit.
  *  - Idempotenz Flag Fall_Besitzer_Informiert__c wird SYNCHRON per
  *    SYSTEM_MODE-Update gesetzt (Haus 509 RB-3/RB-4: Mechanismus-Schreib-
  *    pfad unabhaengig vom Object-Recht des Agierenden; das Flag ist fuer
  *    Business-Rollen read-only, E nur bei System-PS).
  *  - Offener-Einsatz-Check: nur informieren, wenn fuer den Fall kein
  *    Einsatz mit Status Geplant/In_Einsatz/Zur_Neuplanung mehr existsiert
- *    (D6-Spalte "Anfrage" blockiert die Information NICHT — ein neuer
+ *    (D6-Spalte "Anfrage" blockiert die Information NICHT - ein neuer
  *    Antrag darf die Loesungsmeldung nicht aufhalten... der Wortlaut des
  *    Designs nennt genau diese drei Status).
  *
@@ -24,7 +24,7 @@
  */
 public without sharing class EinsatzFallInfoService {
 
-    /** Payload fuer den Versand-Queueable — gebaut im aufrufenden Kontext. */
+    /** Payload fuer den Versand-Queueable - gebaut im aufrufenden Kontext. */
     public class InfoPayload {
         @TestVisible public Id caseId;
         @TestVisible public String caseNumber;
@@ -50,7 +50,7 @@ public without sharing class EinsatzFallInfoService {
                 FROM Case WHERE Id IN :fallIds]);
         if (faelle.isEmpty()) { return; }
 
-        // 2) Offene Einsätze je Fall (D6-Statusmenge) — nur faelle ohne
+        // 2) Offene Einsaetze je Fall (D6-Statusmenge) - nur faelle ohne
         //    offenen Einsatz wird informiert.
         Map<Id, Integer> offenByFall = new Map<Id, Integer>();
         for (AggregateResult ar : [
@@ -68,9 +68,9 @@ public without sharing class EinsatzFallInfoService {
         }
         if (zuInformieren.isEmpty()) { return; }
 
-        // 3) Abgeschlossene+geloeste Einsätze dieser Faelle finden (Payload-
-        //   Quelle: welcher Einsatz wurde gelöst?). Zeitstempel = Abgang-
-        //    Zeitpunkt (closest an "gelöst am"); kein eigenes Feld noetig.
+        // 3) Abgeschlossene+geloeste Einsaetze dieser Faelle finden (Payload-
+        //   Quelle: welcher Einsatz wurde geloest?). Zeitstempel = Abgang-
+        //    Zeitpunkt (closest an "geloest am"); kein eigenes Feld noetig.
         Map<Id, Einsatz__c> geloestByFall = new Map<Id, Einsatz__c>();
         for (Einsatz__c e : [
                 SELECT Id, Fall__c, Kunde__r.Name, Abgang_Zeitpunkt__c,
@@ -105,7 +105,7 @@ public without sharing class EinsatzFallInfoService {
         if (payloads.isEmpty()) { return; }
 
         // Flag-Setzung: alle Abgeschlossen+Geloest-Einsaetze der informierten
-        // Faelle, deren Flag noch nicht gesetzt ist — SYSTEM_MODE wie Haus 509.
+        // Faelle, deren Flag noch nicht gesetzt ist - SYSTEM_MODE wie Haus 509.
         for (Einsatz__c e : [
                 SELECT Id, Fall_Besitzer_Informiert__c
                 FROM Einsatz__c
@@ -131,7 +131,7 @@ public without sharing class EinsatzFallInfoService {
     }
 
     /**
-     * Versand-Queueable (Haus 447/547): KEINE SOQL im Job — alle Daten
+     * Versand-Queueable (Haus 447/547): KEINE SOQL im Job - alle Daten
      * kommen aus dem im aufrufenden Kontext gebauten Payload.
      *getEmailInvocations()-Check, ≤10 Messages je sendEmail-Aufruf
      * (Haus-Shape RealignmentNotify).
@@ -151,21 +151,23 @@ public without sharing class EinsatzFallInfoService {
                 Messaging.SingleEmailMessage m = new Messaging.SingleEmailMessage();
                 m.setToAddresses(new List<String>{p.ownerEmail});
                 m.setSubject('SCRUM-565: Fall ' + p.caseNumber
-                    + ' — Problem vor Ort gelöst, Einsatz abgeschlossen');
-                StringBuilder sb = new StringBuilder();
-                sb.append('Hallo ').append(p.ownerName != null ? p.ownerName : '').append(',\n\n');
-                sb.append('der Technikerbesuch fuer Fall ').append(p.caseNumber);
+                    + ' - Problem vor Ort geloest, Einsatz abgeschlossen');
+                List<String> body = new List<String>();
+                body.add('Hallo ' + (p.ownerName != null ? p.ownerName : '') + ',\n\n');
+                body.add('der Technikerbesuch fuer Fall ' + p.caseNumber);
                 if (p.kundeName != null) {
-                    sb.append(' (Kunde: ').append(p.kundeName).append(')');
+                    body.add(' (Kunde: ' + p.kundeName + ')');
                 }
-                sb.append(" wurde vor Ort gelöst und ist abgeschlossen.\n");
+                body.add(' wurde vor Ort geloest und ist abgeschlossen.\n');
                 if (p.geloestAm != null) {
-                    sb.append('Abgeschlossen am: ')
-                      .append(p.geloestAm.format('yyyy-MM-dd HH:mm')).append('\n');
+                    body.add('Abgeschlossen am: '
+                      + p.geloestAm.format('yyyy-MM-dd HH:mm') + '\n');
                 }
-                sb.append('\nBitte pruefe den Fall und schliesse ihn — das System ')
-                  .append('schliesst Faelle nicht automatisch (SCRUM-565, D-Info).\n');
-                m.setPlainTextBody(sb.toString());
+                body.add('\nBitte pruefe den Fall und schliesse ihn - das System '
+                  + 'schliesst Faelle nicht automatisch (SCRUM-565, D-Info).\n');
+                // StringBuilder existiert in Apex NICHT (compile-gemessen
+                // 25.12.2026 + Haus CustomerDuplicateService): String.join.
+                m.setPlainTextBody(String.join(body, ''));
                 mails.add(m);
             }
             if (mails.isEmpty()) { return; }

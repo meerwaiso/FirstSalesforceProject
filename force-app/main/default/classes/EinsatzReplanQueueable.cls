@@ -1,18 +1,18 @@
 /**
  * SCRUM-565: Umbuchung bei Techniker-Ausfall (PO: "Wenn ein Techniker sich
- * krank meldet, muessen alle seine Einsätze während der Abwesenheit neu
+ * krank meldet, muessen alle seine Einsaetze waehrend der Abwesenheit neu
  * geplant werden. Niemand muss sie suchen.").
  *
  * Design (Komponente 2): EinsatzAbsenceTrigger enqueuet NUR mit Daten aus
- * dem Trigger-Kontext; der Job (Async = Systemkontext, keine FLS-Abhängigkeit
+ * dem Trigger-Kontext; der Job (Async = Systemkontext, keine FLS-Abhaengigkeit
  * vom agierenden User, Haus 505) queryt Einsatz__c und setzt
  * Status__c=Zur_Neuplanung, Techniker__c=null, OwnerId=CreatedById.
  *
  * Haus 447 (gemessen, SCRUM-509/547): Ein Job, der seine TRIGGER-Records
- * per SOQL re-readet, kann 0 Zeilen sehen — deshalb rendert der Trigger die
+ * per SOQL re-readet, kann 0 Zeilen sehen - deshalb rendert der Trigger die
  * Payload (UserId + Fenster) und der Job queryt nur Einsatz__c (fremdes
  * Objekt, kein 447-Risiko). Abweichung vom Design-Wortlaut "nur
- * Record-Ids": Payload traegt die Fenster direkt mit — gleiche Wirkung,
+ * Record-Ids": Payload traegt die Fenster direkt mit - gleiche Wirkung,
  * ein SOQL weniger im Job. Dokumentiert im Ticket.
  *
  * Idempotent: nur nicht-final (Geplant/In_Einsatz). suppressPlanungGuards
@@ -52,7 +52,7 @@ public without sharing class EinsatzReplanQueueable implements Queueable {
         }
         if (userIds.isEmpty() || minVon == null) { return; }
 
-        // 1 SOQL: alle nicht-finalen Einsätze der abwesenden Techniker im
+        // 1 SOQL: alle nicht-finalen Einsaetze der abwesenden Techniker im
         // Gesamtfenster; Feinfilter je Payload-Fenster in memory.
         List<Einsatz__c> kandidaten = [
                 SELECT Id, Techniker__c, Start_Zeitpunkt__c, CreatedById, Status__c

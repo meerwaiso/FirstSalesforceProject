@@ -6,7 +6,7 @@
  *    relevanten Bestand, 200er-Chunks, 1 Bulk-DML pro Chunk.
  *  - `now` per @TestVisible-Konstruktor injizierbar (deterministische Tests).
  *  - Idempotenz ueber die drei System-Flags (Erinnerung/Eskalation/
- *    Qualifikations-Warnung) — zweiter Lauf ohne Datenaenderung toucht 0.
+ *    Qualifikations-Warnung) - zweiter Lauf ohne Datenaenderung toucht 0.
  *
  * Regeln (Design):
  *  - Erinnerung (einmalig): Techniker__c = null AND Status nicht final AND
@@ -19,9 +19,9 @@
  *    Qualifikation des Technikers mit Match auf Qualifikation_Benoetigt__c,
  *    deren Gueltig_Bis__c VOR dem Einsatztag liegt AND (Gueltig_Bis - heute)
  *    <= 30 Kalendertage -> Mail an Disposition-Holder mit Liste der
- *    betroffenen Einsätze, Flag Qualifikations_Warnung_Gesendet__c.
+ *    betroffenen Einsaetze, Flag Qualifikations_Warnung_Gesendet__c.
  *
- * Haus 436 (gemessen): `without sharing` umgeht NICHT FLS — Flag-Write-
+ * Haus 436 (gemessen): `without sharing` umgeht NICHT FLS - Flag-Write-
  * Rechte laufen ueber SCRUM565_Einsatz_System-PS (Zuweisung = Org-Step an
  * beide Org-User). PS-Holder-Query ueber Join-Feld PermissionSet.Name
  * (NICHT PermissionSetName).
@@ -54,7 +54,7 @@ public without sharing class EinsatzSlaBatch
     private Integer processed;
 
     // Mail-Intents, in finish() gesammelt versendet (eine Message je
-    // Empfaenger-Gruppe je Chunk-Kategorie — Aggregation gegen Limits).
+    // Empfaenger-Gruppe je Chunk-Kategorie - Aggregation gegen Limits).
     private List<MailIntent> mailIntents = null;
 
     public class MailIntent {
@@ -153,33 +153,33 @@ public without sharing class EinsatzSlaBatch
         }
 
         if (!zuFlaggen.isEmpty()) {
-            // 1 Bulk-DML je Chunk (Haus 436). Flags sind System-Felder —
+            // 1 Bulk-DML je Chunk (Haus 436). Flags sind System-Felder -
             // FLS ueber System-PS (Org-Step); ohne sharing keine Befreiung.
             Database.update(zuFlaggen, false);
         }
 
         // Mail-Intents aggregieren (je Kategorie EINE Message je Empfaenger-
-        // gruppe je Chunk — keine Mail pro Rekord).
+        // gruppe je Chunk - keine Mail pro Rekord).
         if (!rememberIds.isEmpty()) {
             mailIntents.add(new MailIntent(
-                combineEmails(PS_DISPOSITION, PS_SERVICELEITUNG),
-                'SCRUM-565: SLA-Gefahr — Einsatz ohne Techniker',
-                bodyMitIds('Folgende Einsätze haben keinen Techniker, der SLA-'
+                combineEmails(new List<String>{PS_DISPOSITION, PS_SERVICELEITUNG}),
+                'SCRUM-565: SLA-Gefahr - Einsatz ohne Techniker',
+                bodyMitIds('Folgende Einsaetze haben keinen Techniker, der SLA-'
                     + 'Endtermin rueckt am naechsten Arbeitstag naeher:',
                     rememberIds)));
         }
         if (!escalateIds.isEmpty()) {
             mailIntents.add(new MailIntent(
                 holderEmails(PS_SERVICELEITUNG),
-                'SCRUM-565: SLA-VERISST — Eskalation an die Serviceleitung',
-                bodyMitIds('Folgende Einsätze haben ihren SLA-Endtermin '
+                'SCRUM-565: SLA-VERISST - Eskalation an die Serviceleitung',
+                bodyMitIds('Folgende Einsaetze haben ihren SLA-Endtermin '
                     + 'ueberschritten:', escalateIds)));
         }
         if (!warnIds.isEmpty()) {
             mailIntents.add(new MailIntent(
                 holderEmails(PS_DISPOSITION),
                 'SCRUM-565: Qualifikation laueft vor geplantes Einsatzdatum ab',
-                bodyMitIds('Folgende geplante Einsätze benoetigen eine Qualifikation, '
+                bodyMitIds('Folgende geplante Einsaetze benoetigen eine Qualifikation, '
                     + 'deren Zertifikat vor dem Einsatztag ablaeuft (Warnfrist 30 Tage):',
                     warnIds)));
         }
@@ -203,7 +203,7 @@ public without sharing class EinsatzSlaBatch
         return rows;
     }
 
-    /** Empfaenger-Emails je PS-Name — EINMAL je Job (start(), Stateful). */
+    /** Empfaenger-Emails je PS-Name - EINMAL je Job (start(), Stateful). */
     private Map<String, List<String>> loadHolderEmails() {
         Map<String, List<String>> result = new Map<String, List<String>>();
         result.put(PS_DISPOSITION, new List<String>());
@@ -232,7 +232,9 @@ public without sharing class EinsatzSlaBatch
         return (emails != null) ? emails : new List<String>();
     }
 
-    private List<String> combineEmails(String... psNames) {
+    // Varargs ('String...') unterstuetzt Apex NICHT (compile-gemessen
+    // 25.12.2026) — Liste statt dessen.
+    private List<String> combineEmails(List<String> psNames) {
         Set<String> combined = new Set<String>();
         for (String n : psNames) { combined.addAll(holderEmails(n)); }
         return new List<String>(combined);
@@ -259,7 +261,7 @@ public without sharing class EinsatzSlaBatch
     }
 
     /**
-     * O1-Bedingung (Design, wörtlich): es gibt eine Qualifikation des
+     * O1-Bedingung (Design, woertlich): es gibt eine Qualifikation des
      * Technikers mit Match auf Qualifikation_Benoetigt__c, deren
      * Gueltig_Bis__c VOR dem Einsatztag liegt UND (Gueltig_Bis - heute)
      * <= 30 Kalendertage. Match: trim + case-insensitive (D2).
@@ -294,19 +296,21 @@ public without sharing class EinsatzSlaBatch
     }
 
     private static String bodyMitIds(String headline, List<String> ids) {
-        StringBuilder sb = new StringBuilder();
-        sb.append(headline).append('\n');
+        // StringBuilder existiert in Apex NICHT (compile-gemessen
+        // 25.12.2026 + Haus CustomerDuplicateService): Token sammeln, joinen.
+        List<String> body = new List<String>();
+        body.add(headline + '\n');
         for (String id : ids) {
-            sb.append('- https://lightning.example.com/').append(id).append('\n');
+            body.add('- https://lightning.example.com/' + id + '\n');
         }
-        sb.append('\nSCRUM-565 Einsatzplanung (automatische Meldung).');
-        return sb.toString();
+        body.add('\nSCRUM-565 Einsatzplanung (automatische Meldung).');
+        return String.join(body, '');
     }
 
     /**
      * Versand Haus-Shape (RealignmentNotify/CampaignOverBudgetNotifier):
      *getEmailInvocations()-Check vor dem Versand, ≤10 Messages je
-     * sendEmail-Aufruf, kein Hard-Fail bei erschöpftem Limit.
+     * sendEmail-Aufruf, kein Hard-Fail bei erschoepftem Limit.
      */
     @TestVisible
     private static Integer sendCapped(List<MailIntent> intents) {

@@ -3,7 +3,7 @@
  *
  * House-Pattern SCRUM428IngestFlsTest/SCRUM436CaseReminderTest:
  *  - User+PSA-Insert (Setup-DML) AUSSERHALB von runAs, Business-DML
- *    INNERHALB von System.runAs(PS-User) — keine gemischten Savepoints.
+ *    INNERHALB von System.runAs(PS-User) - keine gemischten Savepoints.
  *  - KEIN nested System.runAs.
  *  - Test.startTest/stopTest genau einmal pro Methode.
  *  - Usernamen mit Zeitstempel (test-hygiene-gate: keine fixen Adressen).
@@ -53,7 +53,7 @@ private class SCRUM565PlanungGateTest {
         return a;
     }
 
-    /** Montag der kommenden Woche — deterministisch, nie Wochenende/Feiertag-Falle. */
+    /** Montag der kommenden Woche - deterministisch, nie Wochenende/Feiertag-Falle. */
     private static Date kommenderMontag() {
         Date heute = Date.today();
         // 1 = Montag im ISO-Isa-Index? Nein: Epoch-Anchor Haus (0=Do).
@@ -107,7 +107,7 @@ private class SCRUM565PlanungGateTest {
         Account kunde = mkKunde('Kunde Gate A+');
         Date montag = kommenderMontag();
 
-        // Gueltige Qualifikation (Gültigkeit endet ERST am Einsatztag+1).
+        // Gueltige Qualifikation (Gueltigkeit endet ERST am Einsatztag+1).
         insert new Techniker_Qualifikation__c(
             Techniker__c = tech.Id,
             Qualifikation__c = 'Schaltschrank',
@@ -261,7 +261,7 @@ private class SCRUM565PlanungGateTest {
             );
             insert erster;
 
-            // Nächster Kunde 30 min spaeter -> Luecke < 1h -> blockiert.
+            // Naechster Kunde 30 min spaeter -> Luecke < 1h -> blockiert.
             Einsatz__c zweiter = new Einsatz__c(
                 Kunde__c = k2.Id,
                 Techniker__c = tech.Id,
@@ -388,7 +388,7 @@ private class SCRUM565PlanungGateTest {
             } catch (DmlException ex) {
                 threw = ex.getMessage().contains('abgeschlossener Einsatz kann nicht mehr');
             }
-            System.assert(threw, 'Gate e: abgeschlossene Einsätze sind unveraenderlich (D7).');
+            System.assert(threw, 'Gate e: abgeschlossene Einsaetze sind unveraenderlich (D7).');
 
             // Korrektur als separater Satz (D7) -> geht.
             insert new Einsatz_Korrektur__c(
@@ -472,7 +472,7 @@ private class SCRUM565PlanungGateTest {
         }
 
         // Techniker: Geplant -> In_Einsatz erlaubt (Ausfuehrungskette,
-        // kein Aenderungs_Grund noetig — D9 + Gate-f-Ausnahme).
+        // kein Aenderungs_Grund noetig - D9 + Gate-f-Ausnahme).
         System.runAs(tech) {
             Einsatz__c fresh = [SELECT Id, Status__c FROM Einsatz__c WHERE Id = :geplant.Id];
             fresh.Status__c = 'In_Einsatz';

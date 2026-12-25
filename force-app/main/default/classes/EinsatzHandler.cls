@@ -1,20 +1,20 @@
 /**
- * SCRUM-565: Einsatzplanung fuer Servicetechniker — zentrale Logik.
+ * SCRUM-565: Einsatzplanung fuer Servicetechniker - zentrale Logik.
  *
  * House-Patterns (verifiziert gegen origin/master @ dcdc09e + Test-Org-Probes
  * 25.12.2026, siehe docs/SCRUM-565-notizen.md):
  *  - `without sharing` (Haus ReferenzanfrageService/RecallDeadlineService): der
  *    Handler muss fremde Records lesen (Absence__c ist Private-OWD org-only,
- *    Termine/Qualifikationen anderer Techniker) — `with sharing` wuerde "Zeile
+ *    Termine/Qualifikationen anderer Techniker) - `with sharing` wuerde "Zeile
  *    nicht sichtbar" still zu "falsche Entscheidung" (Quirks-Skill 564).
  *  - Arbeitstage: RecallDeadlineService.isWorkingDay (Mo-Fr abzueglich
- *    Feiertag__c, SCRUM-564) — EINE Feiertags-Quelle im Haus (D/O2).
+ *    Feiertag__c, SCRUM-564) - EINE Feiertags-Quelle im Haus (D/O2).
  *  - Vor-Trigger-Feld-Zuweisung auf Trigger.new erzwingt KEINE FLS (Haus
  *    436/505, Quirks-Skill 506): SLA_Endtermin__c + OwnerId werden im
  *    before-Kontext gesetzt, kein zweites SYSTEM_MODE-DML, keine Rekursion.
- *  - Date-Weekday: Date.dayOfWeek() existiert NICHT (gemessen) —
+ *  - Date-Weekday: Date.dayOfWeek() existiert NICHT (gemessen) -
  *    Math.mod(Date.valueOf('1970-01-01').daysBetween(d), 7), 0=Donnerstag.
- *    Time.valueOf(String) existiert NICHT — Time.newInstance(h,m,s,ms).
+ *    Time.valueOf(String) existiert NICHT - Time.newInstance(h,m,s,ms).
  *    DateTime.format(...) ist bereits LOkal (kein manueller TZ-Offset noetig).
  *  - addError nur in Production-Code (nie System.assert), Trigger neu pro Objekt.
  *
@@ -50,9 +50,9 @@ public without sharing class EinsatzHandler {
         'Taetigkeit__c', 'Geloest__c', 'Ursprung_Einsatz__c', 'Absage_Grund__c',
         'Ausnahme_Grund__c'};
 
-    /** 1 h Fahrtzeit zwischen Einsätzen unterschiedlicher Kunden (Gate c). */
+    /** 1 h Fahrtzeit zwischen Einsaetzen unterschiedlicher Kunden (Gate c). */
     public static final Integer FAHRPUFFER_SEKUNDEN = 3600;
-    /** 8-h-Arbeitstag fuer Restkapazität im Vorschlag (D4). */
+    /** 8-h-Arbeitstag fuer Restkapazitaet im Vorschlag (D4). */
     public static final Decimal ARBEITSTAG_STUNDEN = 8.0;
     /** SLA-Fenster in Arbeitstagen (D5). */
     public static final Integer SLA_DRINGLICH = 2;
@@ -75,7 +75,7 @@ public without sharing class EinsatzHandler {
      * Rekursions-/System-Schreiber-Schutz (Design: "Rekursionsschutz ueber
      * statisches Boolean im Handler"). System-Schreibpfade (Replan-Queueable,
      * SLA-Batch, Flag-Writes) setzen Status__c/Techniker__c OHNE Planungs-Guards
-     * — der Guard muesste sonst bei jeder System-Umbuchung bei Ausfall
+     * - der Guard muesste sonst bei jeder System-Umbuchung bei Ausfall
      * blockieren (Aenderungs_Grund fehlt im Mechanismus-Pfad).
      * PUBLIC: gelesen/gesetzt auch aus EinsatzReplanQueueable/EinsatzSlaBatch.
      */
@@ -84,7 +84,7 @@ public without sharing class EinsatzHandler {
     // ============================================================ BEFORE INSERT
     /**
      * Owner-Default + SLA-Endtermin + Planungs-Gates. Vor-Trigger-Zuweisung
-     * umgeht FLS (Haus 506/436) — kein SYSTEM_MODE-Zweit-DML, keine Trigger-
+     * umgeht FLS (Haus 506/436) - kein SYSTEM_MODE-Zweit-DML, keine Trigger-
      * Rekursion. SLA (D5): Arbeitstage ab Anfragetag; Dringlich 2, Normal 5;
      * Ende des n. Arbeitstags (RecallDeadlineService.deadlineFrom).
      */
@@ -113,13 +113,13 @@ public without sharing class EinsatzHandler {
     /**
      * Gate e (Abgeschlossen unveraenderlich, D7) + Planungs-Gates a-d/f.
      * System-Schreibpfade (Replan-Queueable, Flag-Writes) setzen
-     * suppressPlanungGuards — fuer sie gelten die Planungs-Gates nicht.
+     * suppressPlanungGuards - fuer sie gelten die Planungs-Gates nicht.
      */
     public static void beforeUpdate(List<Einsatz__c> newList, Map<Id, Einsatz__c> oldMap) {
         if (newList == null || newList.isEmpty()) { return; }
         if (suppressPlanungGuards) { return; }
 
-        // Gate e: Abgeschlossen unveraenderlich (D7). Korrektur läuft ueber
+        // Gate e: Abgeschlossen unveraenderlich (D7). Korrektur laeuft ueber
         // Einsatz_Korrektur__c (separater Satz, Pflicht-Grund).
         for (Einsatz__c e : newList) {
             Einsatz__c old = oldMap.get(e.Id);
@@ -139,11 +139,11 @@ public without sharing class EinsatzHandler {
 
     // ============================================================ ROLLEN-GUARD
     /**
-     * Gate f (D9): Statusuebergaenge je Rolle — PS-Mitgliedschaft des
+     * Gate f (D9): Statusuebergaenge je Rolle - PS-Mitgliedschaft des
      * AGIERENDEN Users in EINER Bulk-Query (PermissionSetAssignment, Join-Feld
-     * PermissionSet.Name — nicht PermissionSetName). Disposition/Serviceleitung:
+     * PermissionSet.Name - nicht PermissionSetName). Disposition/Serviceleitung:
      * frei. Service: Status__c nach dem Anlegen nicht aenderbar. Techniker:
-     * nur Geplant->In_Einsatz->Abgeschlossen (und nur eigene Saetze — Sharing
+     * nur Geplant->In_Einsatz->Abgeschlossen (und nur eigene Saetze - Sharing
      * faerlt das ohnehin ein, der Guard ist die zweite Schicht).
      * Rollen-User ohne Disposition/Serviceleitung-PS; wer KEINE der
      * SCRUM565-PS hat (z.B. Admin), ist nicht eingeschraenkt.
@@ -198,8 +198,8 @@ public without sharing class EinsatzHandler {
      * SOQL in Loops). Gate f: Aenderungs_Grund__c Pflicht bei
      * Planungsaenderung eines BESTEHENDEN Satzes.
      *
-     * Anmerkung: Mehrere addError je Satz sind zulässig — die Gates sind
-     * bewusst nicht auf "erster Fehler stoppt" verkürzt (SObject hat kein
+     * Anmerkung: Mehrere addError je Satz sind zulaessig - die Gates sind
+     * bewusst nicht auf "erster Fehler stoppt" verkuerzt (SObject hat kein
      * hasError()).
      */
     private static void applyPlanungGates(List<Einsatz__c> newList, Map<Id, Einsatz__c> oldMap) {
@@ -241,7 +241,7 @@ public without sharing class EinsatzHandler {
             }
         }
 
-        // SOQL 3: andere Einsätze derselben Techniker (nicht-final), fuer
+        // SOQL 3: andere Einsaetze derselben Techniker (nicht-final), fuer
         // Ueberlappung/Fahrt (Gate c). Zeitraum +-1 Tag, damit auch Uebergaenge
         // ueber Mitternacht (Einsatz endet am Folgetag) erfasst werden.
         Map<Id, List<Einsatz__c>> einsaetzeByTech = new Map<Id, List<Einsatz__c>>();
@@ -279,13 +279,13 @@ public without sharing class EinsatzHandler {
             Einsatz__c old = oldMap.get(e.Id);
             Date startTag = localDate(e.Start_Zeitpunkt__c);
 
-            // Gates a-d laufen nur im PLANUNGSKONTEXT: Insert, Änderung eines
+            // Gates a-d laufen nur im PLANUNGSKONTEXT: Insert, Aenderung eines
             // Planungs-/Zeit-Feldes oder Statusuebertritt NACH Geplant/
             // In_Einsatz. Ein Abschluss (Status->Abgeschlossen + Ankunft/
-            // Abgang/Taetigkeit) darf NICHT an den Gates scheitern — eine
+            // Abgang/Taetigkeit) darf NICHT an den Gates scheitern - eine
             // zwischenzeitlich abgelaufene Zertifizierung wird ueber die O1-
             // Warnung (SLA-Batch) abgefangen, nicht ueber die Hartsperre
-            // (Design O1: "Das Gate prüft nur beim Speichern"). Ein Flag-
+            // (Design O1: "Das Gate prueft nur beim Speichern"). Ein Flag-
             // Write des SLA-Batches (nur *_Gesendet__c) ist ebenfalls kein
             // Planungskontext.
             boolean planungskontext = (old == null);
@@ -351,7 +351,7 @@ public without sharing class EinsatzHandler {
             // (nur fuer bestehende Saetze; Insert hat keinen old).
             // Ausnahme: Ausfuehrungs-Statuskette (Status->In_Einsatz /
             // ->Abgeschlossen) ist KEINE Planungsaenderung im PO-Sinn
-            // ("If a visit is moved or given to somebody else ... why") —
+            // ("If a visit is moved or given to somebody else ... why") -
             // und der Techniker hat laut FLS-Matrix kein Edit-Recht auf
             // Aenderungs_Grund__c, die Kette wuerde sonst totkicken.
             if (old != null
@@ -431,7 +431,7 @@ public without sharing class EinsatzHandler {
             EinsatzFallInfoService.notifyCaseOwners(fallIds);
         }
 
-        // Rollup + Sharing nur bei PLAN-relevanter Änderung — Flag-Writes
+        // Rollup + Sharing nur bei PLAN-relevanter Aenderung - Flag-Writes
         // des SLA-Batches (nur *_Gesendet__c) aernders weder Rollup noch
         // Shares; das spart SOQL pro Chunk und Dupe-Share-Versuche.
         boolean planRelevant = false;
@@ -458,7 +458,7 @@ public without sharing class EinsatzHandler {
     /**
      * Fall-Sperre (D6): IsClosed false->true nur, wenn kein Einsatz mit
      * Status Geplant/In_Einsatz/Zur_Neuplanung fuer den Fall existiert.
-     * Anfrage blockiert NICHT; Zur_Neuplanung schon (freigegebene Einsätze
+     * Anfrage blockiert NICHT; Zur_Neuplanung schon (freigegebene Einsaetze
      * duerfen nicht verwaist). Bulkified: 1 SOQL pro Event.
      */
     public static void caseCloseGuard(List<Case> newList, Map<Id, Case> oldMap) {
@@ -498,11 +498,11 @@ public without sharing class EinsatzHandler {
 
     // ============================================================ SAFE GATE QUERIES
     /**
-     * Gate-SOQL laufen im Kontext des AGIERENDEN Users — `without sharing`
+     * Gate-SOQL laufen im Kontext des AGIERENDEN Users - `without sharing`
      * umgeht Sharing, aber NICHT Object-Rechte/FLS (Haus 436). Der
      * Techniker-User hat nach FLS-Matrix KEIN Recht auf Absence__c /
      * Oeffnungszeiten__c; ein QueryException wuerde seinen Abschluss-
-     * Statuswechsel (D9-Kette) toeten. Deshalb: pro Gate-Query try/catch —
+     * Statuswechsel (D9-Kette) toeten. Deshalb: pro Gate-Query try/catch -
      * bei mangelndem Zugriff waerungslos fuer diesen Lauf (Log), die
      * Rollen-Guards und das Gate beim Speichern durch die Disposition
      * (die alle Rechte hat) bleiben wirksam.
@@ -568,7 +568,7 @@ public without sharing class EinsatzHandler {
     /**
      * Gate-f-Variante: Planungsaenderung IM PO-SINN ("moved or given to
      * somebody else"). Ausgenommen ist die Ausfuehrungs-Statuskette
-     * (Status->In_Einsatz, Status->Abgeschlossen) — Techniker haben kein
+     * (Status->In_Einsatz, Status->Abgeschlossen) - Techniker haben kein
      * Edit-Recht auf Aenderungs_Grund__c (FLS-Matrix) und ein Statuswechsel
      * beim Abarbeiten verschiebt keinen Termin/Techniker/Kunden.
      */
@@ -645,7 +645,7 @@ public without sharing class EinsatzHandler {
                 && e.Ende_Zeitpunkt__c > o.Start_Zeitpunkt__c;
             if (ueberlappung) {
                 return 'SCRUM-565: Der Techniker hat bereits einen Einsatz (' + o.Id
-                    + ') in diesem Zeitraum — kein Techniker an zwei Orten gleichzeitig.';
+                    + ') in diesem Zeitraum - kein Techniker an zwei Orten gleichzeitig.';
             }
             // Luecke pruefen, wenn unterschiedlicher Kunde (anderer Ort).
             if (e.Kunde__c != null && o.Kunde__c != null && e.Kunde__c != o.Kunde__c) {
@@ -656,7 +656,7 @@ public without sharing class EinsatzHandler {
                     luecke = o.Start_Zeitpunkt__c.getTime() - e.Ende_Zeitpunkt__c.getTime();
                 }
                 if (luecke < FAHRPUFFER_SEKUNDEN * 1000L) {
-                    return 'SCRUM-565: Zwischen zwei Einsätzen bei unterschiedlichen Kunden '
+                    return 'SCRUM-565: Zwischen zwei Einsaetzen bei unterschiedlichen Kunden '
                         + '(' + o.Id + ') muss mindestens 1 h fuer die Fahrt liegen.';
                 }
             }
@@ -698,7 +698,7 @@ public without sharing class EinsatzHandler {
     /**
      * Rollup der beiden Case-Felder (Naechster_Einsatz_Datum__c /
      * Naechster_Einsatz_Techniker__c): naechster offener Einsatz (Geplant/
-     * In_Einsatz, fruehester Start). Write via SYSTEM_MODE (Haus 509) — keine
+     * In_Einsatz, fruehester Start). Write via SYSTEM_MODE (Haus 509) - keine
      * Edit-FLS noetig. 1 Query + 1 DML pro Event.
      */
     public static void recomputeCaseRollup(List<Einsatz__c> einsaetze) {
@@ -726,7 +726,7 @@ public without sharing class EinsatzHandler {
                 naechsterByFall.put(e.Fall__c, e);
             }
         }
-        // Techniker-Namen der naechsten Einsätze (1 Query, nur wenn noetig).
+        // Techniker-Namen der naechsten Einsaetze (1 Query, nur wenn noetig).
         Map<Id, String> techName = new Map<Id, String>();
         Set<Id> techIds = new Set<Id>();
         for (Einsatz__c e : naechsterByFall.values()) {

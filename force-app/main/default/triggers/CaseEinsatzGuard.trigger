@@ -3,16 +3,16 @@
  * offenem Einsatz darf nicht geschlossen werden.
  *
  * EIGENER Trigger auf Case (Design: "eigener Trigger auf Case, da Case
- * bereits Haus-Trigger tragen kann — vor Anlage existierende Case-Trigger
- * prüfen"). Geprüft: CaseSatisfactionTrigger (after insert/update),
- * CaseOpenCountTrigger etc. — KEIN bestehender Trigger blockiert IsClosed;
+ * bereits Haus-Trigger tragen kann - vor Anlage existierende Case-Trigger
+ * pruefen"). Geprueft: CaseSatisfactionTrigger (after insert/update),
+ * CaseOpenCountTrigger etc. - KEIN bestehender Trigger blockiert IsClosed;
  * dieser Trigger ist der einzige vor-Update-Guard auf Case.
  *
- * Regel (D6, AC-Wortlaut "geplant oder läuft"): IsClosed false->true und
+ * Regel (D6, AC-Wortlaut "geplant oder laeuft"): IsClosed false->true und
  * ein Einsatz mit Status__c IN (Geplant, In_Einsatz, Zur_Neuplanung) fuer
  * den Fall -> addError. Anfrage blockiert NICHT (D6); Zur_Neuplanung
- * dazu, damit freigegebene Einsätze nicht verwaist. Abgeschlossene/
- * abgesagte Einsätze: kein Block.
+ * dazu, damit freigegebene Einsaetze nicht verwaist. Abgeschlossene/
+ * abgesagte Einsaetze: kein Block.
  *
  * Logik liegt in EinsatzHandler.caseCloseGuard (bulkified, 1 SOQL pro
  * Event, kein SOQL im Loop).

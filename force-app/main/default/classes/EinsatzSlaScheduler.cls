@@ -4,7 +4,7 @@
  * Feiertag__c). Shape exakt Haus CaseReminderScheduler.
  *
  * Scheduling (Test-Org): Developer fhrt System.schedule aus (Org-Step 5);
- * Evidenz = akzeptiert + AsyncApexJob nach erstem Lauf — CronTrigger/
+ * Evidenz = akzeptiert + AsyncApexJob nach erstem Lauf - CronTrigger/
  * ScheduledJob sind in der Test-Org nicht querybar (Haus 505).
  * Scheduling (Prod): DevOps beim Release.
  */

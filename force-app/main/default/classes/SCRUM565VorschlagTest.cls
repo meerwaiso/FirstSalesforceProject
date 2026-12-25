@@ -8,7 +8,7 @@
  *
  * Abgedeckt:
  *  - Vorschlag nur gueltig/frei/Zeit (Filter: Qualifikation, Abwesenheit,
- *    Konflikt, Restkapazität 8h - Dauer - Fahrtpuffer)
+ *    Konflikt, Restkapazitaet 8h - Dauer - Fahrtpuffer)
  *  - Ranking: kennt Kunde DESC, freie Zeit DESC, Tie-Break User-Id ASC
  *  - Abwesenheit -> Replan-Queueable setzt Status=Zur_Neuplanung,
  *    Techniker=null (PO: "Niemand muss sie suchen")
@@ -58,7 +58,7 @@ private class SCRUM565VorschlagTest {
     @isTest
     static void testRanking_kenntKundenZuerstDannFreieZeitDannId() {
         // Drei Techniker mit PS; Kandidaten-Query im Service laeuft als
-        // Admin (Testkontext) — keine runAs noetig fuer den Service-Kern.
+        // Admin (Testkontext) - keine runAs noetig fuer den Service-Kern.
         User techA = mkUser('ra');   // kennt Kunde, WENIG Zeit
         User techB = mkUser('rb');   // kennt Kunde NICHT, VIELE Zeit
         User techC = mkUser('rc');   // Tie-Break-Partner von B: gleiche Zeit, kennt NICHT
@@ -71,7 +71,7 @@ private class SCRUM565VorschlagTest {
         Date montag = kommenderMontag();
 
         // A hat eine gueltige Qualifikation UND kennt den Kunden (abgeschlossener
-        // Einsatz frueher) — aber wenig freie Zeit (7h gebucht).
+        // Einsatz frueher) - aber wenig freie Zeit (7h gebucht).
         insert new Techniker_Qualifikation__c(
             Techniker__c = techA.Id, Qualifikation__c = 'Schaltschrank',
             Gueltig_Bis__c = montag.addDays(30));
@@ -109,7 +109,7 @@ private class SCRUM565VorschlagTest {
             'Ranking D3: "kennt den Kunden" steht ueber der freien Zeit.');
         System.assertEquals(true, ergebnis[0].kenntKunden, 'A kennt den Kunden.');
         // 2./3.: B und C gleiche freie Zeit -> Tie-Break User-Id AUFSTEIGEND
-        // (Id-Ordnung ist NICHT Erstellungsordnung — Design-Wortlaut).
+        // (Id-Ordnung ist NICHT Erstellungsordnung - Design-Wortlaut).
         List<Id> idsZweiDrei = new List<Id>{ ergebnis[1].userId, ergebnis[2].userId };
         List<Id> erwartet = new List<Id>{ techB.Id < techC.Id ? techB.Id : techC.Id,
                                           techB.Id < techC.Id ? techC.Id : techB.Id };
@@ -152,7 +152,7 @@ private class SCRUM565VorschlagTest {
         insert new Techniker_Qualifikation__c(
             Techniker__c = tech.Id, Qualifikation__c = 'Schaltschrank',
             Gueltig_Bis__c = montag.addDays(30));
-        // 8h-Ganzer Einsatz -> Restkapazität 0 (minus Fahrtpuffer) -> kein Platz.
+        // 8h-Ganzer Einsatz -> Restkapazitaet 0 (minus Fahrtpuffer) -> kein Platz.
         insert new Einsatz__c(
             Kunde__c = k1.Id, Techniker__c = tech.Id,
             Status__c = 'Geplant',
@@ -164,7 +164,7 @@ private class SCRUM565VorschlagTest {
             EinsatzVorschlagService.berechneVorschlaege(
                 k2.Id, tagUm(montag, 17), tagUm(montag, 18), 1, 'Schaltschrank');
         System.assertEquals(0, ergebnis.size(),
-            'Filter D4: ohne Restkapazität wird nie vorgeschlagen.');
+            'Filter D4: ohne Restkapazitaet wird nie vorgeschlagen.');
     }
 
     // ---- Umbuchung bei Ausfall (Replan) -------------------------------------
@@ -187,7 +187,7 @@ private class SCRUM565VorschlagTest {
         Einsatz__c geplant = [SELECT Id FROM Einsatz__c WHERE Techniker__c = :tech.Id LIMIT 1];
 
         // Krankheit: Absence im Fenster des Einsatztags. Der Trigger
-        // (EinsatzAbsenceTrigger) enqueuet den Replan-Job; er läuft in
+        // (EinsatzAbsenceTrigger) enqueuet den Replan-Job; er laeuft in
         // Test.startTest/stopTest synchron.
         Test.startTest();
         insert new Absence__c(
@@ -232,6 +232,6 @@ private class SCRUM565VorschlagTest {
             }
         }
         System.assert(ownerShare,
-            'D8: Vertrieb sieht die Einsätze seiner Kunden ueber Apex-Read-Shares.');
+            'D8: Vertrieb sieht die Einsaetze seiner Kunden ueber Apex-Read-Shares.');
     }
 }

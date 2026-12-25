@@ -2,17 +2,17 @@
  * SCRUM-565: Vorschlags-Ranking fuer die Disposition (D3/D4) + Technikersicht.
  *
  * Vorschlag ist REIN SUGGESTIV (PO: "Der Disponent entscheidet, das System
- * schlaegt nur vor") — die Hartsperre sitzt im EinsatzHandler-Before-Trigger;
+ * schlaegt nur vor") - die Hartsperre sitzt im EinsatzHandler-Before-Trigger;
  * dieser Service waehlt dieselben Regeln fuer die Auswahl der Kandidaten.
  *
  * House-Patterns:
- *  - `without sharing` (Quirks-Skill 564): liest Einsätze/Qualifikationen/
- *    Abwesenheiten FREMDER User — mit sharing ware "Zeile nicht sichtbar"
+ *  - `without sharing` (Quirks-Skill 564): liest Einsaetze/Qualifikationen/
+ *    Abwesenheiten FREMDER User - mit sharing ware "Zeile nicht sichtbar"
  *    still zur falschen Entscheidung.
  *  - PS-Holder-Query ueber Join-Feld PermissionSet.Name (Design-Komponente 4:
  *    NICHT PermissionSetName).
  *  - Match-Regel Qualifikation: trim + case-insensitive (D2; equalsIgnoreCase
- *    trimmt NICHT selbst — beide Seiten trimmen, gemessen 25.12.2026).
+ *    trimmt NICHT selbst - beide Seiten trimmen, gemessen 25.12.2026).
  *  - Tag-Bereich "heute bis +7 Tage" (AC Technikersicht) ueber lokale
  *    Datumsfenster; DateTime.format() ist bereits lokal (gemessen).
  */
@@ -53,7 +53,7 @@ public without sharing class EinsatzVorschlagService {
     /**
      * Kandidaten fuer einen GESPEICHERTEN Einsatz (Disposition setzt Techniker__c
      * manuell; Ranking D3: kennt Kunde absteigend, dann freie Zeit absteigend,
-     * Tie-Break User-Id AUFSTEIGEND — Id-Ordnung ist NICHT Erstellungsordnung,
+     * Tie-Break User-Id AUFSTEIGEND - Id-Ordnung ist NICHT Erstellungsordnung,
      * Formulierung fuer Spec/Test exakt so halten).
      */
     @AuraEnabled
@@ -74,7 +74,7 @@ public without sharing class EinsatzVorschlagService {
             e.Geschaetzte_Dauer__c, e.Qualifikation_Benoetigt__c);
     }
 
-    /** Kern des Rankings — auch aus Tests aufrufbar (test-sichtbar). */
+    /** Kern des Rankings - auch aus Tests aufrufbar (test-sichtbar). */
     @TestVisible
     public static List<Vorschlag> berechneVorschlaege(Id kundeId, DateTime start,
             DateTime ende, Decimal dauer, String qualifikationBenoetigt) {
@@ -115,7 +115,7 @@ public without sharing class EinsatzVorschlagService {
             if (von != null && von <= tag && tag <= bis) { absente.add(a.Absent_User__c); }
         }
 
-        // 4) Einsätze der Kandidaten am Einsatztag + Kunden-Kenntnis (je 1 SOQL).
+        // 4) Einsaetze der Kandidaten am Einsatztag + Kunden-Kenntnis (je 1 SOQL).
         Decimal dauerStunden = (dauer != null) ? dauer : 0;
         Map<Id, List<Einsatz__c>> einsaetzeAmTag = new Map<Id, List<Einsatz__c>>();
         for (Einsatz__c x : [
@@ -169,7 +169,7 @@ public without sharing class EinsatzVorschlagService {
             }
             if (konflikt) { continue; }
 
-            // Restkapazität (D4, advisory): 8h - gebuchte Dauer - Fahrtpuffer.
+            // Restkapazitaet (D4, advisory): 8h - gebuchte Dauer - Fahrtpuffer.
             Decimal gebucht = 0;
             Set<Id> kundenAmTag = new Set<Id>{kundeId};
             for (Einsatz__c x : meine) {
@@ -201,10 +201,11 @@ public without sharing class EinsatzVorschlagService {
             if (a.kenntKunden != b.kenntKunden) {
                 return a.kenntKunden ? -1 : 1; // kennt Kunde zuerst (DESC)
             }
-            // meiste Zeit zuerst (DESC)
-            Integer frei = b.freieStunden.compareTo(a.freieStunden);
-            if (frei != 0) { return frei; }
-            // Tie-Break: Id AUFSTEIGEND (Id hat kein compareTo — String-Vergleich)
+            // meiste Zeit zuerst (DESC) — Decimal hat kein sichtbares
+            // compareTo (compile-gemessen 25.12.2026): Vergleich operatoren.
+            if (b.freieStunden > a.freieStunden) { return -1; }
+            if (b.freieStunden < a.freieStunden) { return 1; }
+            // Tie-Break: Id AUFSTEIGEND (Id hat kein compareTo - String-Vergleich)
             return String.valueOf(a.userId).compareTo(String.valueOf(b.userId));
         }
     }
@@ -212,8 +213,8 @@ public without sharing class EinsatzVorschlagService {
     // ============================================================ TECHNIKSICHT
 
     /**
-     * Eigene Einsätze von heute bis +7 Tage (AC Technikersicht) mit Kunde,
-     * Adresse, Ansprechpartner, Geräten und Problem-Beschreibung. Filter
+     * Eigene Einsaetze von heute bis +7 Tage (AC Technikersicht) mit Kunde,
+     * Adresse, Ansprechpartner, Geraeten und Problem-Beschreibung. Filter
      * Techniker__c = laufender User; `without sharing` weil der Einsatz auch
      * dann sichtbar sein muss, wenn er einem fremden Owner gehoert
      * (Quirks 564).

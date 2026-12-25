@@ -75,7 +75,7 @@ private class SCRUM565CaseGuardTest {
         Case fall = new Case(Origin = 'Web', Status = 'New', AccountId = kunde.Id);
         insert fall;
 
-        // Status Anfrage blockiert laut D6 NICHT — nur Geplant/In_Einsatz/
+        // Status Anfrage blockiert laut D6 NICHT - nur Geplant/In_Einsatz/
         // Zur_Neuplanung.
         insert new Einsatz__c(
             Fall__c = fall.Id,
@@ -116,13 +116,13 @@ private class SCRUM565CaseGuardTest {
         update einsatz;
 
         fall.Status = 'Closed';
-        update fall; // keine Exception = Sperre gelöst
+        update fall; // keine Exception = Sperre geloest
         System.assertEquals('Closed',
             [SELECT Status FROM Case WHERE Id = :fall.Id].Status,
             'Nach Abschluss darf der Fall geschlossen werden.');
     }
 
-    // ---- D13: Folge-Einsatz bei ungelöstem Abschluss ------------------------
+    // ---- D13: Folge-Einsatz bei ungeloestem Abschluss ------------------------
     @isTest
     static void testFollowUp_ungeloestErzeugtFolgeEinsatz() {
         Account kunde = new Account(Name = 'Kunde Guard FU');
@@ -151,14 +151,14 @@ private class SCRUM565CaseGuardTest {
             WHERE Ursprung_Einsatz__c = :einsatz.Id
         ];
         System.assertEquals(1, followUps.size(),
-            'D13: Ungelöster Abschluss erzeugt genau einen Folge-Einsatz.');
+            'D13: Ungeloester Abschluss erzeugt genau einen Folge-Einsatz.');
         System.assertEquals('Anfrage', followUps[0].Status__c,
             'D13: Der Folge-Einsatz startet als Anfrage (Disposition entscheidet).');
         System.assertEquals('Maschine steht.', followUps[0].Auftrag_Beschreibung__c,
             'D13: Die Problem-Beschreibung wird referiert.');
     }
 
-    // ---- Case-Rollup: nächster Einsatz im Fall sichtbar ---------------------
+    // ---- Case-Rollup: naechster Einsatz im Fall sichtbar ---------------------
     @isTest
     static void testCaseRollup_naechsterEinsatzSichtbar() {
         Account kunde = new Account(Name = 'Kunde Guard Rollup');
@@ -187,7 +187,7 @@ private class SCRUM565CaseGuardTest {
     // ---- SLA-Batch: Erinnerung + Eskalation einmalig ------------------------
     @isTest
     static void testSlaBatch_erinnerungUndEskalationEinmalig() {
-        // Deterministisches "jetzt": Freitag, damit der nächste Arbeitstag
+        // Deterministisches "jetzt": Freitag, damit der naechste Arbeitstag
         // Montag ist.
         Date freitag = Date.valueOf('2027-01-01'); // Freitag
         while (EinsatzHandler.wochentagName(freitag) != 'Freitag') {
@@ -196,11 +196,11 @@ private class SCRUM565CaseGuardTest {
         DateTime asOf = DateTime.newInstance(freitag, Time.newInstance(3, 30, 0, 0));
         Date montag = freitag.addDays(3);
 
-        // Kunde__c ist required am Einsatz__c — Referenz anlegen.
+        // Kunde__c ist required am Einsatz__c - Referenz anlegen.
         Account kunde = new Account(Name = 'Kunde Guard SLA');
         insert kunde;
 
-        // Einsatz OHNE Techniker, SLA-Endtermin = nächster Arbeitstag (Montag)
+        // Einsatz OHNE Techniker, SLA-Endtermin = naechster Arbeitstag (Montag)
         // -> Erinnerung faellig.
         Einsatz__c ohneTech = new Einsatz__c(
             Kunde__c = kunde.Id,
@@ -241,7 +241,7 @@ private class SCRUM565CaseGuardTest {
         Database.executeBatch(batch2);
         Test.stopTest();
         System.assertEquals(0, batch2.getReminded() + batch2.getEscalated(),
-            'SLA: Flags sind Idempotenz — zweiter Lauf ohne Datenaenderung toucht 0.');
+            'SLA: Flags sind Idempotenz - zweiter Lauf ohne Datenaenderung toucht 0.');
     }
 
     // ---- Scheduler: untested-class-gate (Haus: new Scheduler().execute(null)
