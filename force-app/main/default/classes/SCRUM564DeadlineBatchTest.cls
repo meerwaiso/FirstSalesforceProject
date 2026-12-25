@@ -187,4 +187,19 @@ public with sharing class SCRUM564DeadlineBatchTest {
         Recall_Customer__c after = [SELECT Escalation_Sent_At__c FROM Recall_Customer__c WHERE Id = :c.rcu.Id];
         System.assertNotEquals(null, after.Escalation_Sent_At__c, 'Batch hat Eskalation gesetzt (Gefahr-Fenster 2 Tage)');
     }
+
+    @isTest
+    static void scheduler_execute_startsDeadlineBatch() {
+        // F5-Fix-Form (Architect, SCRUM-442-Präzedenz): RecallDeadlineScheduler
+        // hatte 0 % Coverage. execute(null) startet den Batch; im Test-Kontext
+        // laeuft Database.executeBatch bei stopTest synchron.
+        DateTime deadline = DateTime.now().addDays(-1);
+        Ctx c = seedOverdue('SCR564DLB5', 'Gefahr_fuer_Personen', deadline);
+        Test.startTest();
+        new RecallDeadlineScheduler().execute(null);
+        Test.stopTest();
+        Recall_Customer__c after = [SELECT Reminder_Sent_At__c, Escalation_Sent_At__c FROM Recall_Customer__c WHERE Id = :c.rcu.Id];
+        System.assertNotEquals(null, after.Escalation_Sent_At__c, 'Scheduler-Start hat den Deadline-Batch laufen lassen (Eskalation)');
+        System.assertNotEquals(null, after.Reminder_Sent_At__c, 'und auch die Erinnerung (asOf nach halber Fensterbreite)');
+    }
 }
