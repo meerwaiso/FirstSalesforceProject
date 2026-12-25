@@ -16,6 +16,37 @@ Was in der Prod-Org angekommen ist — neueste Auslieferung oben.
 
 <!-- Neue Eintraege hier oben einfuegen, direkt unter dieser Zeile. -->
 
+## 25.12.2026 — Buendel-Release: Referenzkunden, Besuchsinformation, Gutmachungs-Geste, Rahmenvertraege (SCRUM-555, SCRUM-560, SCRUM-561, SCRUM-562) + tmpVar1-Fix der Follow-up-Ueberwachung (SCRUM-563)
+
+**Was sich aendert (je Ticket)**
+- **SCRUM-555 Referenzkunden:** Der Account traegt jetzt eine Referenz-Kennzeichnung (Ist-Referenzkunde, Referenzart, Ansprechpartner Name/Telefon/Email, Zustimmung gueltig bis, Widerruf, Nutzungszahlen). Neue Objekt-Reihe "Referenzanfrage" (Zustimmung erfassen, anfragen, auswerten) mit eigenem Tab, zwei List Views und dem neuen Account-Panel. Zwei Reports: Referenznutzung pro Quartal und "nie angefragte Referenzkunden" (eigener Report-Typ, weil der Standard-Typ AccountList die Referenz-Felder nicht exposet).
+- **SCRUM-560 Besuchsinformation:** Sechs Besuch-Felder auf dem Account (Anmeldung erforderlich, Ansprechpartner, Schutzausruestung, Ankunftshinweis, Aenderung am/von). Eine Validierungsregel blockiert Anmeldungen ohne Ansprechpartner. Report "Kunden mit Anmeldepflicht".
+- **SCRUM-561 Gutmachungs-Geste:** Neues Objekt Goodwill_Geste (Fall- und Kundenbezug,Typ, Wert in Euro, Grund, Zusage-/Freigabe-/Erledigungsdatum, Status, Ueberfaellig-Flag) mit Tab, Ueberfaellig-ListView, Freigabe-Kette (Handler/Batch/Scheduler) und Monatsreport.
+- **SCRUM-562 Rahmenvertraege:** Zugesagtes Jahresvolumen und Discount-Level werden automatisch erfasst und verfolgt: neue Felder auf Rahmenvertrag (Volumen EUR, erreichtetes Volumen, gueltiger Rabattsatz, Gefaehrdung), drei neue Objekte (Stufe, Ausnahme, Historie), Warn-/Erneuerungs-Batches mit konfigurierbaren Schwellen (Custom Metadata), Report "Rahmenvertraege Uebersicht".
+- **SCRUM-563 (Bugfix):** Die Follow-up-Ueberwachung (SCRUM-459-Kette) lief beim Aenderung eines Opportunity-Betrags in Test-/Automationskontexten in eine "Variable does not exist: tmpVar1"-Exception — die Inline-SOQL im For-Each-Header wurde aus dem Header gezogen. Live-Verhalten der Nachfass-Liste bleibt wie bisher.
+
+**Wo man es sieht**
+- Account-Detail/ Bearbeiten: Referenz- und Besuch-Felder; neues Panel "Referenzkunden".
+- Neues Tab "Goodwill Geste" bzw. Objektansicht; Rahmenvertrag-Detail mit neuen Volumen-/Level-Feldern und Historie.
+- Reports im Ordner "Sales" (555: zwei, 560: einer, 562: einer) bzw. "Service" (561: Monatsuebersicht).
+- Berechtigungen: 11 neue Permission Sets (4x SCRUM555, 1x SCRUM560, 4x SCRUM561, 2x SCRUM562), alle an beide Prod-Nutzer zugewiesen.
+
+**Gemessen in der Prod-Org am 25.12.2026 (DevOps)**
+- Gebuendelter Deploy: Validierung 0Afg500000I3GU5CAN (RunSpecifiedTests, 16 Testklassen): Succeeded, 110/110 Tests, 0 Fehler; Quick Deploy derselben Job-Id: Succeeded, 162/162 Komponenten. (Vorlauf 0Afg500000I3FY1CAN scheiterte an einem fehlenden ReportType-Member im Manifest — im Repo war die Datei vorhanden, nur die Manifest-Zeile fehlte; vor dem erneuten Lauf ergaenzt.)
+- Read-back: alle 41 ApexClass- und 8 ApexTrigger-Bodies identisch zum Repo-Stand (Tooling-Query).
+- Permission Sets: 22/22 PermissionSetAssignment-Zeilen (11 PS je 2 Nutzer: devops-agent@cline.de, Meerwais Osmani) per Query bestaetigt; Agent_Field_Access war bereits beiden zugewiesen.
+- Nachtlicher Prod-Org Drift Gate Run 51755350186 (master): success, 59 min — vor dem Release gruen.
+- Release-Tag release/2026-12-25-buendel zeigt auf 3d4b987 (master-Stand des Buendels).
+
+**Was bewusst nicht darin ist**
+- SCRUM-555: die temporären Probe-Klassen aus Phase 6b (ProbeWS/ProbeWSShared/Probe555Share) liegen nicht in master und wurden deshalb nicht deployt — ihre Member sind ueber Phase 2/6 abgedeckt.
+- SCRUM-563: die Diag-Klasse SCRUM563DiagOldPatternTest bleibt als Messung bestehen (Tester-Falsifikation) — sie lief in der Validierung gruene mit (Teil der 110/110) und ist im Deploy enthalten.
+
+**Deploy-ID**
+Validierung + Quick Deploy 0Afg500000I3GU5CAN (162/162, 110/110 Tests). Details: docs/SCRUM-555-563-buendel-release-notizen.md und die Ticket-Kommentare vom 25.12.2026.
+
+---
+
 ## 16.12.2026 — Abloesung der alten Newsletter-Consent: Legacy-Checkbox und Alt-Artefakte entfernt, die neue Marketing-Einwilligung ist jetzt die einzige Quelle (SCRUM-533)
 
 **Was sich aendert**

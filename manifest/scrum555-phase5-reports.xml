@@ -9,6 +9,7 @@
     <version>67.0</version>
     <types>
         <members>SCRUM555_Referenznutzung</members>
+        <members>SCRUM555_Referenzkonto</members>
         <name>ReportType</name>
     </types>
     <types>
