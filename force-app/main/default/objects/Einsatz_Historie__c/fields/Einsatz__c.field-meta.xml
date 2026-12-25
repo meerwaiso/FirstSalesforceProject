@@ -4,6 +4,7 @@
     <label>Einsatz</label>
     <description>SCRUM-565: Der Einsatz, dessen Feld geaendert wurde.</description>
     <required>true</required>
+    <deleteConstraint>Restrict</deleteConstraint>
     <type>Lookup</type>
     <referenceTo>Einsatz__c</referenceTo>
     <relationshipLabel>Einsatz-Historie</relationshipLabel>

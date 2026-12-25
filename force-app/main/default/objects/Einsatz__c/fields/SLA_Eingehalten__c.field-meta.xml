@@ -4,7 +4,6 @@
     <label>SLA eingehalten</label>
     <description>SCRUM-565: Ankunft bis SLA-Endtermin. ISBLANK-Guard gegen #Error bei fehlendem SLA-Termin.</description>
     <type>Checkbox</type>
-    <defaultValue>false</defaultValue>
     <formula>AND(NOT(ISBLANK(Ankunft_Zeitpunkt__c)), NOT(ISBLANK(SLA_Endtermin__c)), DATEVALUE(Ankunft_Zeitpunkt__c) &lt;= SLA_Endtermin__c)</formula>
     <formulaTreatBlanksAs>BlankAsZero</formulaTreatBlanksAs>
     <required>false</required>

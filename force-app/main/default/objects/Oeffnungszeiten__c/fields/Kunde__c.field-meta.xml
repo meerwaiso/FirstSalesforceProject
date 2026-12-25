@@ -4,6 +4,7 @@
     <label>Kunde</label>
     <description>SCRUM-565: Der Kunde, fuer dessen Besuchsstellen diese Zeiten gelten.</description>
     <required>true</required>
+    <deleteConstraint>Restrict</deleteConstraint>
     <type>Lookup</type>
     <referenceTo>Account</referenceTo>
     <relationshipLabel>Oeffnungszeiten (Kunde)</relationshipLabel>

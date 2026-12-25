@@ -4,6 +4,7 @@
     <label>Geraet</label>
     <description>SCRUM-565: Das gelieferte Geraet, das der Einsatz betrifft.</description>
     <required>true</required>
+    <deleteConstraint>Restrict</deleteConstraint>
     <type>Lookup</type>
     <referenceTo>Delivered_Device__c</referenceTo>
     <relationshipLabel>Einsatz-Geraete (Geraet)</relationshipLabel>

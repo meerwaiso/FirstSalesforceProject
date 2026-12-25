@@ -3,7 +3,6 @@
     <fullName>Einsatz__c</fullName>
     <label>Einsatz</label>
     <description>SCRUM-565: Master-Detail zum korrigierten Einsatz.</description>
-    <required>true</required>
     <type>MasterDetail</type>
     <referenceTo>Einsatz__c</referenceTo>
     <relationshipLabel>Einsatz-Korrekturen</relationshipLabel>

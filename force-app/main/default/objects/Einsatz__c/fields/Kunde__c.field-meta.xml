@@ -4,6 +4,7 @@
     <label>Kunde</label>
     <description>SCRUM-565: Der Kunde, bei dem der Einsatz stattfindet.</description>
     <required>true</required>
+    <deleteConstraint>Restrict</deleteConstraint>
     <type>Lookup</type>
     <referenceTo>Account</referenceTo>
     <relationshipLabel>Technikerbesuche (Kunde)</relationshipLabel>

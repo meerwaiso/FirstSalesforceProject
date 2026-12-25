@@ -6,7 +6,7 @@
     <type>Number</type>
     <precision>9</precision>
     <scale>0</scale>
-    <formula>IF(ISBLANK(SLA_Endtermin__c), 999999999, (SLA_Endtermin__c - DATE(2025,1,1)) * 10 + IF(Dringlichkeit__c = &quot;Dringlich&quot;, 0, 1))</formula>
+    <formula>IF(ISBLANK(SLA_Endtermin__c), 999999999, (SLA_Endtermin__c - DATE(2025,1,1)) * 10 + IF(ISPICKVAL(Dringlichkeit__c, &quot;Dringlich&quot;), 0, 1))</formula>
     <formulaTreatBlanksAs>BlankAsZero</formulaTreatBlanksAs>
     <required>false</required>
     <trackTrending>false</trackTrending>

@@ -4,6 +4,7 @@
     <label>Techniker</label>
     <description>SCRUM-565: Der Techniker, der die Qualifikation besitzt.</description>
     <required>true</required>
+    <deleteConstraint>Restrict</deleteConstraint>
     <type>Lookup</type>
     <referenceTo>User</referenceTo>
     <relationshipLabel>Techniker-Qualifikationen (Techniker)</relationshipLabel>
