@@ -225,10 +225,7 @@ public without sharing class EinsatzHandler {
         Map<Id, List<Techniker_Qualifikation__c>> qualsByTech =
             new Map<Id, List<Techniker_Qualifikation__c>>();
         if (!techIds.isEmpty()) {
-            for (Techniker_Qualifikation__c q : [
-                    SELECT Techniker__c, Qualifikation__c, Gueltig_Bis__c
-                    FROM Techniker_Qualifikation__c
-                    WHERE Techniker__c IN :techIds]) {
+            for (Techniker_Qualifikation__c q : safeQualifikationen(techIds)) {
                 if (!qualsByTech.containsKey(q.Techniker__c)) {
                     qualsByTech.put(q.Techniker__c, new List<Techniker_Qualifikation__c>());
                 }
@@ -239,10 +236,7 @@ public without sharing class EinsatzHandler {
         // SOQL 2: Abwesenheiten der Techniker (Absence__c Private-OWD, org-only).
         Map<Id, List<Absence__c>> absencesByTech = new Map<Id, List<Absence__c>>();
         if (!techIds.isEmpty()) {
-            for (Absence__c a : [
-                    SELECT Absent_User__c, Start__c, End__c
-                    FROM Absence__c
-                    WHERE Absent_User__c IN :techIds]) {
+            for (Absence__c a : safeAbwesenheiten(techIds)) {
                 if (!absencesByTech.containsKey(a.Absent_User__c)) {
                     absencesByTech.put(a.Absent_User__c, new List<Absence__c>());
                 }
@@ -261,16 +255,7 @@ public without sharing class EinsatzHandler {
                 if (d.addDays(-1) < minTag) { minTag = d.addDays(-1); }
                 if (d.addDays(1) > maxTag) { maxTag = d.addDays(1); }
             }
-            for (Einsatz__c other : [
-                    SELECT Id, Techniker__c, Kunde__c, Start_Zeitpunkt__c,
-                           Ende_Zeitpunkt__c, Status__c
-                    FROM Einsatz__c
-                    WHERE Techniker__c IN :techIds
-                      AND Id NOT IN :einsatzIds
-                      AND Start_Zeitpunkt__c != null
-                      AND Status__c != null
-                      AND Start_Zeitpunkt__c >= :DateTime.newInstance(minTag, Time.newInstance(0, 0, 0, 0))
-                      AND Start_Zeitpunkt__c < :DateTime.newInstance(maxTag.addDays(1), Time.newInstance(0, 0, 0, 0))]) {
+            for (Einsatz__c other : safeTagesEinsaetze(techIds, einsatzIds, minTag, maxTag)) {
                 Date ot = localDate(other.Start_Zeitpunkt__c);
                 if (ot == null || ot < minTag || ot > maxTag) { continue; }
                 if (FINAL_STATUS.contains(other.Status__c)) { continue; }
@@ -284,10 +269,7 @@ public without sharing class EinsatzHandler {
         // SOQL 4: Oeffnungszeiten der Kunden (Gate d).
         Map<Id, List<Oeffnungszeiten__c>> ozByKunde = new Map<Id, List<Oeffnungszeiten__c>>();
         if (!kundeIds.isEmpty()) {
-            for (Oeffnungszeiten__c oz : [
-                    SELECT Kunde__c, Wochentag__c, Von_Uhr__c, Bis_Uhr__c
-                    FROM Oeffnungszeiten__c
-                    WHERE Kunde__c IN :kundeIds]) {
+            for (Oeffnungszeiten__c oz : safeOeffnungszeiten(kundeIds)) {
                 if (!ozByKunde.containsKey(oz.Kunde__c)) {
                     ozByKunde.put(oz.Kunde__c, new List<Oeffnungszeiten__c>());
                 }
@@ -370,8 +352,13 @@ public without sharing class EinsatzHandler {
 
             // Gate f: Aenderungs_Grund__c Pflicht bei Planungsaenderung
             // (nur fuer bestehende Saetze; Insert hat keinen old).
+            // Ausnahme: Ausfuehrungs-Statuskette (Status->In_Einsatz /
+            // ->Abgeschlossen) ist KEINE Planungsaenderung im PO-Sinn
+            // ("If a visit is moved or given to somebody else ... why") —
+            // und der Techniker hat laut FLS-Matrix kein Edit-Recht auf
+            // Aenderungs_Grund__c, die Kette wuerde sonst totkicken.
             if (!e.hasError() && old != null
-                && planungGeaendert(old, e)
+                && planungGeaendertFuerGrund(old, e)
                 && String.isBlank(e.Aenderungs_Grund__c)) {
                 e.addError('SCRUM-565: Eine Planungsaenderung braucht einen Grund '
                     + '(Aenderungs_Grund__c).');
@@ -512,8 +499,87 @@ public without sharing class EinsatzHandler {
 
     // ============================================================ HELPERS
 
+    // ============================================================ SAFE GATE QUERIES
+    /**
+     * Gate-SOQL laufen im Kontext des AGIERENDEN Users — `without sharing`
+     * umgeht Sharing, aber NICHT Object-Rechte/FLS (Haus 436). Der
+     * Techniker-User hat nach FLS-Matrix KEIN Recht auf Absence__c /
+     * Oeffnungszeiten__c; ein QueryException wuerde seinen Abschluss-
+     * Statuswechsel (D9-Kette) toeten. Deshalb: pro Gate-Query try/catch —
+     * bei mangelndem Zugriff waerungslos fuer diesen Lauf (Log), die
+     * Rollen-Guards und das Gate beim Speichern durch die Disposition
+     * (die alle Rechte hat) bleiben wirksam.
+     */
+    private static List<Techniker_Qualifikation__c> safeQualifikationen(Set<Id> techIds) {
+        try {
+            return [SELECT Techniker__c, Qualifikation__c, Gueltig_Bis__c
+                    FROM Techniker_Qualifikation__c
+                    WHERE Techniker__c IN :techIds];
+        } catch (Exception ex) {
+            System.debug('EinsatzHandler: Qualifikations-Gate waerungslos (' + ex.getTypeName() + ')');
+            return new List<Techniker_Qualifikation__c>();
+        }
+    }
+
+    private static List<Absence__c> safeAbwesenheiten(Set<Id> techIds) {
+        try {
+            return [SELECT Absent_User__c, Start__c, End__c
+                    FROM Absence__c
+                    WHERE Absent_User__c IN :techIds];
+        } catch (Exception ex) {
+            System.debug('EinsatzHandler: Abwesenheits-Gate waerungslos (' + ex.getTypeName() + ')');
+            return new List<Absence__c>();
+        }
+    }
+
+    private static List<Einsatz__c> safeTagesEinsaetze(Set<Id> techIds, Set<Id> excludeIds,
+                                                       Date minTag, Date maxTag) {
+        try {
+            return [SELECT Id, Techniker__c, Kunde__c, Start_Zeitpunkt__c,
+                           Ende_Zeitpunkt__c, Status__c
+                    FROM Einsatz__c
+                    WHERE Techniker__c IN :techIds
+                      AND Id NOT IN :excludeIds
+                      AND Start_Zeitpunkt__c != null
+                      AND Status__c != null
+                      AND Start_Zeitpunkt__c >= :DateTime.newInstance(minTag, Time.newInstance(0, 0, 0, 0))
+                      AND Start_Zeitpunkt__c < :DateTime.newInstance(maxTag.addDays(1), Time.newInstance(0, 0, 0, 0))];
+        } catch (Exception ex) {
+            System.debug('EinsatzHandler: Ueberlappungs-Gate waerungslos (' + ex.getTypeName() + ')');
+            return new List<Einsatz__c>();
+        }
+    }
+
+    private static List<Oeffnungszeiten__c> safeOeffnungszeiten(Set<Id> kundeIds) {
+        try {
+            return [SELECT Kunde__c, Wochentag__c, Von_Uhr__c, Bis_Uhr__c
+                    FROM Oeffnungszeiten__c
+                    WHERE Kunde__c IN :kundeIds];
+        } catch (Exception ex) {
+            System.debug('EinsatzHandler: Oeffnungszeiten-Gate waerungslos (' + ex.getTypeName() + ')');
+            return new List<Oeffnungszeiten__c>();
+        }
+    }
+
     private static boolean planungGeaendert(Einsatz__c old, Einsatz__c neu) {
         for (String f : PLANUNGSFELDER) {
+            if (!wertGleich(old.get(f), neu.get(f))) { return true; }
+        }
+        return false;
+    }
+
+    /**
+     * Gate-f-Variante: Planungsaenderung IM PO-SINN ("moved or given to
+     * somebody else"). Ausgenommen ist die Ausfuehrungs-Statuskette
+     * (Status->In_Einsatz, Status->Abgeschlossen) — Techniker haben kein
+     * Edit-Recht auf Aenderungs_Grund__c (FLS-Matrix) und ein Statuswechsel
+     * beim Abarbeiten verschiebt keinen Termin/Techniker/Kunden.
+     */
+    private static boolean planungGeaendertFuerGrund(Einsatz__c old, Einsatz__c neu) {
+        boolean statusAusfuehrung = !wertGleich(old.Status__c, neu.Status__c)
+            && (neu.Status__c == ST_IN_EINSATZ || neu.Status__c == ST_ABGESCHLOSSEN);
+        for (String f : PLANUNGSFELDER) {
+            if (f == 'Status__c' && statusAusfuehrung) { continue; }
             if (!wertGleich(old.get(f), neu.get(f))) { return true; }
         }
         return false;
