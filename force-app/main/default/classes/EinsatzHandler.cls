@@ -204,6 +204,9 @@ public without sharing class EinsatzHandler {
      */
     private static void applyPlanungGates(List<Einsatz__c> newList, Map<Id, Einsatz__c> oldMap) {
         if (newList == null || newList.isEmpty()) { return; }
+        // Mechanismus-Schreibpfade (Replan-Queueable, SLA-Batch, Test-Fixtures)
+        // setzen suppressPlanungGuards — gilt fuer insert UND update.
+        if (suppressPlanungGuards) { return; }
 
         // --- Sammel-SOQL (max 4 pro Event) -----------------------------------
         Set<Id> techIds = new Set<Id>();
@@ -446,6 +449,23 @@ public without sharing class EinsatzHandler {
         if (planRelevant) {
             EinsatzSharingService.syncShares(newList);
             recomputeCaseRollup(newList);
+        }
+    }
+
+    // ============================================================ BEFORE DELETE
+    /**
+     * Guard (AC "Loeschen nur als Absage"): geloescht werden duerfen nur
+     * bereits abgesagte Saetze (Status Abgesagt + Absage_Grund). Aktive
+     * Planungen werden mit Verweis auf die Absage abgewiesen.
+     */
+    public static void beforeDelete(List<Einsatz__c> oldList) {
+        if (oldList == null) { return; }
+        for (Einsatz__c e : oldList) {
+            if (e.Status__c != ST_ABGESAGT) {
+                e.addError('SCRUM-565: Ein Einsatz kann nur geloescht werden, '
+                    + 'wenn er abgesagt ist (Status Abgesagt + Absage_Grund). '
+                    + 'Bitte Absage statt Loeschung nutzen.');
+            }
         }
     }
 

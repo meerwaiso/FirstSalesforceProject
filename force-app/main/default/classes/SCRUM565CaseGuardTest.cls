@@ -317,6 +317,93 @@ private class SCRUM565CaseGuardTest {
         Test.stopTest();
     }
 
+    // ---- Guard "Loeschen nur als Absage" (Architect-Review 25097a) ----------
+    @isTest
+    static void testDeleteGuard_nurAbgesagtIstLoeschbar() {
+        Account kunde = new Account(Name = 'Kunde Guard Del');
+        insert kunde;
+        Date montag = kommenderMontag();
+
+        Einsatz__c aktiv = new Einsatz__c(
+            Kunde__c = kunde.Id, Status__c = 'Geplant',
+            Start_Zeitpunkt__c = tagUm(montag, 9),
+            Ende_Zeitpunkt__c = tagUm(montag, 11));
+        insert aktiv;
+
+        // Aktiver Einsatz: Loeschversuch muss den Guard-Text werfen.
+        Boolean threw = false;
+        try {
+            delete aktiv;
+        } catch (DmlException ex) {
+            threw = ex.getMessage().contains('SCRUM-565')
+                && ex.getMessage().contains('abgesagt');
+        }
+        System.assert(threw, 'AC: Ein aktiver Einsatz kann nicht geloescht werden.');
+
+        // Abgesagt + Grund: Loeschen ist erlaubt (Absage ist der Loesch-Ersatz).
+        // Gate f verlangt bei Statusaenderung den Planungs-Grund.
+        aktiv = [SELECT Id, Status__c FROM Einsatz__c WHERE Id = :aktiv.Id];
+        aktiv.Status__c = 'Abgesagt';
+        aktiv.Absage_Grund__c = 'Kunde hat absagen lassen.';
+        aktiv.Aenderungs_Grund__c = 'Absage erfassen.';
+        update aktiv;
+        // Die Statusaenderung hat einen Historie-Eintrag erzeugt (Master-
+        // Detail -> Loeschsperre). Kinder zuerst loeschen, dann der Satz.
+        delete [SELECT Id FROM Einsatz_Historie__c WHERE Einsatz__c = :aktiv.Id];
+        delete aktiv;
+        System.assertEquals(0, [SELECT COUNT() FROM Einsatz__c WHERE Id = :aktiv.Id],
+            'AC: Abgesagter Einsatz ist nach Absage loeschbar.');
+    }
+
+    // ---- O1: 30-Tage-Qualifikations-Warnung im SLA-Batch (Review 25097b) ----
+    @isTest
+    static void testSlaBatch_qualifikationsWarnungDreissigTage() {
+        Date heute = Date.today();
+        DateTime asOf = DateTime.newInstance(heute, Time.newInstance(3, 30, 0, 0));
+        Account kunde = new Account(Name = 'Kunde Guard O1');
+        insert kunde;
+        User tech = [SELECT Id FROM User WHERE Id = :UserInfo.getUserId()];
+
+        // Zertifikat laeuft in 10 Tagen ab (< 30-Tage-Frist), Einsatz ist
+        // erst in 20 Tagen -> Gueltig_Bis VOR dem Einsatztag.
+        Techniker_Qualifikation__c q = new Techniker_Qualifikation__c(
+            Techniker__c = tech.Id, Qualifikation__c = 'Schweissen',
+            Gueltig_Bis__c = heute.addDays(10));
+        insert q;
+
+        // Gate a wuerde diesen Insert blockieren (Qualifikation laeuft vor
+        // dem Einsatztag ab) — genau der Zustand, fuer den die Warnung da
+        // ist: legitim geplant, Zertifikat laeuft danach ab. Suppress fuer
+        // den Fixture-Insert (Mechanismus-Weg, Haus-Regel).
+        Einsatz__c e = new Einsatz__c(
+            Kunde__c = kunde.Id, Techniker__c = tech.Id, Status__c = 'Geplant',
+            Qualifikation_Benoetigt__c = 'Schweissen',
+            Start_Zeitpunkt__c = tagUm(heute.addDays(20), 9),
+            Ende_Zeitpunkt__c = tagUm(heute.addDays(20), 11));
+        EinsatzHandler.suppressPlanungGuards = true;
+        insert e;
+        EinsatzHandler.suppressPlanungGuards = false;
+
+        // Direktaufruf statt Database.executeBatch: der Stateful-Batch
+        // serialisiert seinen Zustand zwischen den Chunk-Transaktionen, die
+        // Test-Instanz sieht die Zaehler sonst nicht (gemessen 25.12.).
+        Test.startTest();
+        EinsatzSlaBatch batch = new EinsatzSlaBatch(asOf, 200);
+        List<SObject> scope = new List<SObject>();
+        for (SObject row : (Iterable<SObject>) batch.start(null)) {
+            scope.add(row);
+        }
+        batch.execute(null, scope);
+        batch.finish(null);
+        Test.stopTest();
+
+        Einsatz__c nachher = [SELECT Qualifikations_Warnung_Gesendet__c
+                              FROM Einsatz__c WHERE Id = :e.Id];
+        System.assertEquals(true, nachher.Qualifikations_Warnung_Gesendet__c,
+            'O1: Zertifikat laeuft vor dem Einsatztag ab und liegt in der 30-Tage-Frist.');
+        System.assertEquals(1, batch.getWarned(), 'O1: genau ein Einsatz gewarnt.');
+    }
+
     // ---- SLA-Batch: Erinnerung + Eskalation einmalig ------------------------
     @isTest
     static void testSlaBatch_erinnerungUndEskalationEinmalig() {

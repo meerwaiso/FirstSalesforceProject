@@ -154,8 +154,10 @@ Warnung** (D1). Pflege durch Disposition/Serviceleitung.
      In_Einsatz/Zur_Neuplanung) mehr existiert: Fallbesitzer-Info per Queueable (Payload im
      aufrufenden Kontext bauen, Haus 447/547; Idempotenz `Fall_Besitzer_Informiert__c`);
      Rollup + Sharing-Sync.
-   - **After delete:** Rollup neu berechnen (Delete ist per PS überall gesperrt — Absage ist
-     der Lösch-Ersatz; der Handler-Zweig existiert für CI-Sicherheit).
+   - **After delete:** Rollup neu berechnen. Delete ist prozessual auf Absage
+     begrenzt: PS tragen allowDelete=true (Plattform-Zwang hinter modifyAllRecords),
+     ein `before delete`-Guard im EinsatzTrigger blockiert das Löschen aktiver
+     Sätze ("Löschen nur als Absage"); der Handler-Zweig bleibt für CI-Sicherheit.
 2. **`EinsatzAbsenceTrigger`** (Absence__c after insert/update) → **`EinsatzReplanQueueable`**:
    Trigger enqueue NUR mit Absence-Record-Ids; der Job (Async = Systemkontext, keine FLS-
    Abhängigkeit vom agierenden User, Haus 505) queryt `Einsatz__c`
@@ -214,7 +216,7 @@ Objektrechte (`objectPermissions`) je PS — `viewAllRecords`/`modifyAllRecords`
 
 | PS | Einsatz__c | Kind-Objekte | Sonstiges |
 |---|---|---|---|
-| `SCRUM565_Einsatz_Disposition` | R,C,E + `viewAllRecords=true` + `modifyAllRecords=false`; **kein Delete** (Absage statt Löschen) | Geraet/Historie/Korrektur: R,C,E; Oeffnungszeiten: R,C,E | Techniker_Qualifikation: R,C,E + viewAll; Case-Felder: R; Feiertag/Absence/Delivered_Device/Account.Besuch_*: R |
+| `SCRUM565_Einsatz_Disposition` | R,C,E + `viewAllRecords=true` + `modifyAllRecords=true` (gemessen: Modify All hängt plattformseitig an Delete — "kein Delete" gilt daher nur prozessual: `before delete`-Guard im EinsatzTrigger lässt nur abgesagte Sätze löschen) | Geraet/Historie/Korrektur: R,C,E; Oeffnungszeiten: R,C,E | Techniker_Qualifikation: R,C,E + viewAll; Case-Felder: R; Feiertag/Absence/Delivered_Device/Account.Besuch_*: R |
 | `SCRUM565_Einsatz_Serviceleitung` | wie Disposition | wie Disposition | + Report-Zugriff (Ordner-Sharing = Org-Step) |
 | `SCRUM565_Einsatz_Techniker` | R,C,E (eigene via Owner; C für Folge-Einsatz) | Geraet: R; Korrektur: R; Historie: R | Techniker_Qualifikation: R (eigene via Owner); **kein** Case-CRUD |
 | `SCRUM565_Einsatz_Service` | R,C + `viewAllRecords=true`; **kein E an Planungs-/Abschlussfeldern**, kein Delete | Geraet: R,C,E | Case-Felder: R; Interne_Notiz/Taetigkeit: KEIN Eintrag (unsichtbar) |

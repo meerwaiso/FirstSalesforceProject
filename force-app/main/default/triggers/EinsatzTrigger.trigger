@@ -15,11 +15,16 @@
  * Writes gelten sie nicht (Design: "Rekursionsschutz ueber statisches Boolean").
  */
 trigger EinsatzTrigger on Einsatz__c (
-    before insert, before update, after insert, after update, after delete) {
+    before insert, before update, before delete, after insert, after update, after delete) {
 
     if (Trigger.isBefore) {
         if (Trigger.isInsert) {
             EinsatzHandler.beforeInsert(Trigger.new);
+        } else if (Trigger.isDelete) {
+            // Guard "Loeschen nur als Absage": die PS haben allowDelete=true
+            // (Plattform-Zwang hinter modifyAllRecords, gemessen 25.12.),
+            // deshalb blockt der Trigger das Loeschen aktiver Saetze.
+            EinsatzHandler.beforeDelete(Trigger.old);
         } else {
             EinsatzHandler.beforeUpdate(Trigger.new, Trigger.oldMap);
         }
