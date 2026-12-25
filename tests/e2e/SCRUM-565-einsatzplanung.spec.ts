@@ -138,7 +138,7 @@ test.describe('[SCRUM-565] Einsatzplanung E2E', () => {
   });
 
   // ---- AC7: Umbuchungsliste (Report Einsatz_Neuplanung) rendert -------------
-  test('AC7: Report Einsatz_Neuplanung listet Zur_Neuplanung-Einsaetze', async ({ page }) => {
+  test('AC7: Report Einsatz_Neuplanung listet + sortiert Zur_Neuplanung-Einsaetze', async ({ page }) => {
     await page.goto(`/lightning/r/${REPORT_NEUPLANUNG}/view`, { waitUntil: 'domcontentloaded', timeout: 60000 });
     await page.locator('div.slds-global-header, one-appnav').first().waitFor({ state: 'visible', timeout: 60000 });
     const frame = await reportFrame(page);
@@ -151,6 +151,22 @@ test.describe('[SCRUM-565] Einsatzplanung E2E', () => {
     expect(orgCount, 'Ground truth mindestens 1 Fixture').toBeGreaterThanOrEqual(1);
     const text = await frame.evaluate(() => document.body.innerText);
     expect(text, 'Report-Beschreibung vorhanden').toMatch(/Umbuchungsliste/i);
+
+    // Sortierung (AC 25093): "SLA-Endtermin aufsteigend, bei Gleichstand
+    // Dringlich vor Normal" — reportiert ueber Neuplanung_Sortierung__c.
+    // Ground truth per SOQL (gleicher Sortierschluessel), dann relative
+    // Reihenfolge der Fixtures im Report-Text pruefen.
+    const names = soql(
+      `SELECT Name FROM Einsatz__c WHERE Kunde__r.Name = '${FIXTURE_KUNDE}' AND Status__c = 'Zur_Neuplanung' ORDER BY Neuplanung_Sortierung__c ASC`
+    ).map((r: any) => r.Name as string);
+    expect(names.length, 'Sortier-Fixtures vorhanden (>=3)').toBeGreaterThanOrEqual(3);
+    const positions = names.map((n) => text.indexOf(n));
+    positions.forEach((p, i) =>
+      expect(p, `Fixture ${names[i]} im Report sichtbar`).toBeGreaterThanOrEqual(0));
+    for (let i = 1; i < positions.length; i++) {
+      expect(positions[i], `Report-Reihenfolge: ${names[i - 1]} (frueher) vor ${names[i]} (spaeter)`)
+        .toBeGreaterThan(positions[i - 1]);
+    }
   });
 
   // ---- AC16: Monatsübersicht (Report Einsatz_Monat) rendert ------------------
