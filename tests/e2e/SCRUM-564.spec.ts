@@ -222,8 +222,10 @@ test.describe('SCRUM-564 Product Recall E2E', () => {
     await expect(page.getByRole('heading', { name: /Überfällig/ }),
       'Overdue-Abschnitt mussueberschrift haben').toBeVisible({ timeout: 30000 });
     for (const row of overdue) {
-      await expect(page.getByRole('cell', { name: row['Account__r.Name'] }),
-        `Overdue-Zeile fuer ${row['Account__r.Name']} muss in der Liste stehen (SOQL erwartet ${overdue.length} Zeile(n))`).toBeVisible({ timeout: 30000 });
+      // Relationship-Feld kommt als verschachteltes Objekt ({'Account__r': {'Name': ...}}).
+      const accName = row['Account__r'] ? row['Account__r']['Name'] : row['Account__r.Name'];
+      await expect(page.getByRole('cell', { name: accName }),
+        `Overdue-Zeile fuer ${accName} muss in der Liste stehen (SOQL erwartet ${overdue.length} Zeile(n))`).toBeVisible({ timeout: 30000 });
     }
     const dataRows = await page.locator('table tbody tr').count();
     expect(dataRows, 'Overdue-Tabelle: UI-Zeilen == SOQL-Zeilen').toBe(overdue.length);
@@ -243,7 +245,8 @@ test.describe('SCRUM-564 Product Recall E2E', () => {
     // RCT-Eintraege sind immutabel (AC14) und koennen NICHT geloescht werden: jeder Lauf legt
     // einen Kontakt-Zusatz an (dokumentierter Leak, Haus-Sweep nicht moeglich) — daher Delta-
     // Assertion statt Absolutzaehlung.
-    const contactsBefore = soql(`SELECT COUNT() FROM Recall_Contact__c WHERE Recall_Customer__c = '${rcuB[0].Id}'`);
+    // COUNT(Id) — NICHT COUNT():COUNT() legt die Zahl in totalSize, records bleibt LEER (Haus-Befund).
+    const contactsBefore = soql(`SELECT COUNT(Id) FROM Recall_Contact__c WHERE Recall_Customer__c = '${rcuB[0].Id}'`);
     const before = soql(`SELECT Status__c FROM Recall_Customer__c WHERE Id = '${rcuB[0].Id}'`);
     expect(before[0].Status__c, 'Fixture-RCU B muss vor dem Test Not_Informed sein').toBe('Not_Informed');
 
@@ -280,7 +283,7 @@ test.describe('SCRUM-564 Product Recall E2E', () => {
     expect(after[0].Status__c, 'AC12/AC6: bestätigter Kontakt aus dem Case muss den Kunden auf Informed setzen').toBe('Informed');
     expect(after[0].Informed_At__c, 'Informed-Zeitpunkt muss gesetzt sein').not.toBeNull();
     expect(after[0].Informed_By__c, 'Informed-Verantwortlicher muss gesetzt sein').not.toBeNull();
-    const contactsAfter = soql(`SELECT COUNT() FROM Recall_Contact__c WHERE Recall_Customer__c = '${rcuB[0].Id}'`);
+    const contactsAfter = soql(`SELECT COUNT(Id) FROM Recall_Contact__c WHERE Recall_Customer__c = '${rcuB[0].Id}'`);
     expect(Number(contactsAfter[0].expr0), 'Genau EIN neuer Kontakt-Eintrag (Delta, RCT ist immutabel)').toBe(Number(contactsBefore[0].expr0) + 1);
     const newest = soql(`SELECT Statement__c FROM Recall_Contact__c WHERE Recall_Customer__c = '${rcuB[0].Id}' ORDER BY CreatedDate DESC LIMIT 1`);
     expect(newest[0].Statement__c, 'Der erfasste Kontakt traegt das eingegebene Statement').toBe(statement);
