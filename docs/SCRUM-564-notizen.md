@@ -29,3 +29,17 @@
 - Description in field-meta: NICHT <length>/<x> als Rohtext — unescaped <...> bricht XML (write_file-Lint fing das).
 - Validate-Test-Level: Default RunLocalTests; NoTestRun nicht fuer validate zulaessig (Help gemessen). Deploy start hat --test-level NoTestRun.
 - Phase-1-Deploy-Strategie: validate (RunLocalTests default) -> deploy start. Bei Budget-UNKNOWN_EXCEPTION: Budget pruefen, nicht in vollen Fenster retryen.
+## Phase 2-4 Befunde (Compile-/Deploy-Orakel, gemessen 25.12.2026)
+
+- Deploy P2+3: 0AfWU00000eDDd70AG Succeeded (NoTestRun; validate laeuft immer Tests -> Coverage-Gate 75% fuer neue Klassen ohne Tests = expected red, kein Metadata-Fehler).
+- SUM(CASE WHEN ...) in SOQL wird vom Org-Compiler ABGELEHNT (Haus-Befund 2026-09-19 CaseEscalationKunde) -> In-Memory zaehlen aus geholter Liste.
+- 'from' als Apex-Variablenname bricht den SOQL-Parser ("Unexpected token 'from'") — reserviertes Token (wie bulk/after/end).
+- r.CreatedBy tippt im Compiler als USER (nicht String) -> .Id-Vergleich mit UserInfo.getUserId().
+- PermissionSetAssignment hat KEIN Assignee-Relationship-Feld (PSA.Assignee.Name -> "Variable does not exist") -> zwei-step: AssigneeId-Query + User-Query.
+- Layout-Deploy verweigert: CreatedDate in layoutItems UND in relatedLists ("Cannot use field:CreatedDate in a layout" / "Invalid field:CreatedDate in related list"). CreatedById als Layout-Item ist ok (CustomerTransfer-Pattern).
+- PS <description> max 255 (QM_Head war ~300).
+- ObjectPermission-Abhaengigkeit: Read/Edit auf MD-Kind-Objekt braucht Read auf Parent ("Permission Read Recall_Customer__c depends on Read Recall__c").
+- CLI: sf data create record -v "F1=V1 F2=V2" (LEERzeichen-separiert, NICHT doppeltpunkt); sf apex run nur -f <datei> (kein --code); CronTrigger nicht per sf data query -t (not supported) — aber per anonymous Apex lesbar.
+- PS-Ids Test-Org: QM_Head 0PSWU00000Z74M54AJ, QM_Manage 0PSWU00000Z74M64AJ, Recall_Read 0PSWU00000Z74M74AJ, Recall_System 0PSWU00000Z74M84AJ, Sales_Entry 0PSWU00000Z74M94AJ, Service_Entry 0PSWU00000Z74MA4AZ. User: devops-agent 005WU000017tEKLYA2, Meerwais 005WU000017tBhRYAU.
+- Cron: 'SCRUM-564 RecallDeadline' 0 0 7 * * ? WAITING in Test-Org (07:00 frei gemessen). Prod = DevOps-Release-Step.
+- FLS-Read-back: fls-check.sh gruen (Recall__c.Status__c, RCU.Deadline_At__c, Account.Gefaehrlicher_Recall_Aktiv__c) fuer beide User; 12/12 PSA-Zuweisungen read-back.
