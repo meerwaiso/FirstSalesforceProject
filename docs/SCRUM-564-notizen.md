@@ -95,3 +95,15 @@
   LongTextArea-Felder im Record-Inline-Edit rendern als textarea OHNE name-Attribut.
 - AC13-Zaehler: UI-Kacheln == Rollup-Feld == manuelle Fachzaehlung (Semantik aus field-meta:
   Informed = Status != Not_Informed, Finished = Status == Finished) — Dreifach-Assertion.
+
+## Developer-Nachtrag (25.12.2026, ARCHITECT-Protokollnotiz)
+
+- **PROD-Placement-Warnung Case-Seite (Haus-Befund SCRUM-555, 2026-12-23):** Die Test-Org-
+  Platzierung des Case-Panels laeuft ueber View-Override in `Case.object-meta` — auf einem
+  STANDARD-Objekt ersetzt eine minimal Panel-only Page als Override die Standard-Seite und
+  kaskadiert ueber alle Standardfeld-Komponenten (SCRUM-555: 81 Opportunity-Feldkomponenten
+  gemessen = Drift-Risiko gegen den Prod-Seitenzustand). Die Recall__c-Route (Custom-Object)
+  ist ueber 508/509 belegt — dort unproblematisch. **Prod-Placement der Case-Seite muss beim
+  Release eine bewusste Entscheidung sein** (Page korrekt komponieren ODER die Regression
+  bewusst acceptieren) — nicht als Default aus Test-Org uebernehmen; im Release-Manifest/
+  Notizen vermerken (DevOps-Step).
