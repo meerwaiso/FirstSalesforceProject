@@ -67,5 +67,12 @@
         <members>Case.Recall_Gefahr_Anzeige__c</members>
         <name>CustomField</name>
     </types>
+    <types>
+        <!-- House gate: ein Manifest, das CustomFields shipped, muss auch den
+             Agent_Field_Access PS-Member listen, sonst sehen Tool-User die
+             Felder in Prod nach dem Release nicht. -->
+        <members>Agent_Field_Access</members>
+        <name>PermissionSet</name>
+    </types>
     <version>62.0</version>
 </Package>
