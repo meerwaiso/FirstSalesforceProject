@@ -20,7 +20,19 @@ public without sharing class DiscountApprovalHandler {
 
     /** before insert: Close-Won-Gate für Neu-Anlagen (der Antrag entsteht im after-insert-Pass). */
     public static void handleBeforeInsert(List<Opportunity> newRecords) {
-        if (DiscountApprovalService.getConfig() == null) { return; }
+        if (DiscountApprovalService.getConfig() == null) {
+            // SCRUM-562 ADR-6 Config-Fallback: ohne 509-Config gilt mindestens
+            // das Close-Won-Block fuer den Vertragsgate (addError mit
+            // Vertragshinweis) — ein Auto-Antrag ist ohne Config nicht bildbar.
+            for (Opportunity o : newRecords) {
+                if (o.StageName == 'Closed Won' && DiscountApprovalService.contractGateAboveLevel(o)) {
+                    o.addError('Chance cannot be closed as Won: the discount exceeds the agreed level '
+                        + 'of the covering framework agreement.'
+                        + DiscountApprovalService.contractGateHint(o));
+                }
+            }
+            return;
+        }
         for (Opportunity o : newRecords) {
             if (o.StageName == 'Closed Won' && DiscountApprovalService.needsApproval(o)) {
                 o.addError('Chance cannot be closed as Won: the discount requires an approval. '
@@ -37,7 +49,20 @@ public without sharing class DiscountApprovalHandler {
 
     /** before update: Invalidierung + Auto-Anlage + Close-Won-Gate. */
     public static void handleBeforeUpdate(List<Opportunity> newRecords, Map<Id, Opportunity> oldMap) {
-        if (DiscountApprovalService.getConfig() == null) { return; }
+        if (DiscountApprovalService.getConfig() == null) {
+            // SCRUM-562 ADR-6 Config-Fallback: Close-Won-Block fuer den
+            // Vertragsgate auch ohne Config (Won-Uebergänge pruefen).
+            for (Opportunity o : newRecords) {
+                Opportunity old = oldMap.get(o.Id);
+                if (old != null && old.StageName != 'Closed Won' && o.StageName == 'Closed Won'
+                    && DiscountApprovalService.contractGateAboveLevel(o)) {
+                    o.addError('Chance cannot be closed as Won: the discount exceeds the agreed level '
+                        + 'of the covering framework agreement.'
+                        + DiscountApprovalService.contractGateHint(o));
+                }
+            }
+            return;
+        }
         deferStateUpdates = true;   // before-update: State-Updates in AFTER-Kontext (SELF_REFERENCE)
         Map<Id, Discount_Request__c> current = runRequestPass(newRecords, oldMap);
         deferStateUpdates = false;
@@ -249,7 +274,8 @@ public without sharing class DiscountApprovalHandler {
         Discount_Approval_Config__c cfg = DiscountApprovalService.getConfig();
         if (r == null) {
             return 'Chance cannot be closed as Won: the discount requires an approval and the request '
-                + 'could not be attached in this save — save again, then approve the pending request.';
+                + 'could not be attached in this save — save again, then approve the pending request.'
+                + DiscountApprovalService.contractGateHint(o);
         }
         if (r.Status__c == 'Pending') {
             return ('Chance cannot be closed as Won: the discount approval is pending at level '

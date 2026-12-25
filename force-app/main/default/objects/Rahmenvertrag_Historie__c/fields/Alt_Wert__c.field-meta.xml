@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Alt_Wert__c</fullName>
+    <description>SCRUM-562: Wert vor der Aenderung (leer bei Anlage).</description>
+    <label>Alter Wert</label>
+    <length>255</length>
+    <type>Text</type>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+</CustomField>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Fehlbetrag_Bis_Naechste_Stufe_EUR__c</fullName>
+    <description>SCRUM-562 Systemfeld (Recalc): Differenz zur Schwelle der naechsten Stufe; 0 wenn hoechste Stufe erreicht.</description>
+    <label>Fehlbetrag bis naechste Stufe (EUR)</label>
+    <precision>18</precision>
+    <scale>2</scale>
+    <type>Currency</type>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+</CustomField>

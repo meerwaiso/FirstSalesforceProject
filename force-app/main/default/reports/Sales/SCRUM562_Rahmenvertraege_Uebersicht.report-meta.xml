@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-562 Scope 9: Quartalsuebersicht "was ist zugesagt, was ist
+     erreicht, welche Stufe, wer gefaehrdet" — Summary-Report, Scope org,
+     Filter Ende_Datum__c >= TODAY (laufende Verträge). Shape Haus
+     SCRUM561_Goodwill_Monatsuebersicht: Gruppierungsfeld NICHT in
+     <columns>; Object__c$Field-Tokens; params co=1; timeFrameFilter
+     explizit (sonst ergaenzt die Org DUE_DATE/INTERVAL_CUSTOM und
+     driftet — Memory/Haus 553/555/560). Zeitfenster: "laufende
+     Verträge" → INTERVAL_CUSTOM 2000-01-01..2099-12-31 auf
+     Ende_Datum__c (Memory: INTERVAL_CURRENT verwirft Vergangenheit;
+     der Filter criteriaItemsgreaterOrEqual TODAY ist die eigentliche
+     Laufzeitsgrenze, das Zeitfenster darf nicht danebenfiltern).
+     Report-Ordner-Freigabe "Sales" für Sales/Manager/PO ist ein
+     ORG-SCHRITT (kein Source-Element, Haus 394/550/561). -->
+<Report xmlns="http://soap.sforce.com/2006/04/metadata">
+    <!-- GRUPPIERUNGSFELD Kunde__c.Name steht in <groupingsDown> und darf
+         NICHT zusätzlich in <columns> (Org verweigert 'groupings in the
+         selected columns list' — Haus-553-Beleg 0AfWU00000e9dMT0AY). -->
+    <columns>
+        <field>Rahmenvertrag__c$Name</field>
+    </columns>
+    <columns>
+        <field>Rahmenvertrag__c$Start_Datum__c</field>
+    </columns>
+    <columns>
+        <field>Rahmenvertrag__c$Ende_Datum__c</field>
+    </columns>
+    <columns>
+        <aggregateTypes>Sum</aggregateTypes>
+        <field>Rahmenvertrag__c$Zugesagtes_Volumen_EUR__c</field>
+    </columns>
+    <columns>
+        <aggregateTypes>Sum</aggregateTypes>
+        <field>Rahmenvertrag__c$Erreichtes_Volumen_EUR__c</field>
+    </columns>
+    <columns>
+        <field>Rahmenvertrag__c$Aktive_Stufe_Nr__c</field>
+    </columns>
+    <columns>
+        <field>Rahmenvertrag__c$Gueltiger_Rabatt_Prozent__c</field>
+    </columns>
+    <columns>
+        <field>Rahmenvertrag__c$Fehlbetrag_Bis_Naechste_Stufe_EUR__c</field>
+    </columns>
+    <columns>
+        <field>Rahmenvertrag__c$Ist_Gefaehrdet__c</field>
+    </columns>
+    <description>SCRUM-562 Scope 9: Übersicht aller laufenden Rahmenverträge — zugesagtes vs. erreichtes Volumen, aktive Stufe, gültiger Rabatt, Gap, Gefährdung. Oeffnet fuer Sales/Manager/PO (Report-Ordner-Freigabe = Org-Schritt).</description>
+    <filter>
+        <criteriaItems>
+            <column>Rahmenvertrag__c$Ende_Datum__c</column>
+            <columnToColumn>false</columnToColumn>
+            <isUnlocked>false</isUnlocked>
+            <operator>greaterOrEqual</operator>
+            <value>TODAY</value>
+        </criteriaItems>
+        <language>en_US</language>
+    </filter>
+    <format>Summary</format>
+    <groupingsDown>
+        <dateGranularity>Day</dateGranularity>
+        <field>Rahmenvertrag__c$Kunde__c.Name</field>
+        <sortOrder>Asc</sortOrder>
+    </groupingsDown>
+    <name>SCRUM562_Rahmenvertraege_Uebersicht</name>
+    <params>
+        <name>co</name>
+        <value>1</value>
+    </params>
+    <reportType>SCRUM562_Rahmenvertraege__c</reportType>
+    <scope>organization</scope>
+    <showDetails>true</showDetails>
+    <showGrandTotal>true</showGrandTotal>
+    <showSubTotals>true</showSubTotals>
+    <timeFrameFilter>
+        <dateColumn>Rahmenvertrag__c$Ende_Datum__c</dateColumn>
+        <endDate>2099-12-31</endDate>
+        <interval>INTERVAL_CUSTOM</interval>
+        <startDate>2000-01-01</startDate>
+    </timeFrameFilter>
+</Report>

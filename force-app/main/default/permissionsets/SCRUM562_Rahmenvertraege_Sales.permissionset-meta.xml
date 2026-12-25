@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-562 Sales-PS (Sales + Manager + PO): vollen CRUD auf Vertrag/
+     Stufe/Ausnahme, read+create auf Historie (kein user-seitiges
+     Edit/Delete — append-only Audit, Design ADR-7). Jedes nicht-required
+     Feld bekommt einen eigenen fieldPermissions-Eintrag (fls-gate-Regel,
+     gemessen SCRUM-550; required-Felder sind plattformseitig ausgenommen,
+     gemessen SCRUM-505). Systemgepflegte Marker/Fortschritt erhalten
+     EDIT (ADR-13: manueller Missbrauch bleibt, wird vom naechsten Recalc
+     korrigiert; nicht scope-pflichtend).
+     Layout-Zuweisung: layoutAssignments ist im PermissionSet-Metadaten-
+     Schema DIESER Org nicht zulaessig (pre-push-Gate gemessen
+     24.12.2026) — Layouts sind profilgebunden, Profile sind tabu. Die
+     Vertraulichkeitsgrenze traegt FLS (ADR-5/12), das Layout ist
+     presentativ; Zuweisung = Org-Step (Handoff-Kommentar).
+     Zuweisung an BEIDE Org-User (Test-Org: devops-agent + Meerwais
+     Osmani; Prod: devops-agent@cline.de + Meerwais) + Read-back ist
+     Pflichtbestandteil des Handoffs (House-Regel FLS-Gate Luecke B). -->
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>SCRUM562_Rahmenvertraege_Sales</fullName>
+    <description>SCRUM-562: Sales/Manager/PO-PS fuer Rahmenvertraege — volle Vertragspflege (Beträge, Discount-Level, Erneuerung), Volumen-Fortschritt lesend (System-Recalc), Historie nur lesen/anlegen.</description>
+    <hasActivationRequired>false</hasActivationRequired>
+    <label>SCRUM-562 Rahmenverträge Sales</label>
+    <objectPermissions>
+        <allowCreate>true</allowCreate>
+        <allowDelete>true</allowDelete>
+        <allowEdit>true</allowEdit>
+        <allowRead>true</allowRead>
+        <modifyAllRecords>false</modifyAllRecords>
+        <object>Rahmenvertrag__c</object>
+        <viewAllRecords>false</viewAllRecords>
+    </objectPermissions>
+    <objectPermissions>
+        <allowCreate>true</allowCreate>
+        <allowDelete>true</allowDelete>
+        <allowEdit>true</allowEdit>
+        <allowRead>true</allowRead>
+        <modifyAllRecords>false</modifyAllRecords>
+        <object>Rahmenvertrag_Stufe__c</object>
+        <viewAllRecords>false</viewAllRecords>
+    </objectPermissions>
+    <objectPermissions>
+        <allowCreate>true</allowCreate>
+        <allowDelete>true</allowDelete>
+        <allowEdit>true</allowEdit>
+        <allowRead>true</allowRead>
+        <modifyAllRecords>false</modifyAllRecords>
+        <object>Rahmenvertrag_Ausnahme__c</object>
+        <viewAllRecords>false</viewAllRecords>
+    </objectPermissions>
+    <objectPermissions>
+        <allowCreate>true</allowCreate>
+        <allowDelete>false</allowDelete>
+        <allowEdit>false</allowEdit>
+        <allowRead>true</allowRead>
+        <modifyAllRecords>false</modifyAllRecords>
+        <object>Rahmenvertrag_Historie__c</object>
+        <viewAllRecords>false</viewAllRecords>
+    </objectPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Rahmenvertrag__c.Vorgaenger_Vertrag__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Rahmenvertrag__c.Erneuerungs_Entscheidung_Von__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Rahmenvertrag__c.Erneuerungsbegruendung__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Rahmenvertrag__c.Erreichtes_Volumen_EUR__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Rahmenvertrag__c.Aktive_Stufe_Nr__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Rahmenvertrag__c.Gueltiger_Rabatt_Prozent__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Rahmenvertrag__c.Fehlbetrag_Bis_Naechste_Stufe_EUR__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Rahmenvertrag__c.Ist_Gefaehrdet__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Rahmenvertrag__c.Risikowarnung_Gesendet_Am__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Rahmenvertrag__c.Erneuerungserinnerung_Gesendet_Am__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Rahmenvertrag_Historie__c.Feld__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Rahmenvertrag_Historie__c.Alt_Wert__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Rahmenvertrag_Historie__c.Neu_Wert__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <tabSettings>
+        <tab>Rahmenvertrag__c</tab>
+        <visibility>Visible</visibility>
+    </tabSettings>
+    <userPermissions>
+        <enabled>true</enabled>
+        <name>RunReports</name>
+    </userPermissions>
+</PermissionSet>

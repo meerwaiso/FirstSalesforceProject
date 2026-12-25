@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Vorgaenger_Vertrag__c</fullName>
+    <description>SCRUM-562 ADR-8: Nachfolgevertrag bei Erneuerung. Zyken sind verboten (Guard im Handler).</description>
+    <label>Vorgaenger-Vertrag</label>
+    <referenceTo>Rahmenvertrag__c</referenceTo>
+    <relationshipLabel>Folgeverträge</relationshipLabel>
+    <relationshipName>Folgevertraege</relationshipName>
+    <type>Lookup</type>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+</CustomField>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Aktive_Stufe_Nr__c</fullName>
+    <description>SCRUM-562 Systemfeld (Recalc): hoechste Stufe mit Schwelle &lt;= Erreichtes Volumen.</description>
+    <label>Aktive Stufe</label>
+    <precision>3</precision>
+    <scale>0</scale>
+    <defaultValue>0</defaultValue>
+    <type>Number</type>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+</CustomField>

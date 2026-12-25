@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Ist_Gefaehrdet__c</fullName>
+    <description>SCRUM-562 Systemfeld (Batch/Recalc): True wenn zur Vertragsmitte weniger als 50 % der Zusage erreicht ist (Konstante AT_RISK_FRACTION).</description>
+    <label>Gefaehrdet</label>
+    <defaultValue>false</defaultValue>
+    <type>Checkbox</type>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+</CustomField>

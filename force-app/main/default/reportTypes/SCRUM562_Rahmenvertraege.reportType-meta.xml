@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-562 Scope 9: Report-Typ fuer die Quartalsuebersicht aller
+     laufenden Rahmenvertraege. Shape Haus SCRUM561_GoodwillUebersicht
+     (Base-Object = Custom-Object, Cross-Object-Spalten als API-Name
+     Kunde__c.Name — NICHT der ListView-Token; Deploy-Validator ist das
+     Oracle). Spalten gemäss Design §Komponenten 8. -->
+<ReportType xmlns="http://soap.sforce.com/2006/04/metadata">
+    <baseObject>Rahmenvertrag__c</baseObject>
+    <category>other</category>
+    <deployed>true</deployed>
+    <description>SCRUM-562 Scope 9: Eine Zeile je Rahmenvertrag (Kunde, Termine, Zusage, erreichtes Volumen, aktive Stufe, gueltiger Rabatt, Gap, Gefaehrdung) — Basis fuer reports/Sales/SCRUM562_Rahmenvertraege_Uebersicht.</description>
+    <label>Rahmenvertrags-Übersicht</label>
+    <sections>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Name</field>
+            <table>Rahmenvertrag__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Kunde__c.Name</field>
+            <table>Rahmenvertrag__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Start_Datum__c</field>
+            <table>Rahmenvertrag__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Ende_Datum__c</field>
+            <table>Rahmenvertrag__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Zugesagtes_Volumen_EUR__c</field>
+            <table>Rahmenvertrag__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Erreichtes_Volumen_EUR__c</field>
+            <table>Rahmenvertrag__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Aktive_Stufe_Nr__c</field>
+            <table>Rahmenvertrag__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Gueltiger_Rabatt_Prozent__c</field>
+            <table>Rahmenvertrag__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Fehlbetrag_Bis_Naechste_Stufe_EUR__c</field>
+            <table>Rahmenvertrag__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Ist_Gefaehrdet__c</field>
+            <table>Rahmenvertrag__c</table>
+        </columns>
+        <masterLabel>Rahmenvertraege Uebersicht</masterLabel>
+    </sections>
+</ReportType>
