@@ -79,21 +79,64 @@ weist Sales-PS an 'sales', Service-PS an 'service', 'outsider' ohne PS;
 runAs + getDescribe().isAccessible() auf 10 kritischen Feldern. Echte
 Negativ-Pruefung gegen restricted User — kein Metadata-Check. 4 @isTest-Methoden.
 
-## E2E-Report-Spec (in Arbeit)
-- Haus-Shape: 378 (goto /lightning/r/Report/<Id>/view) + SCRUM-538/529-Muster
-  (custom ReportType => ARIA-Zeilen; frame.locator('body').ariaSnapshot();
-  nur 'row "-Zeilen zaehlen; Total-Records-Zeile zweimalig 4s Abstand;
-  test.setTimeout(240000)).
-- Report-Id noch offen: Analytics-API tot -> Probe-Spec (globale Suche/Reports-
-  Home) oder Runtime-Navigation; danach hardcoden (378-Stil) mit Kommentar.
-- Run ueber scripts/e2e-run.sh (nie nacktes npx); Smoke zuerst; --all = Handover.
-- Cleanup: tests/e2e/scr562-e2e-clean.apex (nach Evidenz, Sweep-Verifikation).
+## E2E-Report-Spec (ERGBENIS: GRUEN, 2 Laeufe)
+- tests/e2e/SCRUM-562-rahmenvertraege-report.spec.ts (Commit 15fc3e9):
+  Report-Id zur Laufzeit per DeveloperName (SOQL Report querybar in dieser Org,
+  Haus 538 — gemessen 00OWU00000SOalN2AT), SOQL-Source-of-Truth vor UI,
+  ARIA-Zeilen + Total-Records-Stabilitaet (SCRUM-529/538), Caption-Checks
+  (Zugesagtes/Erreichtes Volumen, Aktive Stufe, Rabatt, Gefaehrdet).
+- Lauf 1 rot: eigener Patch-Bug (acc1Id nicht definiert) — 11 s, Spec-Fehler.
+- Lauf 2 GRUEN: e2e-run.sh --all, 1 passed of 1 (30 s).
+- HTML-Lauf (npm run test:e2e -- <spec>, Reporter erhalten): 1 passed (28.3 s),
+  Report test-report/index.html (529586 Bytes) + playwright-results.json.
+- Fix: Kunde__r.Name-Risiko vermieden (Account-Ids per Name-Map).
+
+## Cleanup + Guard-Live-Probe (scr562-e2e-clean.apex v2)
+- v1 Compile-Fehler: FeedItem.Body NICHT in SOQL-WHERE filterbar
+  ('can not be filtered in a query call') — Body-Filter in Apex nach Abruf.
+- v2 Compile-Fehler: Database.delete liefert DeleteResult, nicht SaveResult.
+- v2 GRUEN: geloescht vertraege=2 (V1,V2), opps=4, accounts=4, feeds=2.
+  REST: vertraege=1 (V3), accounts=1 (acc3), opps=0, feeds=1.
+- **ADR-9-Audit-Lock LIVE belegt** (Architect-Punkt 8 zusaetzlich):
+  Delete-Versuch auf V3 (abgelaufen) wurde abgewiesen: 'SCRUM-562: Expired
+  framework agreements cannot be deleted (audit). Keep the record for history.'
+  => V3 (RV-0004) + acc3 bleiben als dokumentierter Rest in Test-Org
+  (Design-gemaess loeschbar nie; Report-Filter blendet V3 aus, Recalc
+  ueberspringt sie — Rest ist organisationsschwach relevant).
+- Der verbleibende feeds=1-Eintrag ist NICHT mine: 509-Escalation-FeedItem
+  (02:05 UTC, Haus-Automatik) — unbertuehrt gelassen (Haus-Regel fremde Daten).
+
+## Apex-Eigenlauf (final, Deploy-Pfad mit Inline-Result)
+- sf apex run test (Job 707WU00001cj1Tx): Completed, 0 Errors, aber
+  ApexTestResult-Zeilen 0 (Purge-Quirk) — + Architect-Job cj5Ij ebenso 0.
+- Zuverlaessig: DEPLOY mit --test-level RunSpecifiedTests (8 Klassen):
+  **numTestsRun=42, numFailures=0** (Inline-runTestResult). Deklarations-Count
+  aus Repo: 3+5+4+6+3+6+7+8 = 42 = Ergebnis → keine stumm uebersprungene
+  Methode. Enthaelt FlsTest 4 Methoden (runAs-Negativ, s.o.) und WarnTest 8.
+
+## Befunde fuer den Report (nicht blockierend)
+1. **CronTrigger LEER** — Org-Step 1 (System.schedule, Developer) nie gesetzt.
+   Code-Pfad live per executeBatch belegt; CRON-Eintrag bleibt Org-Step
+   (Test-Org: Developer; Prod: DevOps beim Release).
+2. **Kosmetik**: RiskBatch-Warnung zeigt 'Kunde: <rohe Account-Id>'
+   (v.Kunde__c statt Kunde__r.Name) — Meldung sonst korrekt
+   (Betrag/Datum/Schwelle 40% aus MDT).
+3. ApexTestResult-Retention in dieser Org sehr kurzlich (siehe oben) —
+   Evidenz immer inline ueber Deploy-Result sichern.
 
 ## Plan
-1. [ ] Eigener Apex-Lauf: 8 SCRUM562-Klassen (RunSpecifiedTests)
-2. [ ] Org-Zustand: Objekte, PS-Zuweisung, MDT, CronTrigger, Report, Layouts, Tab
-3. [ ] Scheduler-Live-Beleg (Batch manuell + CronTrigger-Pruefung)
-4. [ ] Report-AC: Seed (Vertrag+Stufen+Won-Deals+Ausnahme), Recalc, Zeilen zaehlen
-5. [ ] E2E-Spec Report (SCRUM-378-Shape), Smoke zuerst, dann e2e-run.sh
-6. [ ] Negativ-FLS: FlsTest-Ansatz prüfen + eigener Lauf
-7. [ ] Coverage-Tabelle, Verdict, Handoff
+1. [x] Eigener Apex-Lauf: 8 Klassen — 42/42 Pass (Deploy-Pfad inline)
+2. [x] Org-Zustand: Objekte, PS 4/4, MDT 40/90, CronTrigger LEER (Befund), Report, 509-Config
+3. [x] Scheduler-Live-Beleg: executeBatch + Marker + FeedItems + Mails; Audit-Lock-Probe
+4. [x] Report-AC: Seed + Recalc-Readback + E2E gruen (Total=2, V3 excluded)
+5. [x] E2E-Spec (SCRUM-378/538-Shape), Smoke 2/2, e2e-run.sh --all 1/1, HTML-Lauf
+6. [x] Negativ-FLS: FlsTest runAs-Ansatz geprüft + 4/4 im Eigenlauf
+7. [x] Cleanup: Rest verifiziert (V3+acc3 Audit-Lock-Design, 509-Feed fremd)
+8. [ ] Notizen final + Commit/Push, CI auf letztem Head, HTML-Anhang, Verdict-Handoff
+
+## Verdict (25.12.2026)
+GRUEN: 42/42 Apex (eigener Deploy-Lauf), E2E 1/1 (zweilauf gruen), Live-Belege
+Recalc/Level/Ausschluss/Gefaehrdet/Erneuerung/Audit-Lock, PS 4/4, MDT 40/90.
+Drei Befunde (Cron-Step offen, Kunde-Id-Kosmetik, Retention-Quirk) — keiner
+blockierend. 40-Altvertrags-Backfill = Geschaeftsdaten-Step (Prod), im
+Test-Org mit 3 kontrollierten Fixtures belegt. -> DevOps-Agent / Deployment.
