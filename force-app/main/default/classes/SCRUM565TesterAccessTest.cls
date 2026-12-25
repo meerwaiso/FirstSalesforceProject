@@ -198,6 +198,9 @@ private class SCRUM565TesterAccessTest {
                                 FROM Einsatz__c WHERE Id = :aktiv.Id];
             fresh.Status__c = 'Abgesagt';
             fresh.Absage_Grund__c = 'Kunde hat absagen lassen (Test T5).';
+            // Gate f verlangt bei Planungsaenderung auch Aenderungs_Grund__c
+            // (gemessen: FIELD_CUSTOM_VALIDATION_EXCEPTION ohne ihn).
+            fresh.Aenderungs_Grund__c = 'Absage durch Kunden, Test T5.';
             update fresh;
             delete fresh;
             System.assertEquals(0,
