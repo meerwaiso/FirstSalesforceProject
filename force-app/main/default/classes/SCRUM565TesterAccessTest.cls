@@ -210,4 +210,48 @@ private class SCRUM565TesterAccessTest {
                 'T5: Abgesagter Einsatz loeschbar.');
         }
     }
+
+    // ---- T6: Record-Level — Techniker sieht nur eigene Einsätze (OWD) --------
+    // AC 25094: "Techniker: nur eigene Einsätze sehen". OWD Private ist Org-Step 1
+    // des Designs; dieser Test misst, ob sie in der Test-Org tatsaechlich greift.
+    @isTest
+    static void testT6_technikerSiehtNurEigeneEinsaetze() {
+        User tech = mkUser('t6');
+        grantPs(tech, 'SCRUM565_Einsatz_Techniker');
+        User fremd = mkUser('t6f');
+        grantPs(fremd, 'SCRUM565_Einsatz_Disposition');
+
+        Date montag = kommenderMontag();
+        Account kunde;
+        Einsatz__c einsatzFremd;
+        System.runAs(fremd) {
+            kunde = new Account(Name = 'Kunde T6 565');
+            insert kunde;
+            insert new Techniker_Qualifikation__c(
+                Techniker__c = UserInfo.getUserId(), Qualifikation__c = 'Schaltschrank',
+                Gueltig_Bis__c = montag.addDays(30));
+            einsatzFremd = new Einsatz__c(
+                Kunde__c = kunde.Id,
+                Status__c = 'Geplant',
+                Start_Zeitpunkt__c = tagUm(montag, 9),
+                Ende_Zeitpunkt__c = tagUm(montag, 10),
+                Geschaetzte_Dauer__c = 1,
+                Qualifikation_Benoetigt__c = 'Schaltschrank');
+            insert einsatzFremd; // Owner = fremd (Creator-Default)
+        }
+
+        System.runAs(tech) {
+            Boolean fremdSichtbar = true;
+            try {
+                Einsatz__c gelesen = [SELECT Id FROM Einsatz__c
+                                      WHERE Id = :einsatzFremd.Id];
+                fremdSichtbar = gelesen != null;
+            } catch (Exception ex) {
+                fremdSichtbar = false; // INSUFFICIENT_ACCESS = OWD Private greift.
+            }
+            System.assertEquals(false, fremdSichtbar,
+                'T6: Techniker darf fremden Einsatz (Owner != ihm, kein Share) '
+                + 'nicht lesen — OWD Private (Org-Step 1) oder Share fehlt.');
+        }
+    }
 }
