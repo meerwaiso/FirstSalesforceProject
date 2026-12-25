@@ -105,6 +105,7 @@ private class SCRUM565PlanungGateTest {
         User disp = mkUser('dispB');
         grantPs(disp, 'SCRUM565_Einsatz_Disposition');
         User tech = mkUser('techB');
+        grantPs(tech, 'SCRUM565_Einsatz_Techniker');
 
         // Gueltige Qualifikation (Gueltigkeit endet ERST am Einsatztag+1).
 
@@ -216,6 +217,7 @@ private class SCRUM565PlanungGateTest {
         User disp = mkUser('dispE');
         grantPs(disp, 'SCRUM565_Einsatz_Disposition');
         User tech = mkUser('techE');
+        grantPs(tech, 'SCRUM565_Einsatz_Techniker');
 
         Date montag = kommenderMontag();
 
@@ -255,6 +257,7 @@ private class SCRUM565PlanungGateTest {
         User disp = mkUser('dispF');
         grantPs(disp, 'SCRUM565_Einsatz_Disposition');
         User tech = mkUser('techF');
+        grantPs(tech, 'SCRUM565_Einsatz_Techniker');
 
         Date montag = kommenderMontag();
 
@@ -418,6 +421,7 @@ private class SCRUM565PlanungGateTest {
         User disp = mkUser('dispJ');
         grantPs(disp, 'SCRUM565_Einsatz_Disposition');
         User tech = mkUser('techJ');
+        grantPs(tech, 'SCRUM565_Einsatz_Techniker');
 
         Date montag = kommenderMontag();
 

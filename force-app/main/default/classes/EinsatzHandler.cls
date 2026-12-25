@@ -461,12 +461,38 @@ public without sharing class EinsatzHandler {
      * Anfrage blockiert NICHT; Zur_Neuplanung schon (freigegebene Einsaetze
      * duerfen nicht verwaist). Bulkified: 1 SOQL pro Event.
      */
+    /**
+     * GEMESSEN 25.12.2026 (Probe G7): IsClosed ist im before-update-Trigger
+     * noch nicht gesetzt. Closed-Erkennung daher ueber CaseStatus.IsClosed
+     * (die Plattformquelle von Case.IsClosed). Einmalig gecached.
+     */
+    private static Set<String> geschlosseneStatusWerte = null;
+
+    private static Boolean istClosedStatus(String status) {
+        if (status == null) { return false; }
+        if (geschlosseneStatusWerte == null) {
+            geschlosseneStatusWerte = new Set<String>();
+            // GEMESSEN 25.12.2026: CaseStatus hat ApiName + IsClosed (kein
+            // 'Value'/'Category'-Feld - sf sobject describe CaseStatus).
+            for (CaseStatus cs : [SELECT ApiName FROM CaseStatus WHERE IsClosed = true]) {
+                geschlosseneStatusWerte.add(cs.ApiName);
+            }
+        }
+        return geschlosseneStatusWerte.contains(status);
+    }
+
     public static void caseCloseGuard(List<Case> newList, Map<Id, Case> oldMap) {
         if (newList == null || newList.isEmpty()) { return; }
         Set<Id> neuGeschlossen = new Set<Id>();
         for (Case c : newList) {
             Case old = oldMap.get(c.Id);
-            if (old != null && old.IsClosed == false && c.IsClosed == true) {
+            // GEMESSEN 25.12.2026 (Probe G7, Test-Org): Im before-update-Trigger
+            // ist Trigger.new.IsClosed noch ALLE ZEIT false - die Plattform
+            // setzt IsClosed erst NACH dem before-Trigger aus dem Status ab.
+            // Der Uebergang muss daher ueber den STATUS erkannt werden:
+            // alter Status offen (IsClosed=false in oldMap, das ist verlaesslich)
+            // und neuer Status ein Closed-Status.
+            if (old != null && old.IsClosed == false && istClosedStatus(c.Status)) {
                 neuGeschlossen.add(c.Id);
             }
         }

@@ -203,7 +203,9 @@ private class SCRUM565CaseGuardTest {
                         FROM Case WHERE Id = :fall.Id];
         System.assertEquals(montag, nachher.Naechster_Einsatz_Datum__c,
             'AC: Der Disponent sieht im Fall, wann der Techniker kommt.');
-        System.assertEquals(tech.Name, nachher.Naechster_Einsatz_Techniker__c,
+        // tech.Name ist im Speicher nach Insert null (Haus-Falle) -> DB-Wert.
+        System.assertEquals([SELECT Name FROM User WHERE Id = :tech.Id].Name,
+            nachher.Naechster_Einsatz_Techniker__c,
             'AC: Und wer kommt.');
     }
 
