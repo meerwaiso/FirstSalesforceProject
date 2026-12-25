@@ -116,15 +116,17 @@ test.describe('SCRUM-564 Product Recall E2E', () => {
     await expect(page.getByText(/TEST-564 E2E Erstkontakt/i).first(),
       'Contact-Eintrag (Statement) muss auf der Record-Page sichtbar sein').toBeVisible({ timeout: 30000 });
 
-    // Edit-Versuch: Edit oeffnen, Statement_aendern, Speichern.
-    const edit = page.getByRole('button', { name: 'Edit' }).first();
-    await expect(edit, 'Edit-Button muss vorhanden sein — der Ablehnungs-Nachweis_starts erst mit einem klickbaren Edit').toBeVisible({ timeout: 30000 });
+    // Edit-Versuch: Felix-Edit-Button oeffnen (Probe: "Edit Customer statement" —
+    // es gibt KEINEN Record-Level-Edit-Button auf dieser Seite, gemessen),
+    // Aendern, Speichern.
+    const edit = page.getByRole('button', { name: 'Edit Customer statement' });
+    await expect(edit, 'Feld-Edit-Button fuer Statement muss vorhanden sein').toBeVisible({ timeout: 30000 });
     await edit.click();
     const stmtInput = page.locator('input[name="Statement__c"], textarea[name="Statement__c"]').first();
     await expect(stmtInput, 'Statement-Feld muss im Edit-Modus erreichbar sein').toBeVisible({ timeout: 30000 });
     await stmtInput.fill('TEST-564 MUTATED — dieser Wert darf NICHT persistieren');
-    const save = page.getByRole('button', { name: /^Save$/ }).first();
-    await expect(save, 'Save-Button muss erscheinen').toBeVisible({ timeout: 30000 });
+    const save = page.getByRole('button', { name: 'Save', exact: true }).first();
+    await expect(save, 'Save-Button muss erscheinen').toBeVisible({ timeout: 15000 });
     await save.click();
     await page.waitForTimeout(4000);
 
@@ -150,14 +152,15 @@ test.describe('SCRUM-564 Product Recall E2E', () => {
     await expect(page.getByText(/TEST-564 E2E Resolution/i).first(),
       'Resolution-Eintrag (Notes) muss auf der Record-Page sichtbar sein').toBeVisible({ timeout: 30000 });
 
-    const edit = page.getByRole('button', { name: 'Edit' }).first();
-    await expect(edit, 'Edit-Button muss auf der Resolution-RecordPage existieren').toBeVisible({ timeout: 30000 });
+    // Felix-Edit fuer Notes (Probe: "Edit Notes"; kein Record-Level-Edit-Button).
+    const edit = page.getByRole('button', { name: 'Edit Notes' });
+    await expect(edit, 'Feld-Edit-Button fuer Notes muss vorhanden sein').toBeVisible({ timeout: 30000 });
     await edit.click();
     const notesInput = page.locator('input[name="Notes__c"], textarea[name="Notes__c"]').first();
     await expect(notesInput, 'Notes-Feld muss im Edit-Modus erreichbar sein').toBeVisible({ timeout: 30000 });
     await notesInput.fill('TEST-564 MUTATED — dieser Wert darf NICHT persistieren');
-    const save = page.getByRole('button', { name: /^Save$/ }).first();
-    await expect(save, 'Save-Button muss erscheinen').toBeVisible({ timeout: 30000 });
+    const save = page.getByRole('button', { name: 'Save', exact: true }).first();
+    await expect(save, 'Save-Button muss erscheinen').toBeVisible({ timeout: 15000 });
     await save.click();
     await page.waitForTimeout(4000);
 
