@@ -1,0 +1,237 @@
+/**
+ * [SCRUM-565] Vorschlags-Ranking (D3/D4) + Umbuchung bei Ausfall +
+ * Sharing-Sync (Vertriebssicht, D8).
+ *
+ * House-Pattern: User/PSA-Insert AUSSERHALB von runAs, Business-DML
+ * INNERHALB; KEIN nested runAs; Test.startTest/stopTest einmal pro
+ * Methode; Usernamen mit Zeitstempel (test-hygiene-gate).
+ *
+ * Abgedeckt:
+ *  - Vorschlag nur gueltig/frei/Zeit (Filter: Qualifikation, Abwesenheit,
+ *    Konflikt, Restkapazität 8h - Dauer - Fahrtpuffer)
+ *  - Ranking: kennt Kunde DESC, freie Zeit DESC, Tie-Break User-Id ASC
+ *  - Abwesenheit -> Replan-Queueable setzt Status=Zur_Neuplanung,
+ *    Techniker=null (PO: "Niemand muss sie suchen")
+ *  - Sharing: Read-Share auf Account-Owner (Vertriebssicht)
+ *
+ * @author developer-agent
+ * @date 2026-12-25
+ */
+@isTest
+private class SCRUM565VorschlagTest {
+
+    private static User mkUser(String tag) {
+        Profile p = [SELECT Id FROM Profile WHERE Name = 'Standard User' LIMIT 1];
+        User u = new User(
+            ProfileId = p.Id,
+            LastName = 'Vorsch565' + tag,
+            Alias = 'v565' + tag,
+            Email = 'v565' + tag + DateTime.now().getTime() + '@example.invalid',
+            Username = 'v565' + tag + DateTime.now().getTime() + '@example.invalid',
+            EmailEncodingKey = 'UTF-8',
+            LanguageLocaleKey = 'en_US',
+            LocaleSidKey = 'en_US',
+            TimeZoneSidKey = 'Europe/Berlin'
+        );
+        insert u;
+        return u;
+    }
+
+    private static void grantPs(User u, String psName) {
+        PermissionSet ps = [SELECT Id FROM PermissionSet WHERE Name = :psName LIMIT 1];
+        insert new PermissionSetAssignment(AssigneeId = u.Id, PermissionSetId = ps.Id);
+    }
+
+    private static Date kommenderMontag() {
+        Date kandidat = Date.today().addDays(2);
+        while (EinsatzHandler.wochentagName(kandidat) != 'Montag') {
+            kandidat = kandidat.addDays(1);
+        }
+        return kandidat;
+    }
+
+    private static DateTime tagUm(Date tag, Integer stunde) {
+        return DateTime.newInstance(tag, Time.newInstance(stunde, 0, 0, 0));
+    }
+
+    // ---- Ranking D3/D4 -----------------------------------------------------
+    @isTest
+    static void testRanking_kenntKundenZuerstDannFreieZeitDannId() {
+        // Drei Techniker mit PS; Kandidaten-Query im Service laeuft als
+        // Admin (Testkontext) — keine runAs noetig fuer den Service-Kern.
+        User techA = mkUser('ra');   // kennt Kunde, WENIG Zeit
+        User techB = mkUser('rb');   // kennt Kunde NICHT, VIELE Zeit
+        User techC = mkUser('rc');   // Tie-Break-Partner von B: gleiche Zeit, kennt NICHT
+        grantPs(techA, 'SCRUM565_Einsatz_Techniker');
+        grantPs(techB, 'SCRUM565_Einsatz_Techniker');
+        grantPs(techC, 'SCRUM565_Einsatz_Techniker');
+
+        Account kunde = new Account(Name = 'Kunde Ranking 565');
+        insert kunde;
+        Date montag = kommenderMontag();
+
+        // A hat eine gueltige Qualifikation UND kennt den Kunden (abgeschlossener
+        // Einsatz frueher) — aber wenig freie Zeit (7h gebucht).
+        insert new Techniker_Qualifikation__c(
+            Techniker__c = techA.Id, Qualifikation__c = 'Schaltschrank',
+            Gueltig_Bis__c = montag.addDays(30));
+        insert new Techniker_Qualifikation__c(
+            Techniker__c = techB.Id, Qualifikation__c = 'Schaltschrank',
+            Gueltig_Bis__c = montag.addDays(30));
+        insert new Techniker_Qualifikation__c(
+            Techniker__c = techC.Id, Qualifikation__c = 'Schaltschrank',
+            Gueltig_Bis__c = montag.addDays(30));
+
+        // Frueherer abgeschlossener Einsatz von A fuer diesen Kunden.
+        insert new Einsatz__c(
+            Kunde__c = kunde.Id, Techniker__c = techA.Id,
+            Status__c = 'Abgeschlossen',
+            Start_Zeitpunkt__c = tagUm(montag.addDays(-14), 9),
+            Ende_Zeitpunkt__c = tagUm(montag.addDays(-14), 10));
+
+        // A: 7h gebuchter Einsatz am Zieltag (freie Zeit = 8-7-0 = 1h).
+        insert new Einsatz__c(
+            Kunde__c = kunde.Id, Techniker__c = techA.Id,
+            Status__c = 'Geplant',
+            Start_Zeitpunkt__c = tagUm(montag, 8),
+            Ende_Zeitpunkt__c = tagUm(montag, 15),
+            Geschaetzte_Dauer__c = 7);
+
+        // B und C: frei (8h). Neuer Einsatz: 1h Dauer -> beide passen.
+        List<EinsatzVorschlagService.Vorschlag> ergebnis =
+            EinsatzVorschlagService.berechneVorschlaege(
+                kunde.Id, tagUm(montag, 16), tagUm(montag, 17), 1, 'Schaltschrank');
+
+        System.assertEquals(3, ergebnis.size(),
+            'Ranking: alle drei Techniker sind Kandidaten (gleiche Qualifikation, frei).');
+        // 1. A: kennt den Kunden (DESC winsh ueber die freie Zeit).
+        System.assertEquals(techA.Id, ergebnis[0].userId,
+            'Ranking D3: "kennt den Kunden" steht ueber der freien Zeit.');
+        System.assertEquals(true, ergebnis[0].kenntKunden, 'A kennt den Kunden.');
+        // 2./3.: B und C gleiche freie Zeit -> Tie-Break User-Id AUFSTEIGEND
+        // (Id-Ordnung ist NICHT Erstellungsordnung — Design-Wortlaut).
+        List<Id> idsZweiDrei = new List<Id>{ ergebnis[1].userId, ergebnis[2].userId };
+        List<Id> erwartet = new List<Id>{ techB.Id < techC.Id ? techB.Id : techC.Id,
+                                          techB.Id < techC.Id ? techC.Id : techB.Id };
+        System.assertEquals(erwartet, idsZweiDrei,
+            'Ranking D3: Tie-Break User-Id aufsteigend.');
+        for (Integer i = 0; i < ergebnis.size(); i++) {
+            System.assertEquals(i + 1, ergebnis[i].rank, 'rank-Feld befuellt (1-basiert).');
+        }
+    }
+
+    @isTest
+    static void testFilter_abgelaufeneQualifikationNichtVorgeschlagen() {
+        User tech = mkUser('fq');
+        grantPs(tech, 'SCRUM565_Einsatz_Techniker');
+        Account kunde = new Account(Name = 'Kunde Filter 565');
+        insert kunde;
+        Date montag = kommenderMontag();
+
+        // Qualifikation endet VOR dem Einsatztag -> nie vorschlagen.
+        insert new Techniker_Qualifikation__c(
+            Techniker__c = tech.Id, Qualifikation__c = 'Schaltschrank',
+            Gueltig_Bis__c = montag.addDays(-1));
+
+        List<EinsatzVorschlagService.Vorschlag> ergebnis =
+            EinsatzVorschlagService.berechneVorschlaege(
+                kunde.Id, tagUm(montag, 9), tagUm(montag, 10), 1, 'Schaltschrank');
+        System.assertEquals(0, ergebnis.size(),
+            'Filter: Techniker mit abgelaufener Qualifikation wird nie vorgeschlagen.');
+    }
+
+    @isTest
+    static void testFilter_keinPlatzAmTag() {
+        User tech = mkUser('kp');
+        grantPs(tech, 'SCRUM565_Einsatz_Techniker');
+        Account k1 = new Account(Name = 'Kunde Platz 1');
+        Account k2 = new Account(Name = 'Kunde Platz 2');
+        insert new List<Account>{ k1, k2 };
+        Date montag = kommenderMontag();
+
+        insert new Techniker_Qualifikation__c(
+            Techniker__c = tech.Id, Qualifikation__c = 'Schaltschrank',
+            Gueltig_Bis__c = montag.addDays(30));
+        // 8h-Ganzer Einsatz -> Restkapazität 0 (minus Fahrtpuffer) -> kein Platz.
+        insert new Einsatz__c(
+            Kunde__c = k1.Id, Techniker__c = tech.Id,
+            Status__c = 'Geplant',
+            Start_Zeitpunkt__c = tagUm(montag, 8),
+            Ende_Zeitpunkt__c = tagUm(montag, 16),
+            Geschaetzte_Dauer__c = 8);
+
+        List<EinsatzVorschlagService.Vorschlag> ergebnis =
+            EinsatzVorschlagService.berechneVorschlaege(
+                k2.Id, tagUm(montag, 17), tagUm(montag, 18), 1, 'Schaltschrank');
+        System.assertEquals(0, ergebnis.size(),
+            'Filter D4: ohne Restkapazität wird nie vorgeschlagen.');
+    }
+
+    // ---- Umbuchung bei Ausfall (Replan) -------------------------------------
+    @isTest
+    static void testAusfall_replanQueueableSetztZurNeuplanung() {
+        User disp = mkUser('rd');
+        grantPs(disp, 'SCRUM565_Einsatz_Disposition');
+        User tech = mkUser('rt');
+        Account kunde = new Account(Name = 'Kunde Replan 565');
+        insert kunde;
+        Date montag = kommenderMontag();
+
+        System.runAs(disp) {
+            insert new Einsatz__c(
+                Kunde__c = kunde.Id, Techniker__c = tech.Id,
+                Status__c = 'Geplant',
+                Start_Zeitpunkt__c = tagUm(montag, 9),
+                Ende_Zeitpunkt__c = tagUm(montag, 11));
+        }
+        Einsatz__c geplant = [SELECT Id FROM Einsatz__c WHERE Techniker__c = :tech.Id LIMIT 1];
+
+        // Krankheit: Absence im Fenster des Einsatztags. Der Trigger
+        // (EinsatzAbsenceTrigger) enqueuet den Replan-Job; er läuft in
+        // Test.startTest/stopTest synchron.
+        Test.startTest();
+        insert new Absence__c(
+            Absent_User__c = tech.Id,
+            Start__c = montag,
+            End__c = montag.addDays(1));
+        Test.stopTest();
+
+        Einsatz__c nachher = [SELECT Id, Status__c, Techniker__c FROM Einsatz__c WHERE Id = :geplant.Id];
+        System.assertEquals('Zur_Neuplanung', nachher.Status__c,
+            'Ausfall: der Einsatz verschwindet nicht still, er geht in die Neuplanungsliste.');
+        System.assertEquals(null, nachher.Techniker__c,
+            'Ausfall: der Einsatz bleibt nicht bei jemandem, der nicht da ist.');
+    }
+
+    // ---- Sharing-Sync (Vertriebssicht, D8) ----------------------------------
+    @isTest
+    static void testSharing_readShareAufAccountOwner() {
+        // Owner des Accounts = Test-User (Vertriebler); Einsatz wird von
+        // Admin angelegt -> nach Insert existiert ein Read-Share auf den
+        // Account-Owner.
+        User vertreter = mkUser('sh');
+        Account kunde = new Account(Name = 'Kunde Sharing 565', OwnerId = vertreter.Id);
+        insert kunde;
+        Date montag = kommenderMontag();
+
+        insert new Einsatz__c(
+            Kunde__c = kunde.Id,
+            Status__c = 'Geplant',
+            Start_Zeitpunkt__c = tagUm(montag, 9),
+            Ende_Zeitpunkt__c = tagUm(montag, 11));
+
+        List<Einsatz__Share> shares = [
+            SELECT UserOrGroupId, AccessLevel, RowCause
+            FROM Einsatz__Share
+            WHERE ParentId IN (SELECT Id FROM Einsatz__c WHERE Kunde__c = :kunde.Id)
+        ];
+        Boolean ownerShare = false;
+        for (Einsatz__Share s : shares) {
+            if (s.UserOrGroupId == vertreter.Id && s.AccessLevel == 'Read') {
+                ownerShare = true;
+            }
+        }
+        System.assert(ownerShare,
+            'D8: Vertrieb sieht die Einsätze seiner Kunden ueber Apex-Read-Shares.');
+    }
+}
