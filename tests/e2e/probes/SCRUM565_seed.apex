@@ -28,7 +28,7 @@ if (existing == 0) {
 // PLANUNGSFELD -> planRelevant=false, gemessen in EinsatzHandler.afterUpdate).
 // Der Rollup wird ueber einen NEUEN Einsatz mit gesetztem Fall__c gefeuert
 // (afterInsert ruft recomputeCaseRollup immer).
-Case kandidat = [SELECT Id FROM Case WHERE AccountId = :k.Id
+List<Case> kandidat = [SELECT Id FROM Case WHERE AccountId = :k.Id
                   AND Subject = 'TEST-SCRUM565-E2E-Fall' LIMIT 1];
 Case fall = kandidat.isEmpty() ? null : kandidat[0];
 if (fall == null) {
