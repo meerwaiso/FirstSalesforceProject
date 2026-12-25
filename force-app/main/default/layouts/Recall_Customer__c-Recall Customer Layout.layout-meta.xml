@@ -73,8 +73,6 @@
     <relatedLists>
         <fields>Channel__c</fields>
         <fields>Person_Confirmed__c</fields>
-        <fields>CreatedDate</fields>
-        <fields>CreatedById</fields>
         <relatedList>Recall_Contact__c.Recall_Customer__c</relatedList>
     </relatedLists>
 </Layout>

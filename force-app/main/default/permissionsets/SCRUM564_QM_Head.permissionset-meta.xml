@@ -2,7 +2,7 @@
 <!-- SCRUM-564 Product Recall. SCRUM-564 Product Recall. Head of Quality: wie QM_Manage + View All auf Recall_Contact/Recall_Resolution (Audit-Sicht fuer Management/Behoerden) + Early-Close-Grund. Approval-Recht entsteht ueber die PSA-Guard-Query (RecallHandler), nicht ueber FLS allein. FLS-Fallback (Haus 459/505/550): jede PS, die einen Schreibpfad feuern kann,
      braucht Edit-FLS auf jedem geschriebenen Feld; required-Felder sind plattformbedingt ausgenommen. -->
 <PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
-    <description>SCRUM-564 Product Recall. Head of Quality: wie QM_Manage + View All auf Recall_Contact/Recall_Resolution (Audit-Sicht fuer Management/Behoerden) + Early-Close-Grund. Approval-Recht entsteht ueber die PSA-Guard-Query (RecallHandler), nicht ueber FLS allein.</description>
+    <description>SCRUM-564: Head of Quality — wie QM_Manage, plus View All auf Recall_Contact/Recall_Resolution und Early-Close-Grund. Approval-Recht via PSA-Guard (RecallHandler), nicht via FLS allein.</description>
     <objectPermissions>
         <allowCreate>true</allowCreate>
         <allowDelete>false</allowDelete>

@@ -34,7 +34,6 @@
     <relatedLists>
         <fields>Resolution_Type__c</fields>
         <fields>Resolution_Date__c</fields>
-        <fields>CreatedDate</fields>
         <relatedList>Recall_Resolution__c.Affected_Device__c</relatedList>
     </relatedLists>
 </Layout>
