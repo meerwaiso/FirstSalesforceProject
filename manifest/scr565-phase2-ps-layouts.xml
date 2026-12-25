@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>SCRUM565_Einsatz_Disposition</members>
+        <members>SCRUM565_Einsatz_Serviceleitung</members>
+        <members>SCRUM565_Einsatz_Techniker</members>
+        <members>SCRUM565_Einsatz_Service</members>
+        <members>SCRUM565_Einsatz_Vertrieb</members>
+        <members>SCRUM565_Einsatz_System</members>
+        <name>PermissionSet</name>
+    </types>
+    <types>
+        <members>Einsatz__c-Technikerbesuch Layout</members>
+        <members>Techniker_Qualifikation__c-Techniker-Qualifikation Layout</members>
+        <members>Einsatz_Geraet__c-Einsatz-Geraet Layout</members>
+        <members>Einsatz_Historie__c-Einsatz-Historie Layout</members>
+        <members>Einsatz_Korrektur__c-Einsatz-Korrektur Layout</members>
+        <members>Oeffnungszeiten__c-Oeffnungszeiten Layout</members>
+        <members>Case-Case Layout</members>
+        <name>Layout</name>
+    </types>
+    <version>62.0</version>
+</Package>

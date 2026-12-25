@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Fall__c</fullName>
+    <label>Fall</label>
+    <description>SCRUM-565: Ausloeser-Fall; optional (Wartungsvertrag-Einsatz ohne Fall).</description>
+    <type>Lookup</type>
+    <referenceTo>Case</referenceTo>
+    <relationshipLabel>Technikerbesuche (Fall)</relationshipLabel>
+    <relationshipName>Technikerbesuche_Fall</relationshipName></CustomField>

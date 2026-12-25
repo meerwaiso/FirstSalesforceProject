@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>EinsatzHandler</members>
+        <members>EinsatzSharingService</members>
+        <members>EinsatzReplanQueueable</members>
+        <members>EinsatzVorschlagService</members>
+        <members>EinsatzSlaBatch</members>
+        <members>EinsatzFallInfoService</members>
+        <members>EinsatzSlaScheduler</members>
+        <members>SCRUM565PlanungGateTest</members>
+        <members>SCRUM565VorschlagTest</members>
+        <members>SCRUM565CaseGuardTest</members>
+        <name>ApexClass</name>
+    </types>
+    <types>
+        <members>EinsatzTrigger</members>
+        <members>EinsatzAbsenceTrigger</members>
+        <members>CaseEinsatzGuard</members>
+        <name>ApexTrigger</name>
+    </types>
+    <version>62.0</version>
+</Package>

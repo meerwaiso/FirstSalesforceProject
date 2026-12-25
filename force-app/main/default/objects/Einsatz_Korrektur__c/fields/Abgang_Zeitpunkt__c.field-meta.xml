@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Abgang_Zeitpunkt__c</fullName>
+    <label>Abgangzeitpunkt (Korrektur)</label>
+    <description>SCRUM-565: Korrigierter Ist-Abgang.</description>
+    <type>DateTime</type>
+</CustomField>

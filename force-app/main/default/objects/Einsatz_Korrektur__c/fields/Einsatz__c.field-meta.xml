@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Einsatz__c</fullName>
+    <label>Einsatz</label>
+    <description>SCRUM-565: Master-Detail zum korrigierten Einsatz.</description>
+    <type>MasterDetail</type>
+    <referenceTo>Einsatz__c</referenceTo>
+    <relationshipLabel>Einsatz-Korrekturen</relationshipLabel>
+    <relationshipName>Einsatz_Korrekturen</relationshipName>
+    <relationshipOrder>0</relationshipOrder>
+    <reparentableMasterDetail>false</reparentableMasterDetail>
+    <writeRequiresMasterRead>false</writeRequiresMasterRead></CustomField>

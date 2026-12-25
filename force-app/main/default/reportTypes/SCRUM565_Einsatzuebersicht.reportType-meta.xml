@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-565: eigener Report-Typ (base Einsatz__c) fuer die drei Reports
+     Einsatz_Neuplanung, Einsatz_Monat, Einsatz_Absagegruende. Grund
+     (Haus-Befund SCRUM-557, gemessen 2026-12-23): der Standard-Typ
+     exposelt keine Custom-Objekt-Felder — Filter/Gruppierung darauf
+     lieferten 0 Zeilen. Shape geklont aus SCRUM560_Besuchsinformation
+     (sections/columns mit checkedByDefault/field/table + masterLabel).
+     Start_Zeitpunkt__c und CreatedDate sind Columns, damit die
+     timeFrameFilter-dateColumn (Haus 532: muss Typ-Spalte sein)
+     sowie die Monats-Gruppierung aufloesen. Kunde__c/Techniker__c
+     werden als Lookup-Feld exposelt; die Reports gruppieren ueber
+     .Name (Haus-Prezedenz SCRUM550: Account__c.Name). -->
+<ReportType xmlns="http://soap.sforce.com/2006/04/metadata">
+    <baseObject>Einsatz__c</baseObject>
+    <category>other</category>
+    <deployed>true</deployed>
+    <description>SCRUM-565: Eine Zeile pro Technikerbesuch mit Kunde, Fall, Status, Zeitfenster und Kennzahlen — Basis fuer Neuplanungs-Liste, Monatsreport und Absagegruende-Auswertung.</description>
+    <label>SCRUM-565 Einsatzuebersicht</label>
+    <sections>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Name</field>
+            <table>Einsatz__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Kunde__c.Name</field>
+            <table>Einsatz__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Fall__c.CaseNumber</field>
+            <table>Einsatz__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Status__c</field>
+            <table>Einsatz__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Dringlichkeit__c</field>
+            <table>Einsatz__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Start_Zeitpunkt__c</field>
+            <table>Einsatz__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Ende_Zeitpunkt__c</field>
+            <table>Einsatz__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Techniker__c.Name</field>
+            <table>Einsatz__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Geschaetzte_Dauer__c</field>
+            <table>Einsatz__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Geloest__c</field>
+            <table>Einsatz__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>SLA_Eingehalten__c</field>
+            <table>Einsatz__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>SLA_Endtermin__c</field>
+            <table>Einsatz__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Neuplanung_Sortierung__c</field>
+            <table>Einsatz__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Absage_Grund__c</field>
+            <table>Einsatz__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>false</checkedByDefault>
+            <field>CreatedDate</field>
+            <table>Einsatz__c</table>
+        </columns>
+        <masterLabel>SCRUM-565 Einsatzuebersicht</masterLabel>
+    </sections>
+</ReportType>

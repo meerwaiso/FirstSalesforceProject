@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Ende_Nach_Start</fullName>
+    <active>true</active>
+    <description>SCRUM-565: Ein Einsatz mit Ende &lt;= Start wuerde jedes Ueberlappungs-Gate vergiften.</description>
+    <errorConditionFormula>AND(NOT(ISBLANK(Start_Zeitpunkt__c)), NOT(ISBLANK(Ende_Zeitpunkt__c)), Ende_Zeitpunkt__c &lt;= Start_Zeitpunkt__c)</errorConditionFormula>
+    <errorMessage>Das Ende muss nach dem Start liegen.</errorMessage>
+</ValidationRule>

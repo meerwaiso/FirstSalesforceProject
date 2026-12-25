@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>SCRUM-565: Audit-Stammsatz je geaendertem Planungsfeld (wer/wann = CreatedById/CreatedDate, Trigger laeuft im Kontext des agierenden Users, Haus 505). Grund = Kopie von Aenderungs_Grund__c.</description>
+    <enableHistory>false</enableHistory>
+    <label>Einsatz-Historie</label>
+    <pluralLabel>Einsatz-Historien</pluralLabel>
+    <nameField>
+        <displayFormat>EHI-{0000}</displayFormat>
+        <label>Historie-Nr.</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <sharingModel>Private</sharingModel>
+</CustomObject>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Auftrag_Beschreibung__c</fullName>
+    <label>Auftragsbeschreibung</label>
+    <description>SCRUM-565: Problem-/Auftragsbeschreibung (bei Fall-Anlass auch aus dem Fall ableitbar).</description>
+    <type>LongTextArea</type>
+    <length>32768</length>
+    <visibleLines>3</visibleLines></CustomField>

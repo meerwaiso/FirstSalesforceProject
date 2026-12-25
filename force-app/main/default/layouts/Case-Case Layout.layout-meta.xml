@@ -160,6 +160,10 @@
                 <behavior>Edit</behavior>
                 <field>PotentialLiability__c</field>
             </layoutItems>
+            <layoutItems>
+                <behavior>Readonly</behavior>
+                <field>Naechster_Einsatz_Datum__c</field>
+            </layoutItems>
         </layoutColumns>
         <layoutColumns>
             <layoutItems>
@@ -169,6 +173,10 @@
             <layoutItems>
                 <behavior>Edit</behavior>
                 <field>SLAViolation__c</field>
+            </layoutItems>
+            <layoutItems>
+                <behavior>Readonly</behavior>
+                <field>Naechster_Einsatz_Techniker__c</field>
             </layoutItems>
         </layoutColumns>
         <style>TwoColumnsLeftToRight</style>
@@ -568,6 +576,17 @@
          sind ueber die Ist_Ueberzug-Spalte erkennbar (nicht filterbar,
          architect-accepted). Teamleitung entscheidet hier per
          Ueberzug_Entscheidung__c (Edit ueber PS). -->
+    <!-- SCRUM-565: Technikerbesuche zu diesem Fall — Related List im
+         Classic-Layout (Repo), Lightning-Placement ist Org-Step 3. -->
+    <relatedLists>
+        <fields>Status__c</fields>
+        <fields>Start_Zeitpunkt__c</fields>
+        <fields>Ende_Zeitpunkt__c</fields>
+        <fields>Techniker__c</fields>
+        <fields>Qualifikation_Benoetigt__c</fields>
+        <fields>Dringlichkeit__c</fields>
+        <relatedList>Einsatz__c.Fall__c</relatedList>
+    </relatedLists>
     <relatedLists>
         <fields>Ist_Ueberzug__c</fields>
         <fields>Zugebuchte_Stunden__c</fields>

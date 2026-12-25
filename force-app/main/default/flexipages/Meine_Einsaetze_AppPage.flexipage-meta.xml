@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<FlexiPage xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>SCRUM-565: AppPage fuer die Technikersicht (meineEinsaetze) — eigene Besuche heute bis +7 Tage mit Kunde, Adresse, Ansprechpartner, Geraeten und Problem-Beschreibung.</description>
+    <flexiPageRegions>
+        <itemInstances>
+            <componentInstance>
+                <componentName>meineEinsaetze</componentName>
+                <identifier>meineEinsaetze</identifier>
+            </componentInstance>
+        </itemInstances>
+        <name>main</name>
+        <type>Region</type>
+    </flexiPageRegions>
+    <masterLabel>Meine Einsaetze</masterLabel>
+    <template>
+        <name>flexipage:defaultAppHomeTemplate</name>
+    </template>
+    <type>AppPage</type>
+</FlexiPage>

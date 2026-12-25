@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Start_Zeitpunkt__c</fullName>
+    <label>Startzeitpunkt</label>
+    <description>SCRUM-565: Beginn des Einsatzes.</description>
+    <type>DateTime</type>
+</CustomField>

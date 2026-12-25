@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Kunde__c</fullName>
+    <label>Kunde</label>
+    <description>SCRUM-565: Der Kunde, fuer dessen Besuchsstellen diese Zeiten gelten.</description>
+    <required>true</required>
+    <deleteConstraint>Restrict</deleteConstraint>
+    <type>Lookup</type>
+    <referenceTo>Account</referenceTo>
+    <relationshipLabel>Oeffnungszeiten (Kunde)</relationshipLabel>
+    <relationshipName>Oeffnungszeiten_Kunde</relationshipName></CustomField>

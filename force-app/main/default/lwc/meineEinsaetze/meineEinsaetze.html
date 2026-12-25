@@ -1,0 +1,41 @@
+<template>
+    <lightning-card title="Meine Technikerbesuche" icon-name="standard:visit">
+        <template if:true={isLoading}>
+            <lightning-spinner alternative-text="Lade Einsaetze"></lightning-spinner>
+        </template>
+        <template if:true={error}>
+            <div class="slds-text-color_error slds-p-around_small">{error}</div>
+        </template>
+        <template if:true={hatEinsaetze}>
+            <div class="slds-p-around_small">
+                <template for:each={einsaetze} for:item="e">
+                    <lightning-record-view-form key={e.id} object-api-name="Einsatz__c" record-id={e.id}>
+                        <div class="slds-box slds-box_small slds-m-bottom_small">
+                            <div class="slds-grid slds-grid_align-spread">
+                                <strong>{e.kundeName}</strong>
+                                <span class={statusClass}>{e.status}</span>
+                            </div>
+                            <p><lightning-formatted-date-time value={e.start}></lightning-formatted-date-time>
+                               —
+                               <lightning-formatted-date-time value={e.ende}></lightning-formatted-date-time></p>
+                            <p if:true={e.adresse}>{e.adresse}</p>
+                            <p if:true={e.ansprechpartner}>Ansprechpartner: {e.ansprechpartner}</p>
+                            <p if:true={e.geraete}>Geraete: {e.geraete}</p>
+                            <p if:true={e.beschreibung}>{e.beschreibung}</p>
+                            <p if:true={e.dringlichkeit}><em>Dringlichkeit: {e.dringlichkeit}</em></p>
+                        </div>
+                    </lightning-record-view-form>
+                </template>
+            </div>
+        </template>
+        <template if:false={hatEinsaetze}>
+            <template if:false={isLoading}>
+                <template if:false={error}>
+                    <div class="slds-p-around_small slds-text-body_regular">
+                        Keine geplanten Besuche in den naechsten 7 Tagen.
+                    </div>
+                </template>
+            </template>
+        </template>
+    </lightning-card>
+</template>

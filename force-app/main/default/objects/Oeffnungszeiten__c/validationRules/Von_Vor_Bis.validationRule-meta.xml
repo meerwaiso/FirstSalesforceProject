@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Von_Vor_Bis</fullName>
+    <active>true</active>
+    <description>SCRUM-565: Ein umgekehrtes Oeffnungsfenster wuerde jede Pruefung unsinnig.</description>
+    <errorConditionFormula>AND(NOT(ISBLANK(Von_Uhr__c)), NOT(ISBLANK(Bis_Uhr__c)), Bis_Uhr__c &lt;= Von_Uhr__c)</errorConditionFormula>
+    <errorMessage>Das Ende muss nach dem Start liegen.</errorMessage>
+</ValidationRule>

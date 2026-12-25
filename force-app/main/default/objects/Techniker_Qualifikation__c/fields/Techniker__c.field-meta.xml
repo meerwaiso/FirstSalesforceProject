@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Techniker__c</fullName>
+    <label>Techniker</label>
+    <description>SCRUM-565: Der Techniker, der die Qualifikation besitzt.</description>
+    <required>false</required>
+    <type>Lookup</type>
+    <referenceTo>User</referenceTo>
+    <relationshipLabel>Techniker-Qualifikationen (Techniker)</relationshipLabel>
+    <relationshipName>Techniker_Qualifikationen</relationshipName></CustomField>

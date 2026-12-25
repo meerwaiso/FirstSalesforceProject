@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Geraet__c</fullName>
+    <label>Geraet</label>
+    <description>SCRUM-565: Das gelieferte Geraet, das der Einsatz betrifft.</description>
+    <required>true</required>
+    <deleteConstraint>Restrict</deleteConstraint>
+    <type>Lookup</type>
+    <referenceTo>Delivered_Device__c</referenceTo>
+    <relationshipLabel>Einsatz-Geraete (Geraet)</relationshipLabel>
+    <relationshipName>Einsatz_Geraete_Geraet</relationshipName></CustomField>
