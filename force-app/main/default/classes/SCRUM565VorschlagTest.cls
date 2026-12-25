@@ -88,7 +88,8 @@ private class SCRUM565VorschlagTest {
 
             Boolean threwUnbekannt = false;
             try {
-                EinsatzVorschlagService.getVorschlaege('a100000000000001AAA');
+                EinsatzVorschlagService.getVorschlaege(
+                    Einsatz__c.SObjectType.getDescribe().getKeyPrefix() + '000000000001');
             } catch (AuraHandledException ex) {
                 threwUnbekannt = true;
             }
@@ -118,7 +119,8 @@ private class SCRUM565VorschlagTest {
             insert kunde;
             Delivered_Device__c geraet = new Delivered_Device__c(
                 Customer__c = kunde.Id, Product__c = prod.Id,
-                Serial_Number__c = 'SN-GV-565');
+                Serial_Number__c = 'SN-GV-565',
+                Delivery_Date__c = Date.today());
             insert geraet;
             Einsatz__c e = new Einsatz__c(
                 Kunde__c = kunde.Id, Techniker__c = tech.Id, Status__c = 'Geplant',

@@ -62,10 +62,11 @@ public without sharing class EinsatzVorschlagService {
         if (einsatzId == null) {
             throw new AuraHandledException('SCRUM-565: EinsatzId fehlt.');
         }
-        Einsatz__c e = [
+        List<Einsatz__c> gefunden = [
                 SELECT Id, Kunde__c, Start_Zeitpunkt__c, Ende_Zeitpunkt__c,
                        Geschaetzte_Dauer__c, Qualifikation_Benoetigt__c, Status__c
                 FROM Einsatz__c WHERE Id = :einsatzId LIMIT 1];
+        Einsatz__c e = gefunden.isEmpty() ? null : gefunden[0];
         if (e == null || e.Start_Zeitpunkt__c == null || e.Kunde__c == null) {
             throw new AuraHandledException(
                 'SCRUM-565: Einsatz braucht Kunde + Start-Zeitpunkt fuer einen Vorschlag.');
