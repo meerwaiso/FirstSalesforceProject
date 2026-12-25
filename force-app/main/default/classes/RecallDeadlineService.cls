@@ -1,9 +1,12 @@
 /**
  * SCRUM-564 Product Recall: working-day arithmetic and the deadline engine
- * (AC7). House pattern: CaseReminderService ADR-2 — Mo-Fr, KEIN Feiertag,
- * KEIN BusinessHours (PO Q3 default). The counting code is copied after the
- * house helper on purpose (design ADR-2: own helper, no wiring into the
- * existing classes, so Test-Org-foreign dependencies stay out).
+ * (AC7). ADR-2 revidiert 2026-12-25 (User-Antwort Q3): Arbeitstage sind
+ * Mo–Fr OHNE die in Feiertag__c gepflegten Feiertage — das haushalts-eigene
+ * Muster ist KontingentService.loadHolidays (SCRUM-550): ein Query mit
+ * WITH SYSTEM_MODE, lazy geladen (einmal pro Lauf). KEIN BusinessHours.
+ * The counting code is copied after the house helpers on purpose (design
+ * ADR-2: own helper, no wiring into the existing classes, so Test-Org-foreign
+ * dependencies stay out).
  *
  * Apex Date has NO dayOfWeek() (org-verified 2026-10-02): the weekday index
  * comes from an epoch anchor — 1970-01-01 is a Thursday, offset =
@@ -30,11 +33,41 @@ public without sharing class RecallDeadlineService {
     /** Verified anchor: 1970-01-01 (UTC midnight), a Thursday. */
     private static final Date EPOCH_ANCHOR = Date.valueof('1970-01-01');
 
+    /**
+     * Feiertags-Menge (ADR-2 revidiert 2026-12-25, User-Antwort Q3): wird
+     * EINMAL pro Lauf/Transaktion lazy geladen (Haus-Pattern
+     * KontingentService.loadHolidays, SCRUM-550: ein Query, kein SOQL pro
+     * Zeile). WITH SYSTEM_MODE umgeht Object-/Feld-Zugriff im Trigger-Pfad
+     * (Deadline-Neuberechnung laeuft als Business-User). Leere Tabelle =
+     * bisheriges Mo–Fr-Verhalten — saubere Degradation, kein Fehler.
+     */
+    private static Set<Date> holidayCache = null;
+
+    @TestVisible
+    private static void resetHolidayCacheForTest() {
+        holidayCache = null;
+    }
+
+    private static Set<Date> holidays() {
+        if (holidayCache == null) {
+            holidayCache = new Set<Date>();
+            for (Feiertag__c f : [SELECT Datum__c FROM Feiertag__c WITH SYSTEM_MODE]) {
+                if (f.Datum__c != null) {
+                    holidayCache.add(f.Datum__c);
+                }
+            }
+        }
+        return holidayCache;
+    }
+
     public static Integer windowDaysFor(String severity) {
         return severity == 'Gefahr_fuer_Personen' ? WINDOW_DANGER : WINDOW_STANDARD;
     }
 
     public static Boolean isWorkingDay(Date d) {
+        if (holidays().contains(d)) {
+            return false;
+        }
         Long off = EPOCH_ANCHOR.daysBetween(d);
         Long w = Math.mod(off, 7);
         return (w >= 4) || (w <= 1);
