@@ -56,18 +56,19 @@ function seedFixtures(): void {
   rawOut(`sf apex run --target-org Test-Org --file "${file}" --json`);
 }
 
-/** Report-Frame finden (Lightning rendert Reports im lightningReportApp-Frame). */
+/** Report-Frame finden (Lightning rendert Reports im /reports/-iframe).
+ *  Gemessen 25.12.: Frame-URL beginnt mit /reports/, Inhalt braucht bis ~20 s.
+ *  NICHT ueber 'REPORT'-Text matchen — andere Frames enthalten ihn auch. */
 async function reportFrame(page: Page): Promise<Frame> {
   for (let i = 0; i < 40; i++) {
-    const frames = page.frames();
-    for (const f of frames) {
+    for (const f of page.frames()) {
       if (f === page.mainFrame()) continue;
       const t = await f.evaluate(() => document.body ? document.body.innerText : '').catch(() => '');
-      if (t.includes('Total Records') || t.includes('REPORT')) return f;
+      if (t.includes('Total Records')) return f;
     }
     await page.waitForTimeout(1500);
   }
-  throw new Error('Report-Frame mit Inhalt nicht gefunden (Timeout 60 s).');
+  throw new Error('Report-Frame mit "Total Records" nicht gefunden (Timeout 60 s).');
 }
 
 /** Total-Records-Zahl stabil lesen (zwei Lesen 4 s auseinander, SCRUM-529-Flake). */
@@ -111,21 +112,25 @@ test.describe('[SCRUM-565] Einsatzplanung E2E', () => {
   test('AC14: Fall-Page zeigt naechsten Einsatz (Datum + Techniker-Feld auf Layout)', async ({ page }) => {
     await page.goto(`/lightning/r/Case/${fallId}/view`, { waitUntil: 'domcontentloaded', timeout: 60000 });
     await page.locator('div.slds-global-header, one-appnav').first().waitFor({ state: 'visible', timeout: 60000 });
-    await page.waitForTimeout(3000);
 
-    // Related-List "Technikerbesuche (Fall)" muss auf der Case-Page existieren.
-    const body0 = await page.evaluate(() => document.body.innerText);
-    expect(body0, 'Case-Page zeigt Related-List Technikerbesuche').toMatch(/Technikerbesuche/);
+    // Related-List "Technikerbesuche (Fall)" — gemessen rendert sie ~12 s nach
+    // Header; bis zu 30 s pollen statt Fix-Wait.
+    await expect
+      .poll(async () => (await page.evaluate(() => document.body.innerText)).includes('Technikerbesuche'), {
+        timeout: 30000, message: 'Case-Page zeigt Related-List Technikerbesuche',
+      })
+      .toBe(true);
 
-    // Details-Tab öffnen (Felder liegen dort; Haus-Helfer-Verhalten).
+    // Details-Tab oeffnen (Rollup-Felder liegen dort; Probe3 25.12.: Feld +
+    // Wert 28.12.2026 im Details-Body sichtbar).
     const details = page.getByRole('tab', { name: 'Details' });
-    await details.waitFor({ state: 'visible', timeout: 30000 });
-    await details.click();
-    await page.waitForTimeout(2500);
+    await details.first().waitFor({ state: 'visible', timeout: 30000 });
+    await details.first().click();
+    await page.waitForTimeout(4000);
 
     const body = await page.evaluate(() => document.body.innerText);
-    // Rollup-Feld "Naechster Einsatz (Datum)" mit demFixture-Starttermin 28.12.2026.
-    expect(body, 'Details-Tab zeigt Naechster-Einsatz-Feld').toMatch(/Naechster Einsatz/i);
+    expect(body, 'Details-Tab zeigt Naechster-Einsatz-Felder').toMatch(/Naechster Einsatz \(Datum\)/i);
+    expect(body, 'Details-Tab zeigt Techniker-Rollup-Feld').toMatch(/Naechster Einsatz \(Techniker\)/i);
     // Datum locale-tolerant (Memory: Browser-Locale en-US vs. Org de).
     expect(body, 'Rollup-Datum = 28.12.2026 (locale-tolerant)').toMatch(
       /28\.12\.2026|12\/28\/2026|Dezember 28|28\. Dezember/
