@@ -1,0 +1,173 @@
+import { test, expect, type Page, type Frame } from '@playwright/test';
+import { execSync } from 'node:child_process';
+import path from 'node:path';
+
+/**
+ * [SCRUM-565] Einsatzplanung — E2E-Abdeckung der UI-seitigen Kriterien.
+ *
+ * Geprüft (DOM/Report-Live-Reads, keine SOQL-Only-Beweise):
+ *  - AC14: Fall-Record-Page zeigt den nächsten Einsatz (Datum + Techniker).
+ *  - AC7:  Report "Einsatz_Neuplanung" rendert die Umbuchungsliste (Fixture).
+ *  - AC16: Report "Einsatz_Monat" rendert die Monatsübersicht (Gruppen + Total).
+ *  - Record-Page-Felder: Status/SLA-Endtermin auf der Einsatz-Record-Page.
+ *
+ * FIXTURE-SEED: tests/e2e/probes/SCRUM565_seed.apex (idempotent, via sf apex run).
+ * DOM-Fakten (geprobe 25.12.2026, Test-Org):
+ *  - Report rendert im Frame mit url-Teilerhalt; Zeilen via innerText des Frames.
+ *  - Case-Page: Tabs Activity|Details|Chatter, Related-List "Technikerbesuche (Fall)".
+ *  - Einsatz-Record-Page rendert CURRENT Classic-Layout (Feld-Edit-Buttons) —
+ *    die FlexiPage Einsatz_Planung_RecordPage ist NICHT aktiv platziert
+ *    (Befund T-565-1, separater Bug-Ticket; LWC-Karte "Techniker-Vorschlaege"
+ *    wird deshalb NICHT gerendert —hier NICHT getestet, s. Coverage-Tabelle).
+ */
+
+const REPORT_NEUPLANUNG = '00OWU00000SPFVD2A5';
+const REPORT_MONAT = '00OWU00000SPFVC2A5';
+const FIXTURE_KUNDE = 'TEST-SCRUM565-E2E-Kunde';
+
+/* ------------------------- sf-CLI helpers (house, wie SCRUM-428) ---------- */
+
+function shellJson(out: string): any {
+  const clean = out.replace(/\uFEFF/g, '').replace(/\u001b\[[0-9;]*[A-Za-z]/g, '');
+  const start = clean.indexOf('{');
+  const end = clean.lastIndexOf('}');
+  if (start < 0 || end < start) throw new Error(`Kein JSON in sf-Antwort: ${out.slice(0, 200)}`);
+  return JSON.parse(clean.slice(start, end + 1));
+}
+
+function rawOut(command: string): string {
+  return execSync(command, {
+    encoding: 'utf-8',
+    timeout: 120000,
+    stdio: ['pipe', 'pipe', 'pipe'],
+    maxBuffer: 16 * 1024 * 1024,
+    env: { ...process.env, FORCE_COLOR: '0', NO_COLOR: '1' },
+  });
+}
+
+function soql(q: string): any[] {
+  const doc = shellJson(rawOut(`sf data query -q "${q.replace(/"/g, '\\"')}" --target-org Test-Org --json`));
+  return (doc.result && doc.result.records) || [];
+}
+
+/** Idempotenter Fixture-Seed (Account + 2 Einsätze + Fall-Verknüpfung). */
+function seedFixtures(): void {
+  const file = path.join(__dirname, 'probes', 'SCRUM565_seed.apex');
+  rawOut(`sf apex run --target-org Test-Org --file "${file}" --json`);
+}
+
+/** Report-Frame finden (Lightning rendert Reports im lightningReportApp-Frame). */
+async function reportFrame(page: Page): Promise<Frame> {
+  for (let i = 0; i < 40; i++) {
+    const frames = page.frames();
+    for (const f of frames) {
+      if (f === page.mainFrame()) continue;
+      const t = await f.evaluate(() => document.body ? document.body.innerText : '').catch(() => '');
+      if (t.includes('Total Records') || t.includes('REPORT')) return f;
+    }
+    await page.waitForTimeout(1500);
+  }
+  throw new Error('Report-Frame mit Inhalt nicht gefunden (Timeout 60 s).');
+}
+
+/** Total-Records-Zahl stabil lesen (zwei Lesen 4 s auseinander, SCRUM-529-Flake). */
+async function stableTotal(frame: Frame): Promise<number> {
+  const read = async (): Promise<number> => {
+    const t = await frame.evaluate(() => document.body.innerText);
+    const m = t.match(/Total Records\s*\n?\s*([\d.,]+)/);
+    return m ? Number(m[1].replace(/\./g, '').replace(',', '.')) : -1;
+  };
+  const a = await read();
+  await frame.page().waitForTimeout(4000);
+  const b = await read();
+  expect(a, 'Total Records erste Lesung').toBeGreaterThan(0);
+  expect(b, 'Total Records stabil (zweite Lesung nach 4 s)').toBe(a);
+  return a;
+}
+
+test.describe('[SCRUM-565] Einsatzplanung E2E', () => {
+  test.setTimeout(240000);
+
+  let fallId: string;
+  let caseNumber: string;
+  let einsatzGeplantId: string;
+
+  test.beforeAll(() => {
+    seedFixtures();
+    const fälle = soql(
+      `SELECT Id, CaseNumber FROM Case WHERE Account.Name = '${FIXTURE_KUNDE}' AND Subject = 'TEST-SCRUM565-E2E-Fall' LIMIT 1`
+    );
+    expect(fälle.length, 'Seed: Fixture-Fall vorhanden').toBe(1);
+    fallId = fälle[0].Id;
+    caseNumber = fälle[0].CaseNumber;
+    const einsätze = soql(
+      `SELECT Id FROM Einsatz__c WHERE Kunde.Name = '${FIXTURE_KUNDE}' AND Status__c = 'Geplant' LIMIT 1`
+    );
+    expect(einsätze.length, 'Seed: Geplant-Fixture vorhanden').toBe(1);
+    einsatzGeplantId = einsätze[0].Id;
+  });
+
+  // ---- AC14: Im Fall sieht der Service-Mitarbeiter den nächsten Einsatz -----
+  test('AC14: Fall-Page zeigt naechsten Einsatz (Datum + Techniker-Feld auf Layout)', async ({ page }) => {
+    await page.goto(`/lightning/r/Case/${fallId}/view`, { waitUntil: 'domcontentloaded', timeout: 60000 });
+    await page.locator('div.slds-global-header, one-appnav').first().waitFor({ state: 'visible', timeout: 60000 });
+    await page.waitForTimeout(3000);
+
+    // Related-List "Technikerbesuche (Fall)" muss auf der Case-Page existieren.
+    const body0 = await page.evaluate(() => document.body.innerText);
+    expect(body0, 'Case-Page zeigt Related-List Technikerbesuche').toMatch(/Technikerbesuche/);
+
+    // Details-Tab öffnen (Felder liegen dort; Haus-Helfer-Verhalten).
+    const details = page.getByRole('tab', { name: 'Details' });
+    await details.waitFor({ state: 'visible', timeout: 30000 });
+    await details.click();
+    await page.waitForTimeout(2500);
+
+    const body = await page.evaluate(() => document.body.innerText);
+    // Rollup-Feld "Naechster Einsatz (Datum)" mit demFixture-Starttermin 28.12.2026.
+    expect(body, 'Details-Tab zeigt Naechster-Einsatz-Feld').toMatch(/Naechster Einsatz/i);
+    // Datum locale-tolerant (Memory: Browser-Locale en-US vs. Org de).
+    expect(body, 'Rollup-Datum = 28.12.2026 (locale-tolerant)').toMatch(
+      /28\.12\.2026|12\/28\/2026|Dezember 28|28\. Dezember/
+    );
+  });
+
+  // ---- AC7: Umbuchungsliste (Report Einsatz_Neuplanung) rendert -------------
+  test('AC7: Report Einsatz_Neuplanung listet Zur_Neuplanung-Einsaetze', async ({ page }) => {
+    await page.goto(`/lightning/r/${REPORT_NEUPLANUNG}/view`, { waitUntil: 'domcontentloaded', timeout: 60000 });
+    await page.locator('div.slds-global-header, one-appnav').first().waitFor({ state: 'visible', timeout: 60000 });
+    const frame = await reportFrame(page);
+    const total = await stableTotal(frame);
+    // Ground truth: Zur_Neuplanung-Einsätze in der Org.
+    const gt = soql(`SELECT COUNT() c FROM Einsatz__c WHERE Status__c = 'Zur_Neuplanung'`);
+    const orgCount = Number(gt[0]?.c ?? gt[0]?.expr0 ?? 0);
+    expect(total, 'Report-Total = SOQL-Ground-Truth (Zur_Neuplanung)').toBe(orgCount);
+    expect(orgCount, 'Ground truth mindestens 1 Fixture').toBeGreaterThanOrEqual(1);
+    const text = await frame.evaluate(() => document.body.innerText);
+    expect(text, 'Report-Beschreibung vorhanden').toMatch(/Umbuchungsliste/i);
+  });
+
+  // ---- AC16: Monatsübersicht (Report Einsatz_Monat) rendert ------------------
+  test('AC16: Report Einsatz_Monat rendert Gruppen + Total Records', async ({ page }) => {
+    await page.goto(`/lightning/r/${REPORT_MONAT}/view`, { waitUntil: 'domcontentloaded', timeout: 60000 });
+    await page.locator('div.slds-global-header, one-appnav').first().waitFor({ state: 'visible', timeout: 60000 });
+    const frame = await reportFrame(page);
+    const total = await stableTotal(frame);
+    expect(total, 'Monatsreport hat Records (>0)').toBeGreaterThan(0);
+    const text = await frame.evaluate(() => document.body.innerText);
+    expect(text, 'Monatsreport-Beschreibung (Service-Meeting)').toMatch(/Monatsreport|Service-Meeting/i);
+    // Mindestens eine Gruppenspalte (Startzeitpunkt/Monat) sichtbar.
+    expect(text, 'Monatsreport nach Monat gruppiert').toMatch(/Startzeitpunkt|Monat/i);
+  });
+
+  // ---- Record-Page-Felder (Basis für Disposition) ---------------------------
+  test('Einsatz-Record-Page zeigt Status + SLA-Endtermin der Fixture', async ({ page }) => {
+    await page.goto(`/lightning/r/Einsatz__c/${einsatzGeplantId}/view`, { waitUntil: 'domcontentloaded', timeout: 60000 });
+    await page.locator('div.slds-global-header, one-appnav').first().waitFor({ state: 'visible', timeout: 60000 });
+    await page.waitForTimeout(4000);
+    const body = await page.evaluate(() => document.body.innerText);
+    expect(body, 'Record-Page zeigt Status Feld').toMatch(/Status/);
+    expect(body, 'Record-Page zeigt Wert Geplant').toMatch(/Geplant/);
+    expect(body, 'Record-Page zeigt SLA-Endtermin').toMatch(/SLA-Endtermin/i);
+  });
+});

@@ -23,21 +23,32 @@ if (existing == 0) {
         Geschaetzte_Dauer__c = 1,
         Auftrag_Beschreibung__c = 'E2E-Fixture: Neuplanungsliste pruefen.');
 }
-// Fall-Verknuepfung fuer den Geplant-Einsatz (AC14-Rollup-Test braucht einen Fall).
-Einsatz__c geplant = [SELECT Id, Fall__c FROM Einsatz__c
-                      WHERE Kunde__r.Name = 'TEST-SCRUM565-E2E-Kunde'
-                        AND Status__c = 'Geplant' LIMIT 1];
-Case fall = null;
-if (geplant.Fall__c != null) {
-    fall = [SELECT Id FROM Case WHERE Id = :geplant.Fall__c LIMIT 1];
-}
+// Fixture-Fall am eigenen Kunden + verknüpfter offener Einsatz.
+// WICHTIG: Fall__c-Update feuert den Case-Rollup NICHT (Fall__c ist kein
+// PLANUNGSFELD -> planRelevant=false, gemessen in EinsatzHandler.afterUpdate).
+// Der Rollup wird ueber einen NEUEN Einsatz mit gesetztem Fall__c gefeuert
+// (afterInsert ruft recomputeCaseRollup immer).
+Case kandidat = [SELECT Id FROM Case WHERE AccountId = :k.Id
+                  AND Subject = 'TEST-SCRUM565-E2E-Fall' LIMIT 1];
+Case fall = kandidat.isEmpty() ? null : kandidat[0];
 if (fall == null) {
     fall = new Case(Origin = 'Web', Status = 'New', AccountId = k.Id,
                     Subject = 'TEST-SCRUM565-E2E-Fall');
     insert fall;
-    // Gate f (Planungsaenderung braucht Grund) umgehen ueber suppress nicht
-    // moeglich (TestVisible) -> direkt per Anon-Update mit Grund:
-    geplant.Fall__c = fall.Id;
-    update geplant; // Aenderungs_Grund nicht noetig: Fall__c ist kein PLANUNGSFELD (gemessen).
 }
+Integer verknuepft = [SELECT COUNT() FROM Einsatz__c
+                      WHERE Fall__c = :fall.Id
+                        AND Status__c IN ('Geplant', 'In_Einsatz', 'Zur_Neuplanung')];
+if (verknuepft == 0) {
+    Date montag2 = Date.valueOf('2026-12-28');
+    insert new Einsatz__c(
+        Kunde__c = k.Id, Fall__c = fall.Id, Status__c = 'Geplant',
+        Start_Zeitpunkt__c = DateTime.newInstance(montag2, Time.newInstance(13, 0, 0, 0)),
+        Ende_Zeitpunkt__c = DateTime.newInstance(montag2, Time.newInstance(14, 0, 0, 0)),
+        Geschaetzte_Dauer__c = 1,
+        Auftrag_Beschreibung__c = 'E2E-Fixture: Rollup-Check am Fixture-Fall.');
+}
+Einsatz__c geplant = [SELECT Id FROM Einsatz__c
+                      WHERE Kunde__r.Name = 'TEST-SCRUM565-E2E-Kunde'
+                        AND Status__c = 'Geplant' ORDER BY CreatedDate LIMIT 1];
 System.debug('SEED_OK account=' + k.Id + ' fall=' + fall.Id + ' einsatz=' + geplant.Id);
