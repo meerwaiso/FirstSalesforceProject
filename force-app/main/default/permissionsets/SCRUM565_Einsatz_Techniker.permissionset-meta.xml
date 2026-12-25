@@ -242,4 +242,9 @@
         <field>Einsatz_Korrektur__c.Geloest__c</field>
         <readable>true</readable>
     </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Techniker_Qualifikation__c.Techniker__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
 </PermissionSet>

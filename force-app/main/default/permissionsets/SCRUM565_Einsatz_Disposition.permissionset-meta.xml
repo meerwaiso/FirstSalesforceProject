@@ -300,4 +300,14 @@
         <field>Account.Besuch_Aenderung_Von__c</field>
         <readable>true</readable>
     </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Oeffnungszeiten__c.Wochentag__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Techniker_Qualifikation__c.Techniker__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
 </PermissionSet>
