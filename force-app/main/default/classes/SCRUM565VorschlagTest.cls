@@ -65,37 +65,45 @@ private class SCRUM565VorschlagTest {
         grantPs(techA, 'SCRUM565_Einsatz_Techniker');
         grantPs(techB, 'SCRUM565_Einsatz_Techniker');
         grantPs(techC, 'SCRUM565_Einsatz_Techniker');
+        // Fixture-User: legt Account/Qualifikation/Einsatz an (Disposition-PS
+        // hat C auf alle drei). MIXED_DML-Regel (gemessen 25.12., Probe R1-R5):
+        // nach PSA kein Non-Setup-DML ausserhalb von runAs.
+        User fix = mkUser('rf');
+        grantPs(fix, 'SCRUM565_Einsatz_Disposition');
 
-        Account kunde = new Account(Name = 'Kunde Ranking 565');
-        insert kunde;
         Date montag = kommenderMontag();
+        Account kunde;
+        System.runAs(fix) {
+            kunde = new Account(Name = 'Kunde Ranking 565');
+            insert kunde;
 
-        // A hat eine gueltige Qualifikation UND kennt den Kunden (abgeschlossener
-        // Einsatz frueher) - aber wenig freie Zeit (7h gebucht).
-        insert new Techniker_Qualifikation__c(
-            Techniker__c = techA.Id, Qualifikation__c = 'Schaltschrank',
-            Gueltig_Bis__c = montag.addDays(30));
-        insert new Techniker_Qualifikation__c(
-            Techniker__c = techB.Id, Qualifikation__c = 'Schaltschrank',
-            Gueltig_Bis__c = montag.addDays(30));
-        insert new Techniker_Qualifikation__c(
-            Techniker__c = techC.Id, Qualifikation__c = 'Schaltschrank',
-            Gueltig_Bis__c = montag.addDays(30));
+            // A hat eine gueltige Qualifikation UND kennt den Kunden
+            // (abgeschlossener Einsatz frueher) - aber wenig freie Zeit (7h).
+            insert new Techniker_Qualifikation__c(
+                Techniker__c = techA.Id, Qualifikation__c = 'Schaltschrank',
+                Gueltig_Bis__c = montag.addDays(30));
+            insert new Techniker_Qualifikation__c(
+                Techniker__c = techB.Id, Qualifikation__c = 'Schaltschrank',
+                Gueltig_Bis__c = montag.addDays(30));
+            insert new Techniker_Qualifikation__c(
+                Techniker__c = techC.Id, Qualifikation__c = 'Schaltschrank',
+                Gueltig_Bis__c = montag.addDays(30));
 
-        // Frueherer abgeschlossener Einsatz von A fuer diesen Kunden.
-        insert new Einsatz__c(
-            Kunde__c = kunde.Id, Techniker__c = techA.Id,
-            Status__c = 'Abgeschlossen',
-            Start_Zeitpunkt__c = tagUm(montag.addDays(-14), 9),
-            Ende_Zeitpunkt__c = tagUm(montag.addDays(-14), 10));
+            // Frueherer abgeschlossener Einsatz von A fuer diesen Kunden.
+            insert new Einsatz__c(
+                Kunde__c = kunde.Id, Techniker__c = techA.Id,
+                Status__c = 'Abgeschlossen',
+                Start_Zeitpunkt__c = tagUm(montag.addDays(-14), 9),
+                Ende_Zeitpunkt__c = tagUm(montag.addDays(-14), 10));
 
-        // A: 7h gebuchter Einsatz am Zieltag (freie Zeit = 8-7-0 = 1h).
-        insert new Einsatz__c(
-            Kunde__c = kunde.Id, Techniker__c = techA.Id,
-            Status__c = 'Geplant',
-            Start_Zeitpunkt__c = tagUm(montag, 8),
-            Ende_Zeitpunkt__c = tagUm(montag, 15),
-            Geschaetzte_Dauer__c = 7);
+            // A: 7h gebuchter Einsatz am Zieltag (freie Zeit = 8-7-0 = 1h).
+            insert new Einsatz__c(
+                Kunde__c = kunde.Id, Techniker__c = techA.Id,
+                Status__c = 'Geplant',
+                Start_Zeitpunkt__c = tagUm(montag, 8),
+                Ende_Zeitpunkt__c = tagUm(montag, 15),
+                Geschaetzte_Dauer__c = 7);
+        }
 
         // B und C: frei (8h). Neuer Einsatz: 1h Dauer -> beide passen.
         List<EinsatzVorschlagService.Vorschlag> ergebnis =
@@ -124,14 +132,18 @@ private class SCRUM565VorschlagTest {
     static void testFilter_abgelaufeneQualifikationNichtVorgeschlagen() {
         User tech = mkUser('fq');
         grantPs(tech, 'SCRUM565_Einsatz_Techniker');
-        Account kunde = new Account(Name = 'Kunde Filter 565');
-        insert kunde;
+        User fix = mkUser('ff');
+        grantPs(fix, 'SCRUM565_Einsatz_Disposition');
         Date montag = kommenderMontag();
-
-        // Qualifikation endet VOR dem Einsatztag -> nie vorschlagen.
-        insert new Techniker_Qualifikation__c(
-            Techniker__c = tech.Id, Qualifikation__c = 'Schaltschrank',
-            Gueltig_Bis__c = montag.addDays(-1));
+        Account kunde;
+        System.runAs(fix) {
+            kunde = new Account(Name = 'Kunde Filter 565');
+            insert kunde;
+            // Qualifikation endet VOR dem Einsatztag -> nie vorschlagen.
+            insert new Techniker_Qualifikation__c(
+                Techniker__c = tech.Id, Qualifikation__c = 'Schaltschrank',
+                Gueltig_Bis__c = montag.addDays(-1));
+        }
 
         List<EinsatzVorschlagService.Vorschlag> ergebnis =
             EinsatzVorschlagService.berechneVorschlaege(
@@ -144,21 +156,26 @@ private class SCRUM565VorschlagTest {
     static void testFilter_keinPlatzAmTag() {
         User tech = mkUser('kp');
         grantPs(tech, 'SCRUM565_Einsatz_Techniker');
-        Account k1 = new Account(Name = 'Kunde Platz 1');
-        Account k2 = new Account(Name = 'Kunde Platz 2');
-        insert new List<Account>{ k1, k2 };
+        User fix = mkUser('kf');
+        grantPs(fix, 'SCRUM565_Einsatz_Disposition');
         Date montag = kommenderMontag();
-
-        insert new Techniker_Qualifikation__c(
-            Techniker__c = tech.Id, Qualifikation__c = 'Schaltschrank',
-            Gueltig_Bis__c = montag.addDays(30));
-        // 8h-Ganzer Einsatz -> Restkapazitaet 0 (minus Fahrtpuffer) -> kein Platz.
-        insert new Einsatz__c(
-            Kunde__c = k1.Id, Techniker__c = tech.Id,
-            Status__c = 'Geplant',
-            Start_Zeitpunkt__c = tagUm(montag, 8),
-            Ende_Zeitpunkt__c = tagUm(montag, 16),
-            Geschaetzte_Dauer__c = 8);
+        Account k1;
+        Account k2;
+        System.runAs(fix) {
+            k1 = new Account(Name = 'Kunde Platz 1');
+            k2 = new Account(Name = 'Kunde Platz 2');
+            insert new List<Account>{ k1, k2 };
+            insert new Techniker_Qualifikation__c(
+                Techniker__c = tech.Id, Qualifikation__c = 'Schaltschrank',
+                Gueltig_Bis__c = montag.addDays(30));
+            // 8h-Ganzer Einsatz -> Restkapazitaet 0 (minus Fahrtpuffer) -> kein Platz.
+            insert new Einsatz__c(
+                Kunde__c = k1.Id, Techniker__c = tech.Id,
+                Status__c = 'Geplant',
+                Start_Zeitpunkt__c = tagUm(montag, 8),
+                Ende_Zeitpunkt__c = tagUm(montag, 16),
+                Geschaetzte_Dauer__c = 8);
+        }
 
         List<EinsatzVorschlagService.Vorschlag> ergebnis =
             EinsatzVorschlagService.berechneVorschlaege(
@@ -172,28 +189,36 @@ private class SCRUM565VorschlagTest {
     static void testAusfall_replanQueueableSetztZurNeuplanung() {
         User disp = mkUser('rd');
         grantPs(disp, 'SCRUM565_Einsatz_Disposition');
+        // Absence__c-Create (Haus-SCRUM536): SCRUM457_AbsenceWrite.
+        grantPs(disp, 'SCRUM457_AbsenceWrite');
         User tech = mkUser('rt');
-        Account kunde = new Account(Name = 'Kunde Replan 565');
-        insert kunde;
+        grantPs(tech, 'SCRUM565_Einsatz_Techniker');
         Date montag = kommenderMontag();
-
+        Account kunde;
+        Einsatz__c geplant;
         System.runAs(disp) {
-            insert new Einsatz__c(
+            kunde = new Account(Name = 'Kunde Replan 565');
+            insert kunde;
+            geplant = new Einsatz__c(
                 Kunde__c = kunde.Id, Techniker__c = tech.Id,
                 Status__c = 'Geplant',
                 Start_Zeitpunkt__c = tagUm(montag, 9),
                 Ende_Zeitpunkt__c = tagUm(montag, 11));
+            insert geplant;
         }
-        Einsatz__c geplant = [SELECT Id FROM Einsatz__c WHERE Techniker__c = :tech.Id LIMIT 1];
 
         // Krankheit: Absence im Fenster des Einsatztags. Der Trigger
         // (EinsatzAbsenceTrigger) enqueuet den Replan-Job; er laeuft in
-        // Test.startTest/stopTest synchron.
+        // Test.startTest/stopTest synchron. Insert INS runAs (MIXED-DML-Regel,
+        // gemessen Probe R1-R5: nach PSA kein Non-Setup-DML ausserhalb runAs).
+        // HAUS-REGEL: genau EIN startTest/stopTest-Paar pro Methode.
         Test.startTest();
-        insert new Absence__c(
-            Absent_User__c = tech.Id,
-            Start__c = montag,
-            End__c = montag.addDays(1));
+        System.runAs(disp) {
+            insert new Absence__c(
+                Absent_User__c = tech.Id,
+                Start__c = montag,
+                End__c = montag.addDays(1));
+        }
         Test.stopTest();
 
         Einsatz__c nachher = [SELECT Id, Status__c, Techniker__c FROM Einsatz__c WHERE Id = :geplant.Id];

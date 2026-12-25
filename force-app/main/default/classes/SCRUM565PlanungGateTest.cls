@@ -76,10 +76,11 @@ private class SCRUM565PlanungGateTest {
         User disp = mkUser('dispA');
         grantPs(disp, 'SCRUM565_Einsatz_Disposition');
         User tech = mkUser('techA');
-        Account kunde = mkKunde('Kunde Gate A');
+
         Date montag = kommenderMontag();
 
         System.runAs(disp) {
+        Account kunde = mkKunde('Kunde Gate A');
             Einsatz__c e = new Einsatz__c(
                 Kunde__c = kunde.Id,
                 Techniker__c = tech.Id,
@@ -104,17 +105,18 @@ private class SCRUM565PlanungGateTest {
         User disp = mkUser('dispB');
         grantPs(disp, 'SCRUM565_Einsatz_Disposition');
         User tech = mkUser('techB');
-        Account kunde = mkKunde('Kunde Gate A+');
-        Date montag = kommenderMontag();
 
         // Gueltige Qualifikation (Gueltigkeit endet ERST am Einsatztag+1).
+
+        Date montag = kommenderMontag();
+
+        System.runAs(disp) {
+        Account kunde = mkKunde('Kunde Gate A+');
         insert new Techniker_Qualifikation__c(
             Techniker__c = tech.Id,
             Qualifikation__c = 'Schaltschrank',
             Gueltig_Bis__c = montag.addDays(1)
         );
-
-        System.runAs(disp) {
             Einsatz__c e = new Einsatz__c(
                 Kunde__c = kunde.Id,
                 Techniker__c = tech.Id,
@@ -134,16 +136,17 @@ private class SCRUM565PlanungGateTest {
         User disp = mkUser('dispC');
         grantPs(disp, 'SCRUM565_Einsatz_Disposition');
         User tech = mkUser('techC');
-        Account kunde = mkKunde('Kunde Gate A-');
+
+
         Date montag = kommenderMontag();
 
+        System.runAs(disp) {
+        Account kunde = mkKunde('Kunde Gate A-');
         insert new Techniker_Qualifikation__c(
             Techniker__c = tech.Id,
             Qualifikation__c = 'Schaltschrank',
             Gueltig_Bis__c = montag.addDays(-1) // endet VOR dem Einsatztag
         );
-
-        System.runAs(disp) {
             Einsatz__c e = new Einsatz__c(
                 Kunde__c = kunde.Id,
                 Techniker__c = tech.Id,
@@ -167,24 +170,28 @@ private class SCRUM565PlanungGateTest {
     static void testGateB_abwesenderTechniker_blockt() {
         User disp = mkUser('dispD');
         grantPs(disp, 'SCRUM565_Einsatz_Disposition');
+        // Haus-SCRUM536/488: Absence__c-Create laeuft ueber SCRUM457_AbsenceWrite
+        // (Disposition-PS hat auf Absence__c nur Read).
+        grantPs(disp, 'SCRUM457_AbsenceWrite');
         User tech = mkUser('techD');
-        Account kunde = mkKunde('Kunde Gate B');
-        Date montag = kommenderMontag();
 
         // Gueltige Qualifikation, damit nur Gate b pruefbar wird.
+        // Abwesenheit ueber den Einsatztag (Krankmeldung).
+
+        Date montag = kommenderMontag();
+
+        System.runAs(disp) {
+        Account kunde = mkKunde('Kunde Gate B');
         insert new Techniker_Qualifikation__c(
             Techniker__c = tech.Id,
             Qualifikation__c = 'Schaltschrank',
             Gueltig_Bis__c = montag.addDays(30)
         );
-        // Abwesenheit ueber den Einsatztag (Krankmeldung).
         insert new Absence__c(
             Absent_User__c = tech.Id,
             Start__c = montag,
             End__c = montag.addDays(2)
         );
-
-        System.runAs(disp) {
             Einsatz__c e = new Einsatz__c(
                 Kunde__c = kunde.Id,
                 Techniker__c = tech.Id,
@@ -209,11 +216,12 @@ private class SCRUM565PlanungGateTest {
         User disp = mkUser('dispE');
         grantPs(disp, 'SCRUM565_Einsatz_Disposition');
         User tech = mkUser('techE');
-        Account k1 = mkKunde('Kunde Gate C1');
-        Account k2 = mkKunde('Kunde Gate C2');
+
         Date montag = kommenderMontag();
 
         System.runAs(disp) {
+        Account k1 = mkKunde('Kunde Gate C1');
+        Account k2 = mkKunde('Kunde Gate C2');
             // Erster Einsatz 9-11.
             Einsatz__c erster = new Einsatz__c(
                 Kunde__c = k1.Id,
@@ -247,11 +255,12 @@ private class SCRUM565PlanungGateTest {
         User disp = mkUser('dispF');
         grantPs(disp, 'SCRUM565_Einsatz_Disposition');
         User tech = mkUser('techF');
-        Account k1 = mkKunde('Kunde Gate F1');
-        Account k2 = mkKunde('Kunde Gate F2');
+
         Date montag = kommenderMontag();
 
         System.runAs(disp) {
+        Account k1 = mkKunde('Kunde Gate F1');
+        Account k2 = mkKunde('Kunde Gate F2');
             Einsatz__c erster = new Einsatz__c(
                 Kunde__c = k1.Id,
                 Techniker__c = tech.Id,
@@ -295,18 +304,19 @@ private class SCRUM565PlanungGateTest {
     static void testGateD_ausserhalbOeffnungszeiten_grundPflicht() {
         User disp = mkUser('dispG');
         grantPs(disp, 'SCRUM565_Einsatz_Disposition');
-        Account kunde = mkKunde('Kunde Gate D');
-        Date montag = kommenderMontag();
 
         // Kunde nur 8-16 Uhr geoeffnet.
+
+        Date montag = kommenderMontag();
+
+        System.runAs(disp) {
+        Account kunde = mkKunde('Kunde Gate D');
         insert new Oeffnungszeiten__c(
             Kunde__c = kunde.Id,
             Wochentag__c = 'Montag',
             Von_Uhr__c = Time.newInstance(8, 0, 0, 0),
             Bis_Uhr__c = Time.newInstance(16, 0, 0, 0)
         );
-
-        System.runAs(disp) {
             // 18 Uhr -> ausserhalb, ohne Ausnahme_Grund -> blockiert.
             Einsatz__c spaet = new Einsatz__c(
                 Kunde__c = kunde.Id,
@@ -339,10 +349,11 @@ private class SCRUM565PlanungGateTest {
     static void testGateD_keinFenster_keineWarnung() {
         User disp = mkUser('dispH');
         grantPs(disp, 'SCRUM565_Einsatz_Disposition');
-        Account kunde = mkKunde('Kunde Gate D2');
+
         Date montag = kommenderMontag();
 
         System.runAs(disp) {
+        Account kunde = mkKunde('Kunde Gate D2');
             // Kein Oeffnungszeiten-Fenster fuer den Kunden (D1: keine Warnung).
             Einsatz__c e = new Einsatz__c(
                 Kunde__c = kunde.Id,
@@ -360,11 +371,12 @@ private class SCRUM565PlanungGateTest {
     static void testGateE_abgeschlossenUnveraenderlich() {
         User disp = mkUser('dispI');
         grantPs(disp, 'SCRUM565_Einsatz_Disposition');
-        Account kunde = mkKunde('Kunde Gate E');
+
         Date montag = kommenderMontag();
 
         Einsatz__c abgeschlossen;
         System.runAs(disp) {
+            Account kunde = mkKunde('Kunde Gate E');
             abgeschlossen = new Einsatz__c(
                 Kunde__c = kunde.Id,
                 Status__c = 'Abgeschlossen',
@@ -406,11 +418,12 @@ private class SCRUM565PlanungGateTest {
         User disp = mkUser('dispJ');
         grantPs(disp, 'SCRUM565_Einsatz_Disposition');
         User tech = mkUser('techJ');
-        Account kunde = mkKunde('Kunde Gate F');
+
         Date montag = kommenderMontag();
 
         Einsatz__c geplant;
         System.runAs(disp) {
+            Account kunde = mkKunde('Kunde Gate F');
             geplant = new Einsatz__c(
                 Kunde__c = kunde.Id,
                 Techniker__c = tech.Id,
@@ -456,11 +469,13 @@ private class SCRUM565PlanungGateTest {
         grantPs(disp, 'SCRUM565_Einsatz_Disposition');
         User tech = mkUser('techK');
         grantPs(tech, 'SCRUM565_Einsatz_Techniker');
-        Account kunde = mkKunde('Kunde Gate K');
+
         Date montag = kommenderMontag();
 
+        Account kunde;
         Einsatz__c geplant;
         System.runAs(disp) {
+            kunde = mkKunde('Kunde Gate K');
             geplant = new Einsatz__c(
                 Kunde__c = kunde.Id,
                 Techniker__c = tech.Id,
@@ -524,12 +539,13 @@ private class SCRUM565PlanungGateTest {
         grantPs(disp, 'SCRUM565_Einsatz_Disposition');
         User serv = mkUser('servL');
         grantPs(serv, 'SCRUM565_Einsatz_Service');
-        Account kunde = mkKunde('Kunde Gate L');
+
         Date montag = kommenderMontag();
 
-        Einsatz__c geplant;
+        Account kunde;
         System.runAs(disp) {
-            geplant = new Einsatz__c(
+            kunde = mkKunde('Kunde Gate L');
+            Einsatz__c geplant = new Einsatz__c(
                 Kunde__c = kunde.Id,
                 Status__c = 'Geplant',
                 Start_Zeitpunkt__c = tagUm(montag, 9),

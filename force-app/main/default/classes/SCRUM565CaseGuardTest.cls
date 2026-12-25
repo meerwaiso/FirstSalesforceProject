@@ -57,6 +57,10 @@ private class SCRUM565CaseGuardTest {
             Start_Zeitpunkt__c = tagUm(montag, 9),
             Ende_Zeitpunkt__c = tagUm(montag, 11));
 
+                // Bestehende Case-VRs (Ursache + Kundansatisfactionpflicht bei Closed)
+        // erfuellen, damit NUR der Einsatz-Guard getestet wird.
+        fall.Ursache__c = 'TechnischerFehler';
+        fall.Customer_Satisfaction__c = 'Score_5';
         Boolean threw = false;
         try {
             fall.Status = 'Closed';
@@ -83,6 +87,10 @@ private class SCRUM565CaseGuardTest {
             Status__c = 'Anfrage',
             Auftrag_Beschreibung__c = 'Nur eine Anfrage.');
 
+                // Bestehende Case-VRs (Ursache + Kundansatisfactionpflicht bei Closed)
+        // erfuellen, damit NUR der Einsatz-Guard getestet wird.
+        fall.Ursache__c = 'TechnischerFehler';
+        fall.Customer_Satisfaction__c = 'Score_5';
         fall.Status = 'Closed';
         update fall; // keine Exception = D6 erfuellt
         System.assertEquals('Closed',
@@ -115,6 +123,10 @@ private class SCRUM565CaseGuardTest {
         einsatz.Geloest__c = true;
         update einsatz;
 
+                // Bestehende Case-VRs (Ursache + Kundansatisfactionpflicht bei Closed)
+        // erfuellen, damit NUR der Einsatz-Guard getestet wird.
+        fall.Ursache__c = 'TechnischerFehler';
+        fall.Customer_Satisfaction__c = 'Score_5';
         fall.Status = 'Closed';
         update fall; // keine Exception = Sperre geloest
         System.assertEquals('Closed',
@@ -161,20 +173,31 @@ private class SCRUM565CaseGuardTest {
     // ---- Case-Rollup: naechster Einsatz im Fall sichtbar ---------------------
     @isTest
     static void testCaseRollup_naechsterEinsatzSichtbar() {
-        Account kunde = new Account(Name = 'Kunde Guard Rollup');
-        insert kunde;
-        Case fall = new Case(Origin = 'Web', Status = 'New', AccountId = kunde.Id);
-        insert fall;
+        Account kunde;
+        Case fall;
         Date montag = kommenderMontag();
         User tech = mkUser('rl');
-
-        insert new Einsatz__c(
-            Fall__c = fall.Id,
-            Kunde__c = kunde.Id,
-            Techniker__c = tech.Id,
-            Status__c = 'Geplant',
-            Start_Zeitpunkt__c = tagUm(montag, 9),
-            Ende_Zeitpunkt__c = tagUm(montag, 11));
+        insert new PermissionSetAssignment(AssigneeId = tech.Id,
+            PermissionSetId = [SELECT Id FROM PermissionSet WHERE Name = 'SCRUM565_Einsatz_Techniker' LIMIT 1].Id);
+        // MIXED-DML-Regel (gemessen Probe R1-R5, 25.12.): nach dem PSA-Insert
+        // (Setup-DML) darf kein Non-Setup-DML mehr ausserhalb von runAs stehen.
+        // Fixture-User mit Disposition-PS legt Account/Case/Einsatz an.
+        User fix = mkUser('rlf');
+        insert new PermissionSetAssignment(AssigneeId = fix.Id,
+            PermissionSetId = [SELECT Id FROM PermissionSet WHERE Name = 'SCRUM565_Einsatz_Disposition' LIMIT 1].Id);
+        System.runAs(fix) {
+            kunde = new Account(Name = 'Kunde Guard Rollup');
+            insert kunde;
+            fall = new Case(Origin = 'Web', Status = 'New', AccountId = kunde.Id);
+            insert fall;
+            insert new Einsatz__c(
+                Fall__c = fall.Id,
+                Kunde__c = kunde.Id,
+                Techniker__c = tech.Id,
+                Status__c = 'Geplant',
+                Start_Zeitpunkt__c = tagUm(montag, 9),
+                Ende_Zeitpunkt__c = tagUm(montag, 11));
+        }
 
         Case nachher = [SELECT Naechster_Einsatz_Datum__c, Naechster_Einsatz_Techniker__c
                         FROM Case WHERE Id = :fall.Id];
@@ -219,9 +242,13 @@ private class SCRUM565CaseGuardTest {
             Ende_Zeitpunkt__c = tagUm(freitag.addDays(-9), 11));
         insert ueberfaellig;
 
+        // House-Regel: EIN startTest/stopTest-Paar pro Methode — beide
+        // Laeufe in EINEM Paar (2. Lauf = Idempotenz-Check).
         Test.startTest();
         EinsatzSlaBatch batch = new EinsatzSlaBatch(asOf, 200);
         Database.executeBatch(batch);
+        EinsatzSlaBatch batch2 = new EinsatzSlaBatch(asOf, 200);
+        Database.executeBatch(batch2);
         Test.stopTest();
 
         Einsatz__c e1 = [SELECT Erinnerung_Disposition_Gesendet__c, Eskalation_Leitung_Gesendet__c
@@ -235,11 +262,6 @@ private class SCRUM565CaseGuardTest {
         System.assertEquals(true, e2.Eskalation_Leitung_Gesendet__c,
             'SLA: Ueberschrittener Endtermin -> Eskalation an die Serviceleitung.');
 
-        // Idempotenz: zweiter Lauf toucht nichts.
-        Test.startTest();
-        EinsatzSlaBatch batch2 = new EinsatzSlaBatch(asOf, 200);
-        Database.executeBatch(batch2);
-        Test.stopTest();
         System.assertEquals(0, batch2.getReminded() + batch2.getEscalated(),
             'SLA: Flags sind Idempotenz - zweiter Lauf ohne Datenaenderung toucht 0.');
     }
