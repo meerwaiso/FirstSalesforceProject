@@ -101,7 +101,7 @@ test.describe('[SCRUM-565] Einsatzplanung E2E', () => {
     fallId = fälle[0].Id;
     caseNumber = fälle[0].CaseNumber;
     const einsätze = soql(
-      `SELECT Id FROM Einsatz__c WHERE Kunde.Name = '${FIXTURE_KUNDE}' AND Status__c = 'Geplant' LIMIT 1`
+      `SELECT Id FROM Einsatz__c WHERE Kunde__r.Name = '${FIXTURE_KUNDE}' AND Status__c = 'Geplant' ORDER BY CreatedDate LIMIT 1`
     );
     expect(einsätze.length, 'Seed: Geplant-Fixture vorhanden').toBe(1);
     einsatzGeplantId = einsätze[0].Id;
