@@ -307,6 +307,10 @@
                 <behavior>Readonly</behavior>
                 <field>Wartungsvertrag_Anzeige__c</field>
             </layoutItems>
+            <layoutItems>
+                <behavior>Readonly</behavior>
+                <field>Recall_Gefahr_Anzeige__c</field>
+            </layoutItems>
         </layoutColumns>
         <style>OneColumn</style>
     </layoutSections>

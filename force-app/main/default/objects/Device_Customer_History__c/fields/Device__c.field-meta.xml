@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Device__c</fullName>
+    <label>Device</label>
+    <description>SCRUM-564 Product Recall: master-detail to the device (cascade).</description>
+    <referenceTo>Delivered_Device__c</referenceTo>
+    <relationshipLabel>Device customer histories</relationshipLabel>
+    <relationshipName>Device_Customer_Histories</relationshipName>
+    <relationshipOrder>0</relationshipOrder>
+    <reparentableMasterDetail>false</reparentableMasterDetail>
+    <writeRequiresMasterRead>false</writeRequiresMasterRead>
+    <type>MasterDetail</type>
+    <trackTrending>false</trackTrending>
+</CustomField>

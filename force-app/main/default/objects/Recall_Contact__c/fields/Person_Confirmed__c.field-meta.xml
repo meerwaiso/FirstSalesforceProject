@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Person_Confirmed__c</fullName>
+    <label>Person confirmed</label>
+    <description>SCRUM-564 Product Recall: AC6: only a real person confirmation makes the customer informed; answering machine = false. Required via handler guard (checkbox default false).</description>
+    <defaultValue>false</defaultValue>
+    <type>Checkbox</type>
+</CustomField>

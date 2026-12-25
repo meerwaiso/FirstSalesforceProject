@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Device__c</fullName>
+    <label>Device</label>
+    <description>SCRUM-564 Product Recall: the affected delivered device; uniqueness (recall, device) guarded in AffectedDeviceHandler.</description>
+    <relationshipLabel>Affected devices</relationshipLabel>
+    <relationshipName>Affected_Device_Devices</relationshipName>
+    <referenceTo>Delivered_Device__c</referenceTo>
+    <required>true</required>
+    <deleteConstraint>Restrict</deleteConstraint>
+    <trackFeedHistory>false</trackFeedHistory>
+    <trackHistory>false</trackHistory>
+    <type>Lookup</type>
+</CustomField>

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<LightningComponentBundle xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>67.0</apiVersion>
+    <isExposed>true</isExposed>
+    <masterLabel>Recall Overview</masterLabel>
+    <description>SCRUM-564 AC13: Uebersicht pro Rueckruf (betroffene Kunden/Geraete, informiert, abgeschlossen, ueberfaellig) auf der Recall-Record-Seite. Platzierung (FlexiPage) = Org-Schritt (devops).</description>
+    <targets>
+        <target>lightning__RecordPage</target>
+    </targets>
+    <targetConfigs>
+        <targetConfig targets="lightning__RecordPage">
+            <objects>
+                <object>Recall__c</object>
+            </objects>
+        </targetConfig>
+    </targetConfigs>
+</LightningComponentBundle>

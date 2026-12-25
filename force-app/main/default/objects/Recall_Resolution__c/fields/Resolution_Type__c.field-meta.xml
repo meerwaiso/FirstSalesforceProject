@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Resolution_Type__c</fullName>
+    <label>Resolution type</label>
+    <description>SCRUM-564 Product Recall: repaired, replaced, returned, or customer waiver in writing (AC8). Required via handler guard.</description>
+    <required>false</required>
+    <trackFeedHistory>false</trackFeedHistory>
+    <trackHistory>false</trackHistory>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>Repariert</fullName>
+                <default>true</default>
+                <label>Repariert</label>
+            </value>
+            <value>
+                <fullName>Ersetzt</fullName>
+                <default>false</default>
+                <label>Ersetzt</label>
+            </value>
+            <value>
+                <fullName>Zurueckgegeben</fullName>
+                <default>false</default>
+                <label>Zurueckgegeben</label>
+            </value>
+            <value>
+                <fullName>Verzicht_Erklaerung</fullName>
+                <default>false</default>
+                <label>Verzicht_Erklaerung</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

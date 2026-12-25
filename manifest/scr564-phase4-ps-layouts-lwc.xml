@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <!-- SCRUM-564 Phase 4: Permission Sets + Layouts + LWCs -->
+    <types>
+        <members>SCRUM564_Recall_Read</members>
+        <members>SCRUM564_QM_Manage</members>
+        <members>SCRUM564_QM_Head</members>
+        <members>SCRUM564_Sales_Entry</members>
+        <members>SCRUM564_Service_Entry</members>
+        <members>SCRUM564_Recall_System</members>
+        <name>PermissionSet</name>
+    </types>
+    <types>
+        <members>Delivered_Device__c-Delivered Device Layout</members>
+        <members>Recall__c-Recall Layout</members>
+        <members>Recall_Customer__c-Recall Customer Layout</members>
+        <members>Affected_Device__c-Affected Device Layout</members>
+        <members>Recall_Contact__c-Recall Contact Layout</members>
+        <members>Recall_Resolution__c-Recall Resolution Layout</members>
+        <members>Account-Account Layout</members>
+        <members>Account-Account %28Sales%29 Layout</members>
+        <members>Account-Account %28Support%29 Layout</members>
+        <members>Case-Case Layout</members>
+        <name>Layout</name>
+    </types>
+    <types>
+        <members>recallOverview</members>
+        <members>caseRecallPanel</members>
+        <name>LightningComponentBundle</name>
+    </types>
+    <version>62.0</version>
+</Package>

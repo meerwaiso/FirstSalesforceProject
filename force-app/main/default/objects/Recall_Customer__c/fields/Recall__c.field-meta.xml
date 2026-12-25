@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Recall__c</fullName>
+    <label>Recall</label>
+    <description>SCRUM-564 Product Recall: master-detail to the recall.</description>
+    <referenceTo>Recall__c</referenceTo>
+    <relationshipLabel>Recall customers</relationshipLabel>
+    <relationshipName>Recall_Customers</relationshipName>
+    <relationshipOrder>0</relationshipOrder>
+    <reparentableMasterDetail>false</reparentableMasterDetail>
+    <writeRequiresMasterRead>false</writeRequiresMasterRead>
+    <type>MasterDetail</type>
+    <trackTrending>false</trackTrending>
+</CustomField>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Gefaehrlicher_Recall_Aktiv__c</fullName>
+    <label>Gefaehrlicher Recall aktiv</label>
+    <description>SCRUM-564 Product Recall AC11: true while an Approved recall with Severity Gefahr_fuer_Personen lists this account (Recall not Closed). Maintained by RecallCustomerTrigger recompute; classic layout field, Lightning placement = org step (devops).</description>
+    <defaultValue>false</defaultValue>
+    <type>Checkbox</type>
+</CustomField>

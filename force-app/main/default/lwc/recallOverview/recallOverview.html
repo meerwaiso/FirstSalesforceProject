@@ -1,0 +1,61 @@
+<template>
+    <lightning-card title="Rückruf-Übersicht" icon-name="standard:recall">
+        <div class="slds-p-around_medium">
+            <template if:true={error}>
+                <div class="slds-text-color_error">{error}</div>
+            </template>
+            <template if:true={overview}>
+                <div class="slds-grid slds-wrap">
+                    <div class="slds-col slds-size_1-of-4 slds-p-around_x-small">
+                        <div class="slds-tile slds-box">
+                            <span class="slds-text-heading_large">{overview.affectedCustomers}</span>
+                            <p>Kunden betroffen</p>
+                        </div>
+                    </div>
+                    <div class="slds-col slds-size_1-of-4 slds-p-around_x-small">
+                        <div class="slds-tile slds-box">
+                            <span class="slds-text-heading_large">{overview.affectedDevices}</span>
+                            <p>Geräte betroffen</p>
+                        </div>
+                    </div>
+                    <div class="slds-col slds-size_1-of-4 slds-p-around_x-small">
+                        <div class="slds-tile slds-box">
+                            <span class="slds-text-heading_large">{overview.informedCustomers}</span>
+                            <p>Kunden informiert</p>
+                        </div>
+                    </div>
+                    <div class="slds-col slds-size_1-of-4 slds-p-around_x-small">
+                        <div class="slds-tile slds-box">
+                            <span class="slds-text-heading_large">{overview.finishedCustomers}</span>
+                            <p>Kunden abgeschlossen</p>
+                        </div>
+                    </div>
+                </div>
+                <template if:true={hasOverdue}>
+                    <h3 class="slds-text-heading_medium slds-p-top_medium">Überfällig (nicht informiert, Frist überschritten)</h3>
+                    <table class="slds-table slds-table_bordered slds-table_cell-buffer">
+                        <thead>
+                            <tr>
+                                <th scope="col">Kunde</th>
+                                <th scope="col">Frist</th>
+                                <th scope="col">Verantwortlich</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <template for:each={overdueRows} for:item="row">
+                                <tr key={row.recallCustomerId}>
+                                    <td>{row.accountName}</td>
+                                    <td>{row.deadlineAt}</td>
+                                    <td>{row.ownerName}</td>
+                                </tr>
+                            </template>
+                        </tbody>
+                    </table>
+                </template>
+                <template if:false={hasOverdue}>
+                    <p class="slds-p-top_small slds-text-body_regular">Keine überfälligen Kunden.</p>
+                </template>
+            </template>
+        </div>
+    </lightning-card>
+</template>

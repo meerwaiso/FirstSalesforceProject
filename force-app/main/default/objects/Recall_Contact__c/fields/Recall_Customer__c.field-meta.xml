@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Recall_Customer__c</fullName>
+    <label>Recall customer</label>
+    <description>SCRUM-564 Product Recall: the affected-customer row this contact belongs to. LOOKUP not master-detail: the design asked for Private OWD on entry objects, and MD children are always ControlledByParent (repo evidence: all 7 MD children ControlledByParent) — a lookup keeps Private feasible. Flagged to Architect in ticket comment.</description>
+    <relationshipLabel>Recall contacts</relationshipLabel>
+    <relationshipName>Recall_Contacts</relationshipName>
+    <referenceTo>Recall_Customer__c</referenceTo>
+    <required>true</required>
+    <deleteConstraint>Restrict</deleteConstraint>
+    <trackFeedHistory>false</trackFeedHistory>
+    <trackHistory>false</trackHistory>
+    <type>Lookup</type>
+</CustomField>

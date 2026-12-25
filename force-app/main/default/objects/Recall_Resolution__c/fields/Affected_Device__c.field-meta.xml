@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Affected_Device__c</fullName>
+    <label>Affected device</label>
+    <description>SCRUM-564 Product Recall: the affected-device row this resolution belongs to. LOOKUP not master-detail: Private-OWD feasibility (see object description).</description>
+    <relationshipLabel>Recall resolutions</relationshipLabel>
+    <relationshipName>Recall_Resolutions</relationshipName>
+    <referenceTo>Affected_Device__c</referenceTo>
+    <required>true</required>
+    <deleteConstraint>Restrict</deleteConstraint>
+    <trackFeedHistory>false</trackFeedHistory>
+    <trackHistory>false</trackHistory>
+    <type>Lookup</type>
+</CustomField>

@@ -116,6 +116,10 @@
         <label>Wartungsvertrag</label>
         <layoutColumns>
             <layoutItems>
+                <behavior>Readonly</behavior>
+                <field>Gefaehrlicher_Recall_Aktiv__c</field>
+            </layoutItems>
+            <layoutItems>
                 <behavior>Edit</behavior>
                 <field>Wartungsvertrag_Start__c</field>
             </layoutItems>
