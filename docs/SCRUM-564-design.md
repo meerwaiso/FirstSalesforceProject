@@ -19,14 +19,25 @@ Fälle; Flows haben wiederholt Deploy-/Schema-Probleme verursacht. **Kein Flow i
 apiVersion: wie bestehende Klassen (`.cls-meta.xml` — vor Commit vom Developer gegen den
 aktuellen Haus-Stand prüfen, zuletzt v62.0 in Meta-Files).
 
-## ADR-2 — Arbeitstage: Mo–Fr (Haus-Pattern), kein Feiertag/Kalender
+## ADR-2 (revidiert 2026-12-25) — Arbeitstage: Mo–Fr OHNE Feiertage aus `Feiertag__c`
 
-`CaseReminderService` ADR-2 (Mo–Fr, KEIN Feiertag, KEIN BusinessHours) und
-`ReferenzanfrageService.workingDaysSince` sind die etablierten Werktag-Helfer. Q3-Default des PO:
-einfache Mo–Fr-Regel. `Feiertag__c` existiert (Objekt im Repo), wird aber vom Haus-Pattern
-nicht ausgewertet — wenn der User Feiertage will, ist das ein Follow-up, kein Design-Blocker.
-Fristlogik: `RecallDeadlineService` nutzt denselben Mo–Fr-Zählpattern (nicht die Klassen
-verdrahten — eigener Helper nach demselben Muster, damit Test-Org-fremde Abhängigkeiten bleiben).
+User-Entscheidung (Antwort auf PO-Q3, 2026-12-25): „Working days are Monday to Friday without
+these holidays" — die im System gepflegten Feiertage aus `Feiertag__c` (Feld `Datum__c`) sind
+auszuschließen. Damit ist der frühere Default (rein Mo–Fr nach Haus-Pattern `CaseReminderService`)
+SUPERSEDED.
+
+Umsetzung in `RecallDeadlineService`:
+- `isWorkingDay(Date d)` prüft zusätzlich: `d` nicht in der Feiertags-Menge.
+- Die Feiertags-Menge wird EINMAL pro Lauf per SOQL aus `Feiertag__c.Datum__c` geladen
+  (Tabelle ist klein; kein SOQL pro Zeile — Governor-Limit).
+- Leere Tabelle = reine Mo–Fr-Regel (degradiert korrekt, kein Fehler).
+- **Datenlücke (gemessen 2026-12-25): `Feiertag__c` ist in Test-Org UND Prod-Org LEER (0 records).**
+  Der Mechanismus greift erst, wenn die Feiertage tatsächlich gepflegt werden. Wer pflegt sie
+  (User/PO) und für welches Bundesland (Niedersachsen? bundesweit?) ist eine offene
+  Daten-Entscheidung — Code-seitig ist die Logik davon unabhängig.
+
+Fristlogik: `RecallDeadlineService` behält den eigenen Helper nach demselben Muster (nicht die
+fremden Klassen verdrahten — Test-Org-fremde Abhängigkeiten bleiben).
 
 ## ADR-3 — Rollen-Diskriminator = Permission-Set-Mitgliedschaft (SCRUM-467-Befund)
 
@@ -306,11 +317,50 @@ nicht falsifizierbar).
 - [ ] O-2 (PO/User): Mid-Recall-Move — alte Kundenzeile bleibt `Open` (Gerät war bei ihm
       betroffen). Default sicherheitsorientiert; falls „altes Gerät beim alten Kunden abhaken",
       ist das eine Guard-Änderung in RecallResolutionHandler.
-- [ ] O-3 (User/Q2): Head of Quality benannt vs. Rolle — Default Rolle via PS (ADR-3).
-- [ ] O-4 (User/Q3): Feiertage — Default Mo–Fr (ADR-2); Feiertag__c als Follow-up möglich.
-- [ ] O-5 (User/Q4): Severity-Skala — Default zwei Stufen; Picklist ist erweiterbar.
+- [x] O-3 (User/Q2) ENTSCHIEDEN 2026-12-25: Head of Quality ist eine ROLLE, kein fester Name —
+      umgesetzt wie designt: PS-Mitgliedschaft `SCRUM564_QM_Head`, Laufzeit-Check über
+      PermissionSetAssignment (RecallHandler/RecallEntryGuard/RecallDeadlineService).
+      Personenwechsel = PS zuweisen/entziehen (Org-Step), KEIN Release nötig. Verifiziert im Code.
+- [x] O-4 (User/Q3) ENTSCHIEDEN 2026-12-25: Feiertage aus `Feiertag__c` werden ausgeschlossen —
+      ADR-2 revidiert. DESIGN-DELTA für den Developer (siehe Abschnitt „User-Antworten").
+      Datenlücke: Tabelle in beiden Orgs leer (gemessen) — Pflege-Entscheidung beim User/PO.
+- [x] O-5 (User/Q4) ENTSCHIEDEN 2026-12-25: genau zwei Stufen (Gefahr für Menschen / Standard) —
+      wie designt, keine Änderung.
 - [ ] O-6 (PO): Annahme Service-PS-Leserecht: Service-Kollegen sehen fremde Contact-Statements
       nicht (OWD Private, nur Creator + QM View All). AC15 verlangt Create-Recht, kein Read-Recht.
+
+## User-Antworten zu den vier PO-Fragen (2026-12-25) — Design-Status
+
+Der User hat die vier offenen Business-Fragen aus PO-Kommentar 3 direkt beantwortet. Abgleich mit
+dem designten und auf Head 9ccc6c4 bereits umgesetzten Stand (alle vier verifiziert, nicht nur
+gelesen):
+
+1. **Geräte erfassen: QM und Sales; Service nur lesen.** — DECKUNGSGLEICH.
+   `SCRUM564_Sales_Entry` hat Create+Edit auf `Delivered_Device__c`; `SCRUM564_Service_Entry`
+   hat GAR KEINEN Device-Eintrag; gelesen wird über `SCRUM564_Recall_Read`
+   (allowCreate/Edit/Delete = false) — Service sieht Geräte, ändert aber nichts. Keine Änderung.
+2. **Head of Quality ist eine Rolle, übertragbar ohne Release.** — DECKUNGSGLEICH.
+   Laufzeit-Check über PS-Mitgliedschaft `SCRUM564_QM_Head` (PermissionSetAssignment-Query in
+   RecallHandler/RecallEntryGuard/RecallDeadlineService). Personenwechsel = PS zuweisen/entziehen,
+   ein Org-Step, KEIN Deployment. Keine Änderung.
+3. **Working Days = Mo–Fr OHNE die Feiertage aus `Feiertag__c`.** — DESIGN-DELTA (ADR-2 revidiert).
+   Der umgesetzte `RecallDeadlineService.isWorkingDay` zählt rein Mo–Fr. Zu ändern:
+   - Feiertags-Menge (aus `Feiertag__c.Datum__c`) einmal pro Batch-/Service-Lauf per SOQL laden,
+     in `isWorkingDay` gegenprüfen (Set-Lookup, kein SOQL pro Zeile).
+   - Leere Feiertagstabelle = bisheriges Mo–Fr-Verhalten (saubere Degradation, Test-Fallback).
+   - Tests: `SCRUM564DeadlineBatchTest.workingDayMath` um ein Feiertagsszenario erweitern
+     (Feiertag zwischen Start und Frist verschiebt die Frist um einen Arbeitstag).
+   - **Datenlücke (gemessen):** `Feiertag__c` hat 0 Records in Test-Org UND Prod-Org. Die Logik
+     ist baubar und testbar (Testdaten anlegen), aber der Nutzen tritt erst ein, wenn jemand die
+     Feiertage pflegt — offene Daten-Entscheidung beim User/PO (Niedersachsen vs. bundesweit?).
+     Nicht code-blockierend.
+4. **Severity: genau zwei Stufen.** — DECKUNGSGLEICH (Picklist `Gefahr_fuer_Personen`/Standard).
+   Keine Änderung.
+
+Folge für den Ticket-Fluss: Da Head 9ccc6c4 für Punkt 3 noch nicht den User-Willen umsetzt, geht
+das Ticket zurück zu Developer-Agent („Implementierung") für das Delta; das Tester-Sign-off wird
+eingeholt — die Evidenz für alle Nicht-Frist-ACs bleibt gültig, die Frist-ACs werden auf dem
+neuen Head erneut ausgeführt.
 
 ## Build-Plan (Phasen für den Developer)
 
