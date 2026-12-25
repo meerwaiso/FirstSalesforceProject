@@ -51,3 +51,19 @@
 - **MDT-SOQL im Testkontext (Queueable bei stopTest):** 'sObject type X__mdt is not supported' — ARTEFAKT des Test-Job-Kontexts. Gemessen: Runner-Kontext (direkter Call) funktioniert; ECHTER Org-Job-Kontext funktioniert (RV-0001: Ist_Gefaehrdet=true, AsyncApexJob Completed, MDT-Record 40/90 per SOQL read-back). Fix gemaess Design: @TestVisible-Seam in allen Testmethoden, die computeRisk erreichen (WarnTest 6 Methoden).
 - **WarnConfig-MDT:** Record `Standard` (40/90) kommt per Source-Deploy in die Org (Haus-428-Muster: objects/-Dir + customMetadata/-Record, Manifest-Member CustomObject/CustomField/CustomMetadata) — kein Org-Step; Readback per MDT-SOQL im Handoff (40/90 bestaetigt).
 - **Volumen-Aggregation pro Konto (ADR-3):** Grenz-Tests mit mehreren Verträgen brauchen GETRENNT KONTEN je Fall — drei Verträge auf einem Konto teilen sich die Deal-Summe (248000 EUR → keiner unter 40 %).
+
+## Rebase nach 563-Merge (24.12., fcfdb2e in master)
+- PR #305 (SCRUM-563 tmpVar1-Fix) gemerged 22:48 UTC -> master fcfdb2e.
+- feature/SCRUM-562-rahmenvertraege auf origin/master rebased: EIN Konflikt
+  (FollowupMonitoringHandler.cls, Commit c7d52e5), rein kommentar-getrieben,
+  master-Version behalten. Commit 09aeaa0 (tmpVar1-Fix v2) wurde von git
+  selbst gedroppt: 'patch contents already upstream'.
+- Handler nach Rebase IDENTISCH mit master (git diff leer) -> nicht mehr im
+  Ticket-Diff -> Coverage-Gate-Aeugerung entfaellt.
+- Gate nach Rebase: scripts/apex-gate.sh --base origin/master --tests
+  <8x SCRUM562-Klassen> = GREEN (validate, in sync, run).
+  Test-Run 707WU00001cinXc: 50 ran, 100% pass, Org-Coverage 77%.
+- PUSH-STATUS: Force-Push ist per Deny-Regel gesperrt. Rebase hat die
+  Historie umgeschrieben, ein normaler Push wird abgelehnt (non-fast-
+  forward). Noetig: User force-pusht selbst ODER Alternative: origin/
+  master in den Branch mergen (Merge-Commit, normaler Push moeglich).
