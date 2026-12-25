@@ -175,3 +175,16 @@ und gegen die Orgs gemessen (CLI: `sf data query --target-org Test-Org/Prod-Org`
 - CLI-Retrieve ist in diesem Worktree unzuverlaessig ("Nothing retrieved" fuer existierende
   Komponenten — Tooling-Query beweist Gegenteil: CustomTab Id 01rWU00001dwG8gYAE).
   Verifikation via Tooling-API/DOM, nicht via Retrieve.
+- Rich-Page-Validierung zweischrittig fehlgeschlagen -> Fixes:
+  (a) "mode REPLACE, Parent-Region existiert nicht" -> `<parentFlexiPage>flexipage__default_rec_L</parentFlexiPage>`
+  (Plattform-Default-Parent, EquipmentCalibration-Praezedenz);
+  (b) "componentInstance doesn't have an identifier" -> eindeutiger `<identifier>` je
+  componentInstance (API v53+-Anforderung). Validate 0AfWU00000eDqmX0AS gruen (12/12),
+  Deploy Succeeded (c369bb0).
+- DOM-Readback FINAL (45 s): /lightning/r/Einsatz__c/a10WU0000Sps8ZcYQI/view -> len 1566,
+  hatStatus/hatSLA/hatGeplant/hatVorschlag ALLE true. Highlights-Panel ("Technikerbesuch
+  EPR-0000" + Aktions-Buttons), Vorschlags-Karte und Detail-Felder (Status/Geplant/
+  SLA-Endtermin) gerendert — E2E-Assertionen erfuellt. Tab /lightning/n/Meine_Einsaetze:
+  `c-meine-einsaetze` rendert (Bestand, 507-URL-Format).
+- E2E-Spec-Headerkommentar ("rendert CURRENT Classic-Layout ... NICHT aktiv platziert",
+  Befund T-565-1) ist damit veraltet; Feld-Test sollte unveraendert gruen laufen (Tester-Domain).
