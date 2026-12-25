@@ -42,7 +42,11 @@ public without sharing class RecallDeadlineBatch
 
     public Database.QueryLocator start(Database.BatchableContext ctx) {
         return Database.getQueryLocator([
-            SELECT Id
+            SELECT Id, Recall__c, Recall__r.Name, Recall__r.Severity__c, Account__c,
+                   Account__r.Name, Account__r.OwnerId, Account__r.Owner.Name,
+                   Account__r.Owner.ManagerId, Account__r.Owner.Manager.Name,
+                   Account__r.Owner.Manager.Email, Account__r.Owner.Email,
+                   Status__c, Deadline_At__c, Reminder_Sent_At__c, Escalation_Sent_At__c
             FROM Recall_Customer__c
             WHERE Status__c = 'Not_Informed'
               AND Deadline_At__c != null

@@ -120,7 +120,7 @@ public without sharing class RecallDeadlineService {
      */
     public static Integer process(DateTime asOf) {
         List<Recall_Customer__c> candidates = [
-            SELECT Id, Recall__c, Recall__r.Severity__c, Account__c,
+            SELECT Id, Recall__c, Recall__r.Name, Recall__r.Severity__c, Account__c,
                    Account__r.Name, Account__r.OwnerId, Account__r.Owner.Name,
                    Account__r.Owner.ManagerId, Account__r.Owner.Manager.Name,
                    Account__r.Owner.Manager.Email, Account__r.Owner.Email,
@@ -225,6 +225,7 @@ public without sharing class RecallDeadlineService {
             Integer window = windowDaysFor(r.Recall__r.Severity__c);
             String customerName = r.Account__r != null ? r.Account__r.Name : '(Kunde unbekannt)';
             String recallSubject = 'Recall-Kundeninformation overdue';
+            boolean queued = false; // once per row: reminder AND escalation can both fire
 
             // --- Reminder at half the window ---
             DateTime reminderAt = reminderFrom(r.Deadline_At__c, window);
@@ -239,7 +240,7 @@ public without sharing class RecallDeadlineService {
                         + ' is still not informed. Deadline: ' + r.Deadline_At__c
                         + '. Please contact the customer and record the contact in the recall.'));
                     r.Reminder_Sent_At__c = asOf;
-                    toUpdate.add(r);
+                    if (!queued) { toUpdate.add(r); queued = true; }
                 } else {
                     System.debug(LoggingLevel.WARN,
                         'SCRUM-564: no reachable responsible person for RCU ' + r.Id + ' — reminder not sent, flag left empty for retry.');
@@ -265,7 +266,7 @@ public without sharing class RecallDeadlineService {
                         'SCRUM-564: account owner of RCU ' + r.Id + ' has no manager — escalation logged instead.');
                 }
                 r.Escalation_Sent_At__c = asOf;
-                toUpdate.add(r);
+                if (!queued) { toUpdate.add(r); queued = true; }
                 escalated.add(r);
             }
         }

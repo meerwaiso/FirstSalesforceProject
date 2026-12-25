@@ -22,7 +22,7 @@
  * @author developer-agent
  * @date 2026-12-25
  */
-public class RecallEntryGuard {
+public without sharing class RecallEntryGuard {
 
     public static final String PS_QM_MANAGE = 'SCRUM564_QM_Manage';
     public static final String PS_QM_HEAD = 'SCRUM564_QM_Head';
