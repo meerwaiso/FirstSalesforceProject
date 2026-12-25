@@ -52,3 +52,33 @@ und gegen die Orgs gemessen (CLI: `sf data query --target-org Test-Org/Prod-Org`
   oberster Ebene (nicht `result.records`).
 - Test-Org hat 3 Delivered_Device__c-Datensätze (zu wenig für echte Vorschlags-Rankings —
   Tester braucht Fixtures).
+
+## Developer-Befunde (25.12.2026, gemessen gegen Test-Org + Deploy-Validator)
+- **Deploy-Gate erzwingt Feld-Shape** (pre-flight vor Deploy, meldet alle Fehler auf einmal):
+  - Checkbox-Felder brauchen `<defaultValue>false</defaultValue>` — ABER: Formel-Checkbox
+    darf KEIN defaultValue haben ("Can not specify a defaultValue for CustomFields that have
+    a formula").
+  - `<type>Formula</type>` existiert NICHT: type = Rückgabetyp (Number/Checkbox/Text...),
+    Plus `<formula>` + `<formulaTreatBlanksAs>`. `<formulaType>` ist ungültig.
+  - Required-Lookup-Felder brauchen `<deleteConstraint>Restrict</deleteConstraint>`
+    ("must specify either cascade delete or restrict delete").
+  - **User-Lookup:** weder Restrict noch required möglich — Haus-Shape (gemessen an
+    Handed_Over_From__c, Wiedervorlage_Von__c): `required=false`, kein deleteConstraint.
+    Pflicht-Through-X geht nur über Apex.
+  - Formelpicker: Picklist-Feld nur via `ISPICKVAL(Feld, "Wert")` in Formeln, nie `Feld = "Wert"`.
+- **Formelfelder in fieldPermissions sind OK** (Haus-Präzedenz SCRUM382 Customer_Since_Days__c,
+  SCRUM529 Data_Quality_Anzeige__c) — der Agent_Field_Access-Fehler "no CustomField named ...
+  SLA_Eingehalten__c found" war nur Folgefeld des fehlgeschlagenen Feld-Deploys.
+- **Klassen ohne `.cls-meta.xml` werden aus dem Deploy-Paket still excluded** (Manifest
+  listet sie, Deploy zeigt nur Trigger). Symptom: "Variable does not exist: <Klasse>" in
+  Trigger-Compile. Fix: cls-meta.xml je Klasse (apiVersion 62.0, status Active).
+- `sf project deploy validate` akzeptiert KEIN `--test-level NoTestRun` (nur Deploy-Start);
+  für Metadata-Validierung `RunRelevantTests` (läuft 0 Tests, validiert in Sekunden).
+- Deploy-Phasen (eigene Manifeste): phase1 Objekte/Felder/VR + Agent_Field_Access,
+  phase2 PS + Layouts, phase3 Apex (RunSpecifiedTests, 3 Testklassen), phase4 Reports/LWC.
+- Apex-API-Messung Test-Org (nicht verfügbar): `System.convertTimezone(String,String,DateTime)`,
+  `Date.dayOfWeek()`, `Datetime.dayOfWeek()`, `Datetime.nowGmt()`, `Time.valueOf(String)`,
+  `Time.format(String)`. Wochentag via Epoch-Arithmetik (`RecallDeadlineService.isWorkingDay`
+  identisch). Lokale Zeit via `DateTime.format()`/`Date.valueOf(format)` + `Time.newInstance(h,m,s,ms)`.
+- Zweiter Trigger auf `Absence__c` (EinsatzAbsenceTrigger) statt Erweiterung des
+  SCRUM-457-Mirrors (AbsenceSyncTrigger) — Mirror bleibt unangetastet.
