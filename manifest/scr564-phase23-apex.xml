@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <!-- SCRUM-564 Phase 2+3: Apex classes + triggers (no tests yet, Phase 5) -->
+    <types>
+        <members>RecallSystemGuard</members>
+        <members>RecallEntryGuard</members>
+        <members>RecallDeadlineService</members>
+        <members>RecallScopeService</members>
+        <members>DeliveredDeviceHandler</members>
+        <members>RecallHandler</members>
+        <members>RecallCustomerHandler</members>
+        <members>RecallContactHandler</members>
+        <members>AffectedDeviceHandler</members>
+        <members>RecallResolutionHandler</members>
+        <members>RecallDeadlineBatch</members>
+        <members>RecallDeadlineScheduler</members>
+        <members>RecallPreviewController</members>
+        <members>RecallOverviewController</members>
+        <members>RecallCaseController</members>
+        <name>ApexClass</name>
+    </types>
+    <types>
+        <members>DeliveredDeviceTrigger</members>
+        <members>RecallTrigger</members>
+        <members>RecallCustomerTrigger</members>
+        <members>RecallContactTrigger</members>
+        <members>AffectedDeviceTrigger</members>
+        <members>RecallResolutionTrigger</members>
+        <members>DeviceCustomerHistoryTrigger</members>
+        <name>ApexTrigger</name>
+    </types>
+    <version>62.0</version>
+</Package>
