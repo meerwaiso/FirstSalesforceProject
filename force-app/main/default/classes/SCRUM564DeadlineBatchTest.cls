@@ -106,6 +106,9 @@ public with sharing class SCRUM564DeadlineBatchTest {
 
     @isTest
     static void workingDayMath() {
+        // Cache zuruesetzen: Org-Feiertagstabelle ist leer (gemessen 25.12.) =>
+        // reine Mo–Fr-Asserts; deterministisch unabhaengig von Test-Reihenfolge.
+        RecallDeadlineService.resetHolidayCacheForTest();
         // Fensterbreiten
         System.assertEquals(2, RecallDeadlineService.windowDaysFor('Gefahr_fuer_Personen'));
         System.assertEquals(10, RecallDeadlineService.windowDaysFor('Standard'));
@@ -121,6 +124,48 @@ public with sharing class SCRUM564DeadlineBatchTest {
         System.assertEquals('2027-01-08', RecallDeadlineService.deadlineFrom(anchor, 10).format('yyyy-MM-dd'), 'Standard: 10 Werktage');
         System.assertEquals('2026-12-28', RecallDeadlineService.reminderFrom(RecallDeadlineService.deadlineFrom(anchor, 2), 2).format('yyyy-MM-dd'), 'Erinnerung Gefahr: 1 Werktag zurück');
         System.assertEquals('2027-01-01', RecallDeadlineService.reminderFrom(RecallDeadlineService.deadlineFrom(anchor, 10), 10).format('yyyy-MM-dd'), 'Erinnerung Standard: 5 Werktage zurück');
+    }
+
+    @isTest
+    static void holidayOnFirstWorkingDay_shiftsTwoDayWindow() {
+        // Grenzfall A (Tester-Vorgabe): Feiertag auf dem ERSTEN Werktag des
+        // 2-Werktage-Fensters (Gefahr). Kalender-Fixpunkte: Anker Fr
+        // 25.12.2026 zaehlt in diesem Haus als Werktag (org-verifiziert),
+        // das Fenster laeuft ab dem Tag nach dem Anker. Baseline ohne
+        // Feiertag: 29.12. — mit Feiertag Mo 28.12.: 30.12 (ein Tag).
+        // Each test method runs in its own DB context (Rollback), so this
+        // fixture is the only holiday the calc ever sees.
+        RecallDeadlineService.resetHolidayCacheForTest();
+        try {
+            insert new Feiertag__c(Datum__c = Date.newInstance(2026, 12, 28), Bezeichnung__c = 'Test-Feiertag A');
+            RecallDeadlineService.resetHolidayCacheForTest();
+            System.assertEquals(false, RecallDeadlineService.isWorkingDay(Date.newInstance(2026, 12, 28)), 'Feiertag ist kein Werktag');
+            DateTime anchor = DateTime.newInstance(Date.newInstance(2026, 12, 25), Time.newInstance(9, 0, 0, 0));
+            System.assertEquals('2026-12-30', RecallDeadlineService.deadlineFrom(anchor, 2).format('yyyy-MM-dd'), 'Grenzfall A: Feiertag auf dem ersten Werktag kippt die 2-Tage-Frist um einen ganzen Tag');
+        } finally {
+            RecallDeadlineService.resetHolidayCacheForTest();
+        }
+    }
+
+    @isTest
+    static void holidayInsideTenDayWindow_shiftsDeadline() {
+        // Grenzfall B (Tester-Vorgabe): EIN Feiertag INNERHALB des
+        // 10-Werktage-Fensters (Standard): Mi 30.12.2026. Baseline ohne
+        // Feiertag: 08.01.2027 — mit Feiertag: 11.01.2027 (09./10.01. sind
+        // Wochenende, naechster Werktag ist Mo 11.01.). Eigene Testmethode
+        // => eigenes DB-Kontext, der Feiertag aus Fall A ist hier nicht
+        // aktiv (Rollback zwischen den Methoden).
+        // Die Org-Feiertagstabelle ist leer (gemessen 25.12., Design-Doc
+        // Datenluecke) — werden Feiertage gepflegt, die Asserts ggf. anpassen.
+        RecallDeadlineService.resetHolidayCacheForTest();
+        try {
+            insert new Feiertag__c(Datum__c = Date.newInstance(2026, 12, 30), Bezeichnung__c = 'Test-Feiertag B');
+            RecallDeadlineService.resetHolidayCacheForTest();
+            DateTime anchor = DateTime.newInstance(Date.newInstance(2026, 12, 25), Time.newInstance(9, 0, 0, 0));
+            System.assertEquals('2027-01-11', RecallDeadlineService.deadlineFrom(anchor, 10).format('yyyy-MM-dd'), 'Grenzfall B: Feiertag innerhalb des 10-Tage-Fensters verschiebt die Frist von 08.01. auf 11.01.');
+        } finally {
+            RecallDeadlineService.resetHolidayCacheForTest();
+        }
     }
 
     @isTest
