@@ -202,6 +202,8 @@ private class SCRUM565TesterAccessTest {
             // (gemessen: FIELD_CUSTOM_VALIDATION_EXCEPTION ohne ihn).
             fresh.Aenderungs_Grund__c = 'Absage durch Kunden, Test T5.';
             update fresh;
+            // Historie ist Master-Detail (gemessen DELETE_FAILED): Kinder zuerst.
+            delete [SELECT Id FROM Einsatz_Historie__c WHERE Einsatz__c = :aktiv.Id];
             delete fresh;
             System.assertEquals(0,
                 [SELECT COUNT() FROM Einsatz__c WHERE Id = :aktiv.Id],
