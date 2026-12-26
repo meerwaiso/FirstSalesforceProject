@@ -110,3 +110,32 @@
 - Worktree hatte KEIN node_modules -> Symlink auf Shared-Checkout-node_modules
   (package-lock identisch). Smoke 2/2 gruen danach.
 
+
+## Developer-Notizen Bugfix-Runde (SCRUM-567/568, 26.12.2026, Worktree /home/fino/wt-566)
+- SCRUM-567: Repo hatte KEINE Layouts fuer die 7 neuen Objekte (42 Layouts, keins
+  der 566-Objekte). Org renderte auto-generierte Minimal-Layouts. Fix: 8 Layout-Metas
+  aus Org-Retrieve gebaut (Naming `<Object__c>-<OrgLabel> Layout` — Verbrauch__c heisst
+  im Layout "Teilverwendung", Inventur_Position__c "Inventur-Position"; falsches Naming
+  erzeugt ein SECOND, inaktives Layout, Skill SCRUM-460). Alle Custom-Felder im
+  Information-Section; abgeleitete Felder (Formeln/Rollups/Snapshots) Readonly.
+  Deploy 0AfWU00000eFR8v0AG Succeeded; Retrieve-Readback bestaetigt (Ersatzteil:
+  Auslauf__c/Nachfolger__c et al. praesent). Commit 00cd2aa.
+- SCRUM-568: Related-Lists IM Layout (Haus-Pattern, Prezedenz Device_Customer_History
+  im selben DD-Layout; FlexiPage relatedListContainer rendert automatisch).
+  DD: +Einsatz_Geraet__c.Geraet__c (Spalte Einsatz__c). Einsatz: +Verbrauch__c.Einsatz__c
+  (Ersatzteil__c, Menge__c, Van_Fehlbetrag__c) und +Einsatz_Geraet__c.Einsatz__c
+  (Geraet__c). Gemessen: CreatedDate/CreatedById als relatedList-Spalten UNGUELTIG
+  ("Invalid field ... in related list", Prezedenz 564) -> nur Fachfelder.
+  Basis fuer DD/Einsatz = ORG-VERSION (retrieve), nicht Repo-Version: die Org-Layouts
+  drifteten (Required-Behaviors, CustomLinks-Section) — Repo-Stand war aelter.
+  Commit 91a69c3. CI gruen auf 91a69c3 (Run 51967491825).
+- OFFENER PUNKT (in Jira 25121 dokumentiert): AK6-E2E-Regex `/heading "(Eins[äa]tze...)"/`
+  matcht das Junction-Heading "Einsatz-Geraete" NICHT (nach "Einsa" folgt "tz-", nicht
+  "tze"); ausserdem navigiert ein Junction-Zeilenklick auf die JUNCTION-Seite (nicht
+  Einsatz) — Test klickt nur einmal. Kein Direct-Lookup Einsatz__c -> Delivered_Device__c
+  (verifiziert). Loesung: Tester passt Regex/Navigation an ODER Architect entscheidet
+  ueber alternativen UI-Pfad (neues Feld/Rollup = Schema-Aenderung).
+- Retrieve-Fallen (gemessen): --output-dir MUSS im Projektroot liegen (nicht /tmp) und
+  NICHT punktpraefixiert sein (".scratch567" -> Status Succeeded, aber 0 Dateien).
+  Layout-Member-Form: "Layout:<Object__c>-<OrgLayoutName> Layout"; SOQL auf Layout
+  kennt nur Name/Id (weder DeveloperName noch SobjectType).
