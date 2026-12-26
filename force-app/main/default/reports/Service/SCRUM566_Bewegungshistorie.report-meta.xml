@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-566 AK10: Bewegungshistorie — alle Bewegungen, Gruppierung
+     Lagerort-Typ ueber den Ersatzteil-Lookup nicht moeglich; gruppiert
+     nach Bewegungstyp, Summe Menge. Shape Haus SCRUM561. -->
+<Report xmlns="http://soap.sforce.com/2006/04/metadata">
+    <columns>
+        <field>Lagerbewegung__c$Name</field>
+    </columns>
+    <columns>
+        <field>Lagerbewegung__c$Ersatzteil__c.Name</field>
+    </columns>
+    <columns>
+        <aggregateTypes>Sum</aggregateTypes>
+        <field>Lagerbewegung__c$Menge__c</field>
+    </columns>
+    <columns>
+        <field>Lagerbewegung__c$Grund__c</field>
+    </columns>
+    <columns>
+        <field>Lagerbewegung__c$Einsatz__c.Name</field>
+    </columns>
+    <description>SCRUM-566 AK10: Bewegungshistorie — jede Lagerbewegung (Warenannahme, Umlagerung, Verbrauch, Retoure, Korrektur, Inventur-Korrektur), gruppiert nach Bewegungstyp. Append-only-Nachweis (AK2). Report-Level-Sharing ist Org-Schritt.</description>
+    <format>Summary</format>
+    <groupingsDown>
+        <field>Lagerbewegung__c$Bewegungstyp__c</field>
+        <sortOrder>Asc</sortOrder>
+    </groupingsDown>
+    <name>SCRUM566_Bewegungshistorie</name>
+    <params>
+        <name>co</name>
+        <value>1</value>
+    </params>
+    <reportType>SCRUM566_Lagerbewegungen__c</reportType>
+    <scope>organization</scope>
+    <showDetails>true</showDetails>
+    <showGrandTotal>true</showGrandTotal>
+    <showSubTotals>true</showSubTotals>
+    <timeFrameFilter>
+        <dateColumn>Lagerbewegung__c$CreatedDate</dateColumn>
+        <endDate>2099-12-31</endDate>
+        <interval>INTERVAL_CUSTOM</interval>
+        <startDate>2000-01-01</startDate>
+    </timeFrameFilter>
+</Report>

@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-566 AK10: Zähler "wie oft fehlten Teile" — Filter
+     Abschluss_Grund__c = Fehlendes_Ersatzteil, Gruppierung nach Monat
+     (dateGranularity Month, Haus-Prezedenz SCRUM565_Einsatz_Monat).
+     Shape Haus SCRUM561. -->
+<Report xmlns="http://soap.sforce.com/2006/04/metadata">
+    <columns>
+        <field>Einsatz__c$Name</field>
+    </columns>
+    <columns>
+        <field>Einsatz__c$Kunde__c.Name</field>
+    </columns>
+    <columns>
+        <field>Einsatz__c$Techniker__c.Name</field>
+    </columns>
+    <columns>
+        <field>Einsatz__c$Status__c</field>
+    </columns>
+    <description>SCRUM-566 AK10: Fehlgeschlagene Einsätze wegen fehlenden Ersatzteils (Abschluss_Grund = Fehlendes_Ersatzteil), gruppiert nach Monat — Monatszaehler der Design-Sektion "Berichte (AK10)". Report-Level-Sharing ist Org-Schritt.</description>
+    <filter>
+        <criteriaItems>
+            <column>Einsatz__c$Abschluss_Grund__c</column>
+            <columnToColumn>false</columnToColumn>
+            <isUnlocked>false</isUnlocked>
+            <operator>equals</operator>
+            <value>Fehlendes_Ersatzteil</value>
+        </criteriaItems>
+        <language>en_US</language>
+    </filter>
+    <format>Summary</format>
+    <groupingsDown>
+        <dateGranularity>Month</dateGranularity>
+        <field>Einsatz__c$CreatedDate</field>
+        <sortOrder>Desc</sortOrder>
+    </groupingsDown>
+    <name>SCRUM566_Fehlende_Teile_AK10</name>
+    <params>
+        <name>co</name>
+        <value>1</value>
+    </params>
+    <reportType>SCRUM566_Fehlbestand_Einsaetze__c</reportType>
+    <scope>organization</scope>
+    <showDetails>true</showDetails>
+    <showGrandTotal>true</showGrandTotal>
+    <showSubTotals>true</showSubTotals>
+    <timeFrameFilter>
+        <dateColumn>Einsatz__c$CreatedDate</dateColumn>
+        <endDate>2099-12-31</endDate>
+        <interval>INTERVAL_CUSTOM</interval>
+        <startDate>2000-01-01</startDate>
+    </timeFrameFilter>
+</Report>

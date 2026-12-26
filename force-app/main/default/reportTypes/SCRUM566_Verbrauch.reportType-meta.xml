@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-566 AK10: Report-Typ fuer Teilverwendungen (AK8-Positionen,
+     zahlungspflichtige Verbrauch). Shape Haus SCRUM561_GoodwillUebersicht. -->
+<ReportType xmlns="http://soap.sforce.com/2006/04/metadata">
+    <baseObject>Verbrauch__c</baseObject>
+    <category>other</category>
+    <deployed>true</deployed>
+    <description>SCRUM-566 AK10: Eine Zeile je Teilverwendung (Einsatz, Teil, Menge, Van-Fehlbetrag, Zahlungspflichtig) — Basis fuer den AK8-Abrechnungsreport.</description>
+    <label>SCRUM-566 Verbrauch</label>
+    <sections>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Name</field>
+            <table>Verbrauch__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Einsatz__c.Name</field>
+            <table>Verbrauch__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Ersatzteil__c.Name</field>
+            <table>Verbrauch__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Menge__c</field>
+            <table>Verbrauch__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Van_Fehlbetrag__c</field>
+            <table>Verbrauch__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Zahlungspflichtig__c</field>
+            <table>Verbrauch__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>CreatedDate</field>
+            <table>Verbrauch__c</table>
+        </columns>
+        <masterLabel>SCRUM-566 Verbrauch</masterLabel>
+    </sections>
+</ReportType>
