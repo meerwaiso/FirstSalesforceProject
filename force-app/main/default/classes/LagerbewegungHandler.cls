@@ -23,17 +23,49 @@ public without sharing class LagerbewegungHandler {
                 b.addError('Jede Lagerbewegung braucht Quelle (Bestand_Von__c) oder Ziel (Bestand_Nach__c).');
             }
         }
+        checkVanGrenze(neue);
+    }
+
+    /**
+     * Van-Grenze (Anwendungslogik, kein Sharing): Ein Techniker-Only-User darf
+     * nur fuer den eigenen Van buchen. Lager/Disposition buchtueberall.
+     */
+    private static void checkVanGrenze(List<Lagerbewegung__c> neue) {
+        if (!LagerBestandService.istNurTechniker()) return;
+        Set<Id> bestandIds = new Set<Id>();
+        for (Lagerbewegung__c b : neue) {
+            if (b.Bestand_Von__c != null) bestandIds.add(b.Bestand_Von__c);
+            if (b.Bestand_Nach__c != null) bestandIds.add(b.Bestand_Nach__c);
+        }
+        if (bestandIds.isEmpty()) return;
+        Map<Id, Id> fremdeVans = new Map<Id, Id>();
+        for (Lagerbestand__c r : [SELECT Id, Techniker__c FROM Lagerbestand__c
+                                  WHERE Id IN :bestandIds
+                                    AND Lagerort_Typ__c = 'Techniker_Van'
+                                    AND Techniker__c != :UserInfo.getUserId()]) {
+            fremdeVans.put(r.Id, r.Techniker__c);
+        }
+        if (fremdeVans.isEmpty()) return;
+        for (Lagerbewegung__c b : neue) {
+            if ((b.Bestand_Von__c != null && fremdeVans.containsKey(b.Bestand_Von__c))
+                || (b.Bestand_Nach__c != null && fremdeVans.containsKey(b.Bestand_Nach__c))) {
+                b.addError('Techniker duerfen nur fuer den eigenen Van buchen (Van-Grenze).');
+            }
+        }
     }
 
     public static void nachInsert(List<Lagerbewegung__c> neue) {
-        if (systemWrite) return; // Auditspur-Bewegungen: Menge ist schon gebucht (VerbrauchService)
-
         Set<Id> teilIds = new Set<Id>();
-        List<Lagerbewegung__c> zuAnwenden = new List<Lagerbewegung__c>();
-        for (Lagerbewegung__c b : neue) {
-            teilIds.add(b.Ersatzteil__c);
-            zuAnwenden.add(b);
+        for (Lagerbewegung__c b : neue) teilIds.add(b.Ersatzteil__c);
+
+        if (systemWrite) {
+            // Auditspur-Bewegungen (VerbrauchService): Menge ist schon gesperrt/gebucht,
+            // aber der Rollup Letzte_Bewegung__c gilt fuer JEDE Bewegung (AK7 12-Monats-Liste).
+            LagerBestandService.rollupLetzteBewegung(teilIds);
+            return;
         }
+
+        List<Lagerbewegung__c> zuAnwenden = neue;
 
         // Angewandt in Trigger-Reihenfolge; BestandException rolled die gesamte
         // Transaktion zurück — die Bewegung entsteht dann nicht (AK2 never-below-zero).

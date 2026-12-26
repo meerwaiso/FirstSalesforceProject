@@ -20,7 +20,7 @@ public without sharing class ReservierungHandler {
                 r.addError('Einsatz nicht gefunden.');
                 continue;
             }
-            if (e.Techniker__c != null && e.Techniker__c != userId && istNurTechniker()) {
+            if (e.Techniker__c != null && e.Techniker__c != userId && LagerBestandService.istNurTechniker()) {
                 r.addError('Techniker duerfen nur fuer eigene Einsätze reservieren (Van-Grenze).');
             }
         }
@@ -31,21 +31,6 @@ public without sharing class ReservierungHandler {
             ErsatzteilNotify.sendToPs(ReservierungsService.PS_DISPOSITION,
                 '[SCRUM-566] Unterdeckte Reservierung', String.join(meldungen, '\n'));
         }
-    }
-
-    /** True, wenn der aktuelle User NUR das Techniker-PS hat (kein Lager/Disposition). */
-    private static Boolean istNurTechniker() {
-        Set<String> ps = new Set<String>();
-        for (PermissionSetAssignment a : [
-                SELECT PermissionSet.Name FROM PermissionSetAssignment
-                WHERE AssigneeId = :UserInfo.getUserId()
-                  AND PermissionSet.Name LIKE 'SCRUM566%']) {
-            ps.add(a.PermissionSet.Name);
-        }
-        return ps.contains('SCRUM566_Techniker')
-            && !ps.contains('SCRUM566_Lager')
-            && !ps.contains('SCRUM566_Disposition')
-            && !ps.contains('SCRUM566_Serviceleitung');
     }
 
     public static void nachInsert(List<Reservierung__c> neue) {

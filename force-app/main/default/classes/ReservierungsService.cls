@@ -79,9 +79,16 @@ public without sharing class ReservierungsService {
             einsaetze.put(e.Id, e);
         }
         Map<Id, List<String>> fehlendJeEinsatz = new Map<Id, List<String>>();
+        // Batch-Akkumulation: mehrere Reservierungen desselben Teils im selben
+        // Transaktionszug consumption die freie Menge nacheinander (sonst sieht
+        // die zweite Zeile den ersten Batch-Teil nicht).
+        Map<Id, Decimal> batchReserviert = new Map<Id, Decimal>();
         for (Reservierung__c r : neue) {
             Lagerbestand__c zl = zlByTeil.get(r.Ersatzteil__c);
-            Decimal frei = (zl == null) ? 0 : (zl.Menge__c - zl.Reserviert__c);
+            Decimal frei = (zl == null ? 0 : (zl.Menge__c - zl.Reserviert__c))
+                - (batchReserviert.containsKey(r.Ersatzteil__c) ? batchReserviert.get(r.Ersatzteil__c) : 0);
+            batchReserviert.put(r.Ersatzteil__c,
+                (batchReserviert.containsKey(r.Ersatzteil__c) ? batchReserviert.get(r.Ersatzteil__c) : 0) + r.Menge__c);
             if (frei < r.Menge__c) {
                 r.Unterdeckt__c = true;
                 List<String> liste = fehlendJeEinsatz.get(r.Einsatz__c);

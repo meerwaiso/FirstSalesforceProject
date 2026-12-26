@@ -20,6 +20,25 @@ public without sharing class LagerBestandService {
     public class BestandException extends Exception {}
 
     /**
+     * Van-Grenze (Anwendungslogik, kein Sharing — PO-Kommentar): True wenn der
+     * agierende User NUR das Techniker-PS hat (weder Lager noch Disposition noch
+     * Serviceleitung). fuer Buchungs-Checks in Lagerbewegung/Verbrauch/Reservierung.
+     */
+    public static Boolean istNurTechniker() {
+        Set<String> ps = new Set<String>();
+        for (PermissionSetAssignment a : [
+                SELECT PermissionSet.Name FROM PermissionSetAssignment
+                WHERE AssigneeId = :UserInfo.getUserId()
+                  AND PermissionSet.Name LIKE 'SCRUM566%']) {
+            ps.add(a.PermissionSet.Name);
+        }
+        return ps.contains('SCRUM566_Techniker')
+            && !ps.contains('SCRUM566_Lager')
+            && !ps.contains('SCRUM566_Disposition')
+            && !ps.contains('SCRUM566_Serviceleitung');
+    }
+
+    /**
      * Wendet eine frische Lagerbewegung an.
      * Richtung: Menge verlaesst Bestand_Von__c (wenn gesetzt) und geht nach
      * Bestand_Nach__c (wenn gesetzt); Warenannahme hat nur Nach, Verbrauch nur Von.
