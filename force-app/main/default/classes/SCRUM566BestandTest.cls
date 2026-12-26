@@ -33,6 +33,35 @@ private class SCRUM566BestandTest {
         Test.stopTest();
     }
 
+    /**
+     * [SCRUM-566][Tester] AK1-Teilaspekt (Architect-Notiz 1, Kommentar 25117):
+     * Auslauf-Teil mit Nachfolger -> Nachfolger bleibt persistiert/sichtbar und
+     * der Restbestand bleibt ueber eine Bewegung buchbar.
+     */
+    @isTest
+    static void ak1_auslaufTeilMitNachfolger_restbestandBuchbar() {
+        User fix = SCRUM566TestFixtures.fixtureUser('bw12');
+        Test.startTest();
+        System.runAs(fix) {
+            Ersatzteil__c neu = SCRUM566TestFixtures.teil('BW12N', 0);
+            Ersatzteil__c alt = SCRUM566TestFixtures.teil('BW12A', 0);
+            update new Ersatzteil__c(Id = alt.Id, Auslauf__c = true, Nachfolger__c = neu.Id);
+
+            // Restbestand bleibt buchbar: Warenannahme +5 auf das Auslauf-Teil.
+            Lagerbestand__c zl = SCRUM566TestFixtures.zlRow(alt.Id);
+            SCRUM566TestFixtures.warenannahme(alt.Id, zl.Id, 5, 'Restbestand nach Auslauf');
+            System.assertEquals(5, [SELECT Menge__c FROM Lagerbestand__c WHERE Id = :zl.Id].Menge__c,
+                'Restbestand eines Auslauf-Teils muss ueber Bewegung buchbar bleiben (AK1)');
+
+            // Nachfolger-Hinweis persistiert am alten Teil.
+            Ersatzteil__c readBack = [SELECT Auslauf__c, Nachfolger__c FROM Ersatzteil__c WHERE Id = :alt.Id];
+            System.assertEquals(true, readBack.Auslauf__c, 'Auslauf-Kennung muss gesetzt sein');
+            System.assertEquals(neu.Id, readBack.Nachfolger__c,
+                'Nachfolger-Verweis muss am Auslauf-Teil erhalten bleiben (AK1)');
+        }
+        Test.stopTest();
+    }
+
     @isTest
     static void ak2_neverBelowZero_bewegungWirdAbgelehnt() {
         User fix = SCRUM566TestFixtures.fixtureUser('bw2');
