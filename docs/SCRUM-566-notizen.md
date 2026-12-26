@@ -110,6 +110,22 @@
 - Worktree hatte KEIN node_modules -> Symlink auf Shared-Checkout-node_modules
   (package-lock identisch). Smoke 2/2 gruen danach.
 
+### Re-Test-Runde (26.12., Heads 5a0f3b1 -> 16805ca)
+- 567-Fix verifiziert: DOM-Messung (alle Custom-Felder im Details-Tab, 'Auslauf True',
+  Nachfolger-Link -> a14WU00000cMJ7lYAG) + E2E AK1 gruen.
+- 568-Fix verifiziert: E2E AK6 gruen — Device -> Related -> Grid 'Einsatz-Geraete (Geraet) (1)'
+  -> Zeilen-Link (EPR-0012) -> Einsatz direkt -> Grid 'Teilverwendungen (1)' -> Zeile
+  'E566 Verbrauchs-Teil' Menge 2 -> Detail-Route (Verbrauch-Record-Datum).
+- Volle Suite 6/6 gruen (1m15s, Log 20261226-173541) auf Head 16805ca.
+- Seed-Nebenwirkung gemerkt: fa auf Abgeschlossen+Grund=False-Geloest geloest hat den
+  D13-Folge-Einsatz (Anfrage) erzeugt -> Unterdeckt-Zaehler 4 statt 2. AK3-Test bleibt
+  gruen (erwartetes Erst-Datum dynamisch aus SOQL).
+- Spec-Lektion: locator('li').filter({hasText:/^Auslauf True/}) matcht die Lightning-
+  Listitem-Textstruktur NICHT ('element(s) not found' bei sichtbarem Feld) ->
+  ariaSnapshot + Regex /Auslauf\s+True/ statt DOM-Filter.
+- Spec-Commits: 5a0f3b1 (AK1-Labels/AK6-Shape gemessen), 16805ca (Auslauf-Assert).
+
+
 
 ## Developer-Notizen Bugfix-Runde (SCRUM-567/568, 26.12.2026, Worktree /home/fino/wt-566)
 - SCRUM-567: Repo hatte KEINE Layouts fuer die 7 neuen Objekte (42 Layouts, keins
