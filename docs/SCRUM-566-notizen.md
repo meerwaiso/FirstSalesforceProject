@@ -84,3 +84,29 @@
   enthaelt keine Coverage. `--synchronous` laesst nur EINE Klasse zu.
 - Endstand: 33/33 Tests gruen (Suite 566), CI gruen auf f2aa107 (Run 51953378512), alles deployed in
   Test-Org. Notizen-Commit folgt als Docs-Only-Push.
+
+## Tester-Notizen (SCRUM-566, 26.12.2026, Worktree /home/fino/wt-566)
+- Apex-Suite selbst gefahren: Run 707WU00001cxbhwYAA = 33/33 Pass (Head 4e807c1); nach meinem
+  AK1-Test-Commit (1adf79c): Run 707WU00001cxO5OYAU = 11/11 Pass in SCRUM566BestandTest
+  (neuer Test ak1_auslaufTeilMitNachfolger_restbestandBuchbar).
+- E2E-Seed in Test-Org (idempotent, Nummer'T566E2E*'): Kunde E566E2E, ALT/NEU/VTEIL/OLD-Teile,
+  Device SN-566-E2E-01, 3 Einsätze (1 mit Verbrauch-Kette, 2 Fehlbestand mit Reservierung 9>5),
+  6 Lagerbewegungen. Seed-Skript: Scratch 566_seed.apex (nicht committet — Org-Daten).
+- Anon-Apex-Fallen heute: Einzel-SOQL 'Objekt x = [SELECT...]' wirft bei 0 Zeilen -> List-Form;
+  Re-Run einer idempotenten Seed-Stelle brauchte die FELDER im SELECT (SObjectException
+  'retrieved via SOQL without querying the requested field').
+- DOM-Messungen (ariaSnapshot, 26.12.):
+  * Ersatzteil-Recordseite: Details zeigt NUR Bezeichnung/Owner/Teilenummer —
+    Auslauf__c/Nachfolger__c (und alle übrigen Custom-Felder) NICHT im Layout.
+    FLS erteilt (fls-check.sh: 'Sichtbar fuer devops-agent') => Layout-Luecke, kein FLS-Problem.
+    Related-Tab: 'No related lists to display'.
+  * Delivered_Device-Recordseite: Related-Tab hat NUR 'Device customer histories (0)' —
+    KEINE Einsätze/Verbrauch-Related-List. Einsatz-Seite (EPR-0012): Related-Tab
+    'No related lists to display'. => AK6-Klausel-1-UI-Pfad existiert nicht (Defekt).
+  * /lightning/n/<CustomObjectTab> => 'Sorry to interrupt' (LCE standardManager changePage,
+    Error-ID 1472711938) — reproduzierbar AUCH auf dem 565-Baseline-Tab Rahmenvertrag__c
+    => Org-Verhalten bei Direkt-URL, kein 566-Defekt. Objekt-Home
+    /lightning/o/Ersatzteil__c/home rendert ('Ersatzteile'-Heading + Recently-Viewed-Grid).
+- Worktree hatte KEIN node_modules -> Symlink auf Shared-Checkout-node_modules
+  (package-lock identisch). Smoke 2/2 gruen danach.
+
