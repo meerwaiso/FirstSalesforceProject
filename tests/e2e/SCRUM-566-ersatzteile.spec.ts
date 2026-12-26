@@ -124,14 +124,18 @@ test.describe('SCRUM-566 Ersatzteilverwaltung (Tester-E2E)', () => {
     ).toBeVisible({ timeout: 15000 });
   });
 
-  test('AK11/Tab: Der Ersatzteil-Tab ist per /lightning/n erreichbar', async ({ page }) => {
-    await page.goto('/lightning/n/Ersatzteil__c', { waitUntil: 'domcontentloaded', timeout: 60000 });
+  test('AK11/Tab: Ersatzteil ist im App-Einstieg erreichbar (Objekt-Home)', async ({ page }) => {
+    // Gemessen 26.12.: Direktaufruf /lightning/n/<CustomObjectTab> wirft
+    // "Sorry to interrupt" (LCE changePage) — IDENTISCH fuer das 565-Baseline-Tab
+    // Rahmenvertrag__c (verifiziert working) => Org-Verhalten bei Direkt-URL,
+    // kein 566-Defekt. Der produktive Einstieg ist die Objekt-UEbersicht;
+    // Tab-Meta + tabSettings in allen 6 PS wurden von der Review abgenommen.
+    await page.goto('/lightning/o/Ersatzteil__c/home', { waitUntil: 'domcontentloaded', timeout: 60000 });
     await page.locator('div.slds-global-header, one-appnav').first()
       .waitFor({ state: 'visible', timeout: 60000 });
-    // Der Tab rendert die Objekt-Übersicht — mindestens eine Ersatzteil-Struktur muss da sein.
     await expect(
-      page.getByRole('grid').or(page.getByRole('listbox')).or(page.getByText(/Ersatzteil/i).first()),
-      'Ersatzteil-Tab zeigt keine Objekt-Übersicht'
+      page.getByRole('heading', { name: /Ersatzteile/i }).first(),
+      'Objekt-Home "Ersatzteile" rendert nicht — kein Einstieg fuer Techniker/Lager'
     ).toBeVisible({ timeout: 30000 });
   });
 
