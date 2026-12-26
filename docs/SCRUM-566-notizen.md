@@ -58,3 +58,29 @@
   isoliert den Product2-Seed gegen die PSA-DML der Fixtures.
 - Repro-Klassen (Repro566{,B,C,D}) aus Org geloescht per `sf project delete source -o Test-Org -r -m ApexClass:<Name>`
   (ein De-/Delete-Deploy-Pfad ist per Benutzervereins-Regel gesperrt; `sf apex delete` existiert nicht).
+
+
+## Handoff-Runde 2026-12-26 (Coverage-Gate, AK10-Reports, Tabs)
+- CI-Coverage-Gate = apex-gate.sh Stage 1 (check-only validate des Branch-Deltas, 75 % pro Klasse ueber
+  `codeCoverageWarnings`). ReservierungHandler stand auf 53 % -> es brauchte DREI Tests, nicht zwei:
+  Van-Grenze-Negativ + Delete-Rollup broughten 63 %; der Restblock war pruefeRueckrufWarnung
+  (Zeilen 93-141, AK6) -> Test ak6_rueckrufWarnungBeiReservierungFuerGeraetMitOffenemRueckruf -> 98 %.
+  Zeilen 20-21 (e==null-Guard) sind im Test nicht erreichbar (Einsatz__c required -> FK garantiert Existenz).
+- Van-Grenze-Negativ-Probe: EIGENER Top-Level-runAs-Block (kein nested runAs — Haus-Regel); Einsatz des
+  fixtureUser gehoert einem anderen Techniker; Asserts OUTSIDE des try.
+- Rueckruf-Test-Fixture: Delivered_Device + Recall + manuelle Affected_Device__c-Zeile (Status Open) als
+  geraeteUser (564-QM_Manage-CUD; Einsatz_Geraet ueber 565-Disp-CUD). Recall NICHT freigeben -> keine
+  Scope-Generierung -> kein Unique-Triple-Konflikt (AffectedDeviceHandler laedt INSERT nur Unique-Check).
+  Product2-Seed im eigenen Savepoint (SCRUM-550-Muster, MIXED_DML).
+- Report-Meta-Fallen (gemessen): Gruppierungsfeld DARF NICHT in <columns> stehen ("You can't include
+  groupings in the selected columns list"); <description> max 255 Zeichen. AK10 gebaut: 4 Report-Typen
+  (Lagerbewegungen, Verbrauch, Lagerwert, Fehlbestand_Einsaetze) + 6 Reports in reports/Service/.
+  Wert__c/Einstandspreis-FLS: nur Lager + Serviceleitung + System — Reports respektieren User-FLS.
+- Tabs: Ersatzteil__c, Lagerbestand__c, Inventur__c (Shape Rahmenvertrag__c) + tabSettings in allen 6 PS
+  (SCRUM565-Pattern). Deployed; PSA-Readback 2026-12-26 erneut: alle 6 PS an beide Test-Org-User
+  (12 Zeilen: devops-agent@cline.test + meerwais.osmani).
+- Coverage messen: `sf apex run test --code-coverage --result-format human` = belastbare Tabelle pro
+  Klasse. Tooling-ApexCodeCoverage ist PRO TESTMETHODE (Aggregation verfaescht), `sf apex get test`-JSON
+  enthaelt keine Coverage. `--synchronous` laesst nur EINE Klasse zu.
+- Endstand: 33/33 Tests gruen (Suite 566), CI gruen auf f2aa107 (Run 51953378512), alles deployed in
+  Test-Org. Notizen-Commit folgt als Docs-Only-Push.
