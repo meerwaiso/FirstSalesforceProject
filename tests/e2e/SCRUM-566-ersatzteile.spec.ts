@@ -71,6 +71,7 @@ async function stableTotal(frame: import('@playwright/test').Frame): Promise<num
 }
 
 let altId: string;
+let neuId: string;
 let deviceId: string;
 let reportIdMeistverbaute: string;
 let reportIdFehlende: string;
@@ -89,6 +90,7 @@ test.describe('SCRUM-566 Ersatzteilverwaltung (Tester-E2E)', () => {
       { ac: 'AK3', what: 'Report Fehlende_Teile_AK3 in Org', soql: `SELECT Id FROM Report WHERE DeveloperName='${REPORT_FEHLENDE_AK3}'` },
     ]);
     altId = sfQuery(`SELECT Id FROM Ersatzteil__c WHERE Nummer__c='${ALT_NUMMER}'`)[0].Id;
+    neuId = sfQuery(`SELECT Id FROM Ersatzteil__c WHERE Name='${NEU_NAME}'`)[0].Id;
     deviceId = sfQuery(`SELECT Id FROM Delivered_Device__c WHERE Serial_Number__c='${DEVICE_SN}'`)[0].Id;
     reportIdMeistverbaute = sfQuery(`SELECT Id FROM Report WHERE DeveloperName='${REPORT_MEISTVERBAUTE}'`)[0].Id;
     reportIdFehlende = sfQuery(`SELECT Id FROM Report WHERE DeveloperName='${REPORT_FEHLENDE_AK3}'`)[0].Id;
@@ -103,10 +105,24 @@ test.describe('SCRUM-566 Ersatzteilverwaltung (Tester-E2E)', () => {
     // Buchbarkeit des Restbestands ist Apex-seitig belegt
     // (ak1_auslaufTeilMitNachfolger_restbestandBuchbar, Run 707WU00001cxO5OYAU: 11/11).
     await openRecordDetails(page, `/lightning/r/${altId}/view`);
+    // Feld-Labels gemessen per ariaSnapshot 26.12. nach Layout-Fix (SCRUM-567).
+    for (const label of ['Auslauf', 'Einstandspreis', 'Kompatible Geraetetypen', 'Hersteller', 'Mindestmenge ZL', 'Nachfolger-Teil']) {
+      await expect(
+        page.getByText(label, { exact: false }).first(),
+        `Custom-Feld "${label}" nicht im Layout sichtbar (SCRUM-567-Fix?)`
+      ).toBeVisible({ timeout: 15000 });
+    }
+    // Auslauf-Flag gesetzt und Nachfolger-Link zeigt auf das Nachfolge-Teil.
     await expect(
-      page.getByText(NEU_NAME, { exact: false }).first(),
+      page.locator('li').filter({ hasText: /^Auslauf True/ }).first(),
+      'Auslauf-Kennung muss als gesetzt (True) gerendert werden'
+    ).toBeVisible({ timeout: 15000 });
+    const nachfolger = page.getByRole('link', { name: NEU_NAME });
+    await expect(
+      nachfolger,
       `Nachfolger-Hinweis "${NEU_NAME}" nicht auf der Auslauf-Teil-Seite sichtbar`
     ).toBeVisible({ timeout: 15000 });
+    await expect(nachfolger).toHaveAttribute('href', new RegExp(`/lightning/r/Ersatzteil__c/${neuId}`));
   });
 
   test('AK7: ListView "Ohne Bewegung 12 Monate" listet das Stillteil', async ({ page }) => {
@@ -140,32 +156,53 @@ test.describe('SCRUM-566 Ersatzteilverwaltung (Tester-E2E)', () => {
   });
 
   test('AK6: Gerätehistorie — Delivered_Device führt zu Einsatz und Verbrauch', async ({ page }) => {
+    test.setTimeout(120000);
+    // Shape gemessen 26.12. nach SCRUM-568-Fix (Kommentar 25123):
+    // Device -> Related-Tab -> Grid 'Einsatz-Geraete (Geraet) (N)' -> Zeilen-Link
+    // führt DIREKT auf den Einsatz-Record (kein Junction-Umweg).
     await openRecordPage(page, `/lightning/r/${deviceId}/view`);
-    // Related-List-Headings tragen den Count und enden mit ':' (Skill 4b2);
-    // Label-Sprache org-abhängig -> regex.
-    const snap = async (): Promise<string> => page.ariaSnapshot();
-    let einsatzHeading = '';
-    for (let i = 0; i < 20; i++) {
-      const s = await snap();
-      const m = s.match(/heading "(Eins[äa]tze[^"]*)"[^]*/i);
-      if (m) { einsatzHeading = m[1]; break; }
-      await page.waitForTimeout(1500);
-    }
-    expect(einsatzHeading, `Kein Einsatz-Related-List-Heading auf Gerät ${DEVICE_SN}`).not.toBe('');
-    // Link in dieser Sektion klicken -> Einsatz-Recordseite
-    const section = page.locator(`xpath=//h2[contains(., "${einsatzHeading.slice(0, 10)}")]/following::tr[1]//a`).first();
-    await section.click({ timeout: 15000 });
+    const relatedTab = page.getByRole('tab', { name: 'Related' });
+    await relatedTab.waitFor({ state: 'visible', timeout: 30000 });
+    await relatedTab.click();
+    const junctionGrid = page.getByRole('grid', { name: /Einsatz-Geraete/i });
+    await expect(
+      junctionGrid,
+      `Device ${DEVICE_SN}: keine 'Einsatz-Geraete'-Related-List (SCRUM-568-Fix fehlt?)`
+    ).toBeVisible({ timeout: 30000 });
+    const einsatzLink = junctionGrid.getByRole('link').first();
+    await expect(einsatzLink, 'Einsatz-Geraete-Liste hat keine record-Zeile').toBeVisible({ timeout: 15000 });
+    await einsatzLink.click();
     await page.waitForLoadState('domcontentloaded');
     await page.waitForTimeout(3000);
-    // Auf der Einsatz-Seite: Verbrauch-Related-List mit dem verbrauchten Teil
-    let verbrauchRow = '';
-    for (let i = 0; i < 20; i++) {
-      const s = await page.ariaSnapshot();
-      const m = s.match(new RegExp(`row "[^"]*${VERBRAUCH_TEIL_NAME}[^"]*"`));
-      if (m) { verbrauchRow = m[0]; break; }
-      await page.waitForTimeout(1500);
-    }
-    expect(verbrauchRow, `Verbrauch-Zeile mit "${VERBRAUCH_TEIL_NAME}" auf dem Einsatz nicht sichtbar`).not.toBe('');
+    // Auf dem Einsatz-Record: 'Teilverwendungen'-List mit dem verbauchten Teil.
+    const relatedTab2 = page.getByRole('tab', { name: 'Related' });
+    await relatedTab2.waitFor({ state: 'visible', timeout: 30000 });
+    await relatedTab2.click();
+    const vbGrid = page.getByRole('grid', { name: /Teilverwendungen/i });
+    await expect(
+      vbGrid,
+      'Einsatz-Seite: keine Teilverwendungen-Related-List (SCRUM-568-Fix fehlt?)'
+    ).toBeVisible({ timeout: 30000 });
+    const vbRow = vbGrid.getByRole('row').filter({ hasText: VERBRAUCH_TEIL_NAME }).first();
+    await expect(
+      vbRow,
+      `Verbrauchs-Zeile "${VERBRAUCH_TEIL_NAME}" fehlt in der Teilverwendungen-Liste`
+    ).toBeVisible({ timeout: 15000 });
+    await expect(vbRow.getByRole('gridcell', { name: '2', exact: true }), 'Menge muss 2 sein').toBeVisible({ timeout: 15000 });
+    // 'wann' (Architect-Korrektur 2, Kommentar 25124): Detail-Route — der
+    // Verbrauch-Record selbst trägt das Datum (CreatedDate-Zeile).
+    const einsatzId = page.url().match(/\/lightning\/r\/(?:Einsatz__c\/)?(a\d[A-Za-z0-9]{12,})/)?.[1];
+    expect(einsatzId, `Einsatz-Id nicht aus URL lesbar: ${page.url()}`).toBeTruthy();
+    const vbId = sfQuery(`SELECT Id FROM Verbrauch__c WHERE Einsatz__c = '${einsatzId}'`)[0]?.Id;
+    expect(vbId, 'Kein Verbrauch-Record zum Einsatz (Seed-Kette broken)').toBeTruthy();
+    await openRecordDetails(page, `/lightning/r/${vbId}/view`);
+    // ariaSnapshot statt innerText: der Record-Body sitzt in einer (Closed-)Shadow-Root.
+    const body = await page.locator('body').ariaSnapshot();
+    // Datums-Render folgt der Browser-Locale (Skill): beide Formate zulassen.
+    expect(
+      /\d{1,2}\.\d{1,2}\.\d{4}|\d{1,2}\/\d{1,2}\/\d{4}/.test(body),
+      'Verbrauch-Record-Detailseite zeigt kein Datum — "wann verbaut" ueber die Detail-Route nicht erfuellt'
+    ).toBe(true);
   });
 
   test('AK10: Report "Meistverbaute Teile" rendert die verbaute Position', async ({ page }) => {
