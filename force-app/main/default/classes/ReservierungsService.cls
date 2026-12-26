@@ -143,12 +143,27 @@ public without sharing class ReservierungsService {
 
         // Physische Menge je Teil NACH der Warenannahme — der Aufrufer (Lagerbewegung-
         // Trigger) ruft dieses Verfahren NACH applyMovement auf.
+        // WICHTIG (Run-2-Befund ak4): frei darf NICHT den Reserviert__c-Rollup
+        // subtrahieren — dieser zaehlt die unterdeckten Aktiv-Reservierungen selbst
+        // (genau die Kandidaten dieser Allokierung), dadurch wird frei negativ und
+        // nie etwas bedient. Korrekt: frei = physische Menge - nur deckungs-
+        // pflichtige Aktiv-Reservierungen (Unterdeckt=false).
+        Map<Id, Decimal> deckungsPflicht = new Map<Id, Decimal>();
+        for (AggregateResult ar : [
+                SELECT Ersatzteil__c, SUM(Menge__c) s
+                FROM Reservierung__c
+                WHERE Ersatzteil__c IN :ersatzteilIds AND Status__c = 'Aktiv'
+                  AND Unterdeckt__c = false
+                GROUP BY Ersatzteil__c]) {
+            deckungsPflicht.put((Id) ar.get('Ersatzteil__c'), (Decimal) ar.get('s'));
+        }
         Map<Id, Decimal> freiJeTeil = new Map<Id, Decimal>();
-        for (Lagerbestand__c z : [SELECT Id, Ersatzteil__c, Menge__c, Reserviert__c
+        for (Lagerbestand__c z : [SELECT Id, Ersatzteil__c, Menge__c
                                   FROM Lagerbestand__c
                                   WHERE Lagerort_Typ__c = 'Zentrallager' AND Ersatzteil__c IN :ersatzteilIds]) {
+            Decimal deckung = deckungsPflicht.containsKey(z.Ersatzteil__c) ? deckungsPflicht.get(z.Ersatzteil__c) : 0;
             freiJeTeil.put(z.Ersatzteil__c,
-                (z.Menge__c == null ? 0 : z.Menge__c) - (z.Reserviert__c == null ? 0 : z.Reserviert__c));
+                (z.Menge__c == null ? 0 : z.Menge__c) - deckung);
         }
         // Running-Summe je Teil: Reservierungen werden in Prioritätsreihenfolge gedeckt,
         // bis die freie ZL-Menge aufgebraucht ist.

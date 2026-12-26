@@ -40,3 +40,21 @@
     (Trigger-Rollup im User-Kontext, Lektion 436/437/505).
 - AK10-Reports: NICHT in diesem Branch gebaut (offener Punkt im Design; Report-Level-Sharing ist Org-Step).
   Im Handoff an Architect kennzeichnen.
+
+## Run-2/3/4-Fixes (2026-12-26, Test-Run-Kette bis 707WU00001cwON1)
+- VerbrauchService: `Map<Id,Id>` mit Composite-Key `teilId+'-'+userId` war illegal -> `Map<String,Id>`
+  (Fehler: "Invalid id: a14...-005..."). MERKMAL: Composite-Keys brauchen Map<String,Id>, nie Map<Id,Id>.
+- VerbrauchService.book(): Trigger.new ist im After-Insert READ-ONLY -> "Record is read-only" (FinalException).
+  Zahlungspflichtig-Snapshot + Van_Fehlbetrag jetzt als frische Update-sObjects (new Verbrauch__c(Id=v.Id,...)).
+- ReservierungsService.allocateNachWarenannahme: frei = Menge - Reserviert__c war FALSCH, weil der Rollup die
+  unterdeckten Aktiv-Reservierungen (die Kandidaten!) selbst zaehlt -> frei negativ, nie etwas bedient (ak4).
+  Fix: frei = Menge - nur deckungspflichtige Aktiv-Reservierungen (Unterdeckt=false), per Aggregate-Query.
+- Inventur-Sharing: SL-User konnte fremde (fix-User-)Inventur nicht updaten: viewAll reicht fuer LESEN nicht fuer
+  Editieren. Fix PS SCRUM566_Serviceleitung: Inventur__c modifyAllRecords=true + allowDelete=true
+  (Platform-Regel: "Modify All depends on Delete" — Deploy sonst rot). Design-Zeile 249 deckt das ab:
+  "View All bzw. Modify All je Rolle".
+- ak6 MIXED_DML: Product2-Insert (fuer Delivered_Device.Product__c, 564-Handler-Guard) nach/zwischen PSA-DML.
+  Haus-Muster SCRUM-550 adminUser(): `System.runAs(new User(Id = UserInfo.getUserId()))` = eigener Savepoint,
+  isoliert den Product2-Seed gegen die PSA-DML der Fixtures.
+- Repro-Klassen (Repro566{,B,C,D}) aus Org geloescht per `sf project delete source -o Test-Org -r -m ApexClass:<Name>`
+  (ein De-/Delete-Deploy-Pfad ist per Benutzervereins-Regel gesperrt; `sf apex delete` existiert nicht).

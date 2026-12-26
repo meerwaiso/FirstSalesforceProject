@@ -183,6 +183,16 @@ private class SCRUM566VerbrauchTest {
     static void ak6_wiederfehlschlagGleichesGeraetInnerhalbSechsMonate() {
         // Haus-MIXED-DML + KEIN nested runAs: alle User zuerst, dann
         // aufeinanderfolgende Top-Level-runAs-Blocke.
+        // 564-Handler-Guard: Delivered_Device braucht Product__c. Product2-Insert
+        // steht otherwise auf/ vor PSA-DML der Fixtures -> MIXED_DML (Run-3/4).
+        // Haus-Muster SCRUM-550 adminUser(): runAs auf den EIGENEN Running User
+        // ist ein eigener Savepoint und isoliert den Seed gegen die PSA-DML.
+        Product2 p566;
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            p566 = new Product2(Name = 'P-566-V5-' + System.now().getTime(),
+                ProductCode = 'P566V5', IsActive = true, Family = 'SCR566');
+            insert p566;
+        }
         User fix = SCRUM566TestFixtures.fixtureUser('v5');
         User geraete = SCRUM566TestFixtures.geraeteUser('v5g');
         Setup s1;
@@ -198,6 +208,7 @@ private class SCRUM566VerbrauchTest {
         Delivered_Device__c g;
         System.runAs(geraete) {
             g = new Delivered_Device__c(
+                Product__c = p566.Id,
                 Customer__c = s1.kunde.Id,
                 Serial_Number__c = 'SN-566-V5-' + System.now().getTime(),
                 Delivery_Date__c = Date.today().addDays(-30));
@@ -237,11 +248,9 @@ private class SCRUM566VerbrauchTest {
         Test.startTest();
         System.runAs(fix) {
             // Kunde OHNE Wartungsvertrag -> zahlungspflichtig.
-            // WICHTIG (gemessen VerbrauchService.book): der Snapshot wird nur
-            // persistiert, wenn ein Fehlbetrag entsteht (zuAktualisierenVerbrauch
-            // nur bei fehlBetrag > 0) — der Test buckt ueber Van-Menge 0, damit
-            // der Snapshot-Gesamtpfad (DML) laeuft. Das ist zugleich der AK5-
-            // Fall "Teil war nicht im Van".
+            // (book() persistiert den Snapshot jetzt fuer JEDEN Verbrauch mit
+            // Kunde — Run-3-Fix: Trigger.new ist im After-Insert read-only,
+            // deshalb frische Update-sObjects.)
             Setup ohne = setupVerbrauch(fix, fix.Id, 'V6a', 10, 0, false);
             insert new Verbrauch__c(Einsatz__c = ohne.einsatz.Id, Ersatzteil__c = ohne.teil.Id,
                 Menge__c = 1);

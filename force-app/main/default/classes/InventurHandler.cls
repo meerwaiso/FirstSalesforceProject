@@ -167,11 +167,12 @@ public without sharing class InventurHandler {
             }
         }
         if (alleGebucht) {
+            // Trigger.new ist im After-Update READ-ONLY — frische Update-sObjects
+            // statt Mutation (gleicher Befund wie VerbrauchService.book, Run-4).
             List<Inventur__c> zuSchliessen = new List<Inventur__c>();
             for (Inventur__c i : neue) {
                 if (freigegeben.contains(i.Id) && i.Status__c == 'Freigegeben') {
-                    i.Status__c = 'Abgeschlossen';
-                    zuSchliessen.add(i);
+                    zuSchliessen.add(new Inventur__c(Id = i.Id, Status__c = 'Abgeschlossen'));
                 }
             }
             if (!zuSchliessen.isEmpty()) update zuSchliessen;

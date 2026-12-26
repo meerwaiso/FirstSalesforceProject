@@ -38,7 +38,7 @@ public without sharing class VerbrauchService {
             FROM Einsatz__c WHERE Id IN :einsatzIds]);
 
         // Van-Zeilen je (Techniker, Teil)
-        Map<Id, Id> vanRowByTeilTechniker = new Map<Id, Id>(); // composite key: teilId + '-' + userId
+        Map<String, Id> vanRowByTeilTechniker = new Map<String, Id>(); // composite key: teilId + '-' + userId
         Set<Id> technikerIds = new Set<Id>();
         for (Einsatz__c e : einsaetze.values()) {
             if (e.Techniker__c != null) technikerIds.add(e.Techniker__c);
@@ -94,10 +94,6 @@ public without sharing class VerbrauchService {
 
         for (Verbrauch__c v : verbraeuche) {
             Einsatz__c e = einsaetze.get(v.Einsatz__c);
-            // D5/AK8 Snapshot
-            if (e != null && e.Kunde__c != null) {
-                v.Zahlungspflichtig__c = !e.Kunde__r.Wartungsvertrag__c;
-            }
             Id vanId = v.Einsatz__c != null && e != null && e.Techniker__c != null
                 ? vanRowByTeilTechniker.get(v.Ersatzteil__c + '-' + e.Techniker__c)
                 : null;
@@ -114,16 +110,22 @@ public without sharing class VerbrauchService {
                 }
             }
             Decimal fehlBetrag = v.Menge__c - gebucht;
-            // Snapshot-Persistenz (D5/AK8): Der record MUSS gedrafted werden, wenn
-            // ein Kunde existiert — sonst bleibt der oben gesetzte
-            // Zahlungspflichtig-Wert nur im Speicher und die Zahlungspflicht ist
-            // fuer Office unsichtbar, wenn alles aus dem Van kam.
-            if (e != null && e.Kunde__c != null
-                && !zuAktualisierenVerbrauch.contains(v)) {
-                zuAktualisierenVerbrauch.add(v);
+            // Snapshot-Persistenz (D5/AK8) + Fehlbetrag: book() wird aus dem
+            // After-Insert-Trigger mit Trigger.new aufgerufen — dort sind die
+            // uebergebenen Records READ-ONLY (Run-3-Befund: FinalException
+            // 'Record is read-only'). Deshalb frische Update-sObjects statt
+            // Mutation; sonst bleibt der Zahlungspflicht-Wert nur im Speicher
+            // und die Zahlungspflicht ist fuer Office unsichtbar.
+            if (e != null && e.Kunde__c != null) {
+                zuAktualisierenVerbrauch.add(new Verbrauch__c(
+                    Id = v.Id,
+                    Zahlungspflichtig__c = !e.Kunde__r.Wartungsvertrag__c,
+                    Van_Fehlbetrag__c = fehlBetrag > 0 ? fehlBetrag : null));
+            } else if (fehlBetrag > 0) {
+                zuAktualisierenVerbrauch.add(new Verbrauch__c(
+                    Id = v.Id, Van_Fehlbetrag__c = fehlBetrag));
             }
             if (fehlBetrag > 0) {
-                v.Van_Fehlbetrag__c = fehlBetrag;
                 Bestandsdifferenz__c d = new Bestandsdifferenz__c(
                     Ersatzteil__c = v.Ersatzteil__c,
                     Einsatz__c = v.Einsatz__c,
