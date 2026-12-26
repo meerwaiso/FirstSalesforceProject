@@ -223,4 +223,16 @@
         <field>Inventur_Position__c.Korrektur_Gebucht__c</field>
         <readable>true</readable>
     </fieldPermissions>
+    <tabSettings>
+        <tab>Ersatzteil__c</tab>
+        <visibility>Visible</visibility>
+    </tabSettings>
+    <tabSettings>
+        <tab>Lagerbestand__c</tab>
+        <visibility>Visible</visibility>
+    </tabSettings>
+    <tabSettings>
+        <tab>Inventur__c</tab>
+        <visibility>Visible</visibility>
+    </tabSettings>
 </PermissionSet>

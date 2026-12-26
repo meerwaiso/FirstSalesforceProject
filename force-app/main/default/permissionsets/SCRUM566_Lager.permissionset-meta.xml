@@ -268,4 +268,16 @@
         <field>Einsatz__c.Status__c</field>
         <readable>true</readable>
     </fieldPermissions>
+    <tabSettings>
+        <tab>Ersatzteil__c</tab>
+        <visibility>Visible</visibility>
+    </tabSettings>
+    <tabSettings>
+        <tab>Lagerbestand__c</tab>
+        <visibility>Visible</visibility>
+    </tabSettings>
+    <tabSettings>
+        <tab>Inventur__c</tab>
+        <visibility>Visible</visibility>
+    </tabSettings>
 </PermissionSet>
