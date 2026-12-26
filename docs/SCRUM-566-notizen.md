@@ -139,3 +139,27 @@
   NICHT punktpraefixiert sein (".scratch567" -> Status Succeeded, aber 0 Dateien).
   Layout-Member-Form: "Layout:<Object__c>-<OrgLayoutName> Layout"; SOQL auf Layout
   kennt nur Name/Id (weder DeveloperName noch SobjectType).
+
+## Developer-Notizen Korrektur-1-Runde (SCRUM-568, 26.12.2026, Canary-Messung)
+- Korrektur 1 (Architect 25124) umgesetzt: DD- + Einsatz-Layout auf master-Basis
+  rebuilt, NUR relatedLists-Deltas aus 91a69c3. Commit db9316b. Verifiziert:
+  `git diff origin/master` = nur die 3 relatedLists-Bloecke, keine Behavior-/
+  Section-Aenderung.
+- ORG-DRIFT-FUND (canary-gemisst, 4 Datenpunkte, Test-Org): Layout-Metadata-Deploy
+  verhaelt sich differenziert nach Feld-Status:
+  * relatedLists-Aenderungen: VOLL angewendet (Hinzufuegen + Entfernen + Restore
+    alle bestaetigt via Retrieve — Change_Date__c-Canary landete + wurde zurueckgesetzt).
+  * Behavior-Aenderung an Feld whose Org-Verhalten Edit/Readonly ist: ANGEWENDET
+    (Product__c Edit->Readonly->Edit, beide Richtungen via Retrieve bestaetigt).
+  * Behavior-Aenderung an Feld whose Org-Verhalten REQUIRED ist: NICHT angewendet
+    (Serial_Number__c/Customer__c/Delivery_Date__c/Kunde__c bleiben Required;
+    Required->Readonly-Canary UND master-Basis-Edit-Deploy wirkungslos).
+  * Section/Flag-Entfernen (CustomLinks, show*): NICHT angewendet.
+  => Die Required-Drift-Felder sind GESPERRT — ein Layout-Re-Deploy kann sie nicht
+  downgraden. "Re-Deploy raeumt Drift weg" gilt fuer relatedLists, NICHT fuer
+  Behavior/Sections. Root Cause offen (warum Required gesperrt ist — Field-Level?
+  Validation Rule? UI-Constraint aus 564/565?) — Architect/User-Klaerung noetig.
+- Retrieve ist FRISCH (kein Cache): relatedList-Canary schlug in derselben Retrieve
+  durch, in der Behavior-Canary fehlschlug. `changed=true` im Deploy-Report ist KEIN
+  Org-Status-Indikator (identische Datei doppelt deployed -> beide changed=true).
+- Canary-Artefakte sauber zurueckgesetzt (Product__c=Edit, Change_Date__c restored).
