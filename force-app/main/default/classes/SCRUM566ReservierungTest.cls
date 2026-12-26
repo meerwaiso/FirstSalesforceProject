@@ -282,4 +282,84 @@ private class SCRUM566ReservierungTest {
         }
         Test.stopTest();
     }
+
+    /**
+     * Van-Grenze NEGATIV (Handler-Zeilen 23-25): Ein Techniker-Only-User darf
+     * NUR fuer eigene Einsätze reservieren. Probe wie Haus-566-VerbrauchTest
+     * ak3_vanGrenze: Negativ-Block als eigener Top-Level-runAs (kein nested
+     * runAs), Asserts OUTSIDE des try.
+     */
+    @isTest
+    static void ak3_vanGrenzeTechnikerDarfNurFremdeReservierungNichtAnlegen() {
+        // Setup-DML (User+PSA) im Systemkontext VOR der Business-DML (Haus 442/504).
+        User fix = SCRUM566TestFixtures.fixtureUser('rv9');
+        User tech = SCRUM566TestFixtures.technikerUser('rv9');
+        Id einsatzId;
+        Id teilId;
+        Test.startTest();
+        System.runAs(fix) {
+            Account k = SCRUM566TestFixtures.kunde('Kunde RV9');
+            // Einsatz gehoert einem ANDEREN Techniker (fix), nicht tech.
+            Einsatz__c e = SCRUM566TestFixtures.einsatz(k.Id, fix.Id, 'Geplant', 'Normal',
+                DateTime.newInstance(Date.today().addDays(3), Time.newInstance(9, 0, 0, 0)));
+            einsatzId = e.Id;
+            Ersatzteil__c t = setupTeilMitBestand(fix, 'RV9', 5);
+            teilId = t.Id;
+        }
+        // Negativ-Probe als EIGENER Top-Level-runAs-Block (kein nested runAs —
+        // Haus-Regel, Prezedenz 566VerbrauchTest ak3_vanGrenze):
+        // tech-Only-User reserviert fuer fremden Einsatz.
+        Boolean failed = false;
+        String msg = '';
+        try {
+            System.runAs(tech) {
+                insert new Reservierung__c(Einsatz__c = einsatzId, Ersatzteil__c = teilId,
+                    Menge__c = 1, Status__c = 'Aktiv');
+            }
+        } catch (Exception ex) {
+            failed = true;
+            msg = ex.getMessage();
+        }
+        System.assertEquals(true, failed,
+            'Van-Grenze muss Reservierung fuer fremde Einsätze ablehnen');
+        System.assert(msg.contains('Van-Grenze'),
+            'Fehlermeldung muss die Van-Grenze benennen, war: ' + msg);
+        Test.stopTest();
+    }
+
+    /**
+     * Delete-Rollup (Handler-Zeilen 65-74 + Trigger afterDelete-Zweig):
+     * Eine gelöschte Aktiv-Reservierung muss den Reserviert__c-Rollup
+     * sofort senken und Teile_Vollstaendig neu pflegen.
+     */
+    @isTest
+    static void ak3_deleteReservierungSenktRollupSofort() {
+        User fix = SCRUM566TestFixtures.fixtureUser('rv10');
+        Test.startTest();
+        System.runAs(fix) {
+            Account k = SCRUM566TestFixtures.kunde('Kunde RV10');
+            Einsatz__c e = SCRUM566TestFixtures.einsatz(k.Id, fix.Id, 'Geplant', 'Normal',
+                DateTime.newInstance(Date.today().addDays(4), Time.newInstance(9, 0, 0, 0)));
+            Ersatzteil__c t = setupTeilMitBestand(fix, 'RV10', 10);
+
+            insert new Reservierung__c(Einsatz__c = e.Id, Ersatzteil__c = t.Id,
+                Menge__c = 4, Status__c = 'Aktiv');
+            Lagerbestand__c zl = [SELECT Reserviert__c FROM Lagerbestand__c
+                                  WHERE Ersatzteil__c = :t.Id AND Lagerort_Typ__c = 'Zentrallager'];
+            System.assertEquals(4, zl.Reserviert__c, 'Rollup zaehlt die Aktiv-Reservierung');
+
+            // Loeschung durch denselben User (fixtureUser traegt 566-System-PS:
+            // Reservierung CUD + modifyAll) — EIN runAs-Block, kein nesting.
+            delete [SELECT Id FROM Reservierung__c WHERE Ersatzteil__c = :t.Id];
+
+            Lagerbestand__c zlNachher = [SELECT Reserviert__c FROM Lagerbestand__c
+                                         WHERE Ersatzteil__c = :t.Id AND Lagerort_Typ__c = 'Zentrallager'];
+            System.assertEquals(0, zlNachher.Reserviert__c,
+                'Gelöschte Reservierung muss den Rollup auf 0 senken');
+            System.assertEquals(true,
+                [SELECT Teile_Vollstaendig__c FROM Einsatz__c WHERE Id = :e.Id].Teile_Vollstaendig__c,
+                'Nach Loeschung ist der Einsatz wieder teilevollstaendig');
+        }
+        Test.stopTest();
+    }
 }
