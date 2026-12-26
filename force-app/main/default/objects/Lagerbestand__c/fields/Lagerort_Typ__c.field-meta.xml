@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Lagerort_Typ__c</fullName>
+    <label>Lagerort-Typ</label>
+    <description>SCRUM-566 Ersatzteilverwaltung.</description>
+    <required>true</required>
+    <type>Picklist</type>
+    <valueSet>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>Zentrallager</fullName>
+                <default>true</default>
+                <label>Zentrallager</label>
+            </value>
+            <value>
+                <fullName>Techniker_Van</fullName>
+                <default>false</default>
+                <label>Techniker_Van</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

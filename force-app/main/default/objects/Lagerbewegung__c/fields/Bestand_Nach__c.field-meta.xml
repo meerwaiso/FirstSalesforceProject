@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Bestand_Nach__c</fullName>
+    <label>Bestand (Ziel)</label>
+    <description>SCRUM-566 Ersatzteilverwaltung. Ziel bei Warenannahme/Umlagerung.</description>
+    <type>Lookup</type>
+    <referenceTo>Lagerbestand__c</referenceTo>
+    <relationshipLabel>Lagerbewegungen (Ziel)</relationshipLabel>
+    <relationshipName>Lagerbewegungen_Nach</relationshipName>
+</CustomField>

@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-566 AK10/AK3: Report-Typ fuer Einsätze mit fehlenden Teilen
+     (Teile_Vollstaendig__c) und fehlgeschlagene Einsätze
+     (Abschluss_Grund__c = Fehlendes_Ersatzteil). Shape Haus
+     SCRUM565_Einsatzuebersicht: eigener Typ ueber Einsatz__c, weil der
+     Standard-Typ keine Custom-Objekt-Felder exposelt (Haus-Befund 557).
+     Start_Zeitpunkt__c und CreatedDate sind Columns, damit
+     timeFrameFilter-dateColumn und Gruppierung aufloesen (Haus 532). -->
+<ReportType xmlns="http://soap.sforce.com/2006/04/metadata">
+    <baseObject>Einsatz__c</baseObject>
+    <category>other</category>
+    <deployed>true</deployed>
+    <description>SCRUM-566 AK3/AK10: Eine Zeile pro Einsatz mit Teile-Vollstaendig-Kennzeichnung und Abschluss-Grund — Basis fuer die AK3-Liste (naechster Termin zuerst) und den AK10-Zähler fehlender Teile.</description>
+    <label>SCRUM-566 Fehlbestand Einsätze</label>
+    <sections>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Name</field>
+            <table>Einsatz__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Kunde__c.Name</field>
+            <table>Einsatz__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Techniker__c.Name</field>
+            <table>Einsatz__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Status__c</field>
+            <table>Einsatz__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Dringlichkeit__c</field>
+            <table>Einsatz__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Start_Zeitpunkt__c</field>
+            <table>Einsatz__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Teile_Vollstaendig__c</field>
+            <table>Einsatz__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Abschluss_Grund__c</field>
+            <table>Einsatz__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>CreatedDate</field>
+            <table>Einsatz__c</table>
+        </columns>
+        <masterLabel>SCRUM-566 Fehlbestand Einsätze</masterLabel>
+    </sections>
+</ReportType>

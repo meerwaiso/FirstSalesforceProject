@@ -103,6 +103,16 @@
         <layoutColumns/>
         <style>CustomLinks</style>
     </layoutSections>
+    <relatedLists>
+        <fields>Ersatzteil__c</fields>
+        <fields>Menge__c</fields>
+        <fields>Van_Fehlbetrag__c</fields>
+        <relatedList>Verbrauch__c.Einsatz__c</relatedList>
+    </relatedLists>
+    <relatedLists>
+        <fields>Geraet__c</fields>
+        <relatedList>Einsatz_Geraet__c.Einsatz__c</relatedList>
+    </relatedLists>
     <showEmailCheckbox>false</showEmailCheckbox>
     <showHighlightsPanel>false</showHighlightsPanel>
     <showInteractionLogPanel>false</showInteractionLogPanel>

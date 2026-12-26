@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Abschluss_Grund__c</fullName>
+    <label>Abschluss-Grund</label>
+    <description>SCRUM-566 Ersatzteilverwaltung. D7: Grundlage der Monatsuebersicht (AK10 'wie viele Einsätze scheiterten an fehlendem Teil').</description>
+    <type>Picklist</type>
+    <valueSet>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>Fehlendes_Ersatzteil</fullName>
+                <default>false</default>
+                <label>Fehlendes_Ersatzteil</label>
+            </value>
+            <value>
+                <fullName>Technisch_nicht_geloest</fullName>
+                <default>false</default>
+                <label>Technisch_nicht_geloest</label>
+            </value>
+            <value>
+                <fullName>Kunde_nicht_angetroffen</fullName>
+                <default>false</default>
+                <label>Kunde_nicht_angetroffen</label>
+            </value>
+            <value>
+                <fullName>Sonstiges</fullName>
+                <default>false</default>
+                <label>Sonstiges</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

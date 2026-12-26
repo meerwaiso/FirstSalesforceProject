@@ -32,6 +32,10 @@
         <style>TwoColumnsTopToBottom</style>
     </layoutSections>
     <relatedLists>
+        <fields>Einsatz__c</fields>
+        <relatedList>Einsatz_Geraet__c.Geraet__c</relatedList>
+    </relatedLists>
+    <relatedLists>
         <fields>Former_Customer__c</fields>
         <fields>New_Customer__c</fields>
         <fields>Change_Date__c</fields>

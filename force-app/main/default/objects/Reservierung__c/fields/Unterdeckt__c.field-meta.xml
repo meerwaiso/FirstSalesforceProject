@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Unterdeckt__c</fullName>
+    <label>Unterdeckt</label>
+    <description>SCRUM-566 Ersatzteilverwaltung. System: freie Menge reichte bei Anlage nicht aus — AK3 planbar mit sichtbarem Fehlbestand.</description>
+    <defaultValue>false</defaultValue>
+    <trackTrending>false</trackTrending>
+    <type>Checkbox</type>
+</CustomField>

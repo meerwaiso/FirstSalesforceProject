@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Letzte_Bewegung__c</fullName>
+    <label>Letzte Bewegung</label>
+    <description>SCRUM-566 Ersatzteilverwaltung. System-Rollup (max CreatedDate der Bewegungen); Basis der 12-Monats-Liste (AK7).</description>
+    <trackTrending>false</trackTrending>
+    <type>Date</type>
+</CustomField>

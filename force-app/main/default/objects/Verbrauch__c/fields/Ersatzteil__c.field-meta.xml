@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Ersatzteil__c</fullName>
+    <label>Ersatzteil</label>
+    <description>SCRUM-566 Ersatzteilverwaltung.</description>
+    <required>true</required>
+    <deleteConstraint>Restrict</deleteConstraint>
+    <type>Lookup</type>
+    <referenceTo>Ersatzteil__c</referenceTo>
+    <relationshipLabel>Teilverwendungen</relationshipLabel>
+    <relationshipName>Teilverwendungen_Ersatzteil</relationshipName>
+</CustomField>

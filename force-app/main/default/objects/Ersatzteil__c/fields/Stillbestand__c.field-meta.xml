@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Stillbestand__c</fullName>
+    <label>Stillbestand</label>
+    <description>SCRUM-566 Ersatzteilverwaltung. FORMULA: true wenn nie eine Bewegung gebucht wurde ODER die letzte Bewegung mehr als 365 Tage her ist. Noetig weil ListView-Filter kein ISBLANK unterstuetzen (Abweichung vom Design-Feldspiegel, im Handoff begruendet) — Basis der AK7-Liste.</description>
+    <formula>OR( ISBLANK( Letzte_Bewegung__c ), Letzte_Bewegung__c &lt; TODAY() - 365 )</formula>
+    <type>Checkbox</type>
+</CustomField>

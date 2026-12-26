@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Korrektur_Gebucht__c</fullName>
+    <label>Korrektur gebucht</label>
+    <description>SCRUM-566 Ersatzteilverwaltung. System-Flag: Inventur_Korrektur-Bewegung gebucht.</description>
+    <defaultValue>false</defaultValue>
+    <trackTrending>false</trackTrending>
+    <type>Checkbox</type>
+</CustomField>

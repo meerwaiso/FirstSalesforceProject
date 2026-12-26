@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-566 AK10: Report-Typ fuer Lagerbestand/Lagerwert. Wert__c ist die
+     Formula-Spalte (Menge__c * Ersatzteil__r.Einstandspreis__c, Currency);
+     die FLS-Sperre (nur Lager + Serviceleitung lesen Einstandspreis/Wert)
+     gilt weiterhin — Reports respektieren FLS des Show-Users.
+     Shape Haus SCRUM561_GoodwillUebersicht. -->
+<ReportType xmlns="http://soap.sforce.com/2006/04/metadata">
+    <baseObject>Lagerbestand__c</baseObject>
+    <category>other</category>
+    <deployed>true</deployed>
+    <description>SCRUM-566 AK10: Eine Zeile je Lagerbestand-Zeile (Teil, Lagerort, Menge, Reserviert, Frei, Lagerwert) — Basis fuer die Lagerwert-Uebersicht.</description>
+    <label>SCRUM-566 Lagerwert</label>
+    <sections>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Name</field>
+            <table>Lagerbestand__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Ersatzteil__c.Name</field>
+            <table>Lagerbestand__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Lagerort_Typ__c</field>
+            <table>Lagerbestand__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Menge__c</field>
+            <table>Lagerbestand__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Reserviert__c</field>
+            <table>Lagerbestand__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Frei_Menge__c</field>
+            <table>Lagerbestand__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Wert__c</field>
+            <table>Lagerbestand__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>Techniker__c.Name</field>
+            <table>Lagerbestand__c</table>
+        </columns>
+        <columns>
+            <checkedByDefault>true</checkedByDefault>
+            <field>CreatedDate</field>
+            <table>Lagerbestand__c</table>
+        </columns>
+        <masterLabel>SCRUM-566 Lagerwert</masterLabel>
+    </sections>
+</ReportType>

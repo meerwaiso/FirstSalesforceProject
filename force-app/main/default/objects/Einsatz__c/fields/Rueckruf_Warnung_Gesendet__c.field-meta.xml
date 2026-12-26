@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Rueckruf_Warnung_Gesendet__c</fullName>
+    <label>Rueckruf-Warnung gesendet</label>
+    <description>SCRUM-566 Ersatzteilverwaltung. System-Idempotenz fuer die Rueckruf-Warnung bei Teilauswahl (AK6, Datenbasis SCRUM-564, nur lesend).</description>
+    <defaultValue>false</defaultValue>
+    <trackTrending>false</trackTrending>
+    <type>Checkbox</type>
+</CustomField>

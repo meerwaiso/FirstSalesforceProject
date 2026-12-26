@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Zahlungspflichtig__c</fullName>
+    <label>Zahlungspflichtig</label>
+    <description>SCRUM-566 Ersatzteilverwaltung. D5/AK8 Momentaufnahme bei Abschluss: NOT Account.Wartungsvertrag__c des Einsatz-Kunden.</description>
+    <defaultValue>false</defaultValue>
+    <trackTrending>false</trackTrending>
+    <type>Checkbox</type>
+</CustomField>

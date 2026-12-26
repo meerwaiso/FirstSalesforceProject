@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Teile_Vollstaendig__c</fullName>
+    <label>Teile vollstaendig</label>
+    <description>SCRUM-566 Ersatzteilverwaltung. System (AK3): false wenn eine Reservierung unterdeckt ist — Basis fuer die Lager-Liste 'Einsaetze mit fehlenden Teilen'.</description>
+    <defaultValue>false</defaultValue>
+    <trackTrending>false</trackTrending>
+    <type>Checkbox</type>
+</CustomField>

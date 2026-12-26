@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Bestand_Von__c</fullName>
+    <label>Bestand (Quelle)</label>
+    <description>SCRUM-566 Ersatzteilverwaltung. Quelle bei Verbrauch/Umlagerung/Retoure-Korrektur.</description>
+    <type>Lookup</type>
+    <referenceTo>Lagerbestand__c</referenceTo>
+    <relationshipLabel>Lagerbewegungen (Quelle)</relationshipLabel>
+    <relationshipName>Lagerbewegungen_Von</relationshipName>
+</CustomField>

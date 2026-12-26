@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Van_Fehlbetrag__c</fullName>
+    <label>Van-Fehlbetrag</label>
+    <description>SCRUM-566 Ersatzteilverwaltung. System: nicht deckbarer Anteil -> Bestandsdifferenz (AK5).</description>
+    <precision>8</precision>
+    <scale>0</scale>
+    <trackTrending>false</trackTrending>
+    <type>Number</type>
+    <unique>false</unique>
+</CustomField>

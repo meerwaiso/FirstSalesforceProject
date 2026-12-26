@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-566 AK10/AK8: zahlungspflichtige Verbrauchspositionen —
+     Filter Zahlungspflichtig__c = 1 (Checkbox-Value-Konvention Haus 483),
+     Gruppierung Einsatz. Shape Haus SCRUM561. -->
+<Report xmlns="http://soap.sforce.com/2006/04/metadata">
+    <columns>
+        <field>Verbrauch__c$Name</field>
+    </columns>
+    <columns>
+        <field>Verbrauch__c$Ersatzteil__c.Name</field>
+    </columns>
+    <columns>
+        <aggregateTypes>Sum</aggregateTypes>
+        <field>Verbrauch__c$Menge__c</field>
+    </columns>
+    <columns>
+        <field>Verbrauch__c$Van_Fehlbetrag__c</field>
+    </columns>
+    <description>SCRUM-566 AK8: Abrechnungspositionen — nur Verbrauch mit Zahlungspflichtig-Kennzeichnung, gruppiert nach Einsatz, Summe Menge. Report-Level-Sharing ist Org-Schritt.</description>
+    <filter>
+        <criteriaItems>
+            <column>Verbrauch__c$Zahlungspflichtig__c</column>
+            <columnToColumn>false</columnToColumn>
+            <isUnlocked>false</isUnlocked>
+            <operator>equals</operator>
+            <value>1</value>
+        </criteriaItems>
+        <language>en_US</language>
+    </filter>
+    <format>Summary</format>
+    <groupingsDown>
+        <field>Verbrauch__c$Einsatz__c.Name</field>
+        <sortOrder>Asc</sortOrder>
+    </groupingsDown>
+    <name>SCRUM566_AK8_Positionen</name>
+    <params>
+        <name>co</name>
+        <value>1</value>
+    </params>
+    <reportType>SCRUM566_Verbrauch__c</reportType>
+    <scope>organization</scope>
+    <showDetails>true</showDetails>
+    <showGrandTotal>true</showGrandTotal>
+    <showSubTotals>true</showSubTotals>
+    <timeFrameFilter>
+        <dateColumn>Verbrauch__c$CreatedDate</dateColumn>
+        <endDate>2099-12-31</endDate>
+        <interval>INTERVAL_CUSTOM</interval>
+        <startDate>2000-01-01</startDate>
+    </timeFrameFilter>
+</Report>
