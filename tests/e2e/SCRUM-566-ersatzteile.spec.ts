@@ -113,10 +113,12 @@ test.describe('SCRUM-566 Ersatzteilverwaltung (Tester-E2E)', () => {
       ).toBeVisible({ timeout: 15000 });
     }
     // Auslauf-Flag gesetzt und Nachfolger-Link zeigt auf das Nachfolge-Teil.
-    await expect(
-      page.locator('li').filter({ hasText: /^Auslauf True/ }).first(),
+    // (ariaSnapshot statt li-Filter: DOM-Text des Listitems hat andere Whitespace-Struktur.)
+    const detailsSnap = await page.locator('body').ariaSnapshot();
+    expect(
+      detailsSnap,
       'Auslauf-Kennung muss als gesetzt (True) gerendert werden'
-    ).toBeVisible({ timeout: 15000 });
+    ).toMatch(/Auslauf\s+True/);
     const nachfolger = page.getByRole('link', { name: NEU_NAME });
     await expect(
       nachfolger,
