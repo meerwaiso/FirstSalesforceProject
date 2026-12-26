@@ -362,4 +362,65 @@ private class SCRUM566ReservierungTest {
         }
         Test.stopTest();
     }
+
+    /**
+     * AK6 Rueckruf-Warnung (Handler pruefeRueckrufWarnung): Reserviert ein
+     * User fuer einen Einsatz, dessen Geraet einen OFFENEN Rueckruf hat, muss
+     * Einsatz__c.Rueckruf_Warnung_Gesendet__c gesetzt + Meldung an die
+     * Techniker-PS gehen. Fixture nach Haus-ak6 (566VerbrauchTest):
+     * Product2-Seed im eigenen Savepoint (SCRUM-550), Geraete-Stammdaten als
+     * 564-QM-User, ADP-Zeile manuell (Recall NICHT freigeben -> keine
+     * Scope-Generierung, kein Unique-Konflikt).
+     */
+    @isTest
+    static void ak6_rueckrufWarnungBeiReservierungFuerGeraetMitOffenemRueckruf() {
+        Product2 p566;
+        System.runAs(new User(Id = UserInfo.getUserId())) {
+            p566 = new Product2(Name = 'P-566-RV11-' + System.now().getTime(),
+                ProductCode = 'P566RV11', IsActive = true, Family = 'SCR566');
+            insert p566;
+        }
+        User fix = SCRUM566TestFixtures.fixtureUser('rv11');
+        User geraete = SCRUM566TestFixtures.geraeteUser('rv11g');
+        Id kundeId;
+        Id einsatzId;
+        Id teilId;
+        Test.startTest();
+        System.runAs(fix) {
+            Account k = SCRUM566TestFixtures.kunde('Kunde RV11');
+            kundeId = k.Id;
+            Einsatz__c e = SCRUM566TestFixtures.einsatz(k.Id, fix.Id, 'Geplant', 'Normal',
+                DateTime.newInstance(Date.today().addDays(5), Time.newInstance(9, 0, 0, 0)));
+            einsatzId = e.Id;
+            Ersatzteil__c t = setupTeilMitBestand(fix, 'RV11', 5);
+            teilId = t.Id;
+        }
+        // Geraet + Recall + offene ADP-Zeile (QM_Manage-CUD) + Einsatz-Geraet
+        // (565-Disp-CUD) — Serial-Bereich des Recalls passt NICHT zum Geraet,
+        // damit eine spaetere Freigabe keine Scope-Zeile erzeugt.
+        System.runAs(geraete) {
+            Delivered_Device__c g = new Delivered_Device__c(
+                Product__c = p566.Id,
+                Customer__c = kundeId,
+                Serial_Number__c = 'SN-566-RV11-' + System.now().getTime(),
+                Delivery_Date__c = Date.today().addDays(-30));
+            insert g;
+            Recall__c r = new Recall__c(Product__c = p566.Id,
+                Problem_Description__c = 'RV11: Test', Severity__c = 'Standard',
+                Serial_From__c = 'SN-566-OTHER-0', Serial_To__c = 'SN-566-OTHER-9');
+            insert r;
+            insert new Affected_Device__c(Recall__c = r.Id, Device__c = g.Id,
+                Account__c = kundeId, Status__c = 'Open');
+            insert new Einsatz_Geraet__c(Einsatz__c = einsatzId, Geraet__c = g.Id);
+        }
+        System.runAs(fix) {
+            insert new Reservierung__c(Einsatz__c = einsatzId, Ersatzteil__c = teilId,
+                Menge__c = 1, Status__c = 'Aktiv');
+        }
+        Test.stopTest();
+        System.assertEquals(true,
+            [SELECT Rueckruf_Warnung_Gesendet__c FROM Einsatz__c
+              WHERE Id = :einsatzId].Rueckruf_Warnung_Gesendet__c,
+            'Reservierung fuer Geraet mit offenem Rueckruf muss die Warnung als gesendet markieren');
+    }
 }
