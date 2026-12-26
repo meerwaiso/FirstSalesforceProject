@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Nachfolger__c</fullName>
+    <label>Nachfolger-Teil</label>
+    <description>SCRUM-566 Ersatzteilverwaltung. Self-Lookup: Auslauf-Teil zeigt auf Nachfolger; Restbestand bleibt buchbar (AK1).</description>
+    <type>Lookup</type>
+    <referenceTo>Ersatzteil__c</referenceTo>
+    <relationshipLabel>Nachfolge-Teile</relationshipLabel>
+    <relationshipName>Ersatzteile_Nachfolger</relationshipName>
+</CustomField>

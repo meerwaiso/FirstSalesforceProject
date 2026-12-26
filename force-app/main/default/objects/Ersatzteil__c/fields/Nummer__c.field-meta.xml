@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Nummer__c</fullName>
+    <label>Teilenummer</label>
+    <description>SCRUM-566 Ersatzteilverwaltung. Fachlich vergebene Nummer (Lieferanten-Nummernkreis), case-insensitive eindeutig (Trigger-Check + Unique-Index).</description>
+    <length>40</length>
+    <required>true</required>
+    <trackTrending>false</trackTrending>
+    <type>Text</type>
+    <unique>true</unique>
+</CustomField>

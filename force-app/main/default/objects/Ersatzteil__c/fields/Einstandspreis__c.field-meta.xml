@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Einstandspreis__c</fullName>
+    <label>Einstandspreis</label>
+    <description>SCRUM-566 Ersatzteilverwaltung. Vertraulich (D2): FLS nur Lager + Serviceleitung.</description>
+    <precision>12</precision>
+    <scale>2</scale>
+    <trackTrending>false</trackTrending>
+    <type>Currency</type>
+</CustomField>

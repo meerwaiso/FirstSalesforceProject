@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>System_Menge__c</fullName>
+    <label>System-Menge</label>
+    <description>SCRUM-566 Ersatzteilverwaltung. Snapshot zum Erfassungszeitpunkt (System).</description>
+    <precision>10</precision>
+    <scale>0</scale>
+    <trackTrending>false</trackTrending>
+    <type>Number</type>
+    <unique>false</unique>
+</CustomField>

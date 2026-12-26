@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Lagerort_Typ_Techniker_Pflicht</fullName>
+    <active>true</active>
+    <description>SCRUM-566 Ersatzteilverwaltung. Lagertyp Techniker_Van genau dann wenn Techniker gefuellt (Design).</description>
+    <errorConditionFormula>OR( AND( ISPICKVAL( Lagerort_Typ__c, &quot;Techniker_Van&quot; ), ISBLANK( Techniker__c ) ), AND( ISPICKVAL( Lagerort_Typ__c, &quot;Zentrallager&quot; ), NOT( ISBLANK( Techniker__c ) ) ) )</errorConditionFormula>
+    <errorMessage>Techniker-Van-Zeilen muessen einen Techniker haben; Zentrallager-Zeilen keinen.</errorMessage>
+</ValidationRule>

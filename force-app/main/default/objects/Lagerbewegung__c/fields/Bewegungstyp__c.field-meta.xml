@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Bewegungstyp__c</fullName>
+    <label>Bewegungstyp</label>
+    <description>SCRUM-566 Ersatzteilverwaltung.</description>
+    <required>true</required>
+    <type>Picklist</type>
+    <valueSet>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>Warenannahme</fullName>
+                <default>false</default>
+                <label>Warenannahme</label>
+            </value>
+            <value>
+                <fullName>Umlagerung</fullName>
+                <default>false</default>
+                <label>Umlagerung</label>
+            </value>
+            <value>
+                <fullName>Verbrauch</fullName>
+                <default>false</default>
+                <label>Verbrauch</label>
+            </value>
+            <value>
+                <fullName>Retoure</fullName>
+                <default>false</default>
+                <label>Retoure</label>
+            </value>
+            <value>
+                <fullName>Korrektur</fullName>
+                <default>false</default>
+                <label>Korrektur</label>
+            </value>
+            <value>
+                <fullName>Inventur_Korrektur</fullName>
+                <default>false</default>
+                <label>Inventur_Korrektur</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

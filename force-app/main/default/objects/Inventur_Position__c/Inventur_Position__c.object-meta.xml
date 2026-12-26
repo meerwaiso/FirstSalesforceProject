@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>SCRUM-566 Ersatzteilverwaltung. Je Teil eine Position; System_Menge__c ist Snapshot zum Erfassungszeitpunkt (D4: Bewegungen zwischen Erfassung und Bestaetigung fuehren zu keiner falschen Korrektur). Sharing erbt vom Master.</description>
+    <enableHistory>false</enableHistory>
+    <label>Inventur-Position</label>
+    <pluralLabel>Inventur-Positionen</pluralLabel>
+    <nameField>
+        <label>Inventur-Position-Nr.</label>        <displayFormat>IVP-{0000}</displayFormat>
+        <type>AutoNumber</type>
+    </nameField>
+    <sharingModel>ControlledByParent</sharingModel>
+</CustomObject>

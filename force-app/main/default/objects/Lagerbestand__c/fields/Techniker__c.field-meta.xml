@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Techniker__c</fullName>
+    <label>Techniker (Van)</label>
+    <description>SCRUM-566 Ersatzteilverwaltung. Bei Lagertyp Techniker_Van Pflicht (ValRule); eine Zeile je Techniker.</description>
+    <type>Lookup</type>
+    <referenceTo>User</referenceTo>
+    <relationshipLabel>Lagerbestaende (Techniker)</relationshipLabel>
+    <relationshipName>Lagerbestaende_Techniker</relationshipName>
+</CustomField>

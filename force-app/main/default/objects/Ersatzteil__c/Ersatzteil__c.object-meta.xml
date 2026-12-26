@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>SCRUM-566 Ersatzteilverwaltung. Stammdaten je Teil; Bestand liegt nur in Lagerbestand__c. OWD Private, Zugriff ueber PS.</description>
+    <enableHistory>false</enableHistory>
+    <label>Ersatzteil</label>
+    <pluralLabel>Ersatzteile</pluralLabel>
+    <nameField>
+        <label>Bezeichnung</label>        <type>Text</type>
+    </nameField>
+    <sharingModel>Private</sharingModel>
+</CustomObject>

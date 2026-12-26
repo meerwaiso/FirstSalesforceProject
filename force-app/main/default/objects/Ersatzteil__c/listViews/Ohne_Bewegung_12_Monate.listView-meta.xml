@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ListView xmlns="http://soap.sforce.com/2006/04/metadata">
+    <columns>NAME</columns>
+    <columns>Nummer__c</columns>
+    <columns>Geraetetypen__c</columns>
+    <columns>Hersteller__c</columns>
+    <columns>Auslauf__c</columns>
+    <columns>Letzte_Bewegung__c</columns>
+    <columns>Stillbestand__c</columns>
+    <columns>Mindestmenge__c</columns>
+    <fullName>Ohne_Bewegung_12_Monate</fullName>
+    <filterScope>Everything</filterScope>
+    <filters>
+        <field>Stillbestand__c</field>
+        <operation>equals</operation>
+        <value>1</value>
+    </filters>
+    <label>Ohne Bewegung 12 Monate</label>
+</ListView>

@@ -16,3 +16,10 @@
 - Worktree: `.wt/scr566` (Shared-Checkout liegt auf feature/SCRUM-424 — nicht anfassen).
 - Offene Org-Steps (nicht blockierend): Report-Level-Sharing, öffentliche Gruppen-Membership,
   PS-Zuweisung an devops-agent + Meerwais Osmani (Test-Org) bzw. Prod beim Release.
+
+## Developer-Notizen (SCRUM-566)
+- Worktree: /home/fino/wt-566 auf feature/SCRUM-566-ersatzteile (Branch vom Architect, Design ea4805f).
+- Phase 1 (Objekte+Felder+ValRules+ListView) generiert via Scratch-Skript; Abweichung: Formula-Checkbox
+  Ersatzteil__c.Stillbestand__c statt ListView-Filter `Letzte_Bewegung__c < TODAY-365 OR blank`
+  (ListView-Meta kann kein ISBLANK/OR-blank) — im Handoff begründet.
+- Org: Test-Org = devops-agent@cline.test (Connected). Prod-Org existiert, NICHT anfassen.
