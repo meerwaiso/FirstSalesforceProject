@@ -19,9 +19,6 @@
     <columns>
         <field>Einsatz__c$Dringlichkeit__c</field>
     </columns>
-    <columns>
-        <field>Einsatz__c$Start_Zeitpunkt__c</field>
-    </columns>
     <description>SCRUM-566 AK3: Einsätze, deren Teile (noch) nicht vollstaendig reserviert sind — Liste "naechster Termin zuerst" (Start_Zeitpunkt aufsteigend) fuer die Disposition. Report-Level-Sharing ist Org-Schritt.</description>
     <filter>
         <criteriaItems>

@@ -25,7 +25,7 @@
         <aggregateTypes>Sum</aggregateTypes>
         <field>Lagerbestand__c$Wert__c</field>
     </columns>
-    <description>SCRUM-566 AK10: Lagerwert — Bestandswert je Lagerort (Summe Wert__c = Menge x Einstandspreis), Gruppierung nach Lagerort-Typ. Nur fuer Rollen mit FLS auf Einstandspreis/Wert__c (Lager, Serviceleitung) inhaltlich sichtbar. Report-Level-Sharing ist Org-Schritt.</description>
+    <description>SCRUM-566 AK10: Lagerwert — Summe Wert__c (Menge x Einstandspreis) je Lagerort, Gruppierung Lagerort-Typ. Nur fuer Rollen mit FLS auf Wert__c (Lager, Serviceleitung) inhaltlich sichtbar.</description>
     <format>Summary</format>
     <groupingsDown>
         <field>Lagerbestand__c$Lagerort_Typ__c</field>
