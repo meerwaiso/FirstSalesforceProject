@@ -114,9 +114,16 @@ public without sharing class VerbrauchService {
                 }
             }
             Decimal fehlBetrag = v.Menge__c - gebucht;
+            // Snapshot-Persistenz (D5/AK8): Der record MUSS gedrafted werden, wenn
+            // ein Kunde existiert — sonst bleibt der oben gesetzte
+            // Zahlungspflichtig-Wert nur im Speicher und die Zahlungspflicht ist
+            // fuer Office unsichtbar, wenn alles aus dem Van kam.
+            if (e != null && e.Kunde__c != null
+                && !zuAktualisierenVerbrauch.contains(v)) {
+                zuAktualisierenVerbrauch.add(v);
+            }
             if (fehlBetrag > 0) {
                 v.Van_Fehlbetrag__c = fehlBetrag;
-                zuAktualisierenVerbrauch.add(v);
                 Bestandsdifferenz__c d = new Bestandsdifferenz__c(
                     Ersatzteil__c = v.Ersatzteil__c,
                     Einsatz__c = v.Einsatz__c,

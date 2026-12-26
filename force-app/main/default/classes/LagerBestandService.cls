@@ -118,14 +118,18 @@ public without sharing class LagerBestandService {
             Ersatzteil__c teil = teile.get(teilId);
             Lagerbestand__c zl = zlByTeil.get(teilId);
             if (zl == null || teil.Mindestmenge__c == null) continue;
-            Decimal frei = zl.Menge__c - zl.Reserviert__c;
+            // Null-sicher: Reserviert__c hat keinen DefaultValue (gemessen Feld-Meta),
+            // Mindestmeldung_Ausgeloest__c kann null sein -> Unboxing-NPE (Run 1, Zeile 121).
+            Decimal reserviert = zl.Reserviert__c == null ? 0 : zl.Reserviert__c;
+            Decimal frei = (zl.Menge__c == null ? 0 : zl.Menge__c) - reserviert;
+            Boolean gemeldet = teil.Mindestmeldung_Ausgeloest__c == true;
             if (frei < teil.Mindestmenge__c) {
-                if (!teil.Mindestmeldung_Ausgeloest__c) {
+                if (!gemeldet) {
                     teil.Mindestmeldung_Ausgeloest__c = true;
                     zuAktualisieren.add(teil);
                     meldungen.add(ErsatzteilNotify.bodyMindestmenge(teil.Nummer__c, frei, teil.Mindestmenge__c));
                 }
-            } else if (teil.Mindestmeldung_Ausgeloest__c) {
+            } else if (gemeldet) {
                 // Auffuellung: Flag zuruecksetzen, damit erneutes Unterschreiten erneut meldet.
                 teil.Mindestmeldung_Ausgeloest__c = false;
                 zuAktualisieren.add(teil);

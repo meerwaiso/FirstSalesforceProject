@@ -75,8 +75,11 @@ public without sharing class ErsatzteilNotify {
         if (recipients.isEmpty()) {
             return 0;
         }
-        if (Limits.getEmailInvocations() < 1) {
-            return 0; // Haus 547: Limit erschöpft -> Versand entfaellt, Traceability bleibt
+        // Haus 547: RESTKAPAZITAET pruefen (Limit - benutzt), nicht den Benutzzaehler.
+        Integer emailRest = Limits.getLimitEmailInvocations()
+            - Limits.getEmailInvocations();
+        if (emailRest <= 0) {
+            return 0; // Limit erschoepft -> Versand entfaellt, Traceability bleibt im Objekt
         }
         List<Messaging.SingleEmailMessage> mails = new List<Messaging.SingleEmailMessage>();
         // Apex hat KEIN List.subList (Haus 547): manueller Slice.

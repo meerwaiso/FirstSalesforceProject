@@ -23,3 +23,20 @@
   Ersatzteil__c.Stillbestand__c statt ListView-Filter `Letzte_Bewegung__c < TODAY-365 OR blank`
   (ListView-Meta kann kein ISBLANK/OR-blank) — im Handoff begründet.
 - Org: Test-Org = devops-agent@cline.test (Connected). Prod-Org existiert, NICHT anfassen.
+- Phase 2 (Apex, Commit 05ffba0): 11 Klassen + 8 Trigger deployed (NoTestRun), Trigger Active per ApexTrigger-SOQL.
+- Phase 3 (Commit 9713e75): 6 PS (SCRUM566_Lager/Techniker/Disposition/Service/Serviceleitung/System) + 5 Klassendeploy;
+  alle 6 PS an beide Test-Org-User zugewiesen (12 PSA-Zeilen), Read-back: Ersatzteil-Fixture + fls-check.sh.
+- Phase 4 (Tests): 5 Testklassen + Fixtures. Compiliert (NoTestRun-Dryrun Succeeded), deployt 0AfWU00000eEw8L0AS.
+  - Apex hat KEINE Varargs: mkUser(String, List<String>) statt String... — Compile-Fehler "Invalid type: String...".
+  - Umlaute in Methodennamen illegal ("Invalid character in identifier") → Ueber/Waehrend.
+  - SOQL-Relationship auf Inventur_Position__c.Inventur__c heißt `Inventur__r` (relationshipName Inventur_Positionen
+    ist der Child-Name; Parent-Path = Inventur__r).
+  - System.runAs braucht User-Objekt, nicht Id.
+  - cls-meta.xml (apiVersion 62.0) JEDER neuen Klasse beilegen — Deploy sonst "File not found".
+  - VerbrauchService-Fix (Phase 4): Zahlungspflichtig-Snapshot wird jetzt bei JEDEM Verbrauch persistiert
+    (vorher nur bei Fehlbetrag>0) — AK8 verlangt Sichtbarkeit für jedes Teil.
+  - PS-Feinschliff uncommitted→deployed: Disposition Einsatz__c allowEdit=true; Lager Abschluss_Grund editable=false;
+    Techniker Ersatzteil-Stammdaten editable=false (read-only UI), Letzte_Bewegung/Mindestmeldung editierbar
+    (Trigger-Rollup im User-Kontext, Lektion 436/437/505).
+- AK10-Reports: NICHT in diesem Branch gebaut (offener Punkt im Design; Report-Level-Sharing ist Org-Step).
+  Im Handoff an Architect kennzeichnen.

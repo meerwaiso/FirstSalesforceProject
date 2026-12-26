@@ -85,7 +85,9 @@ public without sharing class ReservierungsService {
         Map<Id, Decimal> batchReserviert = new Map<Id, Decimal>();
         for (Reservierung__c r : neue) {
             Lagerbestand__c zl = zlByTeil.get(r.Ersatzteil__c);
-            Decimal frei = (zl == null ? 0 : (zl.Menge__c - zl.Reserviert__c))
+            // Null-sicher (Reserviert__c kann fuer Alt-Zaetze null sein — Run 1 NPE):
+            Decimal frei = (zl == null ? 0 : ((zl.Menge__c == null ? 0 : zl.Menge__c)
+                - (zl.Reserviert__c == null ? 0 : zl.Reserviert__c)))
                 - (batchReserviert.containsKey(r.Ersatzteil__c) ? batchReserviert.get(r.Ersatzteil__c) : 0);
             batchReserviert.put(r.Ersatzteil__c,
                 (batchReserviert.containsKey(r.Ersatzteil__c) ? batchReserviert.get(r.Ersatzteil__c) : 0) + r.Menge__c);
@@ -145,7 +147,8 @@ public without sharing class ReservierungsService {
         for (Lagerbestand__c z : [SELECT Id, Ersatzteil__c, Menge__c, Reserviert__c
                                   FROM Lagerbestand__c
                                   WHERE Lagerort_Typ__c = 'Zentrallager' AND Ersatzteil__c IN :ersatzteilIds]) {
-            freiJeTeil.put(z.Ersatzteil__c, z.Menge__c - z.Reserviert__c);
+            freiJeTeil.put(z.Ersatzteil__c,
+                (z.Menge__c == null ? 0 : z.Menge__c) - (z.Reserviert__c == null ? 0 : z.Reserviert__c));
         }
         // Running-Summe je Teil: Reservierungen werden in Prioritätsreihenfolge gedeckt,
         // bis die freie ZL-Menge aufgebraucht ist.
