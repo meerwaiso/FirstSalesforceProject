@@ -16,6 +16,33 @@ Was in der Prod-Org angekommen ist — neueste Auslieferung oben.
 
 <!-- Neue Eintraege hier oben einfuegen, direkt unter dieser Zeile. -->
 
+## 27.12.2026 — Buendel-Release: Product Recall, Einsatzplanung fuer Servicetechniker, Ersatzteilverwaltung (SCRUM-564, SCRUM-565, SCRUM-566) + Layout-/Related-List-Fixes (SCRUM-567, SCRUM-568) + Duplikatregeln-Testfix (SCRUM-569)
+
+**Was sich aendert (je Ticket)**
+- **SCRUM-564 Product Recall:** Neue Objekt-Kette fuer Geraete-Recalls: gelieferter Geraete-Register pro Kunde, Recall mit Genehmigungs-Kette (QM-Leiter gibt frei), betroffene Geraete, Aufloesung pro Geraet (mit Korrektur-Historie) und Kundenkontakt-Erfassung; jeder Korrektur-Schritt wird unveraenderlich protokolliert. Auf dem Account das Kennzeichen „Gefaehrlicher Recall aktiv", auf dem Fall die Recall-Gefahr-Anzeige; neue Recall-Uebersicht (eigener Tab) und ein Recall-Panel auf der Fall-Seite. Taeglich 07:00 laeuft ein Deadline-Batch, der offene Recall-Kunden fristgerecht benachrichtigt und eskaliert.
+- **SCRUM-565 Einsatzplanung fuer Servicetechniker:** Neue Objekt-Kette „Technikerbesuch" (Einsatz) mit Planungsseite (Techniker-Vorschlaege nach Qualifikation und Verfuegbarkeit), SLA-Endtermin und einem nachtlichen Batch (01:30) fuer SLA- und Qualifikations-Warnungen; Historie und Korrekturen je Besuch werden nachgefuehrt. Neuer Tab „Meine Einsaetze" fuer Techniker; die Disposition sieht alle Einsaetze.
+- **SCRUM-566 Ersatzteilverwaltung:** Lagerbestand pro Ersatzteil ueber Bewegungen (Einlagern/Auslagern/Umbuchen), Reservierung von Teilen fuer Einsatztermine, Verbrauchserfassung je Einsatz, Inventur mit Freigabe durch die Serviceleitung, plus Lagerberichte (Lagerwert, Bewegungshistorie, meistverbaute Teile, fehlende Teile je Einsatz).
+- **SCRUM-567 (Bugfix):** Die Record-Layouts der neuen Ersatzteil-Objekte zeigen jetzt alle Felder — der Nachfolger-Hinweis (Auslauf-Teil) auf der Ersatzteil-Seite ist sichtbar.
+- **SCRUM-568 (Bugfix):** UI-Pfad von Geraet zu verbauten Teilen: die Delivered-Device-Seite listet die Einsaetze, die das Geraet benutzt hat; die Einsatz-Seite listet die verbauten Teile.
+- **SCRUM-569 (nur Tests):** Test-Fixtures von den aktiven Duplikatregeln geloest — keine Nutzer-Aenderung; haelt die nachtliche Prod-Pruefung gruen.
+
+**Wo man es sieht**
+- Neue Tabs: Recall, Meine Einsaetze, Ersatzteil, Inventur, Lagerbestand (Objektansichten mit den Layouts von 567).
+- Fall-Seite: Recall-Panel; Account-Seite: Recall-Kennzeichen; Delivered-Device-/Einsatz-Seiten: verwandte Listen (568).
+- Reports im Ordner „Service": drei Einsatz-Reports (Monatsuebersicht, Neuplanung, Absagegruende) + sechs Ersatzteil-/Lager-Reports.
+- Geplante Jobs: taeglich 07:00 (Recall-Deadlines) und taeglich 01:30 (Einsatz-SLA/Warnungen) — in Prod als WAITING verifiziert.
+- Permission Sets: 18 neue Rollen-PS (Recall/Einsatz/Ersatzteil je Rolle), jeweils beiden Org-Usern zugewiesen.
+
+**Was bewusst fehlt**
+- Der Feiertagskalender (Feiertag__c) ist leer — Deadline-/SLA-Batches behandeln bis zur Pflege alle Tage als Werkstage (offene Daten-Entscheidung: wer pflegt, welches Bundesland).
+- Oeffentliche Gruppen fuer Lager-/Techniker-/Dispositions-Rollen: nicht angelegt (Zwei-User-Org; die PS tragen den Zugriff).
+- Report-Level-Sharing: der Ordner „Service" ist fuer Meerwais Osmani freigegeben (View) — Einzel-Shares je Report waeren redundant.
+
+**Belege**
+- Deploy 0Afg500000I6oe5CAB: Validierung RunSpecifiedTests 110/110 Tests, Quick Deploy 373/373 Komponenten, Read-back 50 Klassen + 18 Trigger buchstabengleich zum Repo.
+- Bundle-Basis: Commit 8076bc6 (Tag release/2026-12-27-buendel), enthaelt den von dir genehmigten FlexiPage-Fix fuer 564 (Prod lehnte die Property „label" am Tabset ab; Shape ohne label war im selben Paket bewiesen).
+- SCRUM-530 war bereits live in Prod (gemessen 27.12.: Klassen-Body identisch zum Repo, Klassen-LAST_MODIFIED 15.12.) — nicht Teil dieses Deploys.
+
 ## 25.12.2026 — Buendel-Release: Referenzkunden, Besuchsinformation, Gutmachungs-Geste, Rahmenvertraege (SCRUM-555, SCRUM-560, SCRUM-561, SCRUM-562) + tmpVar1-Fix der Follow-up-Ueberwachung (SCRUM-563)
 
 **Was sich aendert (je Ticket)**
