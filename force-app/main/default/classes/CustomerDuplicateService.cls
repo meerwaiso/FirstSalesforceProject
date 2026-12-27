@@ -49,9 +49,36 @@ public without sharing class CustomerDuplicateService {
     // Codepoint zurück ('abc'.charAt(1) == 98, instanceof Integer) — die
     // Vergleichskette ist damit identisch, nur ohne Allokation pro Zeichen;
     // behaltene Zeichen brauchen für den Append weiter substring(i, i+1).
+    //
+    // SCRUM-570 Fast-Path: Ist JEDES Zeichen bereits im Keep-Set
+    // (a-z, 0-9, plus '.' bei Domains), braucht der String weder Folding
+    // noch Weglassen — das Normalisierte ist der Input selbst. Messgrund:
+    // der ac20-2000er-Leaf-Insert normalisiert ~18k Strings pro
+    // Klassendurchlauf (candidatesFor + After-Insert-Pairing), jeder über
+    // Parts-Liste + substring pro Zeichen + Join (Log
+    // 07LWU00000R5q1e2AB: Guard 8,68 s von 14,07 s Leaf-Phase).
+    // Pass 1 scannt Codepoints via charAt (keine Allokation, Break beim
+    // ersten Nicht-Keep-Zeichen); nur Strings, die tatsächlich Zeichen
+    // verlieren oder falten müssen, laufen durch den Legacy-Parts-Walk —
+    // identische Ausgabe (Pass 2 prüft dasselbe Keep-Prädikat auf dem
+    // lower-Case-String; alle-Keep heißt: die Parts wären exakt die
+    // Zeichen von low, der Join also low selbst).
     static String normalize(String raw, Boolean keepDot) {
-        if (raw == null) {
+        if (raw == null || raw == '') {
             return '';
+        }
+        Integer len = raw.length();
+        Boolean allKeep = true;
+        for (Integer i = 0; i < len; i++) {
+            Integer cp = raw.charAt(i);
+            if (!((cp >= 97 && cp <= 122) || (cp >= 48 && cp <= 57)
+                  || (keepDot && cp == 46))) {
+                allKeep = false;
+                break;
+            }
+        }
+        if (allKeep) {
+            return raw;
         }
         String low = raw.toLowerCase();
         // StringBuilder existiert in Apex NICHT (compile-gemessen 2026-12-11,
@@ -365,10 +392,21 @@ public without sharing class CustomerDuplicateService {
         Set<Id> seen = new Set<Id>();
         Set<String> cityKeys = new Set<String>();
         Set<String> webKeys = new Set<String>();
+        // SCRUM-570: die Citylessness-Prüfung (Rule C) läuft IM ERSTEN
+        // Loop mit — vorher normalisierte sie jeden Record ein zweites
+        // Mal in einem eigenen Loop (~200 normCity pro 200er-Chunk,
+        // ac20: 10 Chunks). Gleiches Prädikat auf denselben Werten,
+        // nur einmal berechnet; das Ergebnis (Boolean) ist identisch,
+        // weil der alte Loop pro Record nur normCity(txt(BillingCity))
+        // evaluated und hier dieselbe Funktion dasselbe Feld prüft.
+        Boolean cityless = false;
         for (Account rec : recs) {
-            String city = normCity(txt(rec.BillingCity));
+            String cityRaw = txt(rec.BillingCity);
+            String city = normCity(cityRaw);
             if (city != '') {
-                cityKeys.add(txt(rec.BillingCity));
+                cityKeys.add(cityRaw);
+            } else {
+                cityless = true;
             }
             String web = normWeb(txt(rec.Website));
             if (web != '') {
@@ -404,13 +442,7 @@ public without sharing class CustomerDuplicateService {
         // Rule C candidates: a record without a city has no city key to share, so its
         // candidates are the other city-less records (PO comment 24132). Third query, only
         // when such a record is actually being saved - governor: at most one SOQL per rule.
-        Boolean cityless = false;
-        for (Account rec : recs) {
-            if (normCity(txt(rec.BillingCity)) == '') {
-                cityless = true;
-                break;
-            }
-        }
+        // (SCRUM-570: das cityless-Boolean kommt jetzt aus dem ersten Loop oben.)
         if (cityless) {
             try {
                 for (Account cand : [select Id, Name, BillingCity, Website from Account

@@ -20,19 +20,24 @@
  *
  * Bulk: eine Schleife, null SOQL, kein DML, keine Collection-Alloc über
  * die Record-Zahl hinaus → bulk-sicher bis 200/10k.
+ *
+ * SCRUM-570 (CPU): die Feldvergleiche laufen TYPISIERT auf den Account-
+ * Feldern statt über acct.get('<Name>')-Schleifen über Feldnamen-Listen.
+ * Gemessen (Log 07LWU00000R5q1e2AB, ac20-Leaf-Phase): 1,23 s CPU auf
+ * 20 Invocations — der generische get()-Zugang löst pro Feld einen
+ * Describe-Map-Lookup auf; typisierter Zugriff ist direktes Feld
+ * (gemessen an SCRUM-529 normalize-Vergleichen: Allokation/Dispatch
+ * pro Aufruf). Identische Semantik, Zeile für Zeile erhalten:
+ * - Update-Pfad: != auf dem typed Feld ist für String/Date/Boolean
+ *   verhaltensgleich zu != auf den get()-Ergebnissen (null-Vergleich
+ *   inklusive, Apex-String-Vergleich ist null-sicher).
+ * - Insert-Pfad blank-Semantik (isBlankValue, gemessen 2026-12-24):
+ *   Checkbox false zählt als blank (Default ist KEINE erfasste
+ *   Information, AC6); Text null oder '' zählt als blank; Date zählt
+ *   nur null als blank (String.valueOf eines Date-Werts ist nie '').
  */
 public with sharing class AccountVisitInfoHandler {
 
-    private static final List<String> USER_FIELDS = new List<String>{
-        'Besuch_Anmeldung_Erforderlich__c',
-        'Besuch_Anmeldung_Ansprechpartner__c',
-        'Besuch_Schutzausruestung_Erforderlich__c',
-        'Besuch_Ankunftshinweis__c'
-    };
-    private static final List<String> AUDIT_FIELDS = new List<String>{
-        'Besuch_Aenderung_Am__c',
-        'Besuch_Aenderung_Von__c'
-    };
     private static final String GUARD_MESSAGE =
         'Besuchsinformation: Der Änderungsnachweis wird systemseitig geführt '
         + 'und kann nicht manuell geändert werden.';
@@ -72,55 +77,49 @@ public with sharing class AccountVisitInfoHandler {
         }
     }
 
+    // Update-Vergleich der 4 User-Felder, typisiert (SCRUM-570).
     private static Boolean anyUserFieldChanged(Account acct, Account old) {
-        for (String f : USER_FIELDS) {
-            if (acct.get(f) != old.get(f)) {
-                return true;
-            }
-        }
-        return false;
+        return acct.Besuch_Anmeldung_Erforderlich__c != old.Besuch_Anmeldung_Erforderlich__c
+            || acct.Besuch_Anmeldung_Ansprechpartner__c != old.Besuch_Anmeldung_Ansprechpartner__c
+            || acct.Besuch_Schutzausruestung_Erforderlich__c != old.Besuch_Schutzausruestung_Erforderlich__c
+            || acct.Besuch_Ankunftshinweis__c != old.Besuch_Ankunftshinweis__c;
     }
 
+    // Update-Vergleich der 2 System-Felder, typisiert (SCRUM-570).
     private static Boolean anyAuditFieldChanged(Account acct, Account old) {
-        for (String f : AUDIT_FIELDS) {
-            if (acct.get(f) != old.get(f)) {
-                return true;
-            }
-        }
-        return false;
+        return acct.Besuch_Aenderung_Am__c != old.Besuch_Aenderung_Am__c
+            || acct.Besuch_Aenderung_Von__c != old.Besuch_Aenderung_Von__c;
     }
 
+    // Insert-Blank-Prüfung der 4 User-Felder (SCRUM-570, typisiert).
+    // Checkbox: false (Default) = blank; Text: null oder '' = blank.
     private static Boolean anyUserFieldNotBlank(Account acct) {
-        for (String f : USER_FIELDS) {
-            if (!isBlankValue(acct.get(f))) {
-                return true;
-            }
-        }
-        return false;
+        return !isBlank(acct.Besuch_Anmeldung_Erforderlich__c)
+            || !isBlank(acct.Besuch_Anmeldung_Ansprechpartner__c)
+            || !isBlank(acct.Besuch_Schutzausruestung_Erforderlich__c)
+            || !isBlank(acct.Besuch_Ankunftshinweis__c);
     }
 
+    // Insert-Blank-Prüfung der 2 System-Felder (SCRUM-570, typisiert).
+    // Date: nur null = blank; Text: null oder '' = blank.
     private static Boolean anyAuditFieldNotBlank(Account acct) {
-        for (String f : AUDIT_FIELDS) {
-            if (!isBlankValue(acct.get(f))) {
-                return true;
-            }
-        }
-        return false;
+        return acct.Besuch_Aenderung_Am__c != null
+            || (acct.Besuch_Aenderung_Von__c != null && acct.Besuch_Aenderung_Von__c != '');
     }
 
     /**
-     * Blank-Semantik fuer den INSERT-Pfad: null und leerer Text zaehlen als
-     * blank; eine Checkbox mit Default FALSE ist NICHT erfasste Information
-     * (gemessen 2026-12-24: acct.get() liefert fuer Checkboxen immer ein
-     * Boolean — false duerfe den Nachweis nicht ausloesen, AC6).
+     * Blank-Semantik fuer den INSERT-Pfad, typisiert (SCRUM-570) —
+     * inhaltlich identisch zur Legacy isBlankValue(Object):
+     * null und leerer Text zaehlen als blank; eine Checkbox mit Default
+     * FALSE ist KEINE erfasste Information (gemessen 2026-12-24:
+     * acct.get() liefert fuer Checkboxen immer ein Boolean — false
+     * duerfe den Nachweis nicht ausloesen, AC6).
      */
-    private static Boolean isBlankValue(Object v) {
-        if (v == null) {
-            return true;
-        }
-        if (v instanceof Boolean) {
-            return !((Boolean) v);
-        }
-        return String.valueOf(v) == '';
+    private static Boolean isBlank(Boolean v) {
+        return !v;
+    }
+
+    private static Boolean isBlank(String v) {
+        return v == null || v == '';
     }
 }
