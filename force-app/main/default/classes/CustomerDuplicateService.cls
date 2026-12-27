@@ -81,6 +81,24 @@ public without sharing class CustomerDuplicateService {
             return raw;
         }
         String low = raw.toLowerCase();
+        // SCRUM-570 Pass 2: nach dem Fold kann der String bereits im
+        // Keep-Set sein ('Sc123' -> 'sc123', ac20-Cities) — dann sind die
+        // Parts exakt die Zeichen von low und der Join low selbst.
+        // Früh zurückschieben spart Parts-Liste + substring pro Zeichen
+        // + Join; die Ausgabe ist identical (dasselbe Keep-Prädikat).
+        Boolean lowAllKeep = true;
+        Integer lowLen = low.length();
+        for (Integer i = 0; i < lowLen; i++) {
+            Integer cp = low.charAt(i);
+            if (!((cp >= 97 && cp <= 122) || (cp >= 48 && cp <= 57)
+                  || (keepDot && cp == 46))) {
+                lowAllKeep = false;
+                break;
+            }
+        }
+        if (lowAllKeep) {
+            return low;
+        }
         // StringBuilder existiert in Apex NICHT (compile-gemessen 2026-12-11,
         // Invalid type); String.join(List<String>, String) existiert und ist
         // gemessen ('abc'). Tokens sammeln, einmal joinen — identischer
