@@ -64,6 +64,29 @@
   Data-Loader-Importe > 1400 Accounts in einer Transaktion — code-seitig
   nicht prüfbar, in den Jira-Kommentar aufgenommen.
 
+## CI-Nachtrag (27.12.2026, Versuche 1–3 auf PR #313)
+
+Der Fix ist verifiziert (6× grün + Suite 159/159), aber der CI-Smoke rotiert seit
+14:00 UTC dreimal mit demselben Bild — **kein Test-Fehler, sondern ein
+Budget-Problem**:
+
+| Versuch | Validation | created | cancelled | Report beim Canceln |
+|---|---|---|---|---|
+| 1 | `0AfWU00000eH4sz0AC` | 14:00:29 | 14:30:51 | — |
+| 2 | `0AfWU00000eH6l70AC` | ~14:37 | ~15:12 | — |
+| 3 | `0AfWU00000eH9330AC` | 15:14:38 | 15:44:44 | **2/2 Components deployed, 653/1326 Tests completed, 0 Test-Errors** |
+
+- Attempt 3 beweist: die Validierung REND tests — mit ~22 Tests/min (Standalone-
+  Voll-Suite morgens: ~92 Tests/min, ~15 min). Bei diesem Tempo braucht die
+  Voll-Suite ~60 min → CI-Budget (30 min Wait, 35 min Step) ist um Faktor ~2 zu klein.
+- Org-Pipeline zwischen/durchgehend HEALTHY: Dry-Run 4,4 s (15:14), Deploys 3–5 s,
+  keine Blockaden ausserhalb der laufenden Validierung.
+- Scope-Wahl ist Workflow-seitig (Produktklassen-Delta → RunAllTestsInOrg,
+  `scripts/apex-gate.sh`, STUFE-Umgebung) — `.github/workflows/` ist Agents
+  nicht editierbar (AGENTS.md) → Eskalation an Nutzer/DevOps.
+- Eigene Messung AC4-nah: 159/159 der 19 Design-Klassen + 6× ac20-Klassen-Läufe
+  sind die belastbarste Verdict-Quelle bis das CI-Budget geklärt ist.
+
 ## Design-Ziel „≤ 8 s Insert-Teil" — Erreichbarkeit (Befund an Architect)
 
 Die verbleibende Leaf-Phase CPU (~11–12 s) wird dominiert vom **SCRUM-529-
