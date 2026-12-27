@@ -67,10 +67,21 @@ public with sharing class SCRUM564ImmutabilityTest {
 
     /** Voll-Seed: Produkt, Kunde, Gerät, Recall (eingereicht+genehmigt) => Generation erzeugt RCU+ADP. */
     private static Seed seedApproved(String prefix) {
+        return seedApproved(prefix, CITIES[1], 'Kunde');
+    }
+
+    /**
+     * Ueberladung fuer den zweiten, fremden Seed in contactImmutable_correctionWorks
+     * (SCRUM-569): andere BillingCity + anderes Namenswort, damit die aktiven
+     * Standard-Duplikatregeln (Account, Test-Org = Prod-Regelstand) die beiden
+     * Seeds nicht mehr als aehnlich erkennen. Die Assertions der Methode nennen
+     * keine Account-Namen — nur die fremde Kundenzeile ist betroffen.
+     */
+    private static Seed seedApproved(String prefix, String city, String nameWord) {
         Seed s = new Seed();
         s.product = new Product2(Name = prefix + ' Product', ProductCode = prefix + '-P1', IsActive = true, Family = 'SCR564');
         insert s.product;
-        s.account = new Account(Name = prefix + ' Kunde ' + CITIES[1], BillingCity = CITIES[1]);
+        s.account = new Account(Name = prefix + ' ' + nameWord + ' ' + city, BillingCity = city);
         System.runAs(userByRole('Qm')) {
             insert s.account;
             s.device = new Delivered_Device__c(Product__c = s.product.Id, Customer__c = s.account.Id, Serial_Number__c = prefix + '-S-0000', Delivery_Date__c = Date.today().addDays(-10));
@@ -123,7 +134,9 @@ public with sharing class SCRUM564ImmutabilityTest {
             }
             System.assert(threw, 'Korrektur braucht einen Grund');
             // Korrektur auf fremde RCU-Zeile verweigert
-            Seed other = seedApproved('SCR564IMM1X');
+            // (SCRUM-569: andere Stadt + anderes Namenswort — aktive Duplikatregeln
+            // duerfen die beiden Account-Seeds nicht mehr als Treffer paaren)
+            Seed other = seedApproved('SCR564IMM1X', CITIES[0], 'Partner');
             threw = false;
             try {
                 insert new Recall_Contact__c(Recall_Customer__c = other.rcu.Id, Channel__c = 'Email', Supersedes__c = contact.Id, Correction_Reason__c = 'SCR564IMM1: falscher Zweck');
