@@ -38,7 +38,7 @@ while [ $# -gt 0 ]; do
     --results) RESULTS="${2:?}"; shift 2 ;;
     --wait)    WAIT="${2:?}"; shift 2 ;;
     --validate-only) VALIDATE_ONLY=1; shift ;;
-    -h|--help) sed -n '2,27p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,28p' "$0"; exit 0 ;;
     *) echo "unknown option: $1" >&2; exit 2 ;;
   esac
 done
@@ -202,7 +202,11 @@ if [ "$SYNC_OK" = 1 ]; then
   python3 "$(dirname "$0")/agent-field-access.py" --deploy "$ORG" || FAILED+=("3a field access")
   echo -e "\n== 3 RUN (sf apex run test in $ORG — runtime verdict)"
   mkdir -p "$RESULTS"
-  sf apex run test -o "$ORG" "${RLEVEL[@]}" --code-coverage --result-format human \
+  # Coverage tables only for named tests. For the full suite the CLI spent more than five
+  # minutes fetching them after the run had ended (2 s without, measured on 1380 tests,
+  # 27.12.2026), and stage 1 has already applied the 75 % rule.
+  COVERAGE=(); [ -n "$TESTS" ] && COVERAGE=(--code-coverage)
+  sf apex run test -o "$ORG" "${RLEVEL[@]}" "${COVERAGE[@]}" --result-format human \
     --output-dir "$RESULTS" --wait "$WAIT" || FAILED+=("3 run")
 else
   echo -e "\n== 3 RUN skipped — the org holds other code, its verdict would not be about this branch"
