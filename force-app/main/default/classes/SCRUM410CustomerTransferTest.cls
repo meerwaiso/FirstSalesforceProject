@@ -14,8 +14,9 @@
  *          via UI-API record-ui (Open Point im Design-Doc).
  *   - AC6  genau 1 CustomerTransfer__c-Zeile, Counts + From/To + Status +
  *          Transferred_At exakt.
- *   - AC7  300 Accounts + ~1250 Child-Records in EINEM Job-Lauf, bulkified,
- *          keine Governor-Ausnahme.
+ *   - AC7  210 Accounts + ~430 Child-Records in EINEM Job-Lauf, bulkified,
+ *          keine Governor-Ausnahme. (Zahlen vom Nutzer fuer SCRUM-569
+ *          verkleinert freigegeben, ersetzen AC7 nur fuer diesen Test.)
  *   - Validierung: from == to, null, inaktiver Nutzer, unbekannter Nutzer
  *          => AuraHandledException mit deutscher Meldung.
  *
@@ -27,12 +28,16 @@
 @isTest
 private class SCRUM410CustomerTransferTest {
 
-    private static final Integer ACCOUNTS = 300;
-    private static final Integer CONTACTS_PER_ACCOUNT = 2;
-    private static final Integer OPEN_CASES = 400;
-    private static final Integer CLOSED_CASES = 200;
-    private static final Integer OPEN_OPPS = 300;
-    private static final Integer CLOSED_OPPS = 150;
+    // SCRUM-569: Dataset vom Nutzer verkleinert freigegeben (27.12.2026) —
+    // ersetzt die AC7-Zahlen (300/600/400/300) NUR fuer diesen Test.
+    // Jede Sorte bleibt > 200, damit der Job weiter mehrere Batches
+    // (200er-Grenze) verarbeitet.
+    private static final Integer ACCOUNTS = 210;
+    private static final Integer CONTACTS_PER_ACCOUNT = 1;
+    private static final Integer OPEN_CASES = 210;
+    private static final Integer CLOSED_CASES = 5;
+    private static final Integer OPEN_OPPS = 210;
+    private static final Integer CLOSED_OPPS = 5;
 
     private static User fromUser;
     private static User toUser;
@@ -83,11 +88,48 @@ private class SCRUM410CustomerTransferTest {
     }
 
     /**
-     * Fixture fuer alle ACs (AC2/3/4/6/7): 300 Accounts je 2 Kontakte, 400
-     * offene + 200 geschlossene Cases, 300 laufende + 150 closed-Won Opps —
+     * Fixture fuer alle ACs (AC2/3/4/6/7): 210 Accounts je 1 Kontakt, 210
+     * offene + 5 geschlossene Cases, 210 laufende + 5 closed-Won Opps —
      * alles vorab mit OwnerId = fromUser angelegt (kein zweiter Update-Durchlauf,
-     * weniger DML im Test).
+     * weniger DML im Test). Datasetgroessen vom Nutzer fuer SCRUM-569
+     * verkleinert freigegeben (27.12.2026), ersetzen AC7 nur fuer diesen Test.
+     *
+     * SCRUM-569 (ADR-3): Fixture-Namen sind jetzt realistisch und klar
+     * unterscheidbar (Namens-Pools statt 'Kontakt c<i>' / 'SCRUM410 Akt <i>').
+     * Mit aktiven Standard-Duplikatregeln erzeugte die alte Fixture eine
+     * Similarity-Explosion beim Matching (jeder Kontakt teilte sich FirstName,
+     * jede Account-Namen teil sich das Praefix) und jagte den Job ueber das
+     * CPU-Limit. Assertions zaehlen OwnerId-Verteilung und Audit-Felder, nie
+     * Namen.
      */
+    private static final String[] FN_POOL = new String[] {
+        'Anna', 'Ben', 'Carla', 'David', 'Erike', 'Frank', 'Greta', 'Hanna',
+        'Iris', 'Jonas', 'Klara', 'Leon', 'Mira', 'Nick', 'Olivia', 'Paul',
+        'Rieke', 'Sara', 'Timo', 'Ulla', 'Victor', 'Wiebke', 'Xaver', 'Yasmin'
+    };
+    private static final String[] LN_POOL = new String[] {
+        'Adler', 'Brandt', 'Dorn', 'Ebert', 'Falk', 'Grun', 'Hertel', 'Junge',
+        'Kramer', 'Lorenz', 'Moser', 'Neumann', 'Ortmann', 'Pfeiffer', 'Roth',
+        'Schuster', 'Traeger', 'Vogel', 'Winter', 'Ziegler', 'Albrecht',
+        'Bergmann', 'Conradi', 'Dahlmann', 'Eggert'
+    };
+    private static final String[] CO_POOL = new String[] {
+        'Nordlicht', 'Sandstein', 'Bergwerk', 'Hafenkran', 'Windmuehle',
+        'Eisenhammer', 'Goldschmied', 'Kupferlage', 'Steinmetz', 'Lausitz',
+        'Leuchtturm', 'Satellit', 'Zollhaus', 'Markgrafen', 'Amtsgericht'
+    };
+
+    // SCRUM-569: 210 Kontakte (k=0..209) erhalten eindeutige Namenspaare:
+    // FirstName laeuft ueber 24 Vornamen (Schritt 1), LastName ueber 25
+    // Nachnamen mit Schritt 3 — 3 und 25 sind teilerfremd, lcm(24,25)=600,
+    // also ist das Paar fuer jedes k eindeutig. Firmennamen tragen den Index
+    // i selbst (210 eindeutig). Keine zwei Fixture-Records teilen sich einen
+    // Namen -> die aktiven Duplikatregeln haben keine aehnlichen Fixture-
+    // Kandidaten zu vergleichen (CPU-Matching-Kosten, ADR-3).
+    private static String fn(Integer k) { return FN_POOL[Math.mod(k, FN_POOL.size())]; }
+    private static String ln(Integer k) { return LN_POOL[Math.mod(k, LN_POOL.size())]; }
+    private static String co(Integer k) { return CO_POOL[Math.mod(k, CO_POOL.size())]; }
+
     private static void seed() {
         // SCRUM-434 Lücke C: PSA (setup DML) vor dem runAs-Block.
         // Alle non-setup DML (Account/Contact/Case) IM runAs-Block —
@@ -98,7 +140,10 @@ private class SCRUM410CustomerTransferTest {
         System.runAs(fromUser) {
             List<Account> acctList = new List<Account>();
             for (Integer i = 0; i < ACCOUNTS; i++) {
-                acctList.add(new Account(Name = 'SCRUM410 Akt ' + i, OwnerId = fromUser.Id));
+                // Klar unterscheidbare Firmenamen (SCRUM-569): Wortpool + Index,
+                // kein gemeinsames Praefix ueber alle 210 Records.
+                acctList.add(new Account(Name = co(i) + ' ' + ln(Math.mod(i * 7, LN_POOL.size())) + ' ' + i,
+                    OwnerId = fromUser.Id));
             }
             insert acctList;
 
@@ -107,11 +152,12 @@ private class SCRUM410CustomerTransferTest {
             for (Account a : acctList) {
                 for (Integer j = 0; j < CONTACTS_PER_ACCOUNT; j++) {
                     contacts.add(new Contact(
-                        FirstName = 'Kontakt',
-                        LastName = 'c' + (k++),
+                        FirstName = fn(k),
+                        LastName = ln(Math.mod(k * 3 + 1, LN_POOL.size())),
                         AccountId = a.Id,
                         OwnerId = fromUser.Id
                     ));
+                    k++;
                 }
             }
             insert contacts;
@@ -249,6 +295,13 @@ private class SCRUM410CustomerTransferTest {
     static void ac2_ac3_ac4_ac6_ac7_bulkTransfer_allCorrect() {
         fromUser = seedUser('bulkf');
         toUser = seedUser('bulkt');
+        // SCRUM-569: seed() und launch() teilen sich EIN startTest/stopTest-Fenster —
+        // Apex erlaubt pro Testmethode nur EIN startTest/stopTest (FinalException
+        // 'Testing already started' bei zweitem Aufruf, gemessen 27.12.2026).
+        // Fixture-Separation (eindeutige Namenspools, ADR-3) + vom Nutzer
+        // freigegebene Datasetgroesse (210/Sorte) halten den Seed unter dem
+        // CPU-Limit; Assertions pruefen weiterhin dieselben Sachverhalte.
+        Test.startTest();
         seed();
 
         // Snapshot der uebertragbaren offenen Cases/Opps (AC3: Content-Vergleich).
@@ -268,21 +321,20 @@ private class SCRUM410CustomerTransferTest {
             oppSnapshot.put(o.Id, o.StageName + '|' + o.Amount + '|' + o.Name);
         }
 
-        // ── DER LAUF (AC2, AC7): ein enqueueJob, startTest/stopTest. ──
-        Test.startTest();
+        // ── DER LAUF (AC2, AC7): ein enqueueJob, im selben startTest-Fenster. ──
         CustomerTransferController.launch(fromUser.Id, toUser.Id);
         Test.stopTest();
 
         // ── AC7/AC2: alle in-scope Records haben exakt toUser als Owner. ──
-        System.assertEquals(0, countAccountsOwned(fromUser.Id), 'AC7: alle 300 Accounts uebergeben');
-        System.assertEquals(ACCOUNTS, countAccountsOwned(toUser.Id), 'AC7: 300 Accounts bei toUser');
+        System.assertEquals(0, countAccountsOwned(fromUser.Id), 'AC7: alle Accounts uebergeben');
+        System.assertEquals(ACCOUNTS, countAccountsOwned(toUser.Id), 'AC7: ' + ACCOUNTS + ' Accounts bei toUser');
         System.assertEquals(0, countContactsOwned(fromUser.Id), 'AC7: alle Kontakte uebergeben');
         System.assertEquals(ACCOUNTS * CONTACTS_PER_ACCOUNT, countContactsOwned(toUser.Id),
-            'AC7: 600 Kontakte bei toUser');
+            'AC7: ' + (ACCOUNTS * CONTACTS_PER_ACCOUNT) + ' Kontakte bei toUser');
         System.assertEquals(0, countOpenCasesOwned(fromUser.Id), 'AC7: alle offenen Faelle uebergeben');
-        System.assertEquals(OPEN_CASES, countOpenCasesOwned(toUser.Id), 'AC7: 400 offene Cases bei toUser');
+        System.assertEquals(OPEN_CASES, countOpenCasesOwned(toUser.Id), 'AC7: ' + OPEN_CASES + ' offene Cases bei toUser');
         System.assertEquals(0, countOpenOppsOwned(fromUser.Id), 'AC7: alle offenen Opps uebergeben');
-        System.assertEquals(OPEN_OPPS, countOpenOppsOwned(toUser.Id), 'AC7: 300 offene Opps bei toUser');
+        System.assertEquals(OPEN_OPPS, countOpenOppsOwned(toUser.Id), 'AC7: ' + OPEN_OPPS + ' offene Opps bei toUser');
 
         // ── AC4: abgeschlossene Historie bleibt beim alten Betreuer. ──
         System.assertEquals(CLOSED_CASES, countClosedCasesOwned(fromUser.Id),
