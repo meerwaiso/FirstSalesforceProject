@@ -2,7 +2,8 @@
 # apex-gate.sh — the Apex gate: this branch's code, compiled, covered AND run for real.
 #
 #   scripts/apex-gate.sh --base origin/master --tests SCRUM483FooTest,SCRUM483BarTest
-#   scripts/apex-gate.sh --base origin/master                 # no ticket tests -> RunLocalTests
+#   scripts/apex-gate.sh --base origin/master                 # no ticket tests -> RunLocalTests; if only
+#                                                             # code changed, stage 1 takes related-tests.py
 #   scripts/apex-gate.sh                                      # no base: whole force-app, RunLocalTests
 #   scripts/apex-gate.sh --base origin/master --validate-only # presentation metadata only:
 #                                                             # stage 1 with NoTestRun, no stage 2/3
@@ -37,7 +38,7 @@ while [ $# -gt 0 ]; do
     --results) RESULTS="${2:?}"; shift 2 ;;
     --wait)    WAIT="${2:?}"; shift 2 ;;
     --validate-only) VALIDATE_ONLY=1; shift ;;
-    -h|--help) sed -n '2,26p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,27p' "$0"; exit 0 ;;
     *) echo "unknown option: $1" >&2; exit 2 ;;
   esac
 done
@@ -81,6 +82,19 @@ else
   VLEVEL=(--test-level RunLocalTests)
   RLEVEL=(--test-level RunLocalTests)
   echo "apex-gate: no ticket tests named — RunLocalTests"
+  # A validation runs its tests one after the other: the full suite does not fit into the
+  # wait budget (SCRUM-570, 27.12.2026: 966 of 1326 after 30 min, no failure, cancelled;
+  # no full validation had finished since 20.12.). Stage 3 runs the same suite in parallel,
+  # in minutes. So stage 1 takes the tests related to the changed Apex, which is what the
+  # coverage rule needs, and stage 3 still runs every test. Only when the delta is code
+  # alone: stage 2 proves the org holds that code, but not fields or rules of the branch.
+  if [ "${#FILES[@]}" -gt 0 ] && ! printf '%s\n' "${FILES[@]}" | grep -qvE '^force-app/main/default/(classes|triggers|lwc)/'; then
+    if RELATED=$(printf '%s\n' "${FILES[@]}" | python3 "$(dirname "$0")/related-tests.py"); then
+      VLEVEL=(--test-level RunSpecifiedTests --tests "$RELATED")
+      echo "apex-gate: stage 1 with the related tests ($(tr ',' '\n' <<<"$RELATED" | wc -l) classes), stage 3 with all of them"
+      echo "   $RELATED"
+    fi
+  fi
 fi
 
 # ---- stage 1: validate the branch's delta ---------------------------------------
