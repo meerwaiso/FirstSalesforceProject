@@ -24,5 +24,12 @@
 - TEST-571-E2E-C keinFlag (offen, Nicht-Flag-Kunde) -> DARF NICHT im Report
 - Cleanup nach Lauf: Opportunities A/B/C, dann Accounts FLAG/NOFLAG löschen (Kinder vor Eltern).
 
-## Befunde
-- (wird gefüllt)
+## Befunde (alle 30.12.2026 selbst gemessen)
+- **Apex-Tests (Eigenlauf, nicht Developer-Report übernommen):** `sf apex run test --tests SCRUM571BestellnummerTest --tests SCRUM571BestellnummerFlsTest` -> Run **707WU00001drFXr**, Outcome Passed, **7/7 Pass, 0 Fail**, 10.0 s.
+- **AC2/OS-1 Lightning:** Felder rendern auf beiden Record-Seiten (DOM-Probe): Chance Details-Tab -> `listitem "Bestellnummer (Kunde) Bestellnummer ZWINGEND - fehlt"` + Button `"Edit Bestellnummer des Kunden"`; Kunde Details-Tab -> Button `"Edit Bestellnummer zwingend"`. **Classic-UI nicht erreichbar:** Instanz-URL/<RecordId> leitet auf `/lightning/r/...` zurueck (Lightning-only-Org) — dokumentiert, kein Defect.
+- **AC5 LEER-FILTER OK:** `equals`+leer trifft blanks — Fixture B (mit Nummer) und C (ohne Flag) ausgeschlossen, A gefunden (Total 1 bei CloseDate im Fenster). Architect-Verdacht zum Leer-Filter damit WIDERSPROCHEN.
+- **AC5 DEFECT (Datums-Scope):** Lightning-Runner-Default `Close Date: Current FQ (01.10.2026 - 31.12.2026)` blendet Chancen ausserhalb des Current FQ **stumm** aus. Falsifikation messbar: A mit CloseDate +30T (2027-01-29) -> stabil Total **0** (8 reads/35 s + Revert-Test); A mit CloseDate heute -> Total **1**, Zeile A mit allen 5 Spalten (Chance, Kunde, Betrag 1.000,00 €, Close Date 30.12.2026, Owner devops-agent). SOQL-Prädikat count = 1 in beiden Faellen. -> Bug-Ticket + Story zurueck zu Developer.
+- Report-Id: 00OWU00000STmyn2AD (Spec loest per DeveloperName auf, nie hartcodiert). `SELECT Id FROM Report` funktioniert mit NORMALEM `sf data query` (ohne -t); mit -t: "sObject type 'Report' is not supported".
+- Fixture-IDs: A=006WU00000WAra5YAD, B=006WU00000WAra6YAD, C=006WU00000WAra7YAD; ACC FLAG=001WU00002R2TIIYA3, NOFLAG=001WU00002R2TIJYA3. Seed jetzt idempotent (delete-first), A CloseDate=+30T = Repro-Zustand fuer den Bug.
+- Spec: tests/e2e/SCRUM-571-bestellnummer.spec.ts — AC5-Test rot (Defect-Nachweis, wird nach Fix gruen), AC2/OS-1-Test gruen.
+- Wegwurf-Probes scratch-probe-571{,b,c,d,e}.js vor Commit geloescht (nicht committen).
