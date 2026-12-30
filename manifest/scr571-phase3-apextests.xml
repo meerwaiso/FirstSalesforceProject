@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-571 Phase 3: the two Apex test classes. Deployed AFTER phase 1+2 so
+     the fields, PS and VR exist; run with RunSpecifiedTests naming both TEST
+     classes (CLI needs --tests repeated per class). -->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>SCRUM571BestellnummerTest</members>
+        <members>SCRUM571BestellnummerFlsTest</members>
+        <name>ApexClass</name>
+    </types>
+    <version>63.0</version>
+</Package>
