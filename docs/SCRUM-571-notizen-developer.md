@@ -24,6 +24,14 @@
 - [ ] OS-1 Lightning-Placement: OFFENER SETUP-UI-SCHRITT — Belege: Opportunity_Record_Page (Org, unmanaged, nicht im Repo) nutzt force:detailPanel OHNE explizite Feldkonfiguration; Haus-460/504: deployte RecordPage aktiviert sich nicht + Feld-FlexiPages treffen Deploy-Engine-Limit ("Feld-frei", Matrix 411 #18389); SCRUM-555 D1 wurde per User-Klick im Chat gelöst. Account-Seite: kein Account-RecordPage in der Org (471-Befund) → rendert aus Classic-Layout = Deployed. → User-Klick (App Builder) bzw. Tester verifiziert beide UIs.
 - [x] PR + Handoff an Architect
 
+## SCRUM-572 (Bug AC5-Report, 2026-12-30)
+- Ursache gemessen (Tester + Org-Retrieve): Org hatte dem Report automatisch `timeFrameFilter INTERVAL_CURRENT` auf CLOSE_DATE verpasst (Runner-Default „Current FQ“). Memory-Regel bestätigt: bei EXISTING Reports entfernt das Weglassen den alten Filter NICHT — explizit setzen nötig.
+- Fix: expliziter `timeFrameFilter` INTERVAL_CUSTOM 2000-01-01..2099-12-31 auf CLOSE_DATE (Haus-Muster `Chancen_Ohne_Decision_Maker`); showGrandTotal/showSubTotals von der Org-Retrieve übernommen.
+- Design-Abweichung dokumentiert: Design §4 sagte „kein timeFrameFilter“ — die Org hat genau das stattdessen kaputt gemacht; der Fix stellt die Design-Intention („alles zeigen“) her. Architect kann im Review widersprechen.
+- Deploy 0AfWU00000eMimX0AS Succeeded; Org-Read-back: timeFrameFilter = INTERVAL_CUSTOM 2000-2099 ✓.
+- Tester-Fixtures waren weg (0 Zeilen) → `sf apex run --file tests/e2e/scr571-e2e-seed.apex` idempotent neu gelaufen; 3 Chancen vorhanden (A ohneNummer 2027-01-29, B mitNummer, C keinFlag).
+- Leer-Wert-Filter (`equals` + leer) funktioniert laut Tester korrekt — Verdacht aus Kommentar 25175 widerlegt.
+
 ## `sf data create record` Syntax (gemessen, CLI 2.150.6)
 `-v/--values` nimmt EINEN String `Feld=wert Feld2=wert2` (space-separierte Paare), kein JSON, kein wiederholtes -v.
 
