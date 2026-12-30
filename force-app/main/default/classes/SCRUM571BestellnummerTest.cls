@@ -1,18 +1,18 @@
 /**
- * [SCRUM-571] Developer artefact — AC1..AC6 of the customer order-number model.
+ * [SCRUM-571] Developer artefact - AC1..AC6 of the customer order-number model.
  *
  * House shape (SCRUM467OfferExpiryTest): refusal via try { update } catch
  * (DmlException e) plus msg.contains(...) plus record-unchanged assert.
  * User + PermissionSetAssignment are System-context setup DML (house SCRUM-442
- * Cause E: no PSA in the same transaction boundary logic as business DML —
+ * Cause E: no PSA in the same transaction boundary logic as business DML -
  * setup first, business DML inside System.runAs per fls-gate).
  *
- * AC4 trap (design §6.1): a record that is ALREADY Closed Won must not be
+ * AC4 trap (design Sec6.1): a record that is ALREADY Closed Won must not be
  * brought to Won here (that would violate AC1). The honest path: win the deal
  * while the account has NO flag, set the flag afterwards (Account update, no
  * Stage change on the Opportunity), then make the small correction.
  *
- * Stage value is 'Closed Won' — measured in Test-Org 2026-12-30 (B1), NOT 'Won'.
+ * Stage value is 'Closed Won' - measured in Test-Org 2026-12-30 (B1), NOT 'Won'.
  *
  * @author developer-agent
  * @date 2026-12-30
@@ -78,14 +78,14 @@ private class SCRUM571BestellnummerTest {
             }
             System.assert(refused, 'AC1: closing a flagged account deal as Won MUST be refused');
             System.assert(msg.contains('Bestellnummer'),
-                'AC1: the refusal names what is missing — ' + msg);
+                'AC1: the refusal names what is missing - ' + msg);
             System.assert(msg.contains('verlangt'),
-                'AC1: the refusal says why — ' + msg);
+                'AC1: the refusal says why - ' + msg);
 
             Opportunity after = [SELECT Id, StageName, Amount
                                  FROM Opportunity WHERE Id = :o.Id LIMIT 1];
             System.assertEquals('Prospecting', after.StageName,
-                'AC1: nothing on the record changed — the stage stays open');
+                'AC1: nothing on the record changed - the stage stays open');
             System.assertEquals(5000.00, after.Amount,
                 'AC1: the amount is untouched');
         }
@@ -174,8 +174,8 @@ private class SCRUM571BestellnummerTest {
     }
 
     // AC4: already-won deal survives a small later correction without the number.
-    // Honest path (design §6.1): win WITHOUT the flag, set the flag afterwards,
-    // then correct the deal — the VR must not fire because StageName is unchanged.
+    // Honest path (design Sec6.1): win WITHOUT the flag, set the flag afterwards,
+    // then correct the deal - the VR must not fire because StageName is unchanged.
     @isTest
     static void ac4_bereitsWon_korrekturOhneNummer_geht() {
         User mgr = setupUser('ac4');
@@ -192,7 +192,7 @@ private class SCRUM571BestellnummerTest {
             );
             insert o;
 
-            // Won while unflagged — allowed (AC3 path), number stays empty.
+            // Won while unflagged - allowed (AC3 path), number stays empty.
             Opportunity won = new Opportunity(
                 Id = o.Id,
                 StageName = 'Closed Won',
@@ -200,14 +200,14 @@ private class SCRUM571BestellnummerTest {
             );
             update won;
 
-            // Flag set AFTER the win — Account update, no Stage change on the deal.
+            // Flag set AFTER the win - Account update, no Stage change on the deal.
             Account flagNow = new Account(
                 Id = a.Id,
                 Bestellnummer_Pflicht__c = true
             );
             update flagNow;
 
-            // Small correction on the already-won deal — must go through (AC4).
+            // Small correction on the already-won deal - must go through (AC4).
             Opportunity fix = new Opportunity(
                 Id = o.Id,
                 Amount = 950.00
@@ -256,7 +256,7 @@ private class SCRUM571BestellnummerTest {
                 SELECT Id FROM Opportunity
                 WHERE Account.Bestellnummer_Pflicht__c = true
                   AND IsClosed = false
-                  AND ISBLANK(Bestellnummer_Kunde__c)
+                  AND Bestellnummer_Kunde__c = null
             ];
             Set<Id> ids = new Set<Id>();
             for (Opportunity row : listed) { ids.add(row.Id); }
@@ -278,7 +278,7 @@ private class SCRUM571BestellnummerTest {
             Account after = [SELECT Bestellnummer_Pflicht__c FROM Account
                              WHERE Id = :a.Id LIMIT 1];
             System.assertEquals(false, after.Bestellnummer_Pflicht__c,
-                'AC6: the flag defaults to false — no backfill for existing customers');
+                'AC6: the flag defaults to false - no backfill for existing customers');
         }
     }
 }
