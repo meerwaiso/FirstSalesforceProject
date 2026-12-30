@@ -4,5 +4,5 @@
     <active>true</active>
     <description>SCRUM-571: Won-Uebergang eines Flag-Kunden ohne Bestellnummer wird abgelehnt (AC1). ISCHANGED(StageName) laesst nachtraegliche Korrekturen gewonnener Chancen zu (AC4); Kunden ohne Flag bleiben frei (AC3).</description>
     <errorConditionFormula>AND(ISCHANGED(StageName), ISPICKVAL(StageName, &quot;Closed Won&quot;), Account.Bestellnummer_Pflicht__c, ISBLANK(Bestellnummer_Kunde__c))</errorConditionFormula>
-    <errorMessage>Fehlt: Die Bestellnummer des Kunden. Warum: Dieser Kunde verlangt seine eigene Bestellnummer auf der Rechnung - ohne sie wird die Rechnung nicht bezahlt. Bitte die vom Kunden erhaltene Nummer im Feld &quot;Bestellnummer des Kunden&quot; eintragen und die Chance erneut als Won speichern.</errorMessage>
+    <errorMessage>Fehlt: Die Bestellnummer des Kunden. Warum: Dieser Kunde verlangt seine eigene Bestellnummer auf der Rechnung. Bitte im Feld &quot;Bestellnummer des Kunden&quot; eintragen und die Chance erneut als Won speichern.</errorMessage>
 </ValidationRule>
