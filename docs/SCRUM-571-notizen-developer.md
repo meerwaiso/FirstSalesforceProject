@@ -16,7 +16,14 @@
 - Stage-Wert `Closed Won` (Architekt B1) bestätigt durch erfolgreiche Test-Runs.
 
 ## Offene Schritte (dieses Ticket)
-- [ ] Tests grün? (Run: proc_8ca9d564a7ad)
-- [ ] PS zuweisen an beide User + Read-back PermissionSetAssignment
-- [ ] OS-4: Feld durch echte Session lesen
-- [ ] PR + Handoff an Architect
+- [x] Tests grün: Run 707WU00001drCh5 — 7/7 Passed (Outcome: Passed)
+- [x] PS zugewiesen an devops-agent (005WU000017tEKLYA2) + Meerwais Osmani (005WU000017tBhRYAU), Read-back 2 Zeilen
+- [x] OS-4: Account mit Flag=true angelegt, per `sf data get record` gelesen (Bestellnummer_Pflicht__c = True), wieder gelöscht
+- [x] Agent_Field_Access: scripts/agent-field-access.py gelaufen (3 Felder), committed + deployed (0AfWU00000eMf3t0AC) — Pre-push-Hook verlangt das
+- [x] Test-Fixes: Fixture-User braucht SCRUM459_FollowupMonitoring_Read/Write (OpportunityFollowupMonitorTrigger läuft im USER-Modus, Haus SCRUM-445); AC2: Text-Formula "" liest als null zurück
+- [ ] OS-1 Lightning-Placement: OFFENER SETUP-UI-SCHRITT — Belege: Opportunity_Record_Page (Org, unmanaged, nicht im Repo) nutzt force:detailPanel OHNE explizite Feldkonfiguration; Haus-460/504: deployte RecordPage aktiviert sich nicht + Feld-FlexiPages treffen Deploy-Engine-Limit ("Feld-frei", Matrix 411 #18389); SCRUM-555 D1 wurde per User-Klick im Chat gelöst. Account-Seite: kein Account-RecordPage in der Org (471-Befund) → rendert aus Classic-Layout = Deployed. → User-Klick (App Builder) bzw. Tester verifiziert beide UIs.
+- [x] PR + Handoff an Architect
+
+## `sf data create record` Syntax (gemessen, CLI 2.150.6)
+`-v/--values` nimmt EINEN String `Feld=wert Feld2=wert2` (space-separierte Paare), kein JSON, kein wiederholtes -v.
+
