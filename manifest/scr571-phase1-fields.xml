@@ -9,5 +9,9 @@
         <members>Opportunity.Bestellnummer_Status__c</members>
         <name>CustomField</name>
     </types>
+    <types>
+        <members>Agent_Field_Access</members>
+        <name>PermissionSet</name>
+    </types>
     <version>63.0</version>
 </Package>
