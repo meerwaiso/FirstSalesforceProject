@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-571 Phase 1: the three new fields (Account flag, Opportunity number,
+     Opportunity read-only status formula). Fields FIRST — everything that
+     references them (VR, PS, Layouts, Report, Tests) deploys in phase 2/3. -->
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>Account.Bestellnummer_Pflicht__c</members>
+        <members>Opportunity.Bestellnummer_Kunde__c</members>
+        <members>Opportunity.Bestellnummer_Status__c</members>
+        <name>CustomField</name>
+    </types>
+    <version>63.0</version>
+</Package>

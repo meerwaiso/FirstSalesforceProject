@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Bestellnummer_Status__c</fullName>
+    <description>SCRUM-571: Read-only-Sichtfeld auf der Chance. Zeigt die Bestellnummern-Pflicht des Kunden ohne Oeffnen des Kunden an. Systemberechnet, nie von Hand pflegbar.</description>
+    <externalId>false</externalId>
+    <formula>IF(Account.Bestellnummer_Pflicht__c, IF(ISBLANK(Bestellnummer_Kunde__c), &quot;Bestellnummer ZWINGEND - fehlt&quot;, &quot;Bestellnummer erfasst&quot;), &quot;&quot;)</formula>
+    <label>Bestellnummer (Kunde)</label>
+    <required>false</required>
+    <trackFeedHistory>false</trackFeedHistory>
+    <trackTrending>false</trackTrending>
+    <type>Text</type>
+    <unique>false</unique>
+</CustomField>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Bestellnummer_Pflicht__c</fullName>
+    <defaultValue>false</defaultValue>
+    <description>SCRUM-571: Der Kunde verlangt, dass seine eigene Bestellnummer auf der Rechnung steht. Von Hand gepflegt vom Vertrieb. Standardmaessig false - keine Nachpflege bestehender Kunden (AC6).</description>
+    <label>Bestellnummer zwingend</label>
+    <type>Checkbox</type>
+</CustomField>
