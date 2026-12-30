@@ -34,11 +34,22 @@ private class SCRUM571BestellnummerTest {
             TimeZoneSidKey = 'America/Los_Angeles'
         );
         insert u;
-        PermissionSet ps = [
-            SELECT Id FROM PermissionSet WHERE Name = 'SCRUM571_Bestellnummer' LIMIT 1
-        ];
-        System.assert(ps != null, 'precondition: Permission Set SCRUM571_Bestellnummer is deployed');
-        insert new PermissionSetAssignment(AssigneeId = u.Id, PermissionSetId = ps.Id);
+        // House SCRUM-445/459: the existing OpportunityFollowupMonitorTrigger
+        // runs in USER mode and reads/writes its six monitoring fields, so the
+        // fixture user needs those grants or any successful Opportunity update
+        // dies with "No such column 'Followup_Required__c'" (measured 2026-12-30).
+        List<String> psNames = new List<String>{
+            'SCRUM571_Bestellnummer',
+            'SCRUM459_FollowupMonitoring_Read',
+            'SCRUM459_FollowupMonitoring_Write'
+        };
+        List<PermissionSetAssignment> psa = new List<PermissionSetAssignment>();
+        for (PermissionSet ps : [SELECT Id, Name FROM PermissionSet WHERE Name IN :psNames]) {
+            psa.add(new PermissionSetAssignment(AssigneeId = u.Id, PermissionSetId = ps.Id));
+        }
+        System.assertEquals(psNames.size(), psa.size(),
+            'precondition: all fixture Permission Sets are deployed');
+        insert psa;
         return u;
     }
 
@@ -127,8 +138,9 @@ private class SCRUM571BestellnummerTest {
 
             Opportunity p1 = [SELECT Bestellnummer_Status__c FROM Opportunity
                               WHERE Id = :oPlain.Id LIMIT 1];
-            System.assertEquals('', p1.Bestellnummer_Status__c,
-                'AC2: unflagged account shows nothing');
+            // Measured 2026-12-30: a Text formula returning "" reads back as null.
+            System.assert(String.isBlank(p1.Bestellnummer_Status__c),
+                'AC2: unflagged account shows nothing, got: ' + p1.Bestellnummer_Status__c);
 
             Opportunity fill = new Opportunity(
                 Id = oFlag.Id,
