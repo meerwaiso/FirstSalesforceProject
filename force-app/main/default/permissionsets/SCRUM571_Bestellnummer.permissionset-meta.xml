@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>SCRUM-571: Read+Edit auf dem Kunden-Flag und der erfassten Bestellnummer, read-only auf dem Sichtfeld. Vertrieb pflegt das Flag und die Nummer; das Rechnungswesen liest. Keine Profil-Aenderungen, keine object-level userPermissions.</description>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Account.Bestellnummer_Pflicht__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Opportunity.Bestellnummer_Kunde__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Opportunity.Bestellnummer_Status__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <hasActivationRequired>false</hasActivationRequired>
+    <label>SCRUM571_Bestellnummer</label>
+</PermissionSet>
