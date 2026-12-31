@@ -15,3 +15,16 @@
 - Addendum (25212/Beschreibung): attended/not attended + passed/failed; Vertrieb sieht Qualifikation+Gueltigkeit, NIE Fehler/Nichtteilnahme; geschlossene Termine nur Owner-Korrektur mit Pflicht-Grund; Audit (field history or equivalent).
 - Design-Entscheidungen 578: explizites Close (Results_Closed__c, terminal) als Default + PO-Flag (b) fristbasiert; Qualification__c OWD Private + Share auf aktuellen Kontoeigentümer + viewAllRecords in 574-Management-PS; Attendance OWD ReadWrite + FLS-Gate auf Fehler-/Teilnahmefeldern; KEINE Notifier in 578 (580 ist der Meldungs-Ticket); Is_Migrated__c auf beiden Objekten (582-Seam); VR SCRUM578_Result_Rule (Passed erfordert Attended); rejectDelete auf Attendance; Team-Flaeche fuer Qualifikationssicht = PO-Flag (Role-Share vs 580-Surface).
 - Worktree: /home/fino/Desktop/SoftwareProjects/Salesforce/wt-578, Branch feature/SCRUM-578-attendance-qualification von origin/master 05fa2b2.
+## Developer-Notizen (Build-Runde, 31.12.2026)
+
+- **Shape-Oracle-Befund (gemessen, Dry-Run 0AfWU00000eO4Ej0AK):** "Cannot set
+  sharingModel to ReadWrite on a CustomObject with a MasterDetail relationship
+  field" - MD auf Course_Date__c UND OWD ReadWrite (beide Design-Wuensche) sind
+ plattformausschliessend. Course__c OWD Read + ControlledByParent-Erbe haette auch
+  unter MD jeden Nicht-Owner-Trainer vom Erfassen ausgeschlossen (AC1 taub).
+Resolution: Lookup + required=true + deleteConstraint=Restrict = 575-Haus-ADR
+  wortwuertlich (Booking__c.Course_Date__c-Doku zitiert 578-Teilnahme selbst:
+  "Kaskadenloesung wuerde Historie zerstoeren"). Design-Abweichung im Feld-
+  description + Jira-Handoff dokumentiert; Architect bitte im Review gegenlesen.
+- enableHistory=true auf beiden neuen Objekten: Form noch unbestaetigt (kein
+  Bestandsobjekt mit enableHistory=true) - Dry-Run ist das Shape-Oracle.

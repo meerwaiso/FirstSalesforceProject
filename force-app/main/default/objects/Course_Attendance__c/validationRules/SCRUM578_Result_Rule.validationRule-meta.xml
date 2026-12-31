@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>SCRUM578_Result_Rule</fullName>
+    <active>true</active>
+    <description>SCRUM-578 Addendum: Bestanden ohne Teilnahme ist ein Widersinn (wie min&gt;capacity in 574).</description>
+    <errorConditionFormula>ISPICKVAL(Result__c, "Passed") &amp;&amp; !Attended__c</errorConditionFormula>
+    <errorMessage>Result Passed requires Attended.</errorMessage>
+</ValidationRule>

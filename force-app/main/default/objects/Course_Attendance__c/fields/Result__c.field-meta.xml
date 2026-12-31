@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Result__c</fullName>
+    <label>Result</label>
+    <description>SCRUM-578 Addendum: bestanden/nicht-bestanden, nur interpretierbar wenn attended (VR SCRUM578_Result_Rule: Passed erfordert Attended). Field-History-Tracking aktiv (Audit).</description>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetName>SCRUM578_Result</valueSetName>
+    </valueSet>
+    <trackHistory>true</trackHistory>
+    <trackTrending>false</trackTrending>
+</CustomField>
