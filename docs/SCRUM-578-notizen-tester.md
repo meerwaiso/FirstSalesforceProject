@@ -61,6 +61,54 @@
   -- nicht als Luecke jagen), Befund 8 Agent_Field_Access (643 Felder, deployed).
 - ASCII-only Apex (em-Dashes haben 577/578 mehrfach gebrochen).
 
+## finales Ergebnis 31.12. 23:10 (Tester) — URTEIL ROT (AC4-Defekt)
+- AC1 GRUEN live: VR 'Result Passed requires Attended' BLOCKED; PII-Gate
+  'attendance requires a contact' BLOCKED; Trainer-Erfassung gespeichert;
+  Close T1+T2; Reopen BLOCKED ('terminal - cannot be reopened');
+  Korrektur ohne Grund BLOCKED ('a correction reason is required');
+  mit Grund gespeichert + Corrected_By/At gestempelt; Delete-Reject
+  ('cannot be deleted - correct them instead').
+- AC2 GRUEN live: Passed E1 -> 2 Qualifikationen (X,Y), Valid_Until =
+  Valid_From+12M (2026-12-31 -> 2027-12-31), Employer-Rollup = A;
+  Shares: Manual 2 / Gesamt 4 (Befund 1 bestaetigt: Owner-Zeile implizit,
+  Manual-Ziel != Record-Owner -> Zeile ueberlebt); Idempotenz: Result-Flip
+  -> Count bleibt 2. Never-Kurs E2 -> Valid_Until LEER.
+- AC3 GRUEN live: Nachbuchung T3/C1 -> 2 neue E1-Zeilen (X,Y, +12M),
+  alte E2/X-Zeile (LEER) unveraendert, (C1,X) Count 2 mit unterschiedlichen
+  Attendance-Urspruengen; Fixture-Artefakt: gleicher Tag -> Valid_From
+  identisch.
+- AC4 ROT — DEFECT (Bug-Ticket folgt): Rollup C1 = B ✓, Entzug fuer den
+  GEWAECHSELten korrekt (Meerwais-Zeilen 0, CLI-Zeilen 3), ABER Kollateral:
+  C2 (UNGEWECHSELT, bleibt auf A) verlor alle 3 Manual-Shares auf Meerwais
+  (3 -> 0) ohne Neuerstellung. Mechanik (Code EmployerChangeReconcileBatch):
+  oldAccountIds sammelt Arbeitgeber aus ALLEN Chunk-Zeilen (~Z.68-72),
+  Share-SOQL ParentId IN qualIds = GESAMTER Chunk + UserOrGroupId IN
+  oldOwnerIds (~Z.114-121), keepUserPairs schuetzt nur Drift-Zeilen.
+  Prod-Impact: ein Employer-Change entzieht JEDEM im Chunk vorkommenden
+  Account-Owner die Manual-Shares UBER alle Chunk-Qualifikationen (200er-
+  Chunk), neu angelegt wird nur fuer Drift-Zeilen. Test-Luecke: testAC4-
+  Fixtur Single-Account. Fix-Richtung: oldAccountIds + Share-SOQL auf
+  Drift-Zeilen scopen (newAccountByQual.keySet()); Regression: 2 Kontakte
+  gleiches Konto, einer driftet -> Share des anderen muss ueberleben.
+- Addendum GRUEN: Korrektur+Stempel (s.o.); Migrations-Naht: User-Insert
+  mit Is_Migrated=true -> Guard BLOCKED ('system-managed and cannot be set
+  by users') — Seam-Integritaet staerker als designt (nur System-Pfad);
+  Grant-Skip fuer migrierte Zeilen = Dev-Test testMigrated_seam.
+- Negativ-Zugriff: SCRUM578_TesterAccessTest 4/4 Pass 100 % (ohne PS: alle
+  3 Objekte geschlossen; Trainer: Attendance edit + Qualification KEIN
+  Object; Viewer: Qualifikation read + Attendance-OBJEKT geschlossen;
+  Mgmt: Korrektur-Edit + Qualifikation read).
+- E2E: 'Results closed' auf Termin-Record 1/1 (17 s); Tabs org-seitig
+  belegt (TabDefinition 2 Zeilen, 574-Praezedenz).
+- Dev-Suite 13/13: Architect-Evidenz 25249 (56 Zeilen all Pass, Fenster
+  21:39:30Z-21:51:02Z) — nicht neu gelaufen (Haus: keine Re-Runs von
+  verifizierten Schlüssen).
+- Befunde diese Runde: Share-Objekt = Qualification__Share, Parent-Feld =
+  ParentId (NICHT QualificationId/Qualification__c — Describe bewies es);
+  Scalar-Subquery im WHERE griff auch in mein Python-Probe (Haus-Pitfall
+  bekannt, erneut bestaetigt); Rerun-Hazard: geschlossene Termine blocken
+  Neu-Inserts ohne Grund -> Skripte auf Record-Reuse umbauen.
+
 ## Haus-Regeln (uebernommen)
 - NoTestRun-Deploy + separater Lauf fuer Testklassen-Iteration.
 - OWD gewaehrt KEINE Objekt-Permission ohne PS (577-Befund, Item 9 im Skill).
