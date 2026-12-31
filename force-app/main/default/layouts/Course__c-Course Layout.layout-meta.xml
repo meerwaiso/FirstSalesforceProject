@@ -28,6 +28,10 @@
                 <behavior>Edit</behavior>
                 <field>Qualification_Never_Expires__c</field>
             </layoutItems>
+            <layoutItems>
+                <behavior>Edit</behavior>
+                <field>Program_Owner__c</field>
+            </layoutItems>
         </layoutColumns>
         <style>TwoColumnsTopToBottom</style>
     </layoutSections>

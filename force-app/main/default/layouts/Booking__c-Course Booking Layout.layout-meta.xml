@@ -32,6 +32,10 @@
                 <behavior>Readonly</behavior>
                 <field>Cancellation_Reason__c</field>
             </layoutItems>
+            <layoutItems>
+                <behavior>Readonly</behavior>
+                <field>Rebooking_Of__c</field>
+            </layoutItems>
         </layoutColumns>
         <style>TwoColumnsTopToBottom</style>
     </layoutSections>

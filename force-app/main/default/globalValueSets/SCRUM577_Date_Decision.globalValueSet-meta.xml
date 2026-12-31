@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<GlobalValueSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <customValue>
+        <fullName>Open</fullName>
+        <default>true</default>
+        <label>Open</label>
+    </customValue>
+    <customValue>
+        <fullName>Held</fullName>
+        <default>false</default>
+        <label>Held</label>
+    </customValue>
+    <customValue>
+        <fullName>Cancelled</fullName>
+        <default>false</default>
+        <label>Cancelled</label>
+    </customValue>
+    <description>SCRUM-577: Entscheidung pro Kurstermin. Open = Default; Held = zurueckstellbar (kein Point of no Return); Cancelled = terminal (Kascade: alle Buchungen company-reason, gratis nach 576, Rebook auf naechste freie Termine). 574-Design: Kuendigung ist ein Status, nie ein Loeschen.</description>
+    <fullName>SCRUM577_Date_Decision</fullName>
+    <masterLabel>SCRUM577 Date Decision</masterLabel>
+    <sorted>false</sorted>
+</GlobalValueSet>

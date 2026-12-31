@@ -75,6 +75,13 @@ public without sharing class BookingHandler {
             if (old.Requested_At__c != b.Requested_At__c) {
                 b.addError('SCRUM-575: Requested_At__c is system-managed and cannot be changed.');
             }
+            // SCRUM-577: Rebooking_Of__c system-verwaltet (nur die
+            // Rebook-Engine setzt die Audit-Spur, beim INSERT; jede
+            // spaetere User-Aenderung ist ein Faelschema-Verfalschungs-
+            //vektor - Haus-576-SYSTEM_MANAGED-Muster).
+            if (old.Rebooking_Of__c != b.Rebooking_Of__c) {
+                b.addError('SCRUM-577: Rebooking_Of__c is system-managed and cannot be changed.');
+            }
             if (old.Status__c == 'Waiting' && b.Status__c == 'Booked'
                     && !BookingPromotionService.isPromoting) {
                 b.addError('SCRUM-575: A waiting booking can only be promoted by the system.');
@@ -192,7 +199,12 @@ public without sharing class BookingHandler {
                 cancelled.add(b);
             }
         }
-        if (!datesWithCancellation.isEmpty()) {
+        if (!datesWithCancellation.isEmpty()
+                && !DateCancellationService.isCancelling) {
+            // SCRUM-577 Rekursions-Grenze: in einem viability-Kaskaden-
+            // Lauf (isCancelling) ruht die Promotion - die Rebook-Engine
+            // fuellt die Zieltermine selbst, parallele Promotion auf
+            // ANDERE Termine waere ein Doppelschreibvektor.
             BookingPromotionService.promote(datesWithCancellation);
         }
         // SCRUM-576: Fee-Erzeugung fuer dieselben Transitionen (Design:

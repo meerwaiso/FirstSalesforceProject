@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Program_Owner__c</fullName>
+    <label>Program Owner</label>
+    <description>SCRUM-577: Programm-verantwortlicher Person (User) des Schulungsprogramms. Blank = Fallback auf Course__c.OwnerId. Nur die aufgeloesste Owner-Person darf Decision__c auf den Terminen des Kurses setzen (Guard). Pflege: SCRUM574_Training_Management (edit), SCRUM577_Viability_Control (read).</description>
+    <type>Lookup</type>
+    <referenceTo>User</referenceTo>
+    <relationshipName>CourseProgramOwner</relationshipName>
+    <trackHistory>false</trackHistory>
+    <trackTrending>false</trackTrending>
+</CustomField>
