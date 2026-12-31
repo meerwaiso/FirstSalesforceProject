@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
-    <description>SCRUM-576: Buchungs-Staff + Account-Team (EIN Satz fuer beide, PO-Ruling 25224) - Fee-Records lesen, Betragsfelder Fee_Amount__c/Base_Price__c als Read-Eintraege (die Grenze "Trainer sehen keine Betraege" sitzt in der Zuweisungsliste: Trainer bekommen ueberhaupt keine Fee-PS). Policy-Snapshot- und Waiver-Felder bleiben Management-only. Object allowEdit=true, damit der Audit-Link Substitute_Booking__c (einziges editierbares Feld) gesetzt werden kann - alle übrigen Felder sind per FLS read-only und zusaetzlich per Trigger-Guard system-geschuetzt.</description>
+    <description>SCRUM-576: Buchungs-Staff + Account-Team (Ruling 25224) - Fee lesen, Betraege als Read-Flip; Grenze "Trainer sehen keine Betraege" = Zuweisungsliste. Policy/Waiver-Felder fehlen bewusst. Object-Edit nur fuer Substitute-Link.</description>
     <label>SCRUM576 Fee Viewer</label>
     <objectPermissions>
         <allowCreate>false</allowCreate>

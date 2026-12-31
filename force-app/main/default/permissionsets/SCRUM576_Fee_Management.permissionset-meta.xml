@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
-    <description>SCRUM-576: Management-Gruppe (574) - volle Einsicht in Fees und Policy-Pflege. Cancellation_Fee__c Read/Edit (kein Create: Anlage ist System-Pfad via SYSTEM_MODE), alle Felder editierbar inkl. Betraege/Waiver/Snapshots. Training_Fee_Policy__c Read/Create/Edit (Singleton-Seeding + Parameterpflege). KEIN Feiertag-Zugriff (Service liest SYSTEM_MODE).</description>
+    <description>SCRUM-576: Management (574) - Fee Read/Edit (kein Create: System-Pfad via SYSTEM_MODE), Policy Read/Create/Edit. Alle Felder inkl. Betraege/Waiver/Snapshots. Kein Feiertag-Zugriff (Service liest SYSTEM_MODE).</description>
     <label>SCRUM576 Fee Management</label>
     <objectPermissions>
         <allowCreate>false</allowCreate>
