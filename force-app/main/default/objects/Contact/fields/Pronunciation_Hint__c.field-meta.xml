@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Pronunciation_Hint__c</fullName>
+    <label>Aussprache-Hinweis</label>
+    <description>Optionaler kurzer Hinweis zur Aussprache des Namens (z. B. Shi-VAWN)</description>
+    <inlineHelpText>Wie wird der Name ausgesprochen? Kurzer Freitext, z. B. Shi-VAWN</inlineHelpText>
+    <length>80</length>
+    <required>false</required>
+    <trackTrending>false</trackTrending>
+    <type>Text</type>
+</CustomField>

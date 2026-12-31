@@ -14,3 +14,15 @@
 - ⚠️ Repo hat nur Classic-Layouts → Lightning-Placement ist Org-Schritt (devops),
   Tester prüft beide UIs. PS nach Deploy an devops-agent + Meerwais Osmani
   zuweisen und read-backen.
+
+## Developer-Notizen (2026-12-31)
+
+- Worktree: /home/fino/Desktop/SoftwareProjects/Salesforce/wt-573 auf Branch
+  feature/SCRUM-573-pronunciation-hint (Architect-Commit 45f4e14).
+- Artefakte (alle neu):
+  - objects/Contact/fields/Pronunciation_Hint__c.field-meta.xml
+  - permissionsets/SCRUM573_PronunciationHint.permissionset-meta.xml
+  - layouts/Contact-Contact Layout.layout-meta.xml (Insert nach Name, linke Spalte)
+  - classes/SCRUM573PronunciationHintFlsTest.cls + meta (apiVersion 62.0)
+- Deploy-Reihenfolge: CustomField FIRST, dann Layout+PS (Haus-Regel).
+- Shared Tree enthaelt Fremd-Dateien (SCRUM-424 u.a.) — nur explizite Pfade stagen.
