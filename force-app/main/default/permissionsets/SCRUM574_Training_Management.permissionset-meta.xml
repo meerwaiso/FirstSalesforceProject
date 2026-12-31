@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>SCRUM574_Training_Management</fullName>
-    <description>SCRUM-574: Schulungs-Programmleitung - CRUD auf Course, Course Date, Course Trainer, Course Device Model plus READ-FLS auf Absence__c (Guard-SOQL laeuft im FLS-Modus des agierenden Users, gemessen SCRUM-459/505). Required/MD-Felder sind FLS-befreit (kein Eintrag noetig, Eintrag dort deploy-verwehrt); optionale Felder inklusive Junction-Lookups (User/Product2 erlauben kein required - Haus 564).</description>
+    <description>SCRUM-574: Programmleitung - CRUD auf die vier Kurs-Objekte plus READ-FLS auf Absence__c (Guard-SOQL laeuft im FLS-Modus des Users, Haus 459/505). Junction-Lookups sind in Metadaten nicht required (Haus 564) und brauchen daher Eintraege.</description>
     <label>SCRUM574 Training Management</label>
     <objectPermissions>
         <allowCreate>true</allowCreate>

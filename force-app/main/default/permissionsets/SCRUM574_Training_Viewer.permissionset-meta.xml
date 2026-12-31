@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>SCRUM574_Training_Viewer</fullName>
-    <description>SCRUM-574: Vertrieb/Service/Trainer - nur Lesen auf die vier Kurs-Objekte (Terminliste + Trainerliste fuer Buchungen). KEIN Zugriff auf Absence__c (PO: Abwesenheitsdaten intern). Required/MD-Felder sind FLS-befreit; hier die optionalen Felder plus Junction-Lookups (Trainer-Liste lesbar).</description>
+    <description>SCRUM-574: Vertrieb/Service/Trainer - nur Lesen auf die vier Kurs-Objekte (Termin-/Trainerliste fuer Buchungen). KEIN Zugriff auf Absence__c (PO: intern). Optionale Felder + Junction-Lookups lesbar.</description>
     <label>SCRUM574 Training Viewer</label>
     <objectPermissions>
         <allowCreate>false</allowCreate>

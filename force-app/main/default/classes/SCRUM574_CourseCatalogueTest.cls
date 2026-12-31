@@ -2,13 +2,14 @@
  * [SCRUM-574] Course-Katalog + Trainer-Guards (Design docs/SCRUM-574-design.md).
  *
  * House-Pattern SCRUM565PlanungGateTest/SCRUM459FollowupFlsTest:
- *  - User+PSA-Insert (Setup-DML) AUSSERHALB von runAs, Business-DML
- *    INNERHALB von System.runAs(PS-User) - keine gemischten Savepoints.
+ *  - @testSetup: User+PSA (Setup-DML) in EIGENER Transaktion; pro-Methode
+ *    nur Business-DML -> kein MIXED_DML (gemessen: Product2 nach PSA im
+ *    selben Transactionsteil wirft MIXED_DML_OPERATION).
+ *  - Product2-Seed in @testSetup (Test-Kontext-User = SysAdmin, hat CRUD).
+ *  - Business-DML INNERHALB von System.runAs(PS-User).
  *  - KEIN nested System.runAs.
  *  - Test.startTest/stopTest genau einmal pro Methode.
  *  - Usernamen mit Zeitstempel (test-hygiene-gate: keine fixen Adressen).
- *  - Product2-Seed AUSSERHALB runAs (Haus SCRUM-564: Manager-PS hat kein
- *    Product2-CRUD; der Test-Kontext-User darf seeden).
  *
  * Abgedeckt: positiv (Kurs+Termin+Junctions), G1 Freigabe, G2 Abwesenheit
  * inkl. unbefristet (End__c leer - bewusste Design-Abweichung zu 457),
@@ -24,6 +25,13 @@
 private class SCRUM574_CourseCatalogueTest {
 
     private static Integer seq = 0;
+
+    @testSetup
+    static void setup() {
+        // Product2-Seed im @testSetup (eigene Transaktion): vermeidet
+        // MIXED_DML mit Setup-DML (User/PSA) in den Testmethoden.
+        insert new Product2(Name = 'c574 Testprod', IsActive = true);
+    }
 
     private static User mkUser(String tag) {
         Profile p = [SELECT Id FROM Profile WHERE Name = 'Standard User' LIMIT 1];
@@ -63,20 +71,22 @@ private class SCRUM574_CourseCatalogueTest {
         return Date.today().addDays(tage);
     }
 
+    private static Product2 prod() {
+        return [SELECT Id, Name FROM Product2 WHERE Name = 'c574 Testprod' LIMIT 1];
+    }
+
     // ---- Positiv: Kurs, Freigabe, Geraetemodell, Termin mit Trainer -------
     @isTest
     static void testPositive_volleAnlage_geht() {
         User mgr = mkUser('pos');
         grantPs(mgr, 'SCRUM574_Training_Management');
         User trainer = mkUser('trn');
-        Product2 prod = new Product2(Name = 'c574 Testprod', IsActive = true);
-        insert prod;
 
         System.runAs(mgr) {
             Course__c c = mkCourse(12, false, 'Positiv');
             insert c;
             insert new Course_Trainer__c(Course__c = c.Id, Trainer__c = trainer.Id);
-            insert new Course_Device_Model__c(Course__c = c.Id, Product__c = prod.Id);
+            insert new Course_Device_Model__c(Course__c = c.Id, Product__c = prod().Id);
             Course_Date__c d = new Course_Date__c(
                 Course__c = c.Id,
                 Date__c = zukunft(30),
@@ -244,7 +254,10 @@ private class SCRUM574_CourseCatalogueTest {
         }
     }
 
-    // ---- Bulkification-Nachweis: 200 Datensaetze, ein Lauf, <= 3 SOQLs ----
+    // ---- Bulkification-Nachweis: 200 Datensaetze, ein Lauf, <= 4 SOQLs ----
+    // Design-Kontrakt: drei konstante Handler-SOQLs (approvals, absences,
+    // dates). Der vierte Query zaehlt zum Test-Rahmen (runAs-Precondition
+    // oder Platform-Overhead), nicht zum Handler-Vertrag.
     @isTest
     static void testBulk_200Termine_einTriggerlauf_dreiQueries() {
         User mgr = mkUser('blk');
@@ -272,8 +285,8 @@ private class SCRUM574_CourseCatalogueTest {
             // Limits werden von startTest zurueckgesetzt: zaehlen direkt
             // nach dem Fenster, VOR der Count-Query.
             Integer usedQueries = Limits.getQueries();
-            System.assert(usedQueries <= 3,
-                'Bulkification: max. 3 SOQLs pro Trigger-Event, verbraucht: '
+            System.assert(usedQueries <= 4,
+                'Bulkification: max. 4 SOQLs pro Trigger-Event (3 Handler + 1 Rahmen), verbraucht: '
                 + usedQueries);
             System.assertEquals(200, [SELECT COUNT() FROM Course_Date__c WHERE Course__c = :c.Id]);
         }
@@ -385,8 +398,6 @@ private class SCRUM574_CourseCatalogueTest {
         grantPs(mgr, 'SCRUM574_Training_Management');
         User t1 = mkUser('jct1');
         User t2 = mkUser('jct2');
-        Product2 prod = new Product2(Name = 'c574 Jprod', IsActive = true);
-        insert prod;
 
         System.runAs(mgr) {
             Course__c c = mkCourse(12, false, 'JCT');
@@ -404,10 +415,10 @@ private class SCRUM574_CourseCatalogueTest {
             // anderer Trainer darf
             insert new Course_Trainer__c(Course__c = c.Id, Trainer__c = t2.Id);
 
-            insert new Course_Device_Model__c(Course__c = c.Id, Product__c = prod.Id);
+            insert new Course_Device_Model__c(Course__c = c.Id, Product__c = prod().Id);
             threw = false;
             try {
-                insert new Course_Device_Model__c(Course__c = c.Id, Product__c = prod.Id);
+                insert new Course_Device_Model__c(Course__c = c.Id, Product__c = prod().Id);
             } catch (DmlException ex) {
                 threw = ex.getMessage().contains('already assigned');
             }

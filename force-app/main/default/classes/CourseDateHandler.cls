@@ -13,8 +13,9 @@
  *
  * Bulkification (Design): drei konstante SOQLs pro Trigger-Event
  * (Q-approvals, Q-absences, Q-dates), keine SOQL in Schleifen, kein
- * Per-Record-DML. Fehler als AuraHandledException (Haus: SavePointError
- * compiliert nicht, gemessen SCRUM-457).
+ * Per-Record-DML. Fehler via addError (gemessen: AuraHandledException
+ * wirft LimitException ausserhalb VF/Aura - Haus-Regel 457 gilt nur
+ * fuer Controller-Kontext, nicht fuer Trigger).
  *
  * Residual-Race (ehrliche Grenze): zwei wirklich simultane Saves mit
  * gleichem Trainer+Tag koennen beide an G3 vorbei - volle Serialisierung
@@ -40,7 +41,7 @@ public with sharing class CourseDateHandler {
                 Boolean capacityChanged = old.Capacity__c != cd.Capacity__c;
                 Boolean minChanged = old.Min_Participants__c != cd.Min_Participants__c;
                 if (cd.Date__c < heute && (capacityChanged || minChanged)) {
-                    throw new AuraHandledException(
+                    cd.addError(
                         'SCRUM-574 G4: Capacity/Minimum participants of a past date ('
                         + cd.Date__c + ') can no longer be changed.');
                 }
@@ -116,7 +117,7 @@ public with sharing class CourseDateHandler {
             selfIds.add(cd.Id);
         }
         for (Course_Date__c other : [
-                SELECT Trainer__c, Date__c
+                SELECT Id, Trainer__c, Date__c
                 FROM Course_Date__c
                 WHERE Trainer__c IN :trainerIds AND Date__c IN :dateSet]) {
             if (!selfIds.contains(other.Id)) {
@@ -129,14 +130,16 @@ public with sharing class CourseDateHandler {
         for (Course_Date__c cd : toCheck) {
             String pairKey = cd.Course__c + '_' + cd.Trainer__c;
             if (!approvedPairs.contains(pairKey)) {
-                throw new AuraHandledException(
+                cd.addError(
                     'SCRUM-574 G1: Trainer is not approved for this course.');
+                continue;
             }
             String dayKey = cd.Trainer__c + '_' + cd.Date__c;
             if (foreignPairs.contains(dayKey) || !batchPairs.add(dayKey)) {
-                throw new AuraHandledException(
+                cd.addError(
                     'SCRUM-574 G3: Trainer already holds another date on '
                     + cd.Date__c + '.');
+                continue;
             }
             List<Absence__c> trainerAbsences = absByTrainer.get(cd.Trainer__c);
             if (trainerAbsences != null) {
@@ -144,8 +147,9 @@ public with sharing class CourseDateHandler {
                     Boolean covered = a.Start__c <= cd.Date__c
                         && (a.End__c == null || a.End__c >= cd.Date__c);
                     if (covered) {
-                        throw new AuraHandledException(
+                        cd.addError(
                             'SCRUM-574 G2: Trainer is absent on ' + cd.Date__c + '.');
+                        break;
                     }
                 }
             }

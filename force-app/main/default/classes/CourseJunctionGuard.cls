@@ -6,6 +6,9 @@
  *
  * Bulkification: eine konstante SOQL pro Aufruf (bestehende Paare der
  * betroffenen Koordination), Intra-Bulk-Dopplung via Set.
+ *
+ * Fehler via addError (gemessen: AuraHandledException wirft
+ * LimitException ausserhalb VF/Aura-Kontext).
  */
 public with sharing class CourseJunctionGuard {
 
@@ -19,8 +22,9 @@ public with sharing class CourseJunctionGuard {
             // restrict/cascade zu, also kann required nicht gesetzt werden
             // (Haus-Pattern SCRUM-564).
             if (ct.Trainer__c == null) {
-                throw new AuraHandledException(
+                ct.addError(
                     'SCRUM-574: Trainer is required on a Course Trainer approval.');
+                continue;
             }
             courseIds.add(ct.Course__c);
             trainerIds.add(ct.Trainer__c);
@@ -31,7 +35,7 @@ public with sharing class CourseJunctionGuard {
             selfIds.add(ct.Id);
         }
         for (Course_Trainer__c row : [
-                SELECT Course__c, Trainer__c
+                SELECT Id, Course__c, Trainer__c
                 FROM Course_Trainer__c
                 WHERE Course__c IN :courseIds AND Trainer__c IN :trainerIds]) {
             if (!selfIds.contains(row.Id)) {
@@ -40,9 +44,12 @@ public with sharing class CourseJunctionGuard {
         }
         Set<String> batchPairs = new Set<String>();
         for (Course_Trainer__c ct : newList) {
+            if (ct.Trainer__c == null) {
+                continue; // bereits per addError markiert
+            }
             String key = ct.Course__c + '_' + ct.Trainer__c;
             if (existing.contains(key) || !batchPairs.add(key)) {
-                throw new AuraHandledException(
+                ct.addError(
                     'SCRUM-574: This trainer is already approved for this course.');
             }
         }
@@ -57,8 +64,9 @@ public with sharing class CourseJunctionGuard {
             // Pflicht durchgesetzt hier statt in Metadaten: Product2 laesst
             // kein restrict/cascade zu (Haus-Pattern SCRUM-564).
             if (cdm.Product__c == null) {
-                throw new AuraHandledException(
+                cdm.addError(
                     'SCRUM-574: Device model is required on a Course Device Model.');
+                continue;
             }
             courseIds.add(cdm.Course__c);
             productIds.add(cdm.Product__c);
@@ -69,7 +77,7 @@ public with sharing class CourseJunctionGuard {
             selfIds.add(cdm.Id);
         }
         for (Course_Device_Model__c row : [
-                SELECT Course__c, Product__c
+                SELECT Id, Course__c, Product__c
                 FROM Course_Device_Model__c
                 WHERE Course__c IN :courseIds AND Product__c IN :productIds]) {
             if (!selfIds.contains(row.Id)) {
@@ -78,9 +86,12 @@ public with sharing class CourseJunctionGuard {
         }
         Set<String> batchPairs = new Set<String>();
         for (Course_Device_Model__c cdm : newList) {
+            if (cdm.Product__c == null) {
+                continue; // bereits per addError markiert
+            }
             String key = cdm.Course__c + '_' + cdm.Product__c;
             if (existing.contains(key) || !batchPairs.add(key)) {
-                throw new AuraHandledException(
+                cdm.addError(
                     'SCRUM-574: This device model is already assigned to this course.');
             }
         }
