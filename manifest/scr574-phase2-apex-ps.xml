@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <!-- SCRUM-574 Phase 2: Apex (Handler, Guards, Trigger, Test) + beide Permission Sets.
+         PS zuerst deployen (NoTestRun), dann Apex mit RunSpecifiedTests. -->
+    <types>
+        <members>SCRUM574_Training_Management</members>
+        <members>SCRUM574_Training_Viewer</members>
+        <name>PermissionSet</name>
+    </types>
+    <types>
+        <members>CourseDateHandler</members>
+        <members>CourseJunctionGuard</members>
+        <members>SCRUM574_CourseCatalogueTest</members>
+        <name>ApexClass</name>
+    </types>
+    <types>
+        <members>CourseDateTrigger</members>
+        <members>CourseTrainerTrigger</members>
+        <members>CourseDeviceModelTrigger</members>
+        <name>ApexTrigger</name>
+    </types>
+    <version>62.0</version>
+</Package>
