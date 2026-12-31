@@ -126,7 +126,7 @@ The ruling flips amount visibility: **booking staff and the account team may see
 ## Open decisions (non-blocking)
 
 - [x] Amount visibility — RESOLVED by PO ruling 25224 (folded in above; former interpretation flag superseded).
-- [ ] Strict per-account amount scoping (the "own accounts" letter of 25224) — NOT built: FLS cannot express it; would need OWD Private + Apex-managed sharing and contradicts 25197's broad-read line. If the PO wants it, it is its own ticket. Default: accept the documented group-level boundary.
+- [x] Strict per-account amount scoping (the "own accounts" letter of 25224) — CLOSED by PO (comment 25226): the group boundary (PS holders see amounts on all fee records they can access) is the accepted default; strict scoping is not requested and gets no ticket.
 - [ ] Historical fee import for 582 (migration seam documented above) — decided in 582.
 
 ## Forward notes for the queue

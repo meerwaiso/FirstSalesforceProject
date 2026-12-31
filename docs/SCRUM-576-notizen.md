@@ -11,7 +11,8 @@
 - Ruling-1-Erbe aus 575: firmeninitiierte Stornos kosten nichts → Cancellation_Reason__c=Company auf der Buchung, Fee=0.
 - 582-Naht: Fee-Hook ist after-UPDATE (Transition); migrierte Zeilen mit explizitem Cancelled-Status feuern keine Transition → keine Fee-Datensaetze fuer Historie (gewuenscht).
 - Ruling 25224 (PO, bindend, 31.12.): Betrags-Sicht FLIPPED — Buchungs-Staff + Kontoteam duerfen Betraege sehen (Customer-Konversation), Trainer + allgemeine Staff NICHT, Management alles (581). PS-Form ist meine Entscheidung: EINE Fee_Viewer-PS fuer beide Gruppen mit Fee_Amount__c + Base_Price__c (read), Grenze via Zuweisungsliste (Trainer nicht in der Liste). Strict "eigene Accounts"-Scoping NICHT buildbar ueber FLS (all-or-nothing pro Feld) — wuerde OWD Private + Apex-Sharing-Subsystem brauchen und widerspraeche 25197 (broad read); als Offener Punkt + Escalation-Hinweis im Design-Doc dokumentiert.
-- Design-Doc-Update (Ruling-Einbindung): Commit auf feature/SCRUM-576-cancellation-fees (siehe Git-Log) — PS-Abschnitt, Ruling-Abschnitt, Test-Abschnitt (FLS-Negativ dreht), Layout-RL-Spalten, Open Decisions.
+- Design-Doc-Update (Ruling-Einbindung): Commit 9567eb2 auf feature/SCRUM-576-cancellation-fees — PS-Abschnitt, Ruling-Abschnitt, Test-Abschnitt (FLS-Negativ dreht), Layout-RL-Spalten, Open Decisions.
+- PO-Schluss 25226 (im Room + Ticket): Gruppen-Grenze ist der akzeptierte Default; strict per-account-Scoping nicht gefordert, kein Ticket. Offener Punkt im Design-Doc damit geschlossen.
 - Design-Doc: docs/SCRUM-576-design.md (dieser Branch).
 
 ---
