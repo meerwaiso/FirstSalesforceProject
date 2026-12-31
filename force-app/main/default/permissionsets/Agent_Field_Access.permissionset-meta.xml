@@ -20,6 +20,11 @@
     </fieldPermissions>
     <fieldPermissions>
         <editable>true</editable>
+        <field>Account.Bestellnummer_Pflicht__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
         <field>Account.Besuch_Aenderung_Am__c</field>
         <readable>true</readable>
     </fieldPermissions>
@@ -2061,6 +2066,16 @@
     <fieldPermissions>
         <editable>false</editable>
         <field>Opportunity.Available_Credit_Display__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Opportunity.Bestellnummer_Kunde__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Opportunity.Bestellnummer_Status__c</field>
         <readable>true</readable>
     </fieldPermissions>
     <fieldPermissions>
