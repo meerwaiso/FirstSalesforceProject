@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>SCRUM-576: Stornogebuehr pro Buchung, systemerzeugt bei Transition nach Cancelled (575-Trigger). Policy-Snapshot (AC2) beim Anlegen: Schwellen/Prozente/Grundpreis werden kopiert, spaetere Aenderungen alterieren die Fee nicht. Waiver mit Pflicht-Grund (VR) und Manager-Auto-Set; der berechnete Betrag wird NIEMALS durch Waiver genullt - Waived__c gate die Rechnung, der Audit-Trail behaelt den haett-fallenden Betrag (581). OWD ReadWrite wie Buchungen (Haus-575-Praezedenz); Zugang ueber die PSs SCRUM576_Fee_Management / SCRUM576_Fee_Viewer.</description>
+    <enableActivities>false</enableActivities>
+    <enableBulkApi>true</enableBulkApi>
+    <enableFeeds>false</enableFeeds>
+    <enableHistory>false</enableHistory>
+    <enableLicensing>false</enableLicensing>
+    <enableReports>true</enableReports>
+    <enableSearch>true</enableSearch>
+    <enableSharing>true</enableSharing>
+    <enableStreamingApi>true</enableStreamingApi>
+    <externalSharingModel>Private</externalSharingModel>
+    <label>Cancellation Fee</label>
+    <nameField>
+        <displayFormat>CFE-{0000}</displayFormat>
+        <label>Fee No.</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Cancellation Fees</pluralLabel>
+    <searchLayouts></searchLayouts>
+    <sharingModel>ReadWrite</sharingModel>
+    <visibility>Public</visibility>
+</CustomObject>

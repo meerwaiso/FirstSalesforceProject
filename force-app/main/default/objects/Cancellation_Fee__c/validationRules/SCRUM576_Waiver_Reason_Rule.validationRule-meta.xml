@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>SCRUM576_Waiver_Reason_Rule</fullName>
+    <active>true</active>
+    <description>SCRUM-576 AC3: Ein Waiver ohne Grund wird abgelehnt.</description>
+    <errorConditionFormula>Waived__c &amp;&amp; BLANKVALUE(Waiver_Reason__c, "") == ""</errorConditionFormula>
+    <errorMessage>Waiver requires a reason.</errorMessage>
+</ValidationRule>

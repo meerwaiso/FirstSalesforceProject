@@ -73,6 +73,12 @@
         <fields>Requested_At__c</fields>
         <relatedList>Booking__c.Course_Date__c</relatedList>
     </relatedLists>
+    <relatedLists>
+        <fields>Cancellation_Reason__c</fields>
+        <fields>Fee_Amount__c</fields>
+        <fields>Waived__c</fields>
+        <relatedList>Cancellation_Fee__c.Course_Date__c</relatedList>
+    </relatedLists>
     <showEmailCheckbox>false</showEmailCheckbox>
     <showHighlightsPanel>false</showHighlightsPanel>
     <showInteractionLogPanel>false</showInteractionLogPanel>

@@ -183,15 +183,23 @@ public without sharing class BookingHandler {
     public static void handleAfterUpdate(List<Booking__c> newList,
                                          Map<Id, Booking__c> oldMap) {
         Set<Id> datesWithCancellation = new Set<Id>();
+        List<Booking__c> cancelled = new List<Booking__c>();
         for (Booking__c b : newList) {
             Booking__c old = oldMap.get(b.Id);
             if (old != null && old.Status__c != 'Cancelled'
                     && b.Status__c == 'Cancelled' && b.Course_Date__c != null) {
                 datesWithCancellation.add(b.Course_Date__c);
+                cancelled.add(b);
             }
         }
         if (!datesWithCancellation.isEmpty()) {
             BookingPromotionService.promote(datesWithCancellation);
+        }
+        // SCRUM-576: Fee-Erzeugung fuer dieselben Transitionen (Design:
+        // Promotion und Fee sind unabhaengige Reaktionen auf denselben
+        // Uebergang; Cancelled ist terminal, keine Interaktion).
+        if (!cancelled.isEmpty()) {
+            CancellationFeeService.createFees(cancelled);
         }
     }
 }

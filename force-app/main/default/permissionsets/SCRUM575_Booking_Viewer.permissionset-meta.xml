@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>SCRUM575_Booking_Viewer</fullName>
-    <description>SCRUM-575: Zugewiesener Trainer + Kunden-Account-Team - nur Lesen auf Buchungen; Contact__c-Name sichtbar (PO), aber kein Create/Edit (Trainer darf nicht buchen/stornieren). Required-Felder FLS-befreit. KEIN Absence__c-Zugriff.</description>
+    <description>SCRUM-575: Zugewiesener Trainer + Kunden-Account-Team - nur Lesen auf Buchungen; Contact__c-Name sichtbar (PO), kein Create/Edit. Required-Felder FLS-befreit. Kein Absence__c. SCRUM-576: Cancellation_Reason__c read.</description>
     <label>SCRUM575 Booking Viewer</label>
     <objectPermissions>
         <allowCreate>false</allowCreate>
@@ -15,6 +15,11 @@
     <fieldPermissions>
         <editable>false</editable>
         <field>Booking__c.Contact__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Booking__c.Cancellation_Reason__c</field>
         <readable>true</readable>
     </fieldPermissions>
 </PermissionSet>

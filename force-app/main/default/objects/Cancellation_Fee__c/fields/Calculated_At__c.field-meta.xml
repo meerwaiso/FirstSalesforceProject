@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Calculated_At__c</fullName>
+    <label>Calculated At</label>
+    <description>SCRUM-576: System-Zeitstempel der Fee-Berechnung.</description>
+    <type>DateTime</type>
+    <required>false</required>
+    <trackHistory>false</trackHistory>
+    <trackTrending>false</trackTrending>
+</CustomField>

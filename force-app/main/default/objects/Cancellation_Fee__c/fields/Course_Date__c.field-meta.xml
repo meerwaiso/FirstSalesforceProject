@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Course_Date__c</fullName>
+    <label>Course Date</label>
+    <description>SCRUM-576: Denormalisiert fuer 581-Reporting (vermeidet zweistufige Traversierung). Required wie Booking__c.</description>
+    <type>Lookup</type>
+    <referenceTo>Course_Date__c</referenceTo>
+    <relationshipName>CancellationFeeDates</relationshipName>
+    <required>true</required>
+    <deleteConstraint>Restrict</deleteConstraint>
+    <trackHistory>false</trackHistory>
+    <trackTrending>false</trackTrending>
+</CustomField>

@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>SCRUM-576: Management (574) - Fee Read/Edit (kein Create: System-Pfad via SYSTEM_MODE), Policy Read/Create/Edit. Alle Felder inkl. Betraege/Waiver/Snapshots. Kein Feiertag-Zugriff (Service liest SYSTEM_MODE).</description>
+    <label>SCRUM576 Fee Management</label>
+    <objectPermissions>
+        <allowCreate>false</allowCreate>
+        <allowDelete>false</allowDelete>
+        <allowEdit>true</allowEdit>
+        <allowRead>true</allowRead>
+        <modifyAllRecords>false</modifyAllRecords>
+        <object>Cancellation_Fee__c</object>
+        <viewAllRecords>false</viewAllRecords>
+    </objectPermissions>
+    <objectPermissions>
+        <allowCreate>true</allowCreate>
+        <!-- allowDelete=true ist metadata-notig: ModifyAllRecords hangt von
+             Delete ab (Deploy-Reject, gemessen). Die Geschaeftsregel
+             "Policy loeschbar nie" wacht der Trigger-Guard
+             TrainingFeePolicyGuard.rejectDelete (addError) - unabhaengig
+             von der Object-Permission. -->
+        <allowDelete>true</allowDelete>
+        <allowEdit>true</allowEdit>
+        <allowRead>true</allowRead>
+        <!-- modifyAllRecords + viewAllRecords: OWD Private (Haus-509).
+             Die Singleton-Policy wird vom Admin geseedet; Manager muss
+             sie editieren koennen (Parameterpflege im App-UI). viewAll
+             allein gibt unter Private OWD nur Read; Edit fremder
+             Records scheitert mit INSUFFICIENT_ACCESS_ON_CROSS_REFERENCE
+             (gemessen, Testlauf SCRUM576 AC2). -->
+        <modifyAllRecords>true</modifyAllRecords>
+        <object>Training_Fee_Policy__c</object>
+        <viewAllRecords>true</viewAllRecords>
+    </objectPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Cancellation_Fee__c.Fee_Amount__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Cancellation_Fee__c.Base_Price__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Cancellation_Fee__c.Remaining_Working_Days__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Cancellation_Fee__c.Cancellation_Reason__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Cancellation_Fee__c.Calculated_At__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Cancellation_Fee__c.Waived__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Cancellation_Fee__c.Waiver_Reason__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Cancellation_Fee__c.Waiver_Manager__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Cancellation_Fee__c.Substitute_Booking__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Cancellation_Fee__c.Policy_Free_Threshold__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Cancellation_Fee__c.Policy_Half_Threshold__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Cancellation_Fee__c.Policy_Half_Percent__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Cancellation_Fee__c.Policy_Full_Percent__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Training_Fee_Policy__c.Free_Threshold_Working_Days__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Training_Fee_Policy__c.Half_Threshold_Working_Days__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Training_Fee_Policy__c.Half_Percent__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Training_Fee_Policy__c.Full_Percent__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+</PermissionSet>
