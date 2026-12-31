@@ -52,7 +52,7 @@ All enforcement rules are cross-record queries (absence window, same-day double-
 
 ### `CourseDateTrigger` (before insert, before update) → `CourseDateHandler`
 Fires when `Trainer__c`, `Date__c` or `Course__c` changed (insert: trainer set):
-- **G1 approval:** `Course_Trainer__c` exists for (Course, Trainer), else `AuraHandledException` (house exception type, cf. `AbsenceSyncTrigger`).
+- **G1 approval:** `Course_Trainer__c` exists for (Course, Trainer), else `addError` on the record (measured 2026-12-31: `AuraHandledException` throws `LimitException` outside VF/Aura context, so trigger guards must use `addError`; house rule 457 applies to controller context only).
 - **G2 absence:** `Absence__c` where `Absent_User__c = Trainer__c` and window covers `Date__c` (semantics above), else error.
 - **G3 double-booking:** another `Course_Date__c` with same `Trainer__c` + same `Date__c` (Id != self), else error.
 - **G4 past-date lock (before update only):** `Date__c < TODAY` AND `ISCHANGED(Capacity__c)` OR `ISCHANGED(Min_Participants__c)` → error (AC: "changed before the date has passed").
