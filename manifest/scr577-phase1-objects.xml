@@ -11,5 +11,9 @@
         <members>Booking__c.Rebooking_Of__c</members>
         <name>CustomField</name>
     </types>
+    <types>
+        <members>Agent_Field_Access</members>
+        <name>PermissionSet</name>
+    </types>
     <version>62.0</version>
 </Package>

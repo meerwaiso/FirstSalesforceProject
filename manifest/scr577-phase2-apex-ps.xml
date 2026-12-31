@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>CourseViabilityBatch</members>
+        <members>CourseViabilityScheduler</members>
+        <members>DateCancellationService</members>
+        <members>DateDecisionGuard</members>
+        <members>RebookingNotifier</members>
+        <members>ViabilityNotifier</members>
+        <members>BookingHandler</members>
+        <members>SCRUM577_ViabilityRebookingTest</members>
+        <name>ApexClass</name>
+    </types>
+    <types>
+        <members>CourseDateTrigger</members>
+        <name>ApexTrigger</name>
+    </types>
+    <types>
+        <members>SCRUM577_Viability_Control</members>
+        <members>SCRUM574_Training_Management</members>
+        <members>Agent_Field_Access</members>
+        <name>PermissionSet</name>
+    </types>
+    <version>62.0</version>
+</Package>
