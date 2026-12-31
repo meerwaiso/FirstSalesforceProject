@@ -109,6 +109,25 @@
   bekannt, erneut bestaetigt); Rerun-Hazard: geschlossene Termine blocken
   Neu-Inserts ohne Grund -> Skripte auf Record-Reuse umbauen.
 
+## AC4 RE-TEST 31.12. 23:40 (Tester) — GRUEN, SCRUM-583 geschlossen
+- Fix b70050c (Head 91f9561) live gegen die Property aus 25255/25256
+  getestet: frische Kontakte D + E auf Account A (Fixtur-Bestand C2 bleibt
+  unangetastet — verschmutzt, der fixed Batch stellt Verlorenes nicht wieder
+  her, er managt nur Drift-Zeilen).
+- Vorher: D/E je 2 Qualifikationen (X,Y auf E1, offener Termin T3) + je
+  2 Manual-Shares auf den A-Owner (Meerwais).
+- D wandert nach B; Batch manuell. Nachher (Python-Assert):
+  D: Rollup = B, Meerwais-Zeilen 0 (Entzug ✓), CLI-Zeilen 2 (neuer Owner,
+  Befund-1-Merge weil Manual-Ziel == Record-Owner);
+  E: Rollup = A, Manual->Meerwais = 2 INTAKT (Kollateralschaden behoben —
+  unter altem Code: 0), Gesamt 4 (2 Manual + 2 implizite Owner-Zeilen).
+- AC4_RETEST_OK: True. Unit-Regression testAC4_kollateralschadenUnbeteiligterKontakt:
+  Architect-Evidenz (4x Pass, 60 Zeilen all Pass, CI Run 53047460777 am Head).
+- Skript: tests/e2e/scr578-e2e-ac4-retest.apex (idempotent, Commit 6fe66ef).
+- Uebrige ACs: Evidenz gilt fort — das Fix-Delta (8723b1a..91f9561)
+  toucht nur EmployerChangeReconcileBatch.execute + Testklasse + Notizen;
+  AC1/AC2/AC3/Addendum-Pfade sind vom Batch nicht betroffen.
+
 ## Haus-Regeln (uebernommen)
 - NoTestRun-Deploy + separater Lauf fuer Testklassen-Iteration.
 - OWD gewaehrt KEINE Objekt-Permission ohne PS (577-Befund, Item 9 im Skill).
