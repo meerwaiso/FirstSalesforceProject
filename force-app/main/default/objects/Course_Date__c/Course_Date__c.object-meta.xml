@@ -5,5 +5,10 @@
     <enableHistory>false</enableHistory>
     <label>Course Date</label>
     <pluralLabel>Course Dates</pluralLabel>
-    <sharingModel>Read</sharingModel>
+    <nameField>
+        <displayFormat>CRSD-{0000}</displayFormat>
+        <label>Kurs-Termin-Nr.</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <sharingModel>ControlledByParent</sharingModel>
 </CustomObject>

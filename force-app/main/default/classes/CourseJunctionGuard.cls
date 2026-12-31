@@ -15,6 +15,13 @@ public with sharing class CourseJunctionGuard {
         Set<Id> courseIds = new Set<Id>();
         Set<Id> trainerIds = new Set<Id>();
         for (Course_Trainer__c ct : newList) {
+            // Pflicht durchgesetzt hier statt in Metadaten: User laesst kein
+            // restrict/cascade zu, also kann required nicht gesetzt werden
+            // (Haus-Pattern SCRUM-564).
+            if (ct.Trainer__c == null) {
+                throw new AuraHandledException(
+                    'SCRUM-574: Trainer is required on a Course Trainer approval.');
+            }
             courseIds.add(ct.Course__c);
             trainerIds.add(ct.Trainer__c);
         }
@@ -47,6 +54,12 @@ public with sharing class CourseJunctionGuard {
         Set<Id> courseIds = new Set<Id>();
         Set<Id> productIds = new Set<Id>();
         for (Course_Device_Model__c cdm : newList) {
+            // Pflicht durchgesetzt hier statt in Metadaten: Product2 laesst
+            // kein restrict/cascade zu (Haus-Pattern SCRUM-564).
+            if (cdm.Product__c == null) {
+                throw new AuraHandledException(
+                    'SCRUM-574: Device model is required on a Course Device Model.');
+            }
             courseIds.add(cdm.Course__c);
             productIds.add(cdm.Product__c);
         }
