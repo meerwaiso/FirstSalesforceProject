@@ -15,7 +15,11 @@
  */
 trigger TrainingFeePolicyTrigger on Training_Fee_Policy__c (before insert, before delete) {
     if (Trigger.isBefore && Trigger.isInsert) {
-        Integer existing = [SELECT COUNT() FROM Training_Fee_Policy__c];
+        // SYSTEM_MODE: OWD Private + runAs-User ohne Record-Sicht => COUNT
+        // wuerde ohne SYSTEM_MODE 0 sehen und der Singleton-Zwang liefe
+        // ins Leere (gemessen am erstem Testlauf).
+        Integer existing = [SELECT COUNT() FROM Training_Fee_Policy__c
+                            WITH SYSTEM_MODE];
         if (existing > 0) {
             TrainingFeePolicyGuard.rejectSecondPolicy(Trigger.new);
         }

@@ -18,7 +18,11 @@
         <allowRead>true</allowRead>
         <modifyAllRecords>false</modifyAllRecords>
         <object>Training_Fee_Policy__c</object>
-        <viewAllRecords>false</viewAllRecords>
+        <!-- viewAllRecords: OWD Private (Haus-509). Ohne dies sieht ein
+             Manager die admin-geseedete Singleton-Fixtur/den Seed-Datensatz
+             nicht - und der Singleton-Guard-Count liesfe ins Leere.
+             Management pflegt die Policy im App-UI (Design). -->
+        <viewAllRecords>true</viewAllRecords>
     </objectPermissions>
     <fieldPermissions>
         <editable>true</editable>

@@ -37,3 +37,20 @@
 
 ## Befunde (laufend)
 - (noch leer)
+## Befunde 31.12.2026 (Phase 1-3, compile/deploy-gemessen)
+- `Waiver_Reason__c` Text-Max ist 255 -> LongTextArea(500) verwendet (Design wollte 500).
+- Apex-reserved: `from`/`to` als Parameternamen -> "Unexpected token 'from'".
+- `dayOfWeek()`/`Schema.DayOfWeek` existiert in diesem Org-Compiler NICHT (Haus-509 bestaetigt):
+  Zeller-Kongruenz aus DiscountApprovalService.isWeekend 1:1 uebernommen (@TestVisible public).
+- `WITH SYSTEM_MODE` steht VOR `LIMIT 1` (Parser erwartet nach LIMIT das Query-Ende).
+- PS-Description > 255 Zeichen -> STRING_TOO_LONG beim Deploy (alle 4 PS gekuerzt).
+- PermissionSet-Feld im Apex ist `Name`, NICHT `DeveloperName` ("No such column" gemessen).
+- Related-List-Muster ist `{ChildObject}.{LookupField}` (z.B. Booking__c.Course_Date__c);
+  Fee-Objekt hat keine Kinder -> keine Related List auf dem Fee-Layout.
+- Layout `TwoColumnsTopToBottom`: max. 2 `<layoutColumns/>` (575-Befund bestaetigt).
+- SOQL ohne LIMIT gibt List zurueck - Helper-Signatur danach typisieren.
+- 575-PS ergaenzt um Booking__c.Cancellation_Reason__c (Staff edit / Viewer read) -
+  Gate A wuerde sonst rot (neues Feld ohne fachlichen PS-Eintrag).
+- Agent_Field_Access regeneriert: 621 Felder, 84 Objekte.
+- PS-Zuweisung Test-Org: beide 576-PS an devops-agent + Meerwais Osmani (4 PSA-Zeilen read-back).
+- Test-Org-Zaehlung vor Build: Feiertag__c=0, Training_Fee_Policy__c=0, Cancellation_Fee__c=0.
