@@ -64,17 +64,23 @@ global class EmployerChangeReconcileBatch implements Database.Batchable<SObject>
             accountByContact.put(c.Id, c.AccountId);
         }
         // Fruehere und aktuelle Konten je Zeile (Drift-Filter in Apex).
+        // SCRUM-583: oldAccountIds sammelt NUR aus Drift-Zeilen - vor
+        // dem Fix kam jeder Account des Chunks hier rein, und die
+        // Share-SOQL unten (ParentId = ganzer Chunk) riss damit die
+        // Manual-Shares unbeteiligter Kontakte im selben Chunk ab.
         Set<Id> oldAccountIds = new Set<Id>();
         Set<Id> newAccountIds = new Set<Id>();
         Map<Id, Id> newAccountByQual = new Map<Id, Id>();
         for (Qualification__c q : scope) {
-            if (q.Employer_Account__c != null) {
-                oldAccountIds.add(q.Employer_Account__c);
-            }
             Id newAcc = accountByContact.get(q.Contact__c);
-            if (newAcc != null && q.Employer_Account__c != newAcc) {
+            Boolean drift = newAcc != null
+                && q.Employer_Account__c != newAcc;
+            if (drift) {
                 newAccountIds.add(newAcc);
                 newAccountByQual.put(q.Id, newAcc);
+                if (q.Employer_Account__c != null) {
+                    oldAccountIds.add(q.Employer_Account__c);
+                }
             }
         }
         Set<Id> allAccounts = new Set<Id>();
@@ -100,9 +106,11 @@ global class EmployerChangeReconcileBatch implements Database.Batchable<SObject>
             Database.update(rollup, false, AccessLevel.SYSTEM_MODE);
         }
         // Shares: frueheren Owner abziehen, neuen Owner freugeben.
+        // SCRUM-583: ParentId-Raum = NUR Drift-Zeilen (vorher: ganzer
+        // Chunk - Kollateralschaden auf unbeteiligte Kontakte).
         List<Qualification__Share> toDelete = new List<Qualification__Share>();
         List<Qualification__Share> toInsert = new List<Qualification__Share>();
-        Set<Id> qualIds = new Map<Id, Qualification__c>(scope).keySet();
+        Set<Id> qualIds = newAccountByQual.keySet();
         Set<Id> oldOwnerIds = new Set<Id>();
         for (Id accId : oldAccountIds) {
             Id owner = ownerByAccount.get(accId);
@@ -110,8 +118,9 @@ global class EmployerChangeReconcileBatch implements Database.Batchable<SObject>
                 oldOwnerIds.add(owner);
             }
         }
-        // EINE Share-SOQL: bestehende Manual-Shares frueherer Owner.
-        if (!oldOwnerIds.isEmpty()) {
+        // EINE Share-SOQL: bestehende Manual-Shares frueherer Owner
+        // der Drift-Zeilen.
+        if (!oldOwnerIds.isEmpty() && !qualIds.isEmpty()) {
             for (Qualification__Share s : [
                     SELECT Id, ParentId, UserOrGroupId
                     FROM Qualification__Share

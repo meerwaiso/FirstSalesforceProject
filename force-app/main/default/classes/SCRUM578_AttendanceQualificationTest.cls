@@ -450,6 +450,107 @@ private class SCRUM578_AttendanceQualificationTest {
             'AC4: Share des neuen Kontoeigentuemers muss da sein');
     }
 
+    /** SCRUM-583 Regression: zwei Kontakte DERSSELBE Account, einer
+     *  driftet A->B, einer bleibt. Der Kollateralschaden (unbeteiligter
+     *  Kontakt verliert seine Employer-Shares) war mit der
+     *  Single-Account-Fixtur aus testAC4 unsichtbar. Gezaehlt wird
+     *  NUR RowCause='Manual' (Befund 1: Private OWD hat implizite
+     *  Owner-Zeilen). */
+    @isTest
+    static void testAC4_kollateralschadenUnbeteiligterKontakt() {
+        User besitzer = mkUser('ac4kb');
+        grantPs(besitzer, 'SCRUM574_Training_Management');
+        User trainer = mkUser('ac4kt');
+        grantPs(trainer, 'SCRUM578_Training_Results');
+        User formerOwner = mkUser('ac4kfo');
+        User newOwner = mkUser('ac4kno');
+
+        Account kontoA;
+        Contact wechsel;
+        Contact bleiber;
+        System.runAs(formerOwner) {
+            kontoA = new Account(Name = 'c583 Alt AG', OwnerId = formerOwner.Id);
+            insert kontoA;
+            wechsel = new Contact(LastName = 'c583 Wechsler',
+                AccountId = kontoA.Id, OwnerId = formerOwner.Id);
+            bleiber = new Contact(LastName = 'c583 Bleiber',
+                AccountId = kontoA.Id, OwnerId = formerOwner.Id);
+            insert new Contact[] { wechsel, bleiber };
+        }
+        Account kontoB;
+        System.runAs(newOwner) {
+            kontoB = new Account(Name = 'c583 Neu GmbH', OwnerId = newOwner.Id);
+            insert kontoB;
+        }
+        List<Product2> products = gerete();
+
+        Course__c kurs = eigenerKurs(besitzer, 'ac4k', null, false, 12);
+        Course_Date__c termin = eigenerTermin(besitzer, kurs,
+            Date.today().addDays(30), 10, 1, trainer);
+        System.runAs(besitzer) {
+            insert new Course_Device_Model__c(Course__c = kurs.Id,
+                Product__c = products.get(0).Id);
+        }
+
+        Test.startTest();
+        System.runAs(trainer) {
+            insert mkAttendance(termin.Id, wechsel.Id, true, 'Passed');
+            insert mkAttendance(termin.Id, bleiber.Id, true, 'Passed');
+        }
+        Map<Id, Id> qualByContact = new Map<Id, Id>();
+        for (Qualification__c q : [SELECT Id, Contact__c FROM Qualification__c]) {
+            qualByContact.put(q.Contact__c, q.Id);
+        }
+        System.assertEquals(2, qualByContact.size(),
+            'SCRUM-583: zwei Qualifikationen (je Kontakt)');
+        // Firmenwechsel NUR fuer den Wechsler.
+        System.runAs(formerOwner) {
+            Contact c = [SELECT AccountId FROM Contact WHERE Id = :wechsel.Id];
+            c.AccountId = kontoB.Id;
+            update c;
+        }
+        new EmployerChangeReconcileScheduler().execute(null);
+        Test.stopTest();
+
+        // Drift-Zeile: Rollup = B, Share vom alten Owner weg, neuer da.
+        Qualification__c qW = [SELECT Employer_Account__c FROM Qualification__c
+                               WHERE Id = :qualByContact.get(wechsel.Id)];
+        System.assertEquals(kontoB.Id, qW.Employer_Account__c,
+            'SCRUM-583: Drift-Zeile rollt auf B');
+        // Bleiber-Zeile: Rollup bleibt A.
+        Qualification__c qB = [SELECT Employer_Account__c FROM Qualification__c
+                               WHERE Id = :qualByContact.get(bleiber.Id)];
+        System.assertEquals(kontoA.Id, qB.Employer_Account__c,
+            'SCRUM-583: unbeteiligte Zeile rollt NICHT');
+        // Der Kern: Manual-Shares des Bleibers auf den A-Owner ueberleben.
+        List<Qualification__Share> bleiberShares = [
+            SELECT UserOrGroupId FROM Qualification__Share
+            WHERE ParentId = :qB.Id AND RowCause = 'Manual'];
+        System.assertEquals(1, bleiberShares.size(),
+            'SCRUM-583: Bleiber verliert seine Manual-Shares nicht '
+            + '(Kollateralschaden)');
+        System.assertEquals(formerOwner.Id, bleiberShares[0].UserOrGroupId,
+            'SCRUM-583: Bleiber-Share zeigt weiter auf den A-Owner');
+        // Drift-Zeile: alter Owner weg, neuer Owner da.
+        List<Qualification__Share> wShares = [
+            SELECT UserOrGroupId FROM Qualification__Share
+            WHERE ParentId = :qW.Id AND RowCause = 'Manual'];
+        Boolean formerWeg = true;
+        Boolean neuDa = false;
+        for (Qualification__Share s : wShares) {
+            if (s.UserOrGroupId == formerOwner.Id) {
+                formerWeg = false;
+            }
+            if (s.UserOrGroupId == newOwner.Id) {
+                neuDa = true;
+            }
+        }
+        System.assert(formerWeg,
+            'SCRUM-583: Drift-Zeile verliert den alten Owner');
+        System.assert(neuDa,
+            'SCRUM-583: Drift-Zeile bekommt den neuen Owner');
+    }
+
     // ---- VR: Passed erfordert Attended -------------------------------
 
     @isTest
