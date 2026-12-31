@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Decision__c</fullName>
+    <label>Decision</label>
+    <description>SCRUM-577: Terminentscheidung Open/Held/Cancelled. Wechsel nur durch die aufgeloesste ProgramOwnerPerson (Program_Owner__c ?? Course.OwnerId), sonst addError. Cancelled ist terminal; Held ist von Open aus erreichbar und zuruecknehmbar. Die viability-Absage (Cancelled) loest die Kaskade aus: alle Buchungen company-reason, Fee 0 EUR nach 576, Rebook auf naechste freie Termine.</description>
+    <type>Picklist</type>
+    <required>false</required>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetName>SCRUM577_Date_Decision</valueSetName>
+    </valueSet>
+    <trackHistory>false</trackHistory>
+    <trackTrending>false</trackTrending>
+</CustomField>

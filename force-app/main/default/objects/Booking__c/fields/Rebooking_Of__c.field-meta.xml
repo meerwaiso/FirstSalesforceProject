@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Rebooking_Of__c</fullName>
+    <label>Rebooking Of</label>
+    <description>SCRUM-577: Audit-Spur der Rebook-Engine — die alte (stornierte) Buchung, wegen der diese Buchung entstanden ist. Nur von der Rebook-Engine gesetzt (System-Flag), User-Aenderung per Guard abgelehnt. Tester und 581 koennen die Spur folgen.</description>
+    <type>Lookup</type>
+    <referenceTo>Booking__c</referenceTo>
+    <relationshipName>Rebookings</relationshipName>
+    <trackHistory>false</trackHistory>
+    <trackTrending>false</trackTrending>
+</CustomField>

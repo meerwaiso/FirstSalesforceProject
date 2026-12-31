@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Viability_Notified__c</fullName>
+    <defaultValue>false</defaultValue>
+    <label>Viability Notified</label>
+    <description>SCRUM-577: System-verwalteter Marker gegen Doppel-Benachrichtigung bei mehrfachen Batch-Laeufen (T-14-Viability-Check). Batch schreibt per SYSTEM_MODE + Static-Flag; User-Aenderung wird per Guard abgelehnt (Haus-576-SYSTEM_MANAGED-Muster).</description>
+    <type>Checkbox</type>
+    <trackHistory>false</trackHistory>
+    <trackTrending>false</trackTrending>
+</CustomField>
