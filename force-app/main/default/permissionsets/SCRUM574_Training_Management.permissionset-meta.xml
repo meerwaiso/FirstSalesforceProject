@@ -221,4 +221,9 @@
         <field>Qualification__c.Is_Migrated__c</field>
         <readable>true</readable>
     </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Qualification__c.Expiration_Reminded__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
 </PermissionSet>
