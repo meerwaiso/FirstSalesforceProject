@@ -206,4 +206,19 @@
         <field>Course_Date__c.Results_Closed__c</field>
         <readable>true</readable>
     </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Qualification__c.Attendance__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Qualification__c.Course__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Qualification__c.Is_Migrated__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
 </PermissionSet>
