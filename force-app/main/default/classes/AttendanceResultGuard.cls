@@ -35,7 +35,7 @@ public with sharing class AttendanceResultGuard {
                                      Map<Id, Course_Attendance__c> oldMap) {
         if (systemWrite) {
             // System-Pfad: Stempel trotzdem setzen (Insert), Gates aus.
-            stampRecords(newList, oldMap, null);
+            stampRecords(newList, oldMap);
             return;
         }
         // Kandidaten: Insert (Stempel + Gate) oder Update mit
@@ -43,7 +43,7 @@ public with sharing class AttendanceResultGuard {
         List<Course_Attendance__c> toCheck = new List<Course_Attendance__c>();
         Set<Id> checkIds = new Set<Id>();
         for (Course_Attendance__c a : newList) {
-            Course_Attendance__c old = oldMap.get(a.Id);
+            Course_Attendance__c old = a.Id == null ? null : oldMap.get(a.Id);
             if (old == null) {
                 toCheck.add(a);
                 continue;
@@ -67,7 +67,7 @@ public with sharing class AttendanceResultGuard {
         }
         // (d) System-verwaltete Felder: User-Aenderung abgelehnt.
         for (Course_Attendance__c a : newList) {
-            Course_Attendance__c old = oldMap.get(a.Id);
+            Course_Attendance__c old = a.Id == null ? null : oldMap.get(a.Id);
             if (old == null) {
                 continue;
             }
@@ -81,38 +81,46 @@ public with sharing class AttendanceResultGuard {
                     + 'changed.');
             }
         }
-        // EINE Query: Termin-Kontext (Trainer, Close, Owner-Aufloesung).
-        Map<Id, Course_Attendance__c> fresh = new Map<Id, Course_Attendance__c>();
-        for (Course_Attendance__c a : [
-                SELECT Id, Course_Date__c, Course_Date__r.Trainer__c,
-                       Course_Date__r.Results_Closed__c, Course_Date__r.Course__c,
-                       Course_Date__r.Course__r.Program_Owner__c,
-                       Course_Date__r.Course__r.OwnerId
-                FROM Course_Attendance__c
-                WHERE Id IN :checkIds
-                WITH SYSTEM_MODE]) {
-            fresh.put(a.Id, a);
+        // Termin-Kontext: EINE Query fuer alle beteiligten Termene.
+        // MESSUNG (Testlauf 3): BEFORE-INSERT-Trigger-Zeilen tragen
+        // Course_Date__r = null (Relationship wird vor dem Insert nicht
+        // nachgeladen) - die Person-Gates liefen therefore ins Leere.
+        // Deshalb kommt der Termin-Kontext frisch aus der DB.
+        Set<Id> dateIds = new Set<Id>();
+        for (Course_Attendance__c a : newList) {
+            if (a.Course_Date__c != null) {
+                dateIds.add(a.Course_Date__c);
+            }
+        }
+        Map<Id, Course_Date__c> dateCtx = new Map<Id, Course_Date__c>();
+        if (!dateIds.isEmpty()) {
+            for (Course_Date__c cd : [
+                    SELECT Id, Trainer__c, Results_Closed__c, Course__c,
+                           Course__r.Program_Owner__c, Course__r.OwnerId
+                    FROM Course_Date__c
+                    WHERE Id IN :dateIds
+                    WITH SYSTEM_MODE]) {
+                dateCtx.put(cd.Id, cd);
+            }
         }
         for (Course_Attendance__c a : toCheck) {
-            Course_Attendance__c old = oldMap.get(a.Id);
-            Course_Attendance__c row = fresh.get(a.Id);
-            if (row == null || row.Course_Date__r == null) {
+            Course_Attendance__c old = a.Id == null ? null : oldMap.get(a.Id);
+            Course_Date__c cd = dateCtx.get(a.Course_Date__c);
+            if (cd == null) {
                 continue;
             }
-            Id trainerId = row.Course_Date__r.Trainer__c;
-            Id resolvedOwner = row.Course_Date__r.Course__r != null
-                ? (row.Course_Date__r.Course__r.Program_Owner__c != null
-                    ? row.Course_Date__r.Course__r.Program_Owner__c
-                    : row.Course_Date__r.Course__r.OwnerId)
+            Id trainerId = cd.Trainer__c;
+            Id resolvedOwner = cd.Course__r != null
+                ? (cd.Course__r.Program_Owner__c != null
+                    ? cd.Course__r.Program_Owner__c
+                    : cd.Course__r.OwnerId)
                 : null;
             Id userId = UserInfo.getUserId();
             Boolean isTrainer = trainerId != null && trainerId == userId;
             Boolean isOwner = resolvedOwner != null && resolvedOwner == userId;
-            // Close-Status am SPEICHERN (old-Wert vor dem Update,
-            // bei Insert der aktuelle DB-Stand).
-            Boolean closedAtSave = old != null
-                ? oldWasClosed(old, row)
-                : row.Course_Date__r.Results_Closed__c;
+            // Close-Status am SPEICHERN: DB-Stand des Termins zum
+            // Trigger-Zeitpunkt (bei Insert der einzige verlaessliche).
+            Boolean closedAtSave = cd.Results_Closed__c;
             if (old == null) {
                 // (d) beim Insert: Is_Migrated ist system-verwaltet (582-
                 // Import laeuft ueber systemWrite/API, nicht ueber User-DML).
@@ -160,17 +168,34 @@ public with sharing class AttendanceResultGuard {
                 }
             }
         }
-        stampRecords(newList, oldMap, fresh);
+        stampRecords(newList, oldMap);
     }
 
     /** Insert: Recorded_By/At setzen. Korrektur nach Close: Corrected-
      *  Stempel setzen (User-Kontext - die PS gibt Edit-FLS auf den
      *  Stempelfeldern frei, Haus-576-Muster fuer System-Stempel). */
     private static void stampRecords(List<Course_Attendance__c> newList,
-                                     Map<Id, Course_Attendance__c> oldMap,
-                                     Map<Id, Course_Attendance__c> fresh) {
+                                     Map<Id, Course_Attendance__c> oldMap) {
+        // Korrektur-Stempel nur bei geschlossenen Terminen: DB-Stand
+        // (EINE Termin-Query fuer alle Update-Kandidaten).
+        Set<Id> updDateIds = new Set<Id>();
         for (Course_Attendance__c a : newList) {
-            Course_Attendance__c old = oldMap.get(a.Id);
+            Course_Attendance__c old = a.Id == null ? null : oldMap.get(a.Id);
+            if (old != null && a.Course_Date__c != null) {
+                updDateIds.add(a.Course_Date__c);
+            }
+        }
+        Map<Id, Course_Date__c> closedDates = new Map<Id, Course_Date__c>();
+        if (!updDateIds.isEmpty()) {
+            for (Course_Date__c cd : [
+                    SELECT Id, Results_Closed__c FROM Course_Date__c
+                    WHERE Id IN :updDateIds AND Results_Closed__c = true
+                    WITH SYSTEM_MODE]) {
+                closedDates.put(cd.Id, cd);
+            }
+        }
+        for (Course_Attendance__c a : newList) {
+            Course_Attendance__c old = a.Id == null ? null : oldMap.get(a.Id);
             if (old == null) {
                 if (a.Recorded_By__c == null) {
                     a.Recorded_By__c = UserInfo.getUserId();
@@ -179,29 +204,14 @@ public with sharing class AttendanceResultGuard {
                     a.Recorded_At__c = Datetime.now();
                 }
             } else {
-                Course_Attendance__c row = fresh != null ? fresh.get(a.Id) : null;
-                Boolean closedAtSave = row != null
-                    ? oldWasClosed(old, row) : false;
                 Boolean resultTouched = old.Attended__c != a.Attended__c
                     || old.Result__c != a.Result__c
                     || old.Correction_Reason__c != a.Correction_Reason__c;
-                if (closedAtSave && resultTouched) {
+                if (closedDates.containsKey(a.Course_Date__c) && resultTouched) {
                     a.Corrected_By__c = UserInfo.getUserId();
                     a.Corrected_At__c = Datetime.now();
                 }
             }
         }
-    }
-
-    /** Close-Status am Speichern: beim Update zaehlt der OLD-Stand
-     *  (Blast-Radius zaehlt nach State beim Speichern, Haus-Regel);
-     *  beim Insert der aktuelle DB-Stand. */
-    private static Boolean oldWasClosed(Course_Attendance__c old,
-                                        Course_Attendance__c row) {
-        // row.Course_Date__r.Results_Closed__c ist der DB-Stand zum
-        // Trigger-Zeitpunkt; ein Close IN derselben Transaktion auf dem
-        // Termin waere ein Edge-Fall (Termindatum und Attendance Aenderung
-        // gleichzeitig) - der old-Pfad greift ueber den Termin-Trigger.
-        return row.Course_Date__r.Results_Closed__c;
     }
 }

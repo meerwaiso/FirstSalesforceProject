@@ -31,13 +31,18 @@ global class EmployerChangeReconcileBatch implements Database.Batchable<SObject>
         this.CHUNK = chunk;
     }
 
+    /** MESSUNG (Testlauf 3): "unexpected token: 'Contact__r.AccountId'" -
+     *  Relationship-Joins auf Standard-Objekte sind im Batchable-/
+     *  QueryLocator-Kontext nicht aufloesbar. Der Batch laeuft daher
+     *  ueber eine ad-hoc Query (Scope = Qualifikationen, deren Contact
+     *  ein Konto hat) und filtert die Drift in Apex. Nachts ist das
+     *  Volumen ueberschaubar (Qualifikationen wachsen pro Bestand), der
+     *  Filter kostet eine Spalte - fuer einen nightly Job vertretbar. */
     global Database.QueryLocator start(Database.BatchableContext bc) {
         return Database.getQueryLocator(
-            'SELECT Id, Contact__c, Contact__r.AccountId, Employer_Account__c '
+            'SELECT Id, Contact__c, Employer_Account__c '
             + 'FROM Qualification__c '
-            + 'WHERE Contact__r.AccountId != null '
-            + 'AND Employer_Account__c != null '
-            + 'AND Employer_Account__c != Contact__r.AccountId '
+            + 'WHERE Contact__c != null '
             + 'WITH SYSTEM_MODE');
     }
 
@@ -45,7 +50,20 @@ global class EmployerChangeReconcileBatch implements Database.Batchable<SObject>
         if (scope.isEmpty()) {
             return;
         }
-        // Fruehere und aktuelle Konten je Zeile.
+        // Contact- Konten je Qualifikation (EINE Query - der Join laeuft
+        // nicht, s. start()).
+        Set<Id> contactIds = new Set<Id>();
+        for (Qualification__c q : scope) {
+            contactIds.add(q.Contact__c);
+        }
+        Map<Id, Id> accountByContact = new Map<Id, Id>();
+        for (Contact c : [
+                SELECT Id, AccountId FROM Contact
+                WHERE Id IN :contactIds AND AccountId != null
+                WITH SYSTEM_MODE]) {
+            accountByContact.put(c.Id, c.AccountId);
+        }
+        // Fruehere und aktuelle Konten je Zeile (Drift-Filter in Apex).
         Set<Id> oldAccountIds = new Set<Id>();
         Set<Id> newAccountIds = new Set<Id>();
         Map<Id, Id> newAccountByQual = new Map<Id, Id>();
@@ -53,9 +71,10 @@ global class EmployerChangeReconcileBatch implements Database.Batchable<SObject>
             if (q.Employer_Account__c != null) {
                 oldAccountIds.add(q.Employer_Account__c);
             }
-            if (q.Contact__r != null && q.Contact__r.AccountId != null) {
-                newAccountIds.add(q.Contact__r.AccountId);
-                newAccountByQual.put(q.Id, q.Contact__r.AccountId);
+            Id newAcc = accountByContact.get(q.Contact__c);
+            if (newAcc != null && q.Employer_Account__c != newAcc) {
+                newAccountIds.add(newAcc);
+                newAccountByQual.put(q.Id, newAcc);
             }
         }
         Set<Id> allAccounts = new Set<Id>();
@@ -67,11 +86,12 @@ global class EmployerChangeReconcileBatch implements Database.Batchable<SObject>
                 WHERE Id IN :allAccounts WITH SYSTEM_MODE]) {
             ownerByAccount.put(a.Id, a.OwnerId);
         }
-        // Rollup aktualisieren (EIN DML-Schritt).
+        // Rollup aktualisieren (EIN DML-Schritt) - newAccountByQual
+        // enthailt ausschliesslich Drift-Zeilen.
         List<Qualification__c> rollup = new List<Qualification__c>();
         for (Qualification__c q : scope) {
             Id newAcc = newAccountByQual.get(q.Id);
-            if (newAcc != null && q.Employer_Account__c != newAcc) {
+            if (newAcc != null) {
                 rollup.add(new Qualification__c(
                     Id = q.Id, Employer_Account__c = newAcc));
             }

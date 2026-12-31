@@ -70,8 +70,9 @@ private class SCRUM578_AttendanceQualificationTest {
                                          Boolean neverExpires, Integer months) {
         Course__c c;
         System.runAs(u) {
+            // 574-Validity-VR (XOR): never-expires => months BLANK.
             c = new Course__c(Title__c = 'c578 ' + tag + ' Kurs', Price__c = 1000,
-                Qualification_Valid_Months__c = months,
+                Qualification_Valid_Months__c = neverExpires ? null : months,
                 Qualification_Never_Expires__c = neverExpires,
                 Program_Owner__c = programOwner);
             insert c;
@@ -99,6 +100,17 @@ private class SCRUM578_AttendanceQualificationTest {
         return t;
     }
 
+    /** Update-Kandidaten immer vollstaendig laden: der Guard liest
+     *  Attended, Result, Contact, Correction_Reason, Recorded- und
+     *  Corrected-Stempel sowie Is_Migrated - eine schmale SELECT-Liste
+     *  fuehrt zu SObjectException beim Feldzugriff (gemessen, Lauf 3). */
+    private static Course_Attendance__c fetchAttendance(Id id) {
+        return [SELECT Id, Course_Date__c, Contact__c, Attended__c, Result__c,
+                Recorded_By__c, Recorded_At__c, Corrected_By__c, Corrected_At__c,
+                Correction_Reason__c, Is_Migrated__c
+                FROM Course_Attendance__c WHERE Id = :id LIMIT 1];
+    }
+
     private static Course_Attendance__c mkAttendance(Id dateId, Id contactId,
                                                      Boolean attended, String result) {
         return new Course_Attendance__c(
@@ -124,7 +136,6 @@ private class SCRUM578_AttendanceQualificationTest {
         Course__c kurs = eigenerKurs(besitzer, 'ac1', null, false, 12);
         Course_Date__c termin = eigenerTermin(besitzer, kurs,
             Date.today().addDays(30), 10, 1, trainer);
-
         Test.startTest();
         // Zugewiesener Trainer erfasst vor Close: gespeichert.
         System.runAs(trainer) {
@@ -173,6 +184,11 @@ private class SCRUM578_AttendanceQualificationTest {
             'AC1: Recorded_By-Stempel = erfassende Person');
         System.assert(fremdBlockiert,
             'AC1: fremde Person darf nicht erfassen: ' + fremdMeldung);
+        List<Course_Attendance__c> fremdZeilen = [
+            SELECT Id FROM Course_Attendance__c
+            WHERE Course_Date__c = :termin.Id AND Contact__c = :contactZwei];
+        System.assertEquals(0, fremdZeilen.size(),
+            'AC1: keine fremde Zeile darf gespeichert sein');
         System.assert(fremdMeldung.contains('only the assigned trainer'),
             'AC1: Guard-Meldung nennt Trainer/Owner-Person: ' + fremdMeldung);
         System.assert(trainerNachCloseBlockiert,
@@ -244,11 +260,15 @@ private class SCRUM578_AttendanceQualificationTest {
         // Share auf den Kontoeigentuermer des fixture-Kontos.
         Account konto = [SELECT OwnerId FROM Account
                          WHERE Name LIKE 'c578 Testkonto%' LIMIT 1];
+        // MESSUNG (Diagnose 31.12.): Private OWD materialisiert den
+        // Record-Owner als implizite Share-Zeile (RowCause='Owner', nicht
+        // loeschbar). Gezaehlt wird NUR die Manual-Zeile des Grants -
+        // sonst zaehlt die Abfrage doppelt.
         List<Qualification__Share> shares = [
             SELECT Id, UserOrGroupId, RowCause FROM Qualification__Share
-            WHERE ParentId IN :quals];
+            WHERE ParentId IN :quals AND RowCause = 'Manual'];
         System.assertEquals(3, shares.size(),
-            'AC2: je Qualifikation ein Share auf den Kontoeigentuermer');
+            'AC2: je Qualifikation ein Manual-Share auf den Kontoeigentuermer');
         for (Qualification__Share s : shares) {
             System.assertEquals(konto.OwnerId, s.UserOrGroupId,
                 'AC2: Share-Ziel = aktueller Kontoeigentuermer');
@@ -282,12 +302,18 @@ private class SCRUM578_AttendanceQualificationTest {
         // Zweiter Lauf ueber denselben Record (Update triggert den
         // Grant-Pfad erneut) + direkter Service-Aufruf: keine Duplikate.
         System.runAs(trainer) {
-            Course_Attendance__c a = [SELECT Attended__c FROM Course_Attendance__c
-                                     WHERE Course_Date__c = :termin.Id LIMIT 1];
+            Course_Attendance__c a = fetchAttendance([
+                SELECT Id FROM Course_Attendance__c
+                WHERE Course_Date__c = :termin.Id LIMIT 1].Id);
             a.Attended__c = true; // Touch ohne Inhalt
             update a;
         }
-        List<Course_Attendance__c> rows = [SELECT Id FROM Course_Attendance__c];
+        // Der Service liest Result/Attended/Is_Migrated/Contact/Kurs-
+        // Datum aus den Zeilen -> Id-only wuerfe SObjectException
+        // gemessen in Lauf 4.
+        List<Course_Attendance__c> rows = [
+            SELECT Id, Course_Date__c, Contact__c, Attended__c, Result__c,
+                   Is_Migrated__c FROM Course_Attendance__c];
         QualificationGrantService.grantForAttendances(rows);
         Test.stopTest();
 
@@ -356,15 +382,22 @@ private class SCRUM578_AttendanceQualificationTest {
         User formerOwner = mkUser('ac4fo');
         User newOwner = mkUser('ac4no');
 
-        Account kontoA = new Account(Name = 'c578 Alt AG', OwnerId = formerOwner.Id);
-        insert kontoA;
-        Account kontoB = new Account(Name = 'c578 Neu GmbH', OwnerId = newOwner.Id);
-        insert kontoB;
-        // Contact mit Owner = formerOwner: der pflegt seinen eigenen
-        // Contact (Sharing-sicher unter jedem OWD-Modell).
-        Contact person = new Contact(LastName = 'c578 Wechsler',
-            AccountId = kontoA.Id, OwnerId = formerOwner.Id);
-        insert person;
+        // MIXED_DML-Hausregel: Setup-DML (PSA oben) vor Nicht-Setup-DML;
+        // die Konten/der Contact legt der Former-Owner selbst an.
+        Account kontoA;
+        Account kontoB;
+        Contact person;
+        System.runAs(formerOwner) {
+            kontoA = new Account(Name = 'c578 Alt AG', OwnerId = formerOwner.Id);
+            insert kontoA;
+            person = new Contact(LastName = 'c578 Wechsler',
+                AccountId = kontoA.Id, OwnerId = formerOwner.Id);
+            insert person;
+        }
+        System.runAs(newOwner) {
+            kontoB = new Account(Name = 'c578 Neu GmbH', OwnerId = newOwner.Id);
+            insert kontoB;
+        }
         List<Product2> products = gerete();
 
         Course__c kurs = eigenerKurs(besitzer, 'ac4', null, false, 12);
@@ -430,7 +463,6 @@ private class SCRUM578_AttendanceQualificationTest {
         Course__c kurs = eigenerKurs(besitzer, 'vr', null, false, 12);
         Course_Date__c termin = eigenerTermin(besitzer, kurs,
             Date.today().addDays(30), 10, 1, trainer);
-
         Test.startTest();
         Boolean vrFehler = false;
         String vrMeldung = '';
@@ -463,6 +495,17 @@ private class SCRUM578_AttendanceQualificationTest {
         Course__c kurs = eigenerKurs(trainerOwner, 'cg', null, false, 12);
         Course_Date__c termin = eigenerTermin(trainerOwner, kurs,
             Date.today().addDays(30), 10, 1, trainerOwner);
+        // Zweiter Termin (eigener Kurs) fuer den System-Pfad-Zweig.
+        Course__c kurs2 = eigenerKurs(trainerOwner, 'cg2', null, false, 12);
+        Course_Date__c termin2 = eigenerTermin(trainerOwner, kurs2,
+            Date.today().addDays(31), 10, 1, trainerOwner);
+        // Dritter Owner mit Program_Owner__c-Kurs (Cover-Zweig 67).
+        User owner3 = mkUser('cgo');
+        grantPs(owner3, 'SCRUM578_Training_Results');
+        grantPs(owner3, 'SCRUM574_Training_Management');
+        Course__c kurs3 = eigenerKurs(owner3, 'cg3', owner3.Id, false, 12);
+        Course_Date__c termin3 = eigenerTermin(owner3, kurs3,
+            Date.today().addDays(32), 10, 1, owner3);
 
         Test.startTest();
         // Trainer-Person schliesst: erlaubt.
@@ -499,12 +542,61 @@ private class SCRUM578_AttendanceQualificationTest {
                 fremdBlockiert = true;
             }
         }
+        // System-Pfad-Zweig (582-Import) IM SELBEN Limit-Fenster
+        // (Hausregel: EIN startTest-Paar pro Methode): Update als
+        // Running User unter gesetztem Flag - betritt den systemWrite-
+        // Zweig des Guards, ohne am Sharing-Gate zu scheitern.
+        // Close-Wechsel false->true auf termin2 unter Flag: der Guard
+        // wuerde sonst den Person-Gate-Pfad gehen; systemWrite greift
+        // vor (582-Import-Semantik).
+        Id ruId = UserInfo.getUserId();
+        User ru = [SELECT Id FROM User WHERE Id = :ruId];
+        // (33-Zweig) Irrelevantes Update auf NICHT-geschlossenem Termin:
+        // toCheck bleibt leer -> frueher return im Guard.
+        System.runAs(ru) {
+            Course_Date__c cdI = [SELECT Location_Type__c FROM Course_Date__c
+                                  WHERE Id = :termin2.Id];
+            cdI.Location_Type__c = 'Virtual';
+            update cdI;
+        }
+        // runAs(RunningUser)-Savepoint (Haus-Muster MIXED_DML): das
+        // Nicht-Setup-DML trennt den Savepoint von den PSA-Seeds.
+        DateCloseGuard.systemWrite = true;
+        try {
+            System.runAs(ru) {
+                Course_Date__c cdSw = [SELECT Results_Closed__c FROM Course_Date__c
+                                       WHERE Id = :termin2.Id];
+                cdSw.Results_Closed__c = true;
+                update cdSw;
+            }
+        } finally {
+            DateCloseGuard.systemWrite = false;
+        }
+        // (27-Zweig) Irrelevantes Update auf GESCHLOSSENEM Termin: die
+        // Zeile geht in toCheck (old closed), passiert aber alle Gates.
+        System.runAs(ru) {
+            Course_Date__c cdC = [SELECT Location_Type__c FROM Course_Date__c
+                                  WHERE Id = :termin.Id];
+            cdC.Location_Type__c = 'Virtual';
+            update cdC;
+        }
+        // (67-Zweig) Program-Owner-Person schliesst ihren Termin.
+        System.runAs(owner3) {
+            Course_Date__c cdO = [SELECT Results_Closed__c FROM Course_Date__c
+                                  WHERE Id = :termin3.Id];
+            cdO.Results_Closed__c = true;
+            update cdO;
+        }
         Test.stopTest();
         System.assert(resetBlockiert, 'Close terminal: Reset muss abgelehnt sein');
         System.assert(resetMeldung.contains('terminal'),
             'Close-Guard-Meldung nennt terminal: ' + resetMeldung);
         System.assert(fremdBlockiert,
             'fremde Person darf einen fremden Termin nicht schliessen');
+        Course_Date__c nachClose = [SELECT Results_Closed__c FROM Course_Date__c
+                                    WHERE Id = :termin.Id];
+        System.assertEquals(true, nachClose.Results_Closed__c,
+            'Close bleibt nach irrelevantem Update stehen');
     }
 
     // ---- Korrektur nach Close: Owner + Pflicht-Grund -----------------
@@ -520,16 +612,15 @@ private class SCRUM578_AttendanceQualificationTest {
         Course__c kurs = eigenerKurs(besitzer, 'kor', null, false, 12);
         Course_Date__c termin = eigenerTermin(besitzer, kurs,
             Date.today().addDays(30), 10, 1, trainer);
-
         Test.startTest();
         // Vor Close: Trainer erfasst und darf korrigieren.
         System.runAs(trainer) {
             insert mkAttendance(termin.Id, contactId, true, 'Passed');
         }
         System.runAs(trainer) {
-            Course_Attendance__c up = [SELECT Attended__c, Result__c
-                                       FROM Course_Attendance__c
-                                       WHERE Course_Date__c = :termin.Id LIMIT 1];
+            Course_Attendance__c up = fetchAttendance([
+                SELECT Id FROM Course_Attendance__c
+                WHERE Course_Date__c = :termin.Id LIMIT 1].Id);
             up.Result__c = 'Failed';
             update up; // vor Close erlaubt (Trainer)
         }
@@ -543,8 +634,9 @@ private class SCRUM578_AttendanceQualificationTest {
         // Trainer nach Close: abgelehnt.
         Boolean trainerNachClose = false;
         System.runAs(trainer) {
-            Course_Attendance__c up = [SELECT Result__c FROM Course_Attendance__c
-                                       WHERE Course_Date__c = :termin.Id LIMIT 1];
+            Course_Attendance__c up = fetchAttendance([
+                SELECT Id FROM Course_Attendance__c
+                WHERE Course_Date__c = :termin.Id LIMIT 1].Id);
             up.Result__c = 'Passed';
             try {
                 update up;
@@ -555,8 +647,9 @@ private class SCRUM578_AttendanceQualificationTest {
         // Owner nach Close OHNE Grund: abgelehnt.
         Boolean ohneGrund = false;
         System.runAs(besitzer) {
-            Course_Attendance__c up = [SELECT Result__c FROM Course_Attendance__c
-                                       WHERE Course_Date__c = :termin.Id LIMIT 1];
+            Course_Attendance__c up = fetchAttendance([
+                SELECT Id FROM Course_Attendance__c
+                WHERE Course_Date__c = :termin.Id LIMIT 1].Id);
             up.Result__c = 'Passed';
             up.Correction_Reason__c = null;
             try {
@@ -567,8 +660,10 @@ private class SCRUM578_AttendanceQualificationTest {
         }
         // Owner mit Grund: gespeichert + Stempel.
         System.runAs(besitzer) {
-            Course_Attendance__c up = [SELECT Result__c FROM Course_Attendance__c
-                                       WHERE Course_Date__c = :termin.Id LIMIT 1];
+            Course_Attendance__c up = fetchAttendance([
+                SELECT Id FROM Course_Attendance__c
+                WHERE Course_Date__c = :termin.Id LIMIT 1].Id);
+            up.Attended__c = true;
             up.Result__c = 'Passed';
             up.Correction_Reason__c = 'Erfassungsfehler im Kursbericht korrigiert';
             update up;
@@ -628,6 +723,14 @@ private class SCRUM578_AttendanceQualificationTest {
         Course__c kurs = eigenerKurs(besitzer, 'aud', null, false, 12);
         Course_Date__c termin = eigenerTermin(besitzer, kurs,
             Date.today().addDays(30), 10, 1, trainer);
+        // Fixtur fuer den Delete-Versuch (unten im Fenster): Failed ->
+        // kein Qualifikations-Child, also erreicht der Delete den
+        // Before-Delete-Trigger. Muss VOR dem Close laufen.
+        Course_Attendance__c attNoChild;
+        System.runAs(besitzer) {
+            attNoChild = mkAttendance(termin.Id, contactId, true, 'Failed');
+            insert attNoChild;
+        }
 
         Test.startTest();
         System.runAs(trainer) {
@@ -639,8 +742,7 @@ private class SCRUM578_AttendanceQualificationTest {
         // aber die Aenderung muss speichern (Historie laeuft parallel
         // plattformseitig).
         System.runAs(trainer) {
-            Course_Attendance__c up = [SELECT Attended__c, Result__c
-                                       FROM Course_Attendance__c WHERE Id = :attendanceId];
+            Course_Attendance__c up = fetchAttendance(attendanceId);
             up.Attended__c = false;
             up.Result__c = 'Failed';
             update up;
@@ -653,15 +755,25 @@ private class SCRUM578_AttendanceQualificationTest {
             update cd;
         }
         System.runAs(besitzer) {
-            Course_Attendance__c up = [SELECT Result__c, Attended__c
-                                       FROM Course_Attendance__c
-                                       WHERE Id = :attendanceId];
+            Course_Attendance__c up = fetchAttendance(attendanceId);
             up.Attended__c = true; // VR: Passed erfordert Attended
             up.Result__c = 'Passed';
             up.Correction_Reason__c = 'Audit-Nachweis: Erfassungsfehler';
             update up;
         }
+        // Delete-Versuch: attNoChild (Fixtur oben) hat kein
+        // Qualifikations-Child -> der Delete erreicht den
+        // Before-Delete-Trigger (enforceNoDelete).
+        Boolean delBlockiert = false;
+        System.runAs(besitzer) {
+            try {
+                delete attNoChild;
+            } catch (DmlException e) {
+                delBlockiert = true;
+            }
+        }
         Test.stopTest();
+        System.assert(delBlockiert, 'Anwesenheit ist loeschgeschuetzt (Historie)');
 
         Course_Attendance__c nach = [
             SELECT Result__c, Correction_Reason__c, Corrected_By__c, Corrected_At__c
@@ -708,9 +820,10 @@ private class SCRUM578_AttendanceQualificationTest {
         List<Qualification__c> quals = [SELECT Id FROM Qualification__c];
         System.assertEquals(200, quals.size(),
             'Bulk: ein Grant je Attendance (kein Duplikat, keine Recursion)');
-        List<Qualification__Share> shares = [SELECT Id FROM Qualification__Share];
+        List<Qualification__Share> shares = [
+            SELECT Id FROM Qualification__Share WHERE RowCause = 'Manual'];
         System.assertEquals(200, shares.size(),
-            'Bulk: ein Share je Qualifikation');
+            'Bulk: ein Manual-Share je Qualifikation');
     }
 
     // ---- FLS: Vertrieb sieht Qualifikation, nie Fehler ---------------
@@ -731,7 +844,10 @@ private class SCRUM578_AttendanceQualificationTest {
         grantPs(trainer2, 'SCRUM578_Training_Results');
 
         Test.startTest();
-        // Describe-basiert (Haus-576/577-Negativmuster).
+        // Describe-basiert (Haus-576-Muster): der Describe wird INNERHALB
+        // des runAs erzeugt - aussen erzeugte Describe-Snapshots spiegeln
+        // den Running-User (gemessen, Lauf 5: die Bloecke lasen sonst
+        // devops-agent-Permissions).
         Boolean viewerQRead = false;
         Boolean viewerQDates = false;
         Boolean viewerAttBlocked = false;
@@ -739,40 +855,48 @@ private class SCRUM578_AttendanceQualificationTest {
         Boolean trainerAttEdit = false;
         Boolean ohneQBlocked = false;
         Boolean ohneAttBlocked = false;
-        Map<String, Schema.SObjectType> gd = Schema.getGlobalDescribe();
-        Schema.DescribeSObjectResult qDesc = gd.get('Qualification__c').getDescribe();
-        Schema.DescribeSObjectResult aDesc = gd.get('Course_Attendance__c').getDescribe();
-        Schema.DescribeFieldResult qValidUntil = qDesc.fields.getMap()
-            .get('Valid_Until__c').getDescribe();
-        Schema.DescribeFieldResult aAttended = aDesc.fields.getMap()
-            .get('Attended__c').getDescribe();
         System.runAs(viewer) {
-            viewerQRead = qDesc.isAccessible();
-            viewerQDates = qValidUntil.isAccessible();
-            viewerAttBlocked = !aAttended.isAccessible();
+            Schema.DescribeSObjectResult qD = Qualification__c.sObjectType.getDescribe();
+            viewerQRead = qD.isAccessible();
+            viewerQDates = qD.fields.getMap().get('Valid_Until__c').getDescribe().isAccessible();
+            // Negativ auf OBJEKT-Ebene: Object-Permissions sind die
+            // deterministische Grenze (Profil-Feld-Auto-Grant unzu-
+            // verlaessig, Haus 421/430) - ohne 578/574-PS ist das
+            // Attendance-Objekt fuer den Viewer komplett unsichtbar
+            // (Fehler/Nichtteilnahme eingeschlossen).
+            viewerAttBlocked = !Course_Attendance__c.sObjectType.getDescribe().isAccessible();
         }
         System.runAs(trainer) {
-            trainerAttRead = aAttended.isAccessible();
-            trainerAttEdit = aAttended.isUpdateable();
+            Schema.DescribeSObjectResult aD = Course_Attendance__c.sObjectType.getDescribe();
+            trainerAttRead = aD.fields.getMap().get('Attended__c').getDescribe().isAccessible();
+            trainerAttEdit = aD.fields.getMap().get('Attended__c').getDescribe().isUpdateable();
         }
         System.runAs(ohnePs) {
-            ohneQBlocked = !qDesc.isAccessible();
-            ohneAttBlocked = !aDesc.isAccessible();
+            ohneQBlocked = !Qualification__c.sObjectType.getDescribe().isAccessible();
+            ohneAttBlocked = !Course_Attendance__c.sObjectType.getDescribe().isAccessible();
         }
         System.assert(viewerQRead, 'FLS: Viewer sieht Qualifikation (Object-Read)');
         System.assert(viewerQDates, 'FLS: Viewer sieht Gueltigkeit (Valid_Until)');
         System.assert(viewerAttBlocked,
-            'FLS: Viewer sieht Attendance-Fehler-/Teilnahmefelder NICHT');
+            'FLS: Viewer sieht das Attendance-Objekt NICHT (kein 578/574-PS '
+            + '- Fehler/Nichtteilnahme eingeschlossen)');
         System.assert(trainerAttRead && trainerAttEdit,
             'FLS: Trainer hat Attendance-Felder read+edit');
         System.assert(ohneQBlocked && ohneAttBlocked,
             'FLS: Nicht-PS-Nutzer ohne Qualification-/Attendance-Zugriff');
 
         // Share-Pfad positiv: Grant auf Konto mit shareOwner als Owner.
-        Account konto = new Account(Name = 'c578 Share-Konto', OwnerId = shareOwner.Id);
-        insert konto;
-        Contact person = new Contact(LastName = 'c578 SharePerson', AccountId = konto.Id);
-        insert person;
+        // AC4-Muster (gemessen: laeuft): Konto/Contact im runAs des
+        // Ownens - DML ausserhalb runAs mischte sich hier in den
+        // Setup-/Non-Setup-Rhythmus (MIXED_DML, Lauf 7).
+        Account konto;
+        Contact person;
+        System.runAs(shareOwner) {
+            konto = new Account(Name = 'c578 Share-Konto', OwnerId = shareOwner.Id);
+            insert konto;
+            person = new Contact(LastName = 'c578 SharePerson', AccountId = konto.Id);
+            insert person;
+        }
         Course__c kurs = eigenerKurs(besitzer, 'fls', null, false, 12);
         Course_Date__c termin = eigenerTermin(besitzer, kurs,
             Date.today().addDays(30), 10, 1, trainer2);
@@ -805,7 +929,6 @@ private class SCRUM578_AttendanceQualificationTest {
         Course__c kurs = eigenerKurs(besitzer, 'pii', null, false, 12);
         Course_Date__c termin = eigenerTermin(besitzer, kurs,
             Date.today().addDays(30), 10, 1, trainer);
-
         Test.startTest();
         Boolean griff = false;
         String meldung = '';
@@ -826,8 +949,13 @@ private class SCRUM578_AttendanceQualificationTest {
         }
         Test.stopTest();
         System.assert(griff, 'PII-Gate: Insert ohne Contact muss scheitern');
+        // addError wird von der Plattform in einen DmlException-Wrapper
+        // gepackt (Haus-Form: Wrapper + addError-Text) - der Guard-Text
+        // muss erhalten bleiben.
         System.assert(meldung.contains('PII gate'),
-            'PII-Gate: sauberer Apex-Fehler (nicht Plattform-Fehler): ' + meldung);
+            'PII-Gate: Guard-Botschaft erhalten: ' + meldung);
+        System.assert(!meldung.contains('NullPointer'),
+            'PII-Gate: kein NPE im Guard-Pfad: ' + meldung);
     }
 
     // ---- 582-Naht: Is_Migrated unterdrueckt Grants -------------------

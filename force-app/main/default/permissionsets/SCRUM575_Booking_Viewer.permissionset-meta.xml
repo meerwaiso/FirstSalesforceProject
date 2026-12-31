@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>SCRUM575_Booking_Viewer</fullName>
-    <description>SCRUM-575: Zugewiesener Trainer + Kunden-Account-Team - nur Lesen auf Buchungen; Contact__c-Name sichtbar (PO), kein Create/Edit. Required-Felder FLS-befreit. Kein Absence__c. SCRUM-576: Cancellation_Reason__c read.</description>
+    <description>SCRUM-575: Trainer + Account-Team nur Lesen auf Buchungen (Contact-Name sichtbar, PO). 576: Cancellation_Reason read. 578: Qualification read (Arbeitgeberseite); keine Attendance-Rechte.</description>
     <label>SCRUM575 Booking Viewer</label>
     <objectPermissions>
         <allowCreate>false</allowCreate>
@@ -12,6 +12,15 @@
         <object>Booking__c</object>
         <viewAllRecords>false</viewAllRecords>
     </objectPermissions>
+    <objectPermissions>
+        <allowCreate>false</allowCreate>
+        <allowDelete>false</allowDelete>
+        <allowEdit>false</allowEdit>
+        <allowRead>true</allowRead>
+        <modifyAllRecords>false</modifyAllRecords>
+        <object>Qualification__c</object>
+        <viewAllRecords>false</viewAllRecords>
+    </objectPermissions>
     <fieldPermissions>
         <editable>false</editable>
         <field>Booking__c.Contact__c</field>
@@ -20,6 +29,26 @@
     <fieldPermissions>
         <editable>false</editable>
         <field>Booking__c.Cancellation_Reason__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Qualification__c.Contact__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Qualification__c.Device_Model__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Qualification__c.Valid_From__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Qualification__c.Valid_Until__c</field>
         <readable>true</readable>
     </fieldPermissions>
 </PermissionSet>
