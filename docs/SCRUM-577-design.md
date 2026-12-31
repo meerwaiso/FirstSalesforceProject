@@ -217,3 +217,12 @@ wird respektiert (575-Status-Feld-Doku) — Decision__c-Default Open bleibt.
   05:00, house-reserviert sind 03:00/04:00/04:30/06:00).
 - [x] 574-PS-Read für Decision__c visibility — Developer entscheidet nach Haus-Muster
   (read-enable ja, edit nur in der neuen PS).
+
+## Release-Org-Steps (Pflicht-Doku, Review 25240)
+
+Laufzeit-Steps, die KEIN Deploy traegt — bei Release ausfuehren:
+
+1. **CRON-Schedule**: `System.schedule('SCRUM-577 CourseViabilityWatch', '0 0 5 * * ?', new CourseViabilityScheduler());` — 05:00 ist der einzige house-freie Slot (reserviert: 03:00 GroupRollup, 04:00 550-Proposal, 04:30 553, 06:00 OpportunityOverdue). OHNE diesen Step laeuft der Code deployed, aber nie (Haus 550). Test-Org: Developer nach Absprache; Prod: DevOps beim Release.
+2. **Sharing-Konfig ProgramOwner**: eine aufgelöste Owner-Person, die nicht Course-Owner ist, hat per OWD (Course__c Read, Course_Date__c ControlledByParent) KEINEN Record-Zugriff fuer die Decision-Aenderung — Sharing blockiert vor dem Guard. Wer als ProgramOwner ungleich Course-Owner entscheiden soll, braucht Sharing (Regel/Hierarchie): Release-Org-Step, keine Code-Aenderung (Review 25240, Befund 1).
+3. **Lightning-Platzierung**: LRP-Platzierung der Course-/Course_Date-/Booking-Felder aus 574/575/576/577 — Org-Step bei Release (LRP-Dateien liegen nicht im Source).
+4. **PS-Zuweisungsliste Prod**: `SCRUM577_Viability_Control` an die Programm-Verantwortlichen zuweisen (zuzueglich der 574/575/576-PS je Rolle). Test-Org: an beide Nutzer zugewiesen, Read-back in 25237. Deploy ist nie Assign.
