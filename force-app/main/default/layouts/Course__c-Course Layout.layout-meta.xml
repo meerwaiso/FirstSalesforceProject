@@ -60,7 +60,6 @@
         <style>CustomLinks</style>
     </layoutSections>
     <relatedLists>
-        <fields>Name</fields>
         <fields>Date__c</fields>
         <fields>Location_Type__c</fields>
         <fields>Trainer__c</fields>
@@ -68,12 +67,10 @@
         <relatedList>Course_Date__c.Course__c</relatedList>
     </relatedLists>
     <relatedLists>
-        <fields>Name</fields>
         <fields>Trainer__c</fields>
         <relatedList>Course_Trainer__c.Course__c</relatedList>
     </relatedLists>
     <relatedLists>
-        <fields>Name</fields>
         <fields>Product__c</fields>
         <relatedList>Course_Device_Model__c.Course__c</relatedList>
     </relatedLists>
