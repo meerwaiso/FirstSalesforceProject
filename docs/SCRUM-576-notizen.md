@@ -54,3 +54,25 @@
 - Agent_Field_Access regeneriert: 621 Felder, 84 Objekte.
 - PS-Zuweisung Test-Org: beide 576-PS an devops-agent + Meerwais Osmani (4 PSA-Zeilen read-back).
 - Test-Org-Zaehlung vor Build: Feiertag__c=0, Training_Fee_Policy__c=0, Cancellation_Fee__c=0.
+
+## Befunde 31.12.2026 (Testlauf-Runden 2+3, gemessen)
+- MIXED_DML-Regel (praezisiert, 3 Läufe): Setup-DML (User/PSA) und Non-Setup-DML
+  duerfen IMMER Transaktion nicht gemischt werden - AUCH umgekehrte Richtung
+  (Non-Setup vor Setup wirft: "PermissionSetAssignment, original object:
+  Course_Date__c"). EINZIGE gueltige Muster: (a) alle Non-Setup-DML INSIDE
+  runAs(PS-User) nach Setup-DML (575-Beweis, 12/12 gruen), oder (b) @testSetup
+  in eigener Transaktion. Konsequenz: Fixtur-Inserts (Termine, Feiertage,
+  Kurse) muessen inside runAs des schreibenden Users laufen.
+- Haus-574-Pattern bestaetigt: MD-Child unter fremdem Parent ->
+  INSUFFICIENT_ACCESS_ON_CROSS_REFERENCE_ENTITY; der schreibende User legt
+  eigene Kurse/Termine an (eigenerKurs/eigenerTermin Helper).
+- Private OWD (Training_Fee_Policy__c): viewAllRecords gibt NUR Read auf
+  fremde Records; Edit braucht modifyAllRecords=true.
+- modifyAllRecords=true hangt von allowDelete=true ab (Deploy-Reject:
+  "Modify All depends on permission(s): Delete"). allowDelete=true ist
+  metadata-notig; die Geschaeftsregel "Policy nie loeschen" wacht der
+  Trigger-Guard (rejectDelete/addError) - unabhaengig von der PS.
+- Singleton-Guard-Count im Trigger muss SYSTEM_MODE zaehlen (runAs-User
+  sieht Private-OWD-Fixtur im Test-Kontext nicht).
+- Testlauf-Stand nach Runde 2: 11/12 gruen; AC2 scheiterte am Policy-Edit
+  (s.o.). Runde 3 mit modifyAll-PS laeuft.

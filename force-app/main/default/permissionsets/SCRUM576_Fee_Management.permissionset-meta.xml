@@ -13,15 +13,22 @@
     </objectPermissions>
     <objectPermissions>
         <allowCreate>true</allowCreate>
-        <allowDelete>false</allowDelete>
+        <!-- allowDelete=true ist metadata-notig: ModifyAllRecords hangt von
+             Delete ab (Deploy-Reject, gemessen). Die Geschaeftsregel
+             "Policy loeschbar nie" wacht der Trigger-Guard
+             TrainingFeePolicyGuard.rejectDelete (addError) - unabhaengig
+             von der Object-Permission. -->
+        <allowDelete>true</allowDelete>
         <allowEdit>true</allowEdit>
         <allowRead>true</allowRead>
-        <modifyAllRecords>false</modifyAllRecords>
+        <!-- modifyAllRecords + viewAllRecords: OWD Private (Haus-509).
+             Die Singleton-Policy wird vom Admin geseedet; Manager muss
+             sie editieren koennen (Parameterpflege im App-UI). viewAll
+             allein gibt unter Private OWD nur Read; Edit fremder
+             Records scheitert mit INSUFFICIENT_ACCESS_ON_CROSS_REFERENCE
+             (gemessen, Testlauf SCRUM576 AC2). -->
+        <modifyAllRecords>true</modifyAllRecords>
         <object>Training_Fee_Policy__c</object>
-        <!-- viewAllRecords: OWD Private (Haus-509). Ohne dies sieht ein
-             Manager die admin-geseedete Singleton-Fixtur/den Seed-Datensatz
-             nicht - und der Singleton-Guard-Count liesfe ins Leere.
-             Management pflegt die Policy im App-UI (Design). -->
         <viewAllRecords>true</viewAllRecords>
     </objectPermissions>
     <fieldPermissions>
