@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>SCRUM-574: Schulungskurs im Katalog. Geraetemodelle ueber Course_Device_Model__c (Product2), freigegebene Trainer ueber Course_Trainer__c. Gueltigkeit der Qualifikation bei Bestehen: Monate ODER unbefristet (XOR per Validierungsregel). OWD Public Read Only; Pflege per PS SCRUM574_Training_Management.</description>
+    <enableHistory>false</enableHistory>
+    <label>Course</label>
+    <pluralLabel>Courses</pluralLabel>
+    <nameField>
+        <displayFormat>CRS-{0000}</displayFormat>
+        <label>Course-Nr.</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <sharingModel>Read</sharingModel>
+</CustomObject>

@@ -1,0 +1,75 @@
+/**
+ * [SCRUM-574] Shared Duplicate-Guard fuer die beiden Junction-Objekte
+ * (Course_Trainer__c, Course_Device_Model__c). Salesforce hat keine
+ * Unique-Constraint und eine Validierungsregel kann nicht queryen -
+ * deshalb Apex (Design-ADR).
+ *
+ * Bulkification: eine konstante SOQL pro Aufruf (bestehende Paare der
+ * betroffenen Koordination), Intra-Bulk-Dopplung via Set.
+ */
+public with sharing class CourseJunctionGuard {
+
+    public static void checkTrainerPairs(List<Course_Trainer__c> newList,
+                                         Map<Id, Course_Trainer__c> oldMap,
+                                         Boolean isUpdate) {
+        Set<Id> courseIds = new Set<Id>();
+        Set<Id> trainerIds = new Set<Id>();
+        for (Course_Trainer__c ct : newList) {
+            courseIds.add(ct.Course__c);
+            trainerIds.add(ct.Trainer__c);
+        }
+        Set<String> existing = new Set<String>();
+        Set<Id> selfIds = new Set<Id>();
+        for (Course_Trainer__c ct : newList) {
+            selfIds.add(ct.Id);
+        }
+        for (Course_Trainer__c row : [
+                SELECT Course__c, Trainer__c
+                FROM Course_Trainer__c
+                WHERE Course__c IN :courseIds AND Trainer__c IN :trainerIds]) {
+            if (!selfIds.contains(row.Id)) {
+                existing.add(row.Course__c + '_' + row.Trainer__c);
+            }
+        }
+        Set<String> batchPairs = new Set<String>();
+        for (Course_Trainer__c ct : newList) {
+            String key = ct.Course__c + '_' + ct.Trainer__c;
+            if (existing.contains(key) || !batchPairs.add(key)) {
+                throw new AuraHandledException(
+                    'SCRUM-574: This trainer is already approved for this course.');
+            }
+        }
+    }
+
+    public static void checkDeviceModelPairs(List<Course_Device_Model__c> newList,
+                                             Map<Id, Course_Device_Model__c> oldMap,
+                                             Boolean isUpdate) {
+        Set<Id> courseIds = new Set<Id>();
+        Set<Id> productIds = new Set<Id>();
+        for (Course_Device_Model__c cdm : newList) {
+            courseIds.add(cdm.Course__c);
+            productIds.add(cdm.Product__c);
+        }
+        Set<String> existing = new Set<String>();
+        Set<Id> selfIds = new Set<Id>();
+        for (Course_Device_Model__c cdm : newList) {
+            selfIds.add(cdm.Id);
+        }
+        for (Course_Device_Model__c row : [
+                SELECT Course__c, Product__c
+                FROM Course_Device_Model__c
+                WHERE Course__c IN :courseIds AND Product__c IN :productIds]) {
+            if (!selfIds.contains(row.Id)) {
+                existing.add(row.Course__c + '_' + row.Product__c);
+            }
+        }
+        Set<String> batchPairs = new Set<String>();
+        for (Course_Device_Model__c cdm : newList) {
+            String key = cdm.Course__c + '_' + cdm.Product__c;
+            if (existing.contains(key) || !batchPairs.add(key)) {
+                throw new AuraHandledException(
+                    'SCRUM-574: This device model is already assigned to this course.');
+            }
+        }
+    }
+}

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>SCRUM574_Validity_Rule</fullName>
+    <active>true</active>
+    <description>SCRUM-574: Genau eins von months &gt;= 1 oder never-expires muss gelten (XOR).</description>
+    <errorConditionFormula>OR(
+    AND(Qualification_Never_Expires__c, NOT(ISBLANK(Qualification_Valid_Months__c))),
+    AND(NOT(Qualification_Never_Expires__c), BLANKVALUE(Qualification_Valid_Months__c, 0) &lt; 1)
+)</errorConditionFormula>
+    <errorMessage>Validity: months &gt;= 1 XOR never-expires.</errorMessage>
+</ValidationRule>

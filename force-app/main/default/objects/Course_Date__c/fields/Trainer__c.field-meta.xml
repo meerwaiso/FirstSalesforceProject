@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Trainer__c</fullName>
+    <label>Trainer</label>
+    <description>SCRUM-574: Zugewiesener Trainer (User). Optional bei Anlegen; Guards (Freigabe/Abwesenheit/Doppelbelegung) laufen im CourseDateTrigger, wenn gesetzt.</description>
+    <type>Lookup</type>
+    <referenceTo>User</referenceTo>
+    <relationshipLabel>Course dates (trainer)</relationshipLabel>
+    <relationshipName>CourseDates_Trainer</relationshipName>
+    <trackHistory>false</trackHistory>
+    <trackTrending>false</trackTrending>
+</CustomField>

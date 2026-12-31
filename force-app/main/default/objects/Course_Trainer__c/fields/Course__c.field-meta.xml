@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Course__c</fullName>
+    <label>Course</label>
+    <description>SCRUM-574: Master-Detail zum Kurs (Pflicht; Sharing erbt vom Kurs).</description>
+    <type>MasterDetail</type>
+    <referenceTo>Course__c</referenceTo>
+    <relationshipLabel>Course trainers</relationshipLabel>
+    <relationshipName>Course_Trainers</relationshipName>
+    <relationshipOrder>0</relationshipOrder>
+    <reparentableMasterDetail>false</reparentableMasterDetail>
+    <writeRequiresMasterRead>false</writeRequiresMasterRead>
+</CustomField>

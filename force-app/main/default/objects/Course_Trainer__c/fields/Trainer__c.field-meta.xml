@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Trainer__c</fullName>
+    <label>Trainer</label>
+    <description>SCRUM-574: Freigegebener Trainer (User, Pflicht). Bewusst kein MultiSelect-Picklist: User-Ids brechen bei Loeschung/Rename und sind fuer den Guard nicht querybar (Design-ADR).</description>
+    <type>Lookup</type>
+    <referenceTo>User</referenceTo>
+    <relationshipLabel>Courses (approved trainer)</relationshipLabel>
+    <relationshipName>CourseTrainers_Trainer</relationshipName>
+    <required>true</required>
+    <trackHistory>false</trackHistory>
+    <trackTrending>false</trackTrending>
+</CustomField>
