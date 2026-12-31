@@ -49,19 +49,27 @@ private class SCRUM577_TesterAccessTest {
         insert new PermissionSetAssignment(AssigneeId = u.Id, PermissionSetId = ps.Id);
     }
 
-    // ---- ohne PS: Felder unsichtbar (Objekte per OWD offen) --------------
+    // ---- ohne PS: Objekte UND Felder geschlossen --------------------------
+    // GEMESSEN (Iteration 1): isAccessible spiegelt die Objekt-Permission aus
+    // Profil/PS -- OWD Read gewaehrt KEINEN Objektzugriff ohne Permission.
+    // Die Objekt-Grenze ist die schaerfere Aussage; die Feld-Asserts
+    // beantworten woertlich den Pruefframe ("Decision nicht editierbar").
     @isTest
     static void testOhnePs_feldgrenzen() {
         User neg = mkUser('neg');
         System.runAs(neg) {
-            System.assertEquals(true, Course_Date__c.sObjectType.getDescribe().isAccessible(),
-                'Precondition: Course_Date OWD Read -> Objekt offen');
+            System.assertEquals(false, Course_Date__c.sObjectType.getDescribe().isAccessible(),
+                'Course_Date-Objekt ohne PS geschlossen (Objekt-Permission fehlt; OWD gewaehrt keinen Zugriff)');
             System.assertEquals(false, Course_Date__c.Decision__c.getDescribe().isAccessible(),
                 'Decision ohne PS unsichtbar (Custom-Field-FLS, nie geerbt)');
             System.assertEquals(false, Course_Date__c.Viability_Notified__c.getDescribe().isAccessible(),
                 'Marker ohne PS unsichtbar');
+            System.assertEquals(false, Course__c.sObjectType.getDescribe().isAccessible(),
+                'Course-Objekt ohne PS geschlossen');
             System.assertEquals(false, Course__c.Program_Owner__c.getDescribe().isAccessible(),
                 'Program Owner ohne PS unsichtbar');
+            System.assertEquals(false, Booking__c.sObjectType.getDescribe().isAccessible(),
+                'Booking-Objekt ohne PS geschlossen');
             System.assertEquals(false, Booking__c.Rebooking_Of__c.getDescribe().isAccessible(),
                 'Rebooking-Link ohne PS unsichtbar');
         }
