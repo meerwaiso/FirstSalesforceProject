@@ -510,6 +510,11 @@ private class SCRUM577_ViabilityRebookingTest {
             if (n.userId == bucher.Id) {
                 System.assert(n.body.contains('umgebucht') || n.body.contains('Ersatztermin'),
                     'AC4: Meldung nennt das Ergebnis: ' + n.body);
+                // PO 25238: neuer Termin prominent im Body + Gratis-Ausstieg.
+                System.assert(n.body.contains('IHR NEUER TERMIN: ' + String.valueOf(ziel.Date__c)),
+                    'PO 25238: Meldung nennt den neuen Termin prominent: ' + n.body);
+                System.assert(n.body.contains('kostenneutral'),
+                    'PO 25238: Gratis-Ausstieg (Company) ist in der Meldung sichtbar: ' + n.body);
             }
         }
     }

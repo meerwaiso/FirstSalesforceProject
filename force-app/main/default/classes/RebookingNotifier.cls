@@ -109,11 +109,15 @@ public without sharing class RebookingNotifier {
             String subject;
             if (o.rebooked) {
                 subject = 'SCRUM-577: Kurstermin abgesagt - Umbuchung erfolgt';
+                // PO-Ruling 25238: (1) neuer Termin PROMINENT je betroffenem
+                // Mensch, (2) Gratis-Ausstieg fuer Buchungs-Staff sichtbar.
                 body = 'SCRUM-577: Der Kurstermin fuer Ihre Buchung ' + o.oldBookingId
                     + ' wurde vom Trainingsprogramm abgesagt. Ihre Buchung wurde'
-                    + ' automatisch auf den naechsten freien Termin umgebucht'
-                    + (o.newDateLabel != null ? ' (' + o.newDateLabel + ')' : '')
-                    + '. Sie behalten Ihren Platz in der urspruenglichen Reihenfolge.';
+                    + ' automatisch auf den naechsten freien Termin umgebucht.'
+                    + ' Sie behalten Ihren Platz in der urspruenglichen Reihenfolge.'
+                    + (o.newDateLabel != null ? ' IHR NEUER TERMIN: ' + o.newDateLabel + '.' : '')
+                    + ' Falls die Buchung nicht wahrnehmen: Ihre Buchungs-Staff kann sie'
+                    + ' mit Stornogrund Company kostenneutral stornieren.';
             } else {
                 subject = 'SCRUM-577: Kurstermin abgesagt - kein Ersatztermin';
                 body = 'SCRUM-577: Der Kurstermin fuer Ihre Buchung ' + o.oldBookingId

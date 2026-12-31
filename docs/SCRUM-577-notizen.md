@@ -76,3 +76,13 @@
    2 Zeilen bestaetigt. Decision__c updateable=true via Describe-Session.
 10. **agent-field-access.py**: 625 Fields / 84 Objects (577-Felder aufge-
     nommen). fls-gate: gruenn (A-Seite; B-Seit Org-Check manuell per PSA).
+
+11. **PO-Ruling 25238 (Offer-Semantik)**: Build bleibt bei (a) Auto-Rebook,
+    kein Rework. Zwei Anforderungen nachgezogen: (1) neuer Termin PROMINENT
+    je betroffene Person — Body hat jetzt "IHR NEUER TERMIN: <label>." als
+    eigen Satz (vorher Klammereinbettung), newDateLabel fließt aus dem
+    Service als String.valueOf(Date__c) und ist bei rebooked=true immer
+    gesetzt; (2) Gratis-Ausstieg sichtbar — Body nennt "kostenneutral
+    stornieren (Grund Company)" fuer Buchungs-Staff. Test-Assertion in
+    testAC4_bucherBenachrichtigt (Label + 'kostenneutral'). Deploy
+    0AfWU00000eO1yP0AS, Suite 13/13.
