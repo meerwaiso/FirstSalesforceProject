@@ -105,6 +105,13 @@ public without sharing class BookingHandler {
      * Zwei gleichzeitige Buchungen der letzten Place serialisieren sich auf
      * der Termin-Zeile: die zweite Transaktion zaehlt die gebuchte Platzierung
      * der ersten und landet auf Waiting.
+     *
+     * intra-Bulk-Lueck (gemessen 574 G3-Pattern): ein einzelner DML-Satz mit
+     * mehr Buchungen als Plaetze sieht im Aggregat nur die DB-Zahl - die
+     * Satzeigenen Plaetze werden deshalb lokal nachgezogen. Die Reihenfolge
+     * innerhalb einer Charge ist egal (bei Before-Insert traegt jeder Satz
+     * denselben Datetime.now()-Stempel); decisiv ist die DB-Zahl, die
+     * zwischen getrennten DML-Saetzen die FIFO-Ordnung traegt.
      */
     private static void assignStatusUnderLock(List<Booking__c> bookings) {
         Set<Id> dateIds = new Set<Id>();
@@ -118,30 +125,40 @@ public without sharing class BookingHandler {
         }
         List<Id> sorted = new List<Id>(dateIds);
         sorted.sort();
+        // SYSTEM_MODE (Haus 521 ADR-3): die Status-Entscheidung ist
+        // System-Verhalten; der buchende Staff-User hat noetigenfalls kein
+        // Course_Date__c-Read (575-PS grantet nur Booking__c). Row-Locks
+        // wirken unabhaengig vom Modus. Syntax gemessen: WITH SYSTEM_MODE
+        // vor FOR UPDATE (FOR UPDATE ist die letzte Klausel).
         List<Course_Date__c> locked = [
                 SELECT Id, Capacity__c, Date__c
                 FROM Course_Date__c
                 WHERE Id IN :sorted
+                WITH SYSTEM_MODE
                 FOR UPDATE];
         Map<Id, Integer> bookedByDate = countBooked(dateIds);
+        Map<Id, Integer> capacityByDate = new Map<Id, Integer>();
+        for (Course_Date__c d : locked) {
+            capacityByDate.put(d.Id, d.Capacity__c == null ? 0 : d.Capacity__c.intValue());
+        }
+        Map<Id, Integer> localUsed = new Map<Id, Integer>();
         for (Booking__c b : bookings) {
             if (b.Course_Date__c == null) {
                 continue; // addError schon gesetzt
             }
-            Integer capacity = capacityOf(locked, b.Course_Date__c);
+            Integer capacity = capacityByDate.containsKey(b.Course_Date__c)
+                    ? capacityByDate.get(b.Course_Date__c) : 0;
             Integer booked = bookedByDate.containsKey(b.Course_Date__c)
                     ? bookedByDate.get(b.Course_Date__c) : 0;
-            b.Status__c = (booked < capacity) ? 'Booked' : 'Waiting';
-        }
-    }
-
-    private static Integer capacityOf(List<Course_Date__c> locked, Id dateId) {
-        for (Course_Date__c d : locked) {
-            if (d.Id == dateId) {
-                return d.Capacity__c == null ? 0 : d.Capacity__c.intValue();
+            Integer used = localUsed.containsKey(b.Course_Date__c)
+                    ? localUsed.get(b.Course_Date__c) : 0;
+            if (booked + used < capacity) {
+                b.Status__c = 'Booked';
+                localUsed.put(b.Course_Date__c, used + 1);
+            } else {
+                b.Status__c = 'Waiting';
             }
         }
-        return 0;
     }
 
     /** Ein Aggregat fuer alle betroffenen Termine - nie SOQL in Schleifen. */
@@ -151,6 +168,7 @@ public without sharing class BookingHandler {
                 SELECT Course_Date__c, COUNT(Id) cnt
                 FROM Booking__c
                 WHERE Course_Date__c IN :dateIds AND Status__c = 'Booked'
+                WITH SYSTEM_MODE
                 GROUP BY Course_Date__c]) {
             result.put((Id) r.get('Course_Date__c'), ((Integer) r.get('cnt')));
         }

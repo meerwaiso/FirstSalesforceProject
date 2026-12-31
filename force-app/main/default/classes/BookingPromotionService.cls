@@ -36,10 +36,16 @@ public without sharing class BookingPromotionService {
         sorted.sort();
 
         // Q1: Zeilen sperren (FOR UPDATE) - Serialisierungspunkt.
+        // SYSTEM_MODE (Haus 521 ADR-3): Promotion ist System-Verhalten;
+        // der Ausloeser (Staff beim Storno, 574-Management bei
+        // Kapazitaetserhoehung) hat noetigenfalls kein Course_Date__c-Read.
+        // Row-Locks wirken unabhaengig vom Modus. Syntax gemessen:
+        // WITH SYSTEM_MODE vor FOR UPDATE.
         List<Course_Date__c> locked = [
                 SELECT Id, Capacity__c, Date__c
                 FROM Course_Date__c
                 WHERE Id IN :sorted
+                WITH SYSTEM_MODE
                 FOR UPDATE];
 
         // 582-Naht + AC4-Grenze: keine Promotion fuer vergangene Termine.
@@ -59,21 +65,26 @@ public without sharing class BookingPromotionService {
         }
 
         // Q2: Booked-Aggregat (ein Query fuer alle Termine - nie in Schleife).
+        // SYSTEM_MODE (Haus 521 ADR-3): Promotion ist ein System-Vorgang;
+        // der Kapazitaets-Erhoeher (574-Management) hat kein Booking__c-Zugriff.
         Map<Id, Integer> bookedByDate = new Map<Id, Integer>();
         for (AggregateResult r : [
                 SELECT Course_Date__c, COUNT(Id) cnt
                 FROM Booking__c
                 WHERE Course_Date__c IN :validDateIds AND Status__c = 'Booked'
+                WITH SYSTEM_MODE
                 GROUP BY Course_Date__c]) {
             bookedByDate.put((Id) r.get('Course_Date__c'), ((Integer) r.get('cnt')));
         }
 
         // Q3: Warteliste in FIFO-Reihenfolge (frueheste Anfrage zuerst,
-        // Tie-Break Id - nie "neuests", Haus-SCRUM-476-Lektion).
+        // Tie-Break Id - nie "neuests", Haus-SCRUM-476-Lektion). SYSTEM_MODE
+        // wie Q2.
         List<Booking__c> waiting = [
                 SELECT Id, Course_Date__c, CreatedById, Contact__c
                 FROM Booking__c
                 WHERE Course_Date__c IN :validDateIds AND Status__c = 'Waiting'
+                WITH SYSTEM_MODE
                 ORDER BY Requested_At__c ASC, Id ASC];
         if (waiting.isEmpty()) {
             return;
@@ -101,7 +112,10 @@ public without sharing class BookingPromotionService {
         }
         isPromoting = true;
         try {
-            update toPromote; // EIN DML-Zug (Haus-Bulkification)
+            // EIN DML-Zug (Haus-Bulkification). SYSTEM_MODE: der Promote-
+            // Schreibzug ist System-Verhalten und darf auch dann laufen, wenn
+            // der Ausloeser (Termin-Editor via 574-PS) kein Booking__c-Edit hat.
+            Database.update(toPromote, false, AccessLevel.SYSTEM_MODE);
         } finally {
             isPromoting = false;
         }

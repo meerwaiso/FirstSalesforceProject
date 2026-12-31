@@ -41,11 +41,14 @@ public without sharing class BookingCapacityGuard {
             return;
         }
         // Ein Aggregat fuer alle betroffenen Termine.
+        // SYSTEM_MODE: der Kapazitaets-Editor (574-Management) hat kein
+        // Booking__c-Zugriff - der Guard muss fuer ihn funktionieren.
         Map<Id, Integer> bookedByDate = new Map<Id, Integer>();
         for (AggregateResult r : [
                 SELECT Course_Date__c, COUNT(Id) cnt
                 FROM Booking__c
                 WHERE Course_Date__c IN :decreasedIds AND Status__c = 'Booked'
+                WITH SYSTEM_MODE
                 GROUP BY Course_Date__c]) {
             bookedByDate.put((Id) r.get('Course_Date__c'), ((Integer) r.get('cnt')));
         }
