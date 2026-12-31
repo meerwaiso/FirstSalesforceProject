@@ -58,6 +58,18 @@ testJunctions_doppeltePaare_blockiert, testFls_ohnePs_feldInvisibleUndEditVerwei
 - **E2E-Spec:** tests/e2e/SCRUM-574-course-catalogue.spec.ts — AC1-Test gruen
   erwartet, AC2-Test rot bis Layout-Redeploy (Assert bleibt am AC orientiert).
 
+## Re-Test 31.12. 13:30 (nach Layout-Redeploy des Developers)
+- Org-Read-back (selbst gemessen): TabDefinition = 2 Zeilen (Course__c 'Courses',
+  Course_Date__c 'Course Dates'; vorher 0). Layout-Retrieve-Diff gegen Branch:
+  1 Zeile (Zeilenende), KEINE Feldanderungen — Trainer__c/Min_Participants__c
+  nicht mehr im Diff => Org-Feldsatz == Branch.
+- E2E Run 13:30 (Worktree wt-SCRUM-574-r2, Head a356d09): **2/2 PASS** —
+  AC1 (Preis/Gueltigkeit/Device-Models/Trainer) und AC2 (Ortstyp/Trainer/
+  Kapazitaet/Mindestteilnehmer) gruen. Defekt SCRUM-579 verifiziert behoben.
+- Apex unveraendert gueltig (kein Code-Change seit Run 707WU00001dzjv2:
+  12/12 + TesterAccessTest 2/2).
+- Urteil: GRUEN -> SCRUM-574 an DevOps (Deployment), SCRUM-579 verifiziert.
+
 ## Fixture-Plan (E2E)
 - Seed: tests/e2e/scr574-e2e-seed.apex (idempotent, Title__c-Filter in Memory — Textfelder oft nicht SOQL-filterbar)
 - Course 'TEST-SCRUM574 Robotik Basics', Price 500, Validity 12 Monate (XOR-VR erfuellt)
