@@ -42,6 +42,28 @@ testFls_ohnePs_undViewer, testBulk_200Buchungen_einTriggerlauf.
   (Status + Kontaktname sichtbar). Lightning-Platzierung bleibt DevOps-Org-Schritt
   (Classic-Fallback rendert, 574-Praezedenz).
 
+## Finales Ergebnis 31.12. 15:11 (Tester) — URTEIL GRUEN
+- Developer-Suite SCRUM575_BookingWaitlistTest: 11/11 Pass (eigener Run
+  --synchronous; Tests Ran 11 = 11 Methoden, Architect-Zaehlernotiz 25219 korrekt).
+- SCRUM575_TesterAccessTest: 2/2 Pass (Deploy RunSpecifiedTests, 4.6 s).
+- E2E SCRUM-575-booking-waitlist.spec.ts [AC5]: 1/1 Pass (Run 15:11, 26 s).
+  Probe-Befund: Heading 'Bookings (3)', Spalten Contact/Status/Requested At,
+  Zeilen PersonA+B 'Booked', PersonC 'Waiting' (Name = FirstName+LastName).
+- Smoke 2/2. Org-Verifikation (eigene Messung): Booking__c + BookingTrigger
+  vorhanden, PSA 4 Zeilen (beide PS an beide Nutzer), Tab Booking__c in Org,
+  Course_Date-Layout Bookings-RL org==branch (Diff nur Zeilenende).
+- Seed-Verifikation: A/B Booked, C Waiting bei Kapazitaet 2 (Status-
+  Entscheidung live korrekt, Requested_At systemgesetzt).
+- Iterations-Befunde (im Test-Klassen-Commit dokumentiert):
+  1. MIXED_DML wirkt BEIDE Richtungen ausserhalb runAs (Non-Setup vor UND
+     nach Setup) -> Fixtures nach @testSetup-Muster (eigene Transaktion).
+  2. Course_Date__c ControlledByParent: fremder Nutzer ohne Parent-Schreib-
+     zugriff -> INSUFFICIENT_ACCESS_ON_CROSS_REFERENCE_ENTITY statt
+     Trigger-Fehler; Probe-User muss eigene Records anlegen (Haus-574).
+  3. DescribeFieldResult: isUpdateable() (mit 'e'), nicht isUpdatable().
+- Final-Head nach Docs-Commit: siehe Jira-Kommentar; PR #318, CI muss auf
+  dem finalen Head gruen sein vor Merge (DevOps).
+
 ## Haus-Regeln aus Developer-Notizen (uebernommen, gemessen)
 - 'Deploy Succeeded' != Org steht aktuell — nach jedem Patch neu deployen + Org-Diff.
 - ASCII-only in Apex-Quellen (em/en-Dashes verboten, House-Scan vor Commit).
