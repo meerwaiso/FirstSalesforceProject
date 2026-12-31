@@ -38,7 +38,8 @@ public without sharing class ViabilityNotifier {
      */
     public static void notifyUnderstaffed(Id dateId, Id ownerId, String dateLabel,
                                           Integer bookedCount, Integer minCount) {
-        sentInTest.clear();
+        // Kein clear() hier: der Batch ruft pro Termin auf (553-Muster -
+        // Test-Helfer cleared vor dem Lauf, s. DemoReservationNoShowTest).
         if (ownerId == null) {
             System.debug('SCRUM-577 ViabilityNotifier: date ' + dateId
                 + ' understaffed (' + bookedCount + '/' + minCount

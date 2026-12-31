@@ -43,9 +43,9 @@ global class CourseViabilityBatch implements Database.Batchable<SObject>, Databa
             'Course__r.Program_Owner__c, Course__r.OwnerId ' +
             'FROM Course_Date__c ' +
             'WHERE Date__c = ' + String.valueOf(windowDate) + ' ' +
-            'AND Decision__c = \'Open\' ' +
+            'AND (Decision__c = null OR Decision__c = \'Open\') ' +
             'AND Min_Participants__c != null ' +
-            'AND Viability_Notified__c = false');
+            'AND (Viability_Notified__c = false OR Viability_Notified__c = null)');
     }
 
     public void execute(Database.BatchableContext bc, List<Course_Date__c> scope) {

@@ -99,7 +99,7 @@ public without sharing class DateCancellationService {
                 WHERE Course__c = :courseId
                   AND Id != :cancelledDateId
                   AND Date__c >= :Date.today()
-                  AND Decision__c != 'Cancelled'
+                  AND (Decision__c = null OR Decision__c != 'Cancelled')
                 WITH SYSTEM_MODE
                 ORDER BY Date__c ASC, Id ASC];
         if (targets.isEmpty()) {
