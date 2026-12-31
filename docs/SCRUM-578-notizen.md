@@ -124,3 +124,20 @@ Resolution: Lookup + required=true + deleteConstraint=Restrict = 575-Haus-ADR
   (LRP nicht in Source Control).
 - Prod-PS-Zuweisung: SCRUM578_Training_Results + geaenderte 574/575 +
   Agent_Field_Access an devops-agent@cline.de + Meerwais Osmani.
+
+
+## SCRUM-583 Fix (31.12.2026, Head b70050c)
+
+- Defekt (Tester-Befund): EmployerChangeReconcileBatch riss unbeteiligten
+  Kontakten im selben Chunk die Manual-Shares ab - oldAccountIds sammelte
+  aus ALLEN Chunk-Zeilen und die Share-SOQL scopete ParentId auf den
+  ganzen Chunk.
+- Fix: oldAccountIds nur aus Drift-Zeilen; ParentId-Raum =
+  newAccountByQual.keySet(); Guard !qualIds.isEmpty().
+- Regressionstest testAC4_kollateralschadenUnbeteiligterKontakt: zwei
+  Kontakte gleicher Account, einer driftet A->B - Share des Bleibenden
+  (RowCause='Manual', Befund 1) muss ueberleben. Suite 14/14 Pass,
+  Batch-Coverage 95%, Deploy 0AfWU00000eO83p0AC.
+- Hinweis Re-Test: der Live-Fixtur-Bestand des Testers ist verschmutzt
+  (C2-Shares sind weg, der Batch stellt Verlorenes NICHT wieder her -
+  er managt nur Drift-Zeilen). Mit neuen Kontakten pruefen.
