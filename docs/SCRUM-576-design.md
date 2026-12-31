@@ -82,28 +82,32 @@ fls-gate rule: required/MD fields need no entries; PO line "fee amounts are busi
 - `Training_Fee_Policy__c`: Read/Create/Edit (singleton seeding + parameter maintenance).
 - NO Feiertag access needed (fee service reads it in SYSTEM_MODE).
 
-### `SCRUM576_Fee_Viewer` (booking staff + account team — the 575 Staff/Viewer groups)
+### `SCRUM576_Fee_Viewer` (booking staff AND account team — one set for both groups, per ruling 25224)
 - `Cancellation_Fee__c`: Read only.
-- fieldPermissions **read**: `Booking__c` ref, `Course_Date__c`, `Remaining_Working_Days__c`, `Cancellation_Reason__c`, `Waived__c`, `Calculated_At__c`; **edit**: `Substitute_Booking__c` (the audit link staff set when a substitute arrives).
-- fieldPermissions **absent (by design)**: `Fee_Amount__c`, `Base_Price__c`, all `Policy_*` fields, `Waiver_Reason__c`, `Waiver_Manager__c` — amounts and waiver justification are management-only (PO FLS line).
-- **Trainers get NO fee object access** (PO role line lists booking staff, account team, manager — not trainers; amounts explicitly excluded).
+- fieldPermissions **read**: `Booking__c` ref, `Course_Date__c`, `Remaining_Working_Days__c`, `Cancellation_Reason__c`, `Waived__c`, `Calculated_At__c`, **`Fee_Amount__c`, `Base_Price__c`** (amounts FLIPPED IN by PO ruling 25224 — the people carrying the customer conversation see what the customer is charged); **edit**: `Substitute_Booking__c` (the audit link staff set when a substitute arrives).
+- fieldPermissions **absent (by design, unchanged by the ruling)**: all `Policy_*` snapshot fields (internal policy terms, not the customer-facing amount), `Waiver_Reason__c`, `Waiver_Manager__c` (waiver justification stays management-only — the ruling flips AMOUNTS only).
+- **Trainers get NO fee object access** (ruling 25224: "Trainers and other general staff must not see amounts"; PO role line 25197 lists booking staff, account team, manager — not trainers). Trainer users are NOT in the Fee_Viewer assignment list.
 
-### Assignment
-Test-Org: both PSs to BOTH org users (house rule: devops-agent CLI user + Meerwais Osmani), read-back via PermissionSetAssignment before handoff. Prod: Management → 574 management group; Fee_Viewer → staff + account-team groups; account owners follow 575 Ruling 2 (assignment list, DevOps release step).
+### Assignment (the boundary lives here — see ruling section)
+Test-Org: both PSs to BOTH org users (house rule: devops-agent CLI user + Meerwais Osmani), read-back via PermissionSetAssignment before handoff. Prod: Management → 574 management group; **Fee_Viewer → booking staff + account team ONLY** (the assignment list is what enforces "trainers and general staff see no amounts" — DevOps release step; account owners follow 575 Ruling 2).
 
 ## Sharing model
 
 - `Cancellation_Fee__c` OWD ReadWrite (same as bookings); `Training_Fee_Policy__c` OWD Private (house 509). No sharing rules, no role-hierarchy changes, no impact on existing objects. **Explicitly: no sharing impact beyond the two new objects.** Account-owner visibility inherits 575 Ruling 2 (assignment list at release).
 
-## Interpretation flag for the PO (non-blocking, reversible via FLS entries)
+## PO-Ruling 25224 (binding — folded in 2026-12-31, supersedes the former interpretation flag)
 
-The PO comment says "Read fees and cancellations: booking staff, account team, manager" AND "fee amounts are business confidential — not visible to trainers or general staff". These reconcile only if staff/account team read the fee RECORD (status, reason, waived flag) while the AMOUNT fields stay management-only. That is how the design implements it. If the PO intends booking staff to see amounts, the fix is two fieldPermissions entries on Fee_Viewer — a metadata change, no logic change.
+The ruling flips amount visibility: **booking staff and the account team may see the fee amounts** on fee records (they carry the customer conversation; hiding amounts would force a manager escalation for every fee question). **Trainers and other general staff must not see amounts.** Management sees everything for 581 reporting. The PS shape achieving the boundary is the Architect's call; "the requirement is the boundary, not the mechanism."
+
+**Design call — one viewer set for both groups, boundary via assignment list:** `SCRUM576_Fee_Viewer` carries the amount fields (`Fee_Amount__c`, `Base_Price__c` read) and is assigned to booking staff AND account team only; trainers and general staff get no fee PS at all, so they see no record and no amount. Two separate sets (staff / account team) were considered and rejected: they would carry identical fee access, and the boundary is group membership, which the assignment list already enforces — splitting the metadata would add maintenance without adding boundary.
+
+**Honest scoping note (documented deviation from the letter of the ruling):** the ruling says "fee records of bookings for THEIR OWN ACCOUNTS". Salesforce field-level security is all-or-nothing per field — a PS cannot express "amounts only on records of my accounts". The strict per-account variant would require flipping the fee object to OWD Private plus an Apex-managed-sharing subsystem (share rows to booker/account owner/account team at fee creation, maintenance on owner change, and a separate management visibility mechanism — because under Private OWD object permission alone grants no record access). That also contradicts PO line 25197 ("Read fees and cancellations: booking staff, account team, manager" — broad read), since under Private OWD staff would lose record access to fees of accounts they are not part of. The reconcilable reading — and what this design builds — is: broad fee-record read for the groups of 25197, amounts for the conversation carriers per 25224, amounts denied to everyone outside the sets. Consequence to accept or escalate: staff/account-team PS holders see amounts on ALL fee records they can access, not only their own accounts' records. If the PO wants the strict per-account boundary after all, that is a design revision with the sharing subsystem (own ticket), not an FLS tweak — flagged here so nobody discovers it later as a surprise.
 
 ## Layouts / Tabs (repo scope)
 
 - Classic layouts + tabs for `Cancellation_Fee__c` and `Training_Fee_Policy__c` (policy layout is the manager maintenance UI, house 509 "App-UI").
 - `Booking__c` layout gains `Cancellation_Reason__c`.
-- Course_Date layout: optional related list "Cancellation Fees" (columns: Reason, Fee_Amount hidden for viewers via FLS, Waived) — include; FLS already gates amounts per viewer.
+- Course_Date layout: related list "Cancellation Fees" (columns: `Cancellation_Reason__c`, `Fee_Amount__c`, `Waived__c`) — include; the amount column is visible to Fee_Viewer holders per ruling 25224 (field FLS still gates the Policy/Waiver fields, which are not columns here).
 - ⚠️ Lightning pages are not in source control → App Builder placement is an **Org step for @devops-agent** (574/575 precedent; Classic fallback renders until then).
 
 ## Test artefacts (PR gate, not bonus)
@@ -117,11 +121,12 @@ The PO comment says "Read fees and cancellations: booking staff, account team, m
 - System-managed guard: manager edits Fee_Amount__c → addError.
 - Singleton: second policy insert → addError; policy delete → addError.
 - Bulk: 200 cancellations in one trigger run → constant query count asserted (house 574/575 pattern), 200 fee records created.
-- FLS negative (describe-based per 575 measurement — runAs does not enforce object perms in test context): Fee_Viewer user — Fee_Amount__c not accessible (describe isAccessible=false), waiver fields not accessible; Management user — all accessible.
+- FLS negative (describe-based per 575 measurement — runAs does not enforce object perms in test context): Fee_Viewer user — `Fee_Amount__c` and `Base_Price__c` ACCESSIBLE (ruling 25224 flip), `Policy_*` snapshot fields and `Waiver_Reason__c`/`Waiver_Manager__c` still NOT accessible; user without any fee PS — object not accessible at all.
 
 ## Open decisions (non-blocking)
 
-- [ ] PO confirmation of the amount-visibility interpretation above (one-line fix either way).
+- [x] Amount visibility — RESOLVED by PO ruling 25224 (folded in above; former interpretation flag superseded).
+- [ ] Strict per-account amount scoping (the "own accounts" letter of 25224) — NOT built: FLS cannot express it; would need OWD Private + Apex-managed sharing and contradicts 25197's broad-read line. If the PO wants it, it is its own ticket. Default: accept the documented group-level boundary.
 - [ ] Historical fee import for 582 (migration seam documented above) — decided in 582.
 
 ## Forward notes for the queue
