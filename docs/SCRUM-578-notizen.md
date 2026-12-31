@@ -28,3 +28,27 @@ Resolution: Lookup + required=true + deleteConstraint=Restrict = 575-Haus-ADR
   description + Jira-Handoff dokumentiert; Architect bitte im Review gegenlesen.
 - enableHistory=true auf beiden neuen Objekten: Form noch unbestaetigt (kein
   Bestandsobjekt mit enableHistory=true) - Dry-Run ist das Shape-Oracle.
+
+## Build-Runde Phase 3 (31.12.2026)
+
+- enableHistory=true auf beiden neuen Objekten: vom Shape-Oracle bestaetigt
+  (Dry-Run 0AfWU00000eO4Hx0AK Succeeded).
+- PS-Erweiterungen gegen das Design: 574-Mgmt bekommt EDIT auf dem
+  Korrektur-Pfad (Attended/Result/Correction_Reason + alle Stempel-Felder)
+  + Course_Attendance__c object edit - Design sagte "read on all fields",
+  aber der Owner-Korrektur-AC ohne Edit-FLS unausfuehrbar (Guard stampft
+  Corrected_By/At im USER-Kontext, Haus-576-Muster: Stempelfelder editierbar
+  in der Personen-PS). Trainer-PS (neu, SCRUM578_Training_Results):
+  Recorded/Corrected-Stempel editierbar aus demselben Grund.
+- 575-Viewer: Qualification-Object-Read + 4 Feld-Eintraege (Design).
+- Layouts + Tabs nach dem 577-Praezedenz-Befund (alle user-facing Felder
+  auf Layouts): 2 neue Object-Layouts, Results_Closed__c auf dem Course
+  Date Layout, 2 Tabs.
+- Test-Fixturen: Course_Trainer__c-Junction VOR Trainer__c-Setzung noetig
+  (574-G1 "trainer not approved", gemessen an CourseDateHandler:124).
+- testFls: ALLE mkUser calls vor jeglicher Nicht-Setup-DML (MIXED_DML-
+  Reihenregel); ein startTest-Paar pro Methode (FinalException-Falle).
+- testAC4: Contact OwnerId=formerOwner + Update in runAs(formerOwner) -
+  Sharing-sicher unter jedem Contact-OWD-Modell.
+- testMigrated: beide Zeilen Is_Migrated=true (erste Fassung lies eine
+  nicht-migrierte Zeile -> Grant -> 0-Assert haete rot werden).

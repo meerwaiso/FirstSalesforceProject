@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>SCRUM574_Training_Management</fullName>
-    <description>SCRUM-574: Programmleitung - CRUD auf die vier Kurs-Objekte plus READ-FLS auf Absence__c (Guard-SOQL laeuft im FLS-Modus des Users, Haus 459/505). Junction-Lookups sind in Metadaten nicht required (Haus 564) und brauchen daher Eintraege.</description>
+    <description>SCRUM-574/578 Programmleitung: CRUD Kurs-Objekte, READ-FLS Absence (Haus 459/505), Junction-Eintraege (564). 577: Program_Owner edit, Decision/Viability read. 578: Qualification read+viewAll, Attendance-Korrektur edit, Results_Closed read/edit.</description>
     <label>SCRUM574 Training Management</label>
     <objectPermissions>
         <allowCreate>true</allowCreate>
@@ -46,6 +46,29 @@
         <allowRead>true</allowRead>
         <modifyAllRecords>false</modifyAllRecords>
         <object>Absence__c</object>
+        <viewAllRecords>false</viewAllRecords>
+    </objectPermissions>
+    <objectPermissions>
+        <allowCreate>false</allowCreate>
+        <allowDelete>false</allowDelete>
+        <allowEdit>true</allowEdit>
+        <allowRead>true</allowRead>
+        <modifyAllRecords>false</modifyAllRecords>
+        <!-- viewAllRecords: Programm-Verantwortliche/Management lesen alle
+             Qualifikationen (PO 25199) - OWD Private + Apex-Shares. -->
+        <object>Qualification__c</object>
+        <viewAllRecords>true</viewAllRecords>
+    </objectPermissions>
+    <objectPermissions>
+        <allowCreate>false</allowCreate>
+        <allowDelete>false</allowDelete>
+        <allowEdit>true</allowEdit>
+        <allowRead>true</allowRead>
+        <modifyAllRecords>false</modifyAllRecords>
+        <!-- Edit fuer den Owner-Korrektur-Pfad nach Close (AC: geschlossene
+             Termine nur Owner-Korrektur mit Grund); Loeschen bleibt gesperrt
+             (rejectDelete im Guard, Haus-576). -->
+        <object>Course_Attendance__c</object>
         <viewAllRecords>false</viewAllRecords>
     </objectPermissions>
     <fieldPermissions>
@@ -106,6 +129,81 @@
     <fieldPermissions>
         <editable>false</editable>
         <field>Course_Date__c.Viability_Notified__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Qualification__c.Contact__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Qualification__c.Device_Model__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Qualification__c.Valid_From__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Qualification__c.Valid_Until__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Qualification__c.Employer_Account__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Course_Attendance__c.Contact__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Course_Attendance__c.Attended__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Course_Attendance__c.Result__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Course_Attendance__c.Recorded_By__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Course_Attendance__c.Recorded_At__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Course_Attendance__c.Corrected_By__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Course_Attendance__c.Corrected_At__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Course_Attendance__c.Correction_Reason__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Course_Attendance__c.Is_Migrated__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Course_Date__c.Results_Closed__c</field>
         <readable>true</readable>
     </fieldPermissions>
 </PermissionSet>

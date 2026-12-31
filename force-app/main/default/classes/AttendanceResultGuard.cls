@@ -114,6 +114,22 @@ public with sharing class AttendanceResultGuard {
                 ? oldWasClosed(old, row)
                 : row.Course_Date__r.Results_Closed__c;
             if (old == null) {
+                // (d) beim Insert: Is_Migrated ist system-verwaltet (582-
+                // Import laeuft ueber systemWrite/API, nicht ueber User-DML).
+                if (a.Is_Migrated__c) {
+                    a.addError('SCRUM-578: Is_Migrated__c is system-managed '
+                        + 'and cannot be set by users.');
+                    continue;
+                }
+                // 575-PII-Gate: Contact__c ist required=false in Metadaten
+                // (fieldPermissions-Deploy verweigert required-Felder),
+                // die Existenzpflicht traegt dieser Null-Guard als sauberer
+                // Apex-Fehler statt eines Plattform-Fehlers.
+                if (a.Contact__c == null) {
+                    a.addError('SCRUM-578: attendance requires a contact '
+                        + '(PII gate - participant identity is mandatory).');
+                    continue;
+                }
                 // Insert: vor Close Trainer oder Owner; nach Close Owner.
                 if (closedAtSave && !isOwner) {
                     a.addError('SCRUM-578: the date is closed - only the '
