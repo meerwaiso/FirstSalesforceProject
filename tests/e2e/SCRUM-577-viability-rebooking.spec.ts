@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { execSync } from 'child_process';
 import { requireData } from './preflight';
-import { openRecordPage } from './record-page';
+import { openRecordDetails, expectFieldVisible } from './record-page';
 
 /**
  * [SCRUM-577] Tester-E2E: Layout-Rendition auf den Record-Seiten — der
@@ -57,23 +57,27 @@ test.describe('SCRUM-577 Layout-Rendition (Tester-E2E)', () => {
 
   test('[Layout] Course-Date-Seite zeigt Decision + Viability Notified', async ({ page }) => {
     test.setTimeout(180000);
-    await openRecordPage(page, `/lightning/r/Course_Date__c/${c2Id}/view`);
-    const snap = await page.locator('body').ariaSnapshot();
-    expect(snap, 'Decision-Feld fehlt auf dem Termin-Layout').toContain('Decision');
-    expect(snap, 'Viability-Notified-Marker fehlt auf dem Termin-Layout').toContain('Viability Notified');
+    // expectFieldVisible (Haus-Helper) statt Snapshot-Scan: auto-wartet 15 s
+    // (Felder malen ~6 s nach dem Header — gemessen an der Booking-Seite,
+    // 21:16-Lauf) und schlaegt mit Retrieve-Hinweis fehl, wenn das Layout
+    // das Feld wirklich nicht hat. openRecordDetails ist ein No-op, wenn
+    // Details schon offen ist (Booking/Course-Date oeffnen auf Details).
+    await openRecordDetails(page, `/lightning/r/Course_Date__c/${c2Id}/view`);
+    await expectFieldVisible(page, 'Decision');
+    await expectFieldVisible(page, 'Viability Notified');
   });
 
   test('[Layout] Course-Seite zeigt Program Owner', async ({ page }) => {
     test.setTimeout(180000);
-    await openRecordPage(page, `/lightning/r/Course__c/${kursId}/view`);
-    const snap = await page.locator('body').ariaSnapshot();
-    expect(snap, 'Program-Owner-Feld fehlt auf dem Kurs-Layout').toContain('Program Owner');
+    await openRecordDetails(page, `/lightning/r/Course__c/${kursId}/view`);
+    await expectFieldVisible(page, 'Program Owner');
   });
 
   test('[Layout] Booking-Seite zeigt Rebooking Of', async ({ page }) => {
     test.setTimeout(180000);
-    await openRecordPage(page, `/lightning/r/Booking__c/${rebookBookingId}/view`);
-    const snap = await page.locator('body').ariaSnapshot();
-    expect(snap, 'Rebooking-Of-Feld fehlt auf dem Buchungs-Layout').toContain('Rebooking Of');
+    await openRecordDetails(page, `/lightning/r/Booking__c/${rebookBookingId}/view`);
+    // Probe 21:18 bestaetigt: listitem 'Rebooking Of' + Link auf die alte
+    // Buchung (BKG-0018) rendert auf der Details-Seite.
+    await expectFieldVisible(page, 'Rebooking Of');
   });
 });

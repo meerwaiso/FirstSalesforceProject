@@ -51,6 +51,40 @@
 - MIXED_DML beide Richtungen; Fixture-DML inside runAs oder @testSetup.
 - ASCII-only in Apex-Quellen; '*/' in Docblocks verboten.
 
+## finales Ergebnis 31.12. 21:19 (Tester) — URTEIL GRUEN
+- AC1 live: B1 (2 Booked < Min 5) Marker TRUE, B2 (5 >= 5) false; Fenster
+  TODAY+14 = 2027-01-14 bestaetigt; zweiter Batch-Lauf: Marker stabil.
+- AC2 live: C1 Open->Cancelled durch Owner (CLI-User, Course-Owner-Pfad) ->
+  Kaskade feuert; Terminal-Guards: Capacity-Edit UND Decision-Zuruecksetzen
+  beide BLOCKED ('SCRUM-577: a cancelled course date is terminal');
+  Held-Roundtrip B2 Open->Held->Open ok. ProgramOwner != Course-Owner-Pfad:
+  sharing-blockiert bis Release-Org-Step (Dev-Notiz 1) — nicht als fremder
+  Nutzer live geprobt (Architect-Framework).
+- AC3 live: 5 alte Buchungen Cancelled+Company; 5 Fees Company/0 EUR (Base 300,
+  Policy 10/3/50/100); Rebook A,B -> C2 (cap 2), C (Ueberlauf) + D,E (Waiting)
+  -> C3 (cap 3), alle Booked mit Rebooking_Of__c-Link; Order Booked-first +
+  Waiting-FIFO erhalten (Kontakt->Termin-Zuordnung verifiziert).
+  ANOMALIE (ehrlich): der Readback-Teil des Cascade-Skripts hat keine
+  OLD/FEE/REBOOK-Zeilen gedruckt (Ursache ungeklaert) — Beweis ist die
+  direkte Org-Query (python), alle Werte wie erwartet.
+- AC4: Seam-Assertion im Dev-Test testAC4_bucherBenachrichtigt (Wortlaut
+  'IHR NEUER TERMIN:' + 'kostenneutral', PO 25238) — Suite 13/13 vom
+  Architect am Head a162728 verifiziert, Testklasse in df2c284 unveraendert.
+  Live: Mail-Zustellung in Test-Org nicht verifizierbar (Haus 537).
+- Negativ-Zugriff SCRUM577_TesterAccessTest: 3/3 Pass, 100 %. BEFUND
+  (Iteration 1): isAccessible spiegelt die Objekt-Permission aus Profil/PS —
+  OWD Read gewaehrt KEINEN Objektzugriff ohne Permission; Negativ-Test
+  prueft jetzt die schaerfere Objekt-Grenze + die Feld-Asserts.
+- E2E Layout-Rendition: 3/3 Pass (Run 21:19, 29 s) — Decision/Viability
+  Notified (Course-Date), Program Owner (Course), Rebooking Of (Booking,
+  Probe: listitem mit Link BKG-0018). FLAKE-Records: 21:16 Timing
+  (Booking-Seite-Felder malen ~6 s nach Header, 2.5 s-Wait zu kurz),
+  21:17 Tab-waitTimeout = Session-Variance (Probe gruen + frischer
+  Voll-Lauf gruen). Fix: expectFieldVisible (Haus-Helper, Auto-Wait 15 s).
+- Org-Rueckstand: keine Feiertags-/Policy-Seiteneffekte; Fixtures bleiben
+  als Evidenz stehen (idempotenter Seed); Policy-Singleton unveraendert.
+- PR #320, CI muss auf dem finalen Head gruen sein vor Merge (DevOps).
+
 ## Haus-Regeln (uebernommen)
 - Deploy != Assign; runAs enforcet keine Object-Permissions im Test-Kontext;
   NoTestRun-Deploy + separater Lauf fuer Testklassen-Iteration (Rollback-Pitfall).
