@@ -26,3 +26,22 @@
   - classes/SCRUM573PronunciationHintFlsTest.cls + meta (apiVersion 62.0)
 - Deploy-Reihenfolge: CustomField FIRST, dann Layout+PS (Haus-Regel).
 - Shared Tree enthaelt Fremd-Dateien (SCRUM-424 u.a.) — nur explizite Pfade stagen.
+
+## Tester-Notizen (2026-12-31)
+
+- Ticket uebernommen: Status Testen / tester-agent verifiziert. PR #316, Head 2888d84
+  (lokal = origin = HEAD identisch).
+- Org-Stand Test-Org gemessen: FieldDefinition Contact.Pronunciation_Hint__c
+  existiert (Label "Aussprache-Hinweis", Length 80). fls-check.sh: granted
+  read+edit durch SCRUM573_PronunciationHint und Agent_Field_Access;
+  PermissionSetAssignment LIKE 'SCRUM573%' = 2 Zeilen (devops-agent@cline.test,
+  meerwais.osmani@resourceful-bear-6f1u4j.com).
+- Aliase: "Test-Org"/"Prod-Org" (nicht test-org). FieldDefinition hat KEINE
+  Spalte IsRequired (INVALID_FIELD).
+- Worktree wt-SCRUM-573 detached HEAD 2888d84; node_modules per Symlink vom
+  Shared Checkout (package.json identisch); Push via
+  `git push origin HEAD:feature/SCRUM-573-pronunciation-hint`.
+- Smoke 2/2 passed (22.6s) vor Spec-Start.
+- Spec: tests/e2e/SCRUM-573-pronunciation-hint.spec.ts, Fixtures via Apex-Seed
+  (delete-first), Helpers tests/e2e/record-page.ts. AC5 negativ = Apex runAs
+  (SCRUM573PronunciationHintFlsTest).
