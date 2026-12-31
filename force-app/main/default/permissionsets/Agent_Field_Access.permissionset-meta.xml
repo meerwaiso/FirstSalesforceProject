@@ -970,6 +970,11 @@
     </fieldPermissions>
     <fieldPermissions>
         <editable>true</editable>
+        <field>Contact.Pronunciation_Hint__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
         <field>Contact.Rueckruf_Zeitfenster__c</field>
         <readable>true</readable>
     </fieldPermissions>
