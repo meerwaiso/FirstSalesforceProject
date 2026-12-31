@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <!-- SCRUM-575 Phase 2: Apex + Trigger + Permission Sets.
+         Agent_Field_Access als PS-Member (Pre-Push-Gate, SCRUM-574-Lektion).
+         Testklasse bleibt im Manifest, damit der PR-Gate sie sieht;Deploy
+         erfolgt mit RunSpecifiedTests (CI = RunLocalTests). -->
+    <types>
+        <members>BookingHandler</members>
+        <members>BookingPromotionService</members>
+        <members>BookingPromotionNotifier</members>
+        <members>BookingCapacityGuard</members>
+        <members>SCRUM575_BookingWaitlistTest</members>
+        <name>ApexClass</name>
+    </types>
+    <types>
+        <members>BookingTrigger</members>
+        <members>CourseDateTrigger</members>
+        <name>ApexTrigger</name>
+    </types>
+    <types>
+        <members>SCRUM575_Booking_Staff</members>
+        <members>SCRUM575_Booking_Viewer</members>
+        <members>Agent_Field_Access</members>
+        <name>PermissionSet</name>
+    </types>
+    <version>62.0</version>
+</Package>

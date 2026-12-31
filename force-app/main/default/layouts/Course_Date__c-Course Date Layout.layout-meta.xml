@@ -67,6 +67,12 @@
         <layoutColumns/>
         <style>CustomLinks</style>
     </layoutSections>
+    <relatedLists>
+        <fields>Contact__c</fields>
+        <fields>Status__c</fields>
+        <fields>Requested_At__c</fields>
+        <relatedList>Booking__c.Course_Date__c</relatedList>
+    </relatedLists>
     <showEmailCheckbox>false</showEmailCheckbox>
     <showHighlightsPanel>false</showHighlightsPanel>
     <showInteractionLogPanel>false</showInteractionLogPanel>

@@ -12,3 +12,29 @@
 - Required-Felderweisung: Contact__c muss required=false sein, damit fieldPermissions-Entry (PII-Gate) überhaupt deploybar ist (SCRUM-505-Messung); Null-Wert per Apex-Guard.
 - Offene Punkte für PO (non-blocking): Kapazitäts-Unterschreitung unter Booked-Anzahl (kein Demoten in 575), Account-Owner außerhalb der PS-Gruppen, Interpretation des Notification-Empfängers (CreatedById).
 - Design-Doc: docs/SCRUM-575-design.md (dieser Branch).
+## Befunde 31.12.2026 (Test-Iteration, Runs 707WU00001e0XJf..707WU00001e0fs3)
+
+- Org-Code war veraltet: BookingHandler ohne localUsed/SYSTEM_MODE -> alle
+  Inserte wurden 'Booked'. Fix: alle 4 Klassen + 2 Trigger neu deployed.
+  MERKE: 'Deploy Succeeded' heisst nicht, dass die aktuelle Fassung in der
+  Org liegt - nach jedem Patch neu deployen und gegen die Org-Diff pruefen.
+- Test-Kontext enforcet Object-Permissions NICHT fuer SOQL/DML in runAs()
+  (gemessen: Diag 707WU00001e0frg - Negativ-User ohne PS, isAccessible()=false,
+  sah trotzdem rows=1 und insertete erfolgreich). FLS-Negativtests muessen
+  describe-basiert sein (isAccessible/isCreateable/isUpdateable).
+- MIXED_DML im Test: Account-Insert NACH User-Update wirft
+  MIXED_DML_OPERATION (Run 707WU00001e0jTp). Haus-536-Muster (Zeile 225):
+  User-Deaktivierung (Setup) nach Non-Setup-DML ist OK; umgekehrt nicht.
+  Fallback-Test nutzt deshalb das @testSetup-Fixtur-Konto statt eigenem
+  Account-Insert.
+- Layout 'Booking__c-Course Booking Layout': <layoutColumns/> drittes leeres
+  Element + style TwoColumnsTopToBottom -> 'Too many columns for section
+  style'. Two-Column-Layouts haben genau 2 layoutColumns.
+- Coverage nach 12 Methoden (Run 707WU00001e0fs3, 100%):
+  BookingCapacityGuard 97.5, BookingHandler 91.5, Notifier 93.3,
+  Service 94.5, BookingTrigger 100, CourseDateTrigger 100.
+- SCRUM575_DiagSharingTest (Wegwerf-Diag) aus dem Tree geloescht; Org-Kopie
+  neutralisiert (leere Klasse) - Org-Loeschung fuer Mensch/DevOps vorgemerkt
+  (sf org delete ist per Deny-Rule gesperrt).
+- ASCII-only in Apex-Quellen: em/en-Dashes in Kommentaren ersetzen
+  (4x war das schon passediert - House-Scan vor jedem Commit).
