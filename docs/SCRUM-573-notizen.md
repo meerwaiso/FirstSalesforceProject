@@ -45,3 +45,19 @@
 - Spec: tests/e2e/SCRUM-573-pronunciation-hint.spec.ts, Fixtures via Apex-Seed
   (delete-first), Helpers tests/e2e/record-page.ts. AC5 negativ = Apex runAs
   (SCRUM573PronunciationHintFlsTest).
+- Apex-FLS-Test live bestaetigt: sf apex run test -> AsyncApexJobId
+  707WU00001dxN8g, ApexTestResult: 1/1 Pass
+  (hint_notAccessibleWithoutPS_accessibleWithPS), Klasse enthaelt
+  runAs-negativ + positiv + Round-Trip ('Shi-VAWN' / null).
+- Lauf 1 (4/5): TC5 rot — LIST-VIEW-HEADER-ZEILE: role=row resolved, aber
+  data-row-key-value="HEADER" ist "hidden" (Height-0-Befund SCRUM-516/541
+  bestaetigt). Fix: Datenzeilen tr[data-row-key-value]:not(HEADER) zaehlen.
+  Isoliert 1 passed (21s), Commit 51e078c.
+- Lauf 2 (4/5): TC4 rot — House-Helper saveInlineEdit racet: Save-Button per
+  nicht-pollendem isVisible() nach fill() nichtgerendert -> Fallback
+  'Save & New' existiert in dieser Org NICHT (Save + Cancel, SCRUM-506).
+  Fix: lokaler saveEditPoll mit expect().toBeVisible({20s}). Isoliert
+  1 passed (28.9s), Commit 47b9ed8.
+- ListView Tooling-Objekt in dieser Org nicht querybar ("sObject type
+  'ListView' is not supported") — Liste ueber /lightning/o/Contact/list
+  (Default) getestet, das rendert grid + Datenzeilen.
