@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Waiver_Manager__c</fullName>
+    <label>Waiver Manager</label>
+    <description>SCRUM-576: Wer hat waiverset - Auto-Set durch Trigger auf UserInfo.getUserId() (AC3). Required=false (User-Lookup-Kaskade, 574-Lektion).</description>
+    <type>Lookup</type>
+    <referenceTo>User</referenceTo>
+    <relationshipName>WaiverManagerFees</relationshipName>
+    <required>false</required>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <trackHistory>false</trackHistory>
+    <trackTrending>false</trackTrending>
+</CustomField>

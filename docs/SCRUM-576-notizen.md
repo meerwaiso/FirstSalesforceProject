@@ -13,3 +13,27 @@
 - Ruling 25224 (PO, bindend, 31.12.): Betrags-Sicht FLIPPED — Buchungs-Staff + Kontoteam duerfen Betraege sehen (Customer-Konversation), Trainer + allgemeine Staff NICHT, Management alles (581). PS-Form ist meine Entscheidung: EINE Fee_Viewer-PS fuer beide Gruppen mit Fee_Amount__c + Base_Price__c (read), Grenze via Zuweisungsliste (Trainer nicht in der Liste). Strict "eigene Accounts"-Scoping NICHT buildbar ueber FLS (all-or-nothing pro Feld) — wuerde OWD Private + Apex-Sharing-Subsystem brauchen und widerspraeche 25197 (broad read); als Offener Punkt + Escalation-Hinweis im Design-Doc dokumentiert.
 - Design-Doc-Update (Ruling-Einbindung): Commit auf feature/SCRUM-576-cancellation-fees (siehe Git-Log) — PS-Abschnitt, Ruling-Abschnitt, Test-Abschnitt (FLS-Negativ dreht), Layout-RL-Spalten, Open Decisions.
 - Design-Doc: docs/SCRUM-576-design.md (dieser Branch).
+
+---
+
+# SCRUM-576 Notizen (developer-agent)
+
+## FLS-Gate-Regel (Memory 552/505, bindend)
+- Required-Felder + Master-Detail: KEINE fieldPermissions-Eintraege (Deploy verwehrt sie; Sichtbarkeit geerbt).
+  → Auf `Cancellation_Fee__c`: `Booking__c`/`Course_Date__c`-Lookups required=true → keine PS-Eintraege noetig.
+  → Alle übrigen Fee-Felder required=false, damit Viewer-Read-Eintraege deploybar sind.
+- `Waiver_Manager__c` User-Lookup: required=false (574-Lektion: User-Lookup-Kaskade/Restrict) + Apex-Null-Guard.
+- `Substitute_Booking__c` Booking-Lookup: required=false (Design: optional), deleteConstraint SetNull.
+
+## 575-Anschlusspunkte (gemessen am Branch)
+- `BookingHandler.handleAfterUpdate` (Zeile 183-196) sammelt `datesWithCancellation` → `BookingPromotionService.promote(...)`. Fee-Hook (`CancellationFeeService.createFees`) haelt daneben im selben after-update-Event.
+- `BookingTrigger` ist 20 Zeilen, events: before insert/update + after update. 576 aendert nur den Handler, nicht den Trigger (ein Trigger pro Objekt).
+- GVS-Muster 575: `SCRUM575_Booking_Status.globalValueSet-meta.xml` — 576 bekommt `SCRUM576_Cancellation_Reason` (Customer default=true, Company, Substitution).
+
+## Org-Fakten
+- `Course__c.Price__c`: Currency(12,2), required=true → Snapshot `Base_Price__c` Currency(12,2).
+- `Feiertag__c.Datum__c`: Date, required=true.
+- Haus-509 Singleton: Trigger-Skip hinter `Test.isRunningTest()`, Kern-Methode `@TestVisible` fuer Direkttests (DiscountApprovalService-Muster) — CI erzwingt 75 %.
+
+## Befunde (laufend)
+- (noch leer)

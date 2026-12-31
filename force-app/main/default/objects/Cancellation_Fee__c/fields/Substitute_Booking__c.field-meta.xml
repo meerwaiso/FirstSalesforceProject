@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Substitute_Booking__c</fullName>
+    <label>Substitute Booking</label>
+    <description>SCRUM-576: Audit-Link, gesetzt wenn spaeter ein Ersatz bucht; Guard: verlinkte Buchung muss auf demselben Termin liegen.</description>
+    <type>Lookup</type>
+    <referenceTo>Booking__c</referenceTo>
+    <relationshipName>SubstituteFees</relationshipName>
+    <required>false</required>
+    <deleteConstraint>SetNull</deleteConstraint>
+    <trackHistory>false</trackHistory>
+    <trackTrending>false</trackTrending>
+</CustomField>

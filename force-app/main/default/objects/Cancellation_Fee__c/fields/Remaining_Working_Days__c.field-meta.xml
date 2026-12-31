@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Remaining_Working_Days__c</fullName>
+    <label>Remaining Working Days</label>
+    <description>SCRUM-576: Berechnetes N (Werktage strikt zwischen Storno- und Kurstermin) zum Stornozeitpunkt.</description>
+    <type>Number</type>
+    <precision>4</precision>
+    <scale>0</scale>
+    <required>false</required>
+    <defaultValue>0</defaultValue>
+    <trackHistory>false</trackHistory>
+    <trackTrending>false</trackTrending>
+</CustomField>
