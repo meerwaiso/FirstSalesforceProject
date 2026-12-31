@@ -63,6 +63,21 @@
   parst der Compiler nicht -> Filter in Apex verlagern.
 - Ternary mit Integer/String-Mix -> 'Incompatible types' (String.valueOf).
 
+## finales Ergebnis 31.12. 19:39 (Tester) — URTEIL GRUEN
+- E2E SCRUM-576-cancellation-fee.spec.ts [UI]: 1/1 Pass (Run 19:39, 22 s;
+  HTML-Report-Run separat gruen, 20.7 s). Probe-Befund: Heading
+  'Cancellation Fees (1)', Spalten Cancellation Reason/Fee Amount/Waived,
+  Zeile 'Customer | 200,00 EUR | False' — Betrag fuer Viewer-Gruppe sichtbar
+  (Ruling 25224 UI-seitig bestaetigt).
+- SCRUM576_TesterAccessTest: 2/2 Pass (NoTestRun-Deploy + separater Lauf,
+  100 %). Lookup-Befund dokumentiert (s.o.).
+- Smoke 2/2. Org-Cleanup: Feiertag-Fixture H geloescht (Count()=0 Read-back) —
+  der Fake-Feiertag haette das Werktag-Kalender der Org verseucht; der Seed
+  legt ihn bei Bedarf idempotent neu an. Fee-Records + Buchungen bleiben als
+  Evidenz stehen (idempotenter Seed ueberspringt sie).
+- Final-Head: a3f5403 + Docs-Commit (siehe Jira-Kommentar); PR #319, CI muss
+  auf dem finalen Head gruen sein vor Merge (DevOps).
+
 ## Haus-Regeln (aus Design/Dev-Notizen, uebernommen)
 - MIXED_DML: Setup-DML und Non-Setup-DML duerfen IMMER nicht gemischt werden
   (beide Richtungen bewiesen) — Fixture-DML inside runAs oder @testSetup.
