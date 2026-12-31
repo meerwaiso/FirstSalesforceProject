@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Valid_Until__c</fullName>
+    <label>Valid until</label>
+    <description>SCRUM-578: Valid_From + Qualification_Valid_Months__c Monate; LEER = unverfallbar (Never-Expires-Kurs; 580-Reminder-Logik schliesst leer aus). Field-History-Tracking: Gueltigkeits-Korrekturen sind auditpflichtig.</description>
+    <type>Date</type>
+    <trackHistory>true</trackHistory>
+    <trackTrending>false</trackTrending>
+</CustomField>

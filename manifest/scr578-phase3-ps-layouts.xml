@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <types>
+        <members>SCRUM578_Training_Results</members>
+        <members>SCRUM574_Training_Management</members>
+        <members>SCRUM575_Booking_Viewer</members>
+        <members>Agent_Field_Access</members>
+        <name>PermissionSet</name>
+    </types>
+    <types>
+        <members>Course_Attendance__c-Course Attendance Layout</members>
+        <members>Qualification__c-Qualification Layout</members>
+        <members>Course_Date__c-Course Date Layout</members>
+        <name>Layout</name>
+    </types>
+    <types>
+        <members>Course_Attendance__c</members>
+        <members>Qualification__c</members>
+        <name>CustomTab</name>
+    </types>
+    <types>
+        <members>SCRUM578_AttendanceQualificationTest</members>
+        <name>ApexClass</name>
+    </types>
+    <version>62.0</version>
+</Package>

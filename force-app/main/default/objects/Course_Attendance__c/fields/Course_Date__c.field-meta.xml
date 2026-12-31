@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Course_Date__c</fullName>
+    <label>Course date</label>
+    <description>SCRUM-578: Der Kurstermin der Teilnahme. DESIGN-ABWEICHUNG (plattformgezwungen, Shape-Oracle 0AfWU00000eO4Ej0AK): "Cannot set sharingModel to ReadWrite on a CustomObject with a MasterDetail relationship field" - MD + OWD ReadWrite (beides Design-Wuenschze) sind sich wechselseitig ausschliessend. Gewaehlt: Lookup + required=true + deleteConstraint=Restrict nach dem 575-Haus-ADR (Booking__c.Course_Date__c: "Lookup (nicht Master-Detail) ... Kaskadenloeschung wuerde Historie zerstoeren" - gilt wortwuertlich fuer 578-Teilnahme und 582-Historie). Existenz erzwungen ueber required, Historie-Schutz ueber Restrict.</description>
+    <type>Lookup</type>
+    <referenceTo>Course_Date__c</referenceTo>
+    <relationshipLabel>Course attendances</relationshipLabel>
+    <relationshipName>Attendances</relationshipName>
+    <required>true</required>
+    <deleteConstraint>Restrict</deleteConstraint>
+    <trackHistory>false</trackHistory>
+    <trackTrending>false</trackTrending>
+</CustomField>

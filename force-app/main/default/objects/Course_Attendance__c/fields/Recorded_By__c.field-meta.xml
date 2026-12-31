@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Recorded_By__c</fullName>
+    <label>Recorded by</label>
+    <description>SCRUM-578: System-Stempel beim Insert (wer hat erfasst). User-Aenderung system-verwaltet (Haus-576-SYSTEM_MANAGED-Muster).</description>
+    <type>Lookup</type>
+    <referenceTo>User</referenceTo>
+    <relationshipName>Course_Attendances_RecordedBy</relationshipName>
+    <required>false</required>
+    <trackHistory>false</trackHistory>
+    <trackTrending>false</trackTrending>
+</CustomField>

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>SCRUM-578: Anwesenheit + Ergebnis pro Teilnehmer und Kurstermin. Erfassung durch den zugewiesenen Trainer vor Close; nach Close (Results_Closed__c) nur Korrektur durch die resolvierte Programm-Owner-Person mit Pflicht-Grund (Correction_Reason__c). Field-History-Tracking auf Attended/Result/Correction_Reason (Addendum-Audit). Bestehen verleiht die Qualifikation fuer die Geraetemodelle des Kurses (QualificationGrantService, System-Pfad). OWD ReadWrite wie Booking__c (Haus-Praezedenz); Personen-Identitaet hinter dem 575-PII-Gate (Contact__c required=false + FLS).</description>
+    <enableActivities>false</enableActivities>
+    <enableBulkApi>true</enableBulkApi>
+    <enableFeeds>false</enableFeeds>
+    <enableHistory>true</enableHistory>
+    <enableLicensing>false</enableLicensing>
+    <enableReports>true</enableReports>
+    <enableSearch>true</enableSearch>
+    <enableSharing>true</enableSharing>
+    <enableStreamingApi>true</enableStreamingApi>
+    <externalSharingModel>Private</externalSharingModel>
+    <label>Course Attendance</label>
+    <nameField>
+        <displayFormat>ATT-{0000}</displayFormat>
+        <label>Attendance No.</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Course Attendances</pluralLabel>
+    <searchLayouts></searchLayouts>
+    <sharingModel>ReadWrite</sharingModel>
+    <visibility>Public</visibility>
+</CustomObject>

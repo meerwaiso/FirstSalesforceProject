@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>SCRUM-578: Verliehene Qualifikation pro Person und Geraetemodell (Product2). Aktuelle Qualifikation =juengste Zeile je (Contact, Device_Model), Historie = alle Zeilen (Nachbuchung ergaenzt, loescht nicht). Valid_Until leer = unverfallbar (Never-Expires-Kurs). OWD Private + Apex-Shares auf den aktuellen Kontoeigentuermer; Employer-Change-Reconcile-Batch zieht den Share ab (eventuel bis 24 h, dokumentierte Grenze). Share-Modelle: Qualification__Share, Employer_Account__c = Reconciliation-Anker.</description>
+    <enableActivities>false</enableActivities>
+    <enableBulkApi>true</enableBulkApi>
+    <enableFeeds>false</enableFeeds>
+    <enableHistory>true</enableHistory>
+    <enableLicensing>false</enableLicensing>
+    <enableReports>true</enableReports>
+    <enableSearch>true</enableSearch>
+    <enableSharing>true</enableSharing>
+    <enableStreamingApi>true</enableStreamingApi>
+    <externalSharingModel>Private</externalSharingModel>
+    <label>Qualification</label>
+    <nameField>
+        <displayFormat>QUL-{0000}</displayFormat>
+        <label>Qualification No.</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <pluralLabel>Qualifications</pluralLabel>
+    <searchLayouts></searchLayouts>
+    <sharingModel>Private</sharingModel>
+    <visibility>Public</visibility>
+</CustomObject>

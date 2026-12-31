@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Is_Migrated__c</fullName>
+    <defaultValue>false</defaultValue>
+    <label>Is migrated</label>
+    <description>SCRUM-578/582-Migrationsnaht: migrierte Historie bringt ihre eigenen Qualifikationen mit - der Grant-Pfad ueberspringt diese Zeilen; 580-Reminder ueberspringen sie ebenfalls.</description>
+    <type>Checkbox</type>
+    <trackHistory>false</trackHistory>
+    <trackTrending>false</trackTrending>
+</CustomField>

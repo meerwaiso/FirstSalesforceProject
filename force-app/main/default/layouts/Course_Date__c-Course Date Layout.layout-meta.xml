@@ -44,6 +44,10 @@
                 <behavior>Readonly</behavior>
                 <field>Viability_Notified__c</field>
             </layoutItems>
+            <layoutItems>
+                <behavior>Edit</behavior>
+                <field>Results_Closed__c</field>
+            </layoutItems>
         </layoutColumns>
         <style>TwoColumnsTopToBottom</style>
     </layoutSections>
