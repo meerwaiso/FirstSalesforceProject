@@ -37,3 +37,42 @@
   SCRUM577_Viability_Control (Decision edit, Marker read); CRON-Vorschlag 05:00.
 - Worktree: /home/fino/Desktop/SoftwareProjects/Salesforce/wt-577, Branch
   feature/SCRUM-577-viability-rebooking von origin/master d05b625.
+
+## Fix-Runde Testlauf 1-4 (2026-12-31, gemessen)
+
+1. **AC2 Sharing-Realitaet**: Course__c OWD Read + Course_Date__c ControlledByParent
+   -> ein "fremder" Nutzer ohne Record-Zugriff wird vom SHARING geblockt
+   (INSUFFICIENT_ACCESS_ON_CROSS_REFERENCE_ENTITY) VOR dem Guard. Guard-Test
+   braucht einen Nutzer MIT Record-Zugriff, der nicht die aufgelöste
+   Owner-Person ist: Program_Owner__c-Override-Szenario (Owner bleibt
+   Record-Owner, aufgelöste Person wandert -> Guard-Meldung 'program owner').
+   andererOwner-as-ProgramOwner kann den Record sharing-bedingt nicht
+   editieren -> Org-Konfig (Sharing/HRarchie) ist Release-Step, kein Code.
+2. **Notifier-Bundle-Cap**: 200 Bookings -> 200 Notices an einen Bucher ->
+   SingleEmailMessage Subject STRING_TOO_LONG im Trigger (Kaskade faernt
+   whole DML ab). Fix: maxBundlePerUser=10 + Subject-Cap 180 Zeichen
+   (RebookingNotifier), Subject-Truncate auch in ViabilityNotifier.
+3. **Seam-Dopplung**: ViabilityNotifier hat den 553-Seam in
+   notifyUnderstaffed (sentInTest.add(n) PRO Termin). Wer zusaetzlich in
+   send() sentInTest.addAll(notices) einbaut, zaehlt DOPPELT (2 statt 1).
+   Seam-Nur-ein-Ort-Regel: 553-Muster = Seam in der notify-Methode.
+4. **Rebooking_Of__c Self-Reference** -> CIRCULAR_DEPENDENCY (Hierarchy
+   Constraint Violation) VOR dem Guard. Test muss eine ZWEITE Buchung
+   als Referenz setzen.
+5. **runBatchOnce() cleared den Seam pro Aufruf** - im Marker-Idempotenz-
+   Test (zwei Läufe in EINEM startTest-Fenster) ist das unkritisch: die
+   Clears laufen vor stopTest, die Jobs danach seriell.
+6. **devops-agent (CLI-User) ist Admin-Profil**: isUpdateable()=true auf
+   Feldern OHNE FieldPermissions-Eintrag anywhere (Tooling-Query: 0 Rows).
+   Describe-Readback ist die verlaessliche Probe (Haus-Regel), PS-Metadaten
+   bleiben korrekt read-only; echte Nicht-Admin-Nutzer bekommen die PS-
+   Rechte, Guard blockiert zusaetzlich auf Code-Ebene.
+7. **Coverage (Einzel-Suite, run4)**: DateDecisionGuard 85%, DateCancellation-
+   Service 90%, CourseViabilityBatch 91%, ViabilityNotifier 89%,
+   RebookingNotifier 94%, BookingHandler 83% (575-Suite hebt das in CI).
+8. **Testlauf 4 (synchronous)**: 12/12 Pass, 100%. Deploy 0AfWU00000eO1AP0A0.
+9. **PS-Zuweisung Test-Org**: SCRUM577_Viability_Control an devops-agent@cline.test
+   UND meerwais.osmani@resourceful-bear-6f1u4j.com zugewiesen, PSA-Read-back
+   2 Zeilen bestaetigt. Decision__c updateable=true via Describe-Session.
+10. **agent-field-access.py**: 625 Fields / 84 Objects (577-Felder aufge-
+    nommen). fls-gate: gruenn (A-Seite; B-Seit Org-Check manuell per PSA).
