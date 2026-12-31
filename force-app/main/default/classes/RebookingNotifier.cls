@@ -145,6 +145,12 @@ public without sharing class RebookingNotifier {
         send(notices);
     }
 
+    /** Maximale notices pro User im Feed-/E-Mail-Bundle (Limit-Schutz:
+     *  SingleEmailMessage-Subject und FeedItem-Body haben Laengen-
+     *  grenzen; gemessen STRING_TOO_LONG bei 200 gebuendelten Meldungen
+     *  fuer einen Empfaenger, Bulk-Test SCRUM-577). */
+    @TestVisible private static Integer maxBundlePerUser = 10;
+
     public static void send(List<Notice> notices) {
         if (notices == null || notices.isEmpty()) {
             return;
@@ -165,7 +171,7 @@ public without sharing class RebookingNotifier {
         for (User u : [SELECT Id, Name, Email FROM User WHERE Id IN :userIds WITH SYSTEM_MODE]) {
             recipients.put(u.Id, u);
         }
-        // One feed post per user, bundling all their notices.
+        // One feed post per user, bundling all their notices ( capped).
         Map<Id, List<Notice>> byUser = new Map<Id, List<Notice>>();
         for (Notice n : notices) {
             if (n.userId == null || !recipients.containsKey(n.userId)) {
@@ -178,9 +184,14 @@ public without sharing class RebookingNotifier {
         }
         List<FeedItem> posts = new List<FeedItem>();
         for (Id userId : byUser.keySet()) {
+            List<Notice> bundle = byUser.get(userId);
             List<String> parts = new List<String>();
-            for (Notice n : byUser.get(userId)) {
-                parts.add(n.body);
+            Integer cap = bundle.size() < maxBundlePerUser ? bundle.size() : maxBundlePerUser;
+            for (Integer i = 0; i < cap; i++) {
+                parts.add(bundle.get(i).body);
+            }
+            if (bundle.size() > cap) {
+                parts.add('... und ' + (bundle.size() - cap) + ' weitere Meldungen.');
             }
             FeedItem post = new FeedItem(ParentId = userId, Body = String.join(parts, '\n\n'));
             posts.add(post);
@@ -199,14 +210,26 @@ public without sharing class RebookingNotifier {
                 continue;
             }
             String name = (u.Name != null && u.Name.trim().length() > 0) ? u.Name.trim() : 'Kollege/Kollegin';
-            List<String> subjects = new List<String>();
+            List<Notice> bundle = byUser.get(userId);
+            // Subject: erste Meldung + Zaehler, hart auf 180 Zeichen
+            // (gemessen: STRING_TOO_LONG bei Lang-Bundles).
+            String subject = bundle.get(0).subject;
+            if (bundle.size() > 1) {
+                subject = subject + ' (+' + (bundle.size() - 1) + ')';
+            }
+            if (subject.length() > 180) {
+                subject = subject.substring(0, 177) + '...';
+            }
+            Integer cap = bundle.size() < maxBundlePerUser ? bundle.size() : maxBundlePerUser;
             List<String> bodies = new List<String>();
-            for (Notice n : byUser.get(userId)) {
-                subjects.add(n.subject);
-                bodies.add(n.body);
+            for (Integer i = 0; i < cap; i++) {
+                bodies.add(bundle.get(i).body);
+            }
+            if (bundle.size() > cap) {
+                bodies.add('... und ' + (bundle.size() - cap) + ' weitere Meldungen.');
             }
             Messaging.SingleEmailMessage m = BookingPromotionNotifier.buildMessage(
-                u.Email, name, String.join(subjects, ' | '), String.join(bodies, '\n\n'));
+                u.Email, name, subject, String.join(bodies, '\n\n'));
             if (m != null) {
                 mails.add(m);
             }

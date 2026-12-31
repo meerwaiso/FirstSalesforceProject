@@ -125,8 +125,12 @@ public without sharing class ViabilityNotifier {
                 subjects.add(n.subject);
                 bodies.add(n.body);
             }
+            String subject = String.join(subjects, ' | ');
+            if (subject.length() > 180) {
+                subject = subject.substring(0, 177) + '...';
+            }
             Messaging.SingleEmailMessage m = BookingPromotionNotifier.buildMessage(
-                u.Email, name, String.join(subjects, ' | '), String.join(bodies, '\n\n'));
+                u.Email, name, subject, String.join(bodies, '\n\n'));
             if (m != null) {
                 mails.add(m);
             }
