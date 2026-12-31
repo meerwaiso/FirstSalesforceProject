@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { openRecordDetails, expectFieldVisible, startInlineEdit, saveInlineEdit } from './record-page';
+import { openRecordDetails, expectFieldVisible, startInlineEdit } from './record-page';
 
 /**
  * [SCRUM-573] Contact.Pronunciation_Hint__c ("Aussprache-Hinweis", Text 80,
@@ -77,6 +77,20 @@ async function typeInto(input: import('@playwright/test').Locator, text: string)
   await input.pressSequentially(text, { delay: 0 });
 }
 
+/**
+ * Inline-Edit speichern — mit Polling.
+ *
+ * Der House-Helper saveInlineEdit prüft den Save-Button per nicht-pollendem
+ * isVisible(): nach fill() racet das gegen das Render (gemessen TC4,
+ * 31.12.2026; Haus-Befund SCRUM-506) und faellt dann auf "Save & New"
+ * zurueck, das diese Org nie rendert (Save + Cancel).
+ */
+async function saveEditPoll(page: Page) {
+  const save = page.getByRole('button', { name: 'Save', exact: true });
+  await expect(save, 'kein Save-Button nach Inline-Edit sichtbar').toBeVisible({ timeout: 20000 });
+  await save.click();
+}
+
 /** Gespeicherten Wert im Details-Tab neben dem Feld-Label prüfen (SCRUM-344). */
 async function expectFieldSaved(page: Page, value: string) {
   const inDetails = page
@@ -121,7 +135,7 @@ test.describe('[SCRUM-573] Pronunciation_Hint__c auf Contact', () => {
 
     const input = await startInlineEdit(page, FIELD_LABEL);
     await typeInto(input, VALUE_SHORT);
-    await saveInlineEdit(page);
+    await saveEditPoll(page);
     await expectFieldSaved(page, VALUE_SHORT);
 
     // Persistenz gegen die Org, nicht nur gegen das DOM: Reload + SOQL.
@@ -139,12 +153,12 @@ test.describe('[SCRUM-573] Pronunciation_Hint__c auf Contact', () => {
 
     let input = await startInlineEdit(page, FIELD_LABEL);
     await typeInto(input, VALUE_SHORT);
-    await saveInlineEdit(page);
+    await saveEditPoll(page);
 
     await openRecordDetails(page, contactPath);
     input = await startInlineEdit(page, FIELD_LABEL);
     await typeInto(input, '');
-    await saveInlineEdit(page);
+    await saveEditPoll(page);
 
     await page.reload({ waitUntil: 'domcontentloaded' });
     await openRecordDetails(page, contactPath);
@@ -159,14 +173,14 @@ test.describe('[SCRUM-573] Pronunciation_Hint__c auf Contact', () => {
 
     const input = await startInlineEdit(page, FIELD_LABEL);
     await typeInto(input, VALUE_FREEFORM);
-    await saveInlineEdit(page);
+    await saveEditPoll(page);
     await expectFieldSaved(page, VALUE_FREEFORM);
 
     // Obergrenze des Feldes: exakt 80 Zeichen speichern (Length aus Metadaten).
     await openRecordDetails(page, contactPath);
     const input2 = await startInlineEdit(page, FIELD_LABEL);
     await typeInto(input2, VALUE_80);
-    await saveInlineEdit(page);
+    await saveEditPoll(page);
     await expectFieldSaved(page, VALUE_80);
     expect(storedHint(contactId)).toBe(VALUE_80);
   });
