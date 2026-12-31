@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Qualification_Never_Expires__c</fullName>
+    <label>Qualification never expires</label>
+    <description>SCRUM-574: Qualifikation bei Bestehen unbefristet gueltig. XOR mit Qualification_Valid_Months__c (Validierungsregel SCRUM574_Validity_Rule).</description>
+    <type>Checkbox</type>
+    <defaultValue>false</defaultValue>
+    <trackHistory>false</trackHistory>
+    <trackTrending>false</trackTrending>
+</CustomField>

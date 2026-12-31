@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>SCRUM574_Min_Rule</fullName>
+    <active>true</active>
+    <description>SCRUM-574: Mindestteilnehmerzahl &gt; Kapazitaet ist Unsinn (Design-Entscheidung).</description>
+    <errorConditionFormula>AND(NOT(ISBLANK(Min_Participants__c)), Min_Participants__c &gt; Capacity__c)</errorConditionFormula>
+    <errorMessage>Minimum participants must not exceed capacity.</errorMessage>
+</ValidationRule>

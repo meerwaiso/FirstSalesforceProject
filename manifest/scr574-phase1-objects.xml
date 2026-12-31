@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Package xmlns="http://soap.sforce.com/2006/04/metadata">
+    <!-- SCRUM-574 Phase 1: vier neue Objekte + Felder + Validierungsregeln. -->
+    <types>
+        <members>Course__c</members>
+        <members>Course_Date__c</members>
+        <members>Course_Trainer__c</members>
+        <members>Course_Device_Model__c</members>
+        <name>CustomObject</name>
+    </types>
+    <types>
+        <members>Course__c.Title__c</members>
+        <members>Course__c.Price__c</members>
+        <members>Course__c.Qualification_Valid_Months__c</members>
+        <members>Course__c.Qualification_Never_Expires__c</members>
+        <members>Course_Date__c.Course__c</members>
+        <members>Course_Date__c.Date__c</members>
+        <members>Course_Date__c.Location_Type__c</members>
+        <members>Course_Date__c.Trainer__c</members>
+        <members>Course_Date__c.Capacity__c</members>
+        <members>Course_Date__c.Min_Participants__c</members>
+        <members>Course_Trainer__c.Course__c</members>
+        <members>Course_Trainer__c.Trainer__c</members>
+        <members>Course_Device_Model__c.Course__c</members>
+        <members>Course_Device_Model__c.Product__c</members>
+        <name>CustomField</name>
+    </types>
+    <types>
+        <members>Course__c.SCRUM574_Validity_Rule</members>
+        <members>Course_Date__c.SCRUM574_Capacity_Rule</members>
+        <members>Course_Date__c.SCRUM574_Min_Rule</members>
+        <name>ValidationRule</name>
+    </types>
+    <types>
+        <members>Agent_Field_Access</members>
+        <name>PermissionSet</name>
+    </types>
+    <version>62.0</version>
+</Package>

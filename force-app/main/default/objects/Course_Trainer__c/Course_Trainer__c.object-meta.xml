@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>SCRUM-574: Junction Kurs &lt;-&gt; freigegebener Trainer (User). Doppelte (Kurs, Trainer)-Paare guarded in CourseJunctionGuard. Sharing erbt vom Kurs (ControlledByParent, Haus Einsatz_Geraet__c).</description>
+    <enableHistory>false</enableHistory>
+    <label>Course Trainer</label>
+    <pluralLabel>Course Trainers</pluralLabel>
+    <nameField>
+        <displayFormat>CTR-{0000}</displayFormat>
+        <label>Course-Trainer-Nr.</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <sharingModel>ControlledByParent</sharingModel>
+</CustomObject>

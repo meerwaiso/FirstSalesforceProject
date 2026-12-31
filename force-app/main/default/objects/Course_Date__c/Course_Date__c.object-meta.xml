@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>SCRUM-574: Kurs-Termin. Master-Detail zum Kurs (Kaskade; Absage in 576/577 ist Status, nie Loeschung). Trainer-Guards (Freigabe, Abwesenheit, Doppelbelegung am selben Tag, Vergangenheits-Sperre) in CourseDateTrigger/Handler. OWD Public Read Only.</description>
+    <enableHistory>false</enableHistory>
+    <label>Course Date</label>
+    <pluralLabel>Course Dates</pluralLabel>
+    <nameField>
+        <displayFormat>CRSD-{0000}</displayFormat>
+        <label>Kurs-Termin-Nr.</label>
+        <type>AutoNumber</type>
+    </nameField>
+    <sharingModel>ControlledByParent</sharingModel>
+</CustomObject>

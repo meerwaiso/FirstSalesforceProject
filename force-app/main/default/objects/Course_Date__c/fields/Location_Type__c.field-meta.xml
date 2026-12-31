@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Location_Type__c</fullName>
+    <label>Location type</label>
+    <description>SCRUM-574: Ortstyp des Termins (Pflicht).</description>
+    <type>Picklist</type>
+    <required>true</required>
+    <valueSet>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>Own_Premises</fullName>
+                <default>true</default>
+                <label>Our premises</label>
+            </value>
+            <value>
+                <fullName>Customer_Site</fullName>
+                <default>false</default>
+                <label>Customer site</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+    <trackHistory>false</trackHistory>
+    <trackTrending>false</trackTrending>
+</CustomField>
