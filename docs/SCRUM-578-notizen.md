@@ -1,0 +1,17 @@
+# SCRUM-578 Notizen — gemessene Fakten (Architekt-Design-Runde, 31.12.2026)
+
+- master 05fa2b2 = 574+575+576+577 gemergt (1139437, d72aae8, d05b625, 05fa2b2).
+- Course_Date__c.Trainer__c = Lookup(**User**); Course_Trainer__c.Trainer__c = Lookup(User) — Trainer sind User-Personen.
+- Course_Device_Model__c.Product__c = Lookup(**Product2**) — Geraetemodelle sind Standard-Produkte.
+- Course_Date__c.Course__c = MasterDetail → Course__c; Course_Date__c OWD = ControlledByParent.
+- OWD gemessen: Course__c Read, Booking__c ReadWrite, Cancellation_Fee__c ReadWrite; enableHistory=false in allen gelesenen object-meta (578-Audit: enableHistory + trackHistory noetig).
+- Course__c Felder: Price__c, Program_Owner__c (577), Qualification_Never_Expires__c, Qualification_Valid_Months__c, Title__c — Gueltigkeits-Felder liegen schon auf dem Kurs (574).
+- Training-PS-Serie auf master: 574_Training_Management, 574_Training_Viewer, 575_Booking_Staff, 575_Booking_Viewer, 576_Fee_Management, 576_Fee_Viewer, 577_Viability_Control.
+- 575-PII-Gate-Muster (Design-Zeile 26): Contact__c Lookup required=false + Apex-Null-Guard — required-Felder verweigern fieldPermissions (SCRUM-505 Messung); Identität hinter Contact-FLS; OWD ReadWrite.
+- Contact traegt DREI Legacy-Trigger (ContactDataQuality, ContactLeftGuard, ContactLoeschanfrage) → ein vierter waer Hausregel-Bruch → Employer-Change per nightly Reconcile-Batch (eventual ≤ 24 h, dokumentierte ehrliche Grenze).
+- Techniker_Qualifikation__c existiert (Einsatz-Domaene: Gueltig_Bis__c, Qualifikation__c, Techniker__c) — andere Domain, nur Form-Hinweis.
+- PO 25199: Erfassung = nur zugewiesener Trainer; Qualifikation lesen = Kontoteam des AKTUELLEN Arbeitgebers + Programm-Manager; Employer-Change muss frueheren Arbeitgeber-Zugriff entziehen — „sharing requirement, not just a field filter", Mechanik = Architect-Entscheidung; PII-Klassifizierung.
+- PO 25246 Carry-over: 575-PII-Gate, 577-System-Flag/Guard-Muster (Decision-Feld-Lebenszyklus = Haus-Beispiel), 582-Naht (Import respektiert explizite Status, unterdrueckt Notifications/Reminder; 577-Past-Date-Naht = Praezedenz).
+- Addendum (25212/Beschreibung): attended/not attended + passed/failed; Vertrieb sieht Qualifikation+Gueltigkeit, NIE Fehler/Nichtteilnahme; geschlossene Termine nur Owner-Korrektur mit Pflicht-Grund; Audit (field history or equivalent).
+- Design-Entscheidungen 578: explizites Close (Results_Closed__c, terminal) als Default + PO-Flag (b) fristbasiert; Qualification__c OWD Private + Share auf aktuellen Kontoeigentümer + viewAllRecords in 574-Management-PS; Attendance OWD ReadWrite + FLS-Gate auf Fehler-/Teilnahmefeldern; KEINE Notifier in 578 (580 ist der Meldungs-Ticket); Is_Migrated__c auf beiden Objekten (582-Seam); VR SCRUM578_Result_Rule (Passed erfordert Attended); rejectDelete auf Attendance; Team-Flaeche fuer Qualifikationssicht = PO-Flag (Role-Share vs 580-Surface).
+- Worktree: /home/fino/Desktop/SoftwareProjects/Salesforce/wt-578, Branch feature/SCRUM-578-attendance-qualification von origin/master 05fa2b2.
