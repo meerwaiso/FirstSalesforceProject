@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Requested_At__c</fullName>
+    <label>Requested At</label>
+    <description>SCRUM-575: Anfrage-Zeitstempel, bei Insert system-gesetzt (Datetime.now()), User-Aenderungen blockiert per Guard. FIFO-Reihenfolge der Warteliste = Requested_At__c aufsteigend, Tie-Break Id (dokumentiert: frueheste Anfrage zuerst - nie "neuests" per Id, Haus-SCRUM-476-Lektion). Gibt 582-Migration eine steuerbare Reihenfolge.</description>
+    <type>DateTime</type>
+    <required>true</required>
+    <trackHistory>false</trackHistory>
+    <trackTrending>false</trackTrending>
+</CustomField>

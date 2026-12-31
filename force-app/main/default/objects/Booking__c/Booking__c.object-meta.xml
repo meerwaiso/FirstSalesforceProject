@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomObject xmlns="http://soap.sforce.com/2006/04/metadata">
+    <deploymentStatus>Deployed</deploymentStatus>
+    <description>SCRUM-575 Course Booking: bucht eine Person (Contact) eines Kunden auf einen Kurstermin. Ist der Termin voll, geht die Anfrage auf die FIFO-Warteliste (Requested_At__c, system-gesetzt); Storno oder Kapazitaetserhoehe promotes automatisch in der Reihenfolge der Anfrage. Status uebergeht nie die Kapazitaet (Zeilen-Lenkung SELECT FOR UPDATE, Haus-Pattern SCRUM-566). Internal-only operational object, OWD ReadWrite (Haus Demo_Reservation__c); Zugang nur ueber die beiden Permission Sets SCRUM575_Booking_Staff / SCRUM575_Booking_Viewer. Teilnehmer-Identitaet (Contact__c) ist PII und nur fuer Buchungs-Staff, zugewiesenen Trainer und Konteamm lesbar.</description>
+    <enableActivities>false</enableActivities>
+    <enableBulkApi>true</enableBulkApi>
+    <enableFeeds>false</enableFeeds>
+    <enableHistory>false</enableHistory>
+    <enableLicensing>false</enableLicensing>
+    <enableReports>true</enableReports>
+    <enableSearch>true</enableSearch>
+    <enableSharing>true</enableSharing>
+    <enableStreamingApi>true</enableStreamingApi>
+    <externalSharingModel>Private</externalSharingModel>
+    <label>Course Booking</label>
+    <nameField>
+        <label>Booking Name</label>
+        <type>AutoNumber</type>
+        <displayFormat>BKG-{0000}</displayFormat>
+        <startingNumber>1</startingNumber>
+    </nameField>
+    <pluralLabel>Bookings</pluralLabel>
+    <searchLayouts></searchLayouts>
+    <sharingModel>ReadWrite</sharingModel>
+    <visibility>Public</visibility>
+</CustomObject>
