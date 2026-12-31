@@ -71,6 +71,10 @@ global class EmployerChangeReconcileBatch implements Database.Batchable<SObject>
         Set<Id> oldAccountIds = new Set<Id>();
         Set<Id> newAccountIds = new Set<Id>();
         Map<Id, Id> newAccountByQual = new Map<Id, Id>();
+        // SCRUM-584: Zeilen ohne Account-Drift (Owner-Wechsel-Pfad).
+        Set<Id> stableQualIds = new Set<Id>();
+        Set<Id> stableAccountIds = new Set<Id>();
+        Map<Id, Id> stableEmployerByQual = new Map<Id, Id>();
         for (Qualification__c q : scope) {
             Id newAcc = accountByContact.get(q.Contact__c);
             Boolean drift = newAcc != null
@@ -81,11 +85,20 @@ global class EmployerChangeReconcileBatch implements Database.Batchable<SObject>
                 if (q.Employer_Account__c != null) {
                     oldAccountIds.add(q.Employer_Account__c);
                 }
+            } else if (q.Employer_Account__c != null) {
+                // SCRUM-584 (Ruling 25253c): Zeile ohne Account-Drift -
+                // Share-Ziel gegen den AKTUELLEN Kontoeigentuermer
+                // pruefen; ein Owner-Wechsel bei gleichem Account haengt
+                // die Share um (sonst zeigt sie auf den frueheren Owner).
+                stableQualIds.add(q.Id);
+                stableAccountIds.add(q.Employer_Account__c);
+                stableEmployerByQual.put(q.Id, q.Employer_Account__c);
             }
         }
         Set<Id> allAccounts = new Set<Id>();
         allAccounts.addAll(oldAccountIds);
         allAccounts.addAll(newAccountIds);
+        allAccounts.addAll(stableAccountIds);
         Map<Id, Id> ownerByAccount = new Map<Id, Id>();
         for (Account a : [
                 SELECT Id, OwnerId FROM Account
@@ -184,6 +197,69 @@ global class EmployerChangeReconcileBatch implements Database.Batchable<SObject>
             } catch (Exception e) {
                 System.debug('SCRUM-578 Reconcile: share insert failed: '
                     + e.getMessage());
+            }
+        }
+        // SCRUM-584 (Ruling 25253c): Owner-Wechsel bei GLEICHEM Account -
+        // Manual-Shares stabiler Zeilen gegen den aktuellen
+        // Kontoeigentuermer pruefen und umhaengen (Loeschen + Inserat im
+        // selben Lauf). Drift-Pfad und 583-Regression bleiben unangetastet.
+        if (!stableQualIds.isEmpty()) {
+            Map<Id, List<Qualification__Share>> stableSharesByQual =
+                new Map<Id, List<Qualification__Share>>();
+            for (Qualification__Share s : [
+                    SELECT Id, ParentId, UserOrGroupId
+                    FROM Qualification__Share
+                    WHERE ParentId IN :stableQualIds
+                      AND RowCause = 'Manual'
+                    WITH SYSTEM_MODE]) {
+                if (!stableSharesByQual.containsKey(s.ParentId)) {
+                    stableSharesByQual.put(s.ParentId,
+                        new List<Qualification__Share>());
+                }
+                stableSharesByQual.get(s.ParentId).add(s);
+            }
+            List<Qualification__Share> stableDelete =
+                new List<Qualification__Share>();
+            List<Qualification__Share> stableInsert =
+                new List<Qualification__Share>();
+            for (Id qualId : stableSharesByQual.keySet()) {
+                Id empAcc = stableEmployerByQual.get(qualId);
+                Id currentOwner = ownerByAccount.get(empAcc);
+                if (currentOwner == null) {
+                    continue;
+                }
+                for (Qualification__Share s
+                        : stableSharesByQual.get(qualId)) {
+                    if (s.UserOrGroupId != currentOwner) {
+                        stableDelete.add(s);
+                        Qualification__Share fresh =
+                            new Qualification__Share();
+                        fresh.ParentId = qualId;
+                        fresh.UserOrGroupId = currentOwner;
+                        fresh.AccessLevel = 'Read';
+                        fresh.RowCause =
+                            Schema.Qualification__Share.RowCause.Manual;
+                        stableInsert.add(fresh);
+                    }
+                }
+            }
+            if (!stableDelete.isEmpty()) {
+                try {
+                    Database.delete(stableDelete, false,
+                        AccessLevel.SYSTEM_MODE);
+                } catch (Exception e) {
+                    System.debug('SCRUM-584 Reconcile: stable share '
+                        + 'delete failed: ' + e.getMessage());
+                }
+            }
+            if (!stableInsert.isEmpty()) {
+                try {
+                    Database.insert(stableInsert, false,
+                        AccessLevel.SYSTEM_MODE);
+                } catch (Exception e) {
+                    System.debug('SCRUM-584 Reconcile: stable share '
+                        + 'insert failed: ' + e.getMessage());
+                }
             }
         }
     }

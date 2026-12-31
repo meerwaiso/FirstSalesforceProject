@@ -551,6 +551,82 @@ private class SCRUM578_AttendanceQualificationTest {
             'SCRUM-583: Drift-Zeile bekommt den neuen Owner');
     }
 
+    /** SCRUM-584 (Ruling 25253c): Owner-Wechsel bei GLEICHEM Account -
+     *  die Manual-Share haengt auf den neuen Kontoeigentuermer um, der
+     *  fruehere Owner verliert den Grant; Rollup und Contact bleiben
+     *  unangetastet (kein Account-Drift). */
+    @isTest
+    static void testSCRUM584_ownerChangeSameAccountShareFollows() {
+        User besitzer = mkUser('s584b');
+        grantPs(besitzer, 'SCRUM574_Training_Management');
+        User trainer = mkUser('s584t');
+        grantPs(trainer, 'SCRUM578_Training_Results');
+        User ownerAlt = mkUser('s584oa');
+        User ownerNeu = mkUser('s584on');
+
+        Account konto;
+        Contact person;
+        System.runAs(ownerAlt) {
+            konto = new Account(Name = 'c584 Bestendig AG',
+                OwnerId = ownerAlt.Id);
+            insert konto;
+            person = new Contact(LastName = 'c584 Bleiber',
+                AccountId = konto.Id, OwnerId = ownerAlt.Id);
+            insert person;
+        }
+        List<Product2> products = gerete();
+
+        Course__c kurs = eigenerKurs(besitzer, 's584', null, false, 12);
+        Course_Date__c termin = eigenerTermin(besitzer, kurs,
+            Date.today().addDays(30), 10, 1, trainer);
+        System.runAs(besitzer) {
+            insert new Course_Device_Model__c(Course__c = kurs.Id,
+                Product__c = products.get(0).Id);
+        }
+
+        Test.startTest();
+        System.runAs(trainer) {
+            insert mkAttendance(termin.Id, person.Id, true, 'Passed');
+        }
+        List<Qualification__c> q0 = [SELECT Id FROM Qualification__c];
+        System.assertEquals(1, q0.size());
+        // Owner-Wechsel bei GLEICHEM Account (kein Contact-Wechsel).
+        System.runAs(ownerAlt) {
+            Account a = [SELECT OwnerId FROM Account WHERE Id = :konto.Id];
+            a.OwnerId = ownerNeu.Id;
+            update a;
+        }
+        new EmployerChangeReconcileScheduler().execute(null);
+        Test.stopTest();
+
+        // Share-Ziel = neuer Owner; frueherer Owner raus.
+        List<Qualification__Share> shares = [
+            SELECT UserOrGroupId FROM Qualification__Share
+            WHERE ParentId = :q0[0].Id AND RowCause = 'Manual'];
+        Boolean altWeg = true;
+        Boolean neuDa = false;
+        for (Qualification__Share s : shares) {
+            if (s.UserOrGroupId == ownerAlt.Id) {
+                altWeg = false;
+            }
+            if (s.UserOrGroupId == ownerNeu.Id) {
+                neuDa = true;
+            }
+        }
+        System.assert(altWeg,
+            'SCRUM-584: frueherer Kontoeigentuermer verliert den Grant');
+        System.assert(neuDa,
+            'SCRUM-584: Share zeigt auf den neuen Kontoeigentuermer');
+        // Rollup und Contact unangetastet (kein Account-Drift).
+        Qualification__c q1 = [SELECT Employer_Account__c
+                               FROM Qualification__c WHERE Id = :q0[0].Id];
+        System.assertEquals(konto.Id, q1.Employer_Account__c,
+            'SCRUM-584: Rollup bleibt auf dem gleichen Account');
+        Contact c1 = [SELECT AccountId FROM Contact WHERE Id = :person.Id];
+        System.assertEquals(konto.Id, c1.AccountId,
+            'SCRUM-584: Contact bleibt auf dem gleichen Account');
+    }
+
     // ---- VR: Passed erfordert Attended -------------------------------
 
     @isTest
