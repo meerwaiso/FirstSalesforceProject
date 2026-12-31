@@ -184,6 +184,12 @@ test.describe('[SCRUM-573] Pronunciation_Hint__c auf Contact', () => {
       .waitFor({ state: 'visible', timeout: 60000 });
     const grid = page.getByRole('grid').first();
     await expect(grid, 'Kontakt-List rendernt kein grid').toBeVisible({ timeout: 30000 });
-    await expect(grid.getByRole('row').first()).toBeVisible({ timeout: 15000 });
+    // Datenzeilen zaehlen (Header-Zeile hat data-row-key-value="HEADER" und
+    // ist unsichtbar — gemessen 31.12.2026, role=row resolved aber "hidden";
+    // Haus-Befund SCRUM-516/541: Header-Zellen haben Height 0).
+    const dataRows = grid.locator('tr[data-row-key-value]:not([data-row-key-value="HEADER"])');
+    await expect(dataRows.first(), 'Kontakt-List rendert keine Datenzeile').toBeVisible({ timeout: 30000 });
+    const rowCount = await dataRows.count();
+    expect(rowCount, `Datenzeilen in der Kontakt-List: ${rowCount}`).toBeGreaterThan(0);
   });
 });
