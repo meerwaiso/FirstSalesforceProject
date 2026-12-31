@@ -31,5 +31,9 @@
         <members>Course_Date__c.SCRUM574_Min_Rule</members>
         <name>ValidationRule</name>
     </types>
+    <types>
+        <members>Agent_Field_Access</members>
+        <name>PermissionSet</name>
+    </types>
     <version>62.0</version>
 </Package>
