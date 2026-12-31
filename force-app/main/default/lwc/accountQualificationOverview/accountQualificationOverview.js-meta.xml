@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<LightningComponentBundle xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>62.0</apiVersion>
+    <isExposed>true</isExposed>
+    <masterLabel>Account Qualification Overview</masterLabel>
+    <description>SCRUM-580: Account-gebundene Qualifikationsübersicht (Kopfzeilen pro Device_Model plus Personenzeilen). Zugriffs-Gate im Controller: Kontoeigentümer oder FLS 575-Viewer/574-Mgmt, sonst verweigert.</description>
+    <targets>
+        <target>lightning__RecordPage</target>
+        <target>lightning__AppPage</target>
+    </targets>
+</LightningComponentBundle>

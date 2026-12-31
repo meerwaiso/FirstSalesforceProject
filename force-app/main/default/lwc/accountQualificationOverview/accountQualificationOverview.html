@@ -1,0 +1,69 @@
+<template>
+    <lightning-card title="Qualifikations-Übersicht" icon-name="standard:certificate">
+        <template if:true={isLoading}>
+            <div class="slds-p-around_medium">Lade Qualifikationen…</div>
+        </template>
+        <template if:false={isLoading}>
+            <template if:true={hasAccess}>
+                <table class="slds-table slds-table_bordered slds-table_cell-buffer">
+                    <thead>
+                        <tr>
+                            <th scope="col">Modell</th>
+                            <th scope="col">Aktuell qualifiziert</th>
+                            <th scope="col">Lücke</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <template for:each={models} for:item="m">
+                            <tr key={m.modelName}>
+                                <th scope="row">{m.modelName}</th>
+                                <td>{m.headcount}</td>
+                                <td>
+                                    <template if:true={m.gapFlag}>
+                                        <lightning-badge label="Lücke — any more?"></lightning-badge>
+                                    </template>
+                                </td>
+                            </tr>
+                        </template>
+                    </tbody>
+                </table>
+                <h2 class="slds-text-heading_small slds-p-top_medium">Personen</h2>
+                <table class="slds-table slds-table_bordered slds-table_cell-buffer">
+                    <thead>
+                        <tr>
+                            <th scope="col">Name</th>
+                            <th scope="col">Modell</th>
+                            <th scope="col">Gültig ab</th>
+                            <th scope="col">Gültig bis</th>
+                            <th scope="col">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <template for:each={persons} for:item="p">
+                            <tr key={p.personName}>
+                                <th scope="row">{p.personName}</th>
+                                <td>{p.modelName}</td>
+                                <td>{p.validFrom}</td>
+                                <td>
+                                    <template if:true={p.validUntil}>
+                                        {p.validUntil}
+                                    </template>
+                                    <template if:false={p.validUntil}>
+                                        unbefristet
+                                    </template>
+                                </td>
+                                <td>
+                                    <template if:true={p.active}>Aktiv</template>
+                                    <template if:false={p.active}>Abgelaufen</template>
+                                </td>
+                            </tr>
+                        </template>
+                    </tbody>
+                </table>
+            </template>
+            <template if:false={hasAccess}>
+                <div class="slds-p-around_medium slds-text-color_weak">{message}</div>
+            </template>
+        </template>
+    </lightning-card>
+</template>
