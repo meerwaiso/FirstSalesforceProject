@@ -27,6 +27,37 @@ testJunctions_doppeltePaare_blockiert, testFls_ohnePs_feldInvisibleUndEditVerwei
 - FLS-Test (Zeile 441-479) gelesen: echt (runAs ohne PS -> isAccessible false + Update wirft DmlException; Precondition OWD-Read-Assert vorhanden).
 - LUECKE fuer eigene Tester-Klasse: Viewer-PS-Verhalten NICHT abgedeckt (Reader darf lesen, Edit verweigert, Absence__c fuer Viewer unsichtbar).
 
+## Befunde 31.12. (Tester-Lauf)
+- **AC1 = GRUEN (Org-UI):** Details-Tab oeffnet bei diesen Objekten von SELBST
+  (anders als Contact — tab "Details" [selected] gemessen). Feldzeilen:
+  "Price 500,00 €", "Qualification validity (months) 12", "Qualification never
+  expires", "Course title". Related-Tab: 3 Related Lists mit Daten —
+  "Course dates (1)" (Zeile 30.01.2027/Our premises/devops-agent/10),
+  "Course trainers (1)" (devops-agent), "Course device models (1)"
+  (Wheeled Assembly System). Org-Course-Layout == Branch-Layout (retrieve-Diff
+  nur Zeilenend-Unterschied).
+- **AC2 = ROT (Defekt, Org-LAYOUT-DRIFT):** Org-Layout "Course Date Layout"
+  enthaelt Trainer__c UND Min_Participants__c NICHT (retrieve+diff gemessen:
+  Org hat 1 Spalte Course/Capacity/Date/Location/Name, `<layoutColumns/>` leer,
+  miniLayout ohne beide Felder). Branch-Layout hat beide (seit dem einzigen
+  Commit 124afe0). Record-Page rendert exakt die Org-Feldmenge -> Trainer +
+  Mindestteilnehmer fuer den Nutzer unsichtbar. FLS AUSGESCHLOSSEN: SOQL als
+  CLI-User liefert Trainer__c=005WU000017tEKLYA2, Min_Participants__c=3;
+  Management-PS hat fieldPermissions fuer beide (Repo-Datei gelesen).
+  Zusaetzlich: Tabs (Course__c, Course_Date__c) in Quelle, aber NICHT in Org
+  (TabDefinition LIKE '%Course%' = leer) -> Phase-3-Deploy (Layouts+Tabs)
+  unvollständig. Fix = Developer deployt Branch-Layouts+Tabs in Test-Org.
+- **Apex (eigene Runs):** Developer-Suite 12/12 Pass (Run 707WU00001dzjv2,
+  Tests Ran 13 = 12 Methoden + Setup-Zeile; deklariert 12 @isTest-Methoden +
+  1 Klassen-Annotation = 13 Treffer im grep — counts stimmen).
+  SCRUM574_TesterAccessTest 2/2 Pass (Deploy RunSpecifiedTests, 5.8s):
+  Viewer liest optional Felder / Edit+Create verweigert; Viewer Absence
+  unsichtbar + Kontrollgruppe Management sichtbar.
+- **Deploy-Pitfall:** Single-File-Deploy braucht die .cls-meta.xml explizit
+  (ConversionError "File not found" ohne sie) — beide Quelle-Pfade angeben.
+- **E2E-Spec:** tests/e2e/SCRUM-574-course-catalogue.spec.ts — AC1-Test gruen
+  erwartet, AC2-Test rot bis Layout-Redeploy (Assert bleibt am AC orientiert).
+
 ## Fixture-Plan (E2E)
 - Seed: tests/e2e/scr574-e2e-seed.apex (idempotent, Title__c-Filter in Memory — Textfelder oft nicht SOQL-filterbar)
 - Course 'TEST-SCRUM574 Robotik Basics', Price 500, Validity 12 Monate (XOR-VR erfuellt)

@@ -4,17 +4,28 @@ import { requireData } from './preflight';
 import { openRecordPage } from './record-page';
 
 /**
- * [SCRUM-574] Tester-E2E: UI-Nachweis fuer AC1/AC2 (Architect-Framework, Jira 25204).
- *   AC1  Kurs zeigt Geraetemodelle, Preis, Gueltigkeitsdauer, freigegebene Trainer
- *   AC2  Termin zeigt Ortstyp, Trainer, Kapazitaet, Mindestteilnehmerzahl
- * Funktionale Abdeckung (AC3/AC4/AC5, Guards, Bulk, FLS) liegt in der Apex-Suite
- * (SCRUM574_CourseCatalogueTest + SCRUM574_TesterAccessTest); dieser Spec prueft
- * nur, was im Browser sichtbar sein muss.
+ * [SCRUM-574] Tester-E2E: UI-Nachweis fuer AC1/AC2 (Architect-Prueffrahmen
+ * Jira 25204). Funktionale Abdeckung (AC3/AC4/AC5, Guards, Bulk, FLS) liegt in
+ * der Apex-Suite (SCRUM574_CourseCatalogueTest 12/12 + SCRUM574_TesterAccessTest
+ * 2/2, beide vom Tester selbst gelaufen, Run 707WU00001dzjv2 / Deploy 31.12.).
  *
- * Hinweis Lightning-Platzierung: Tabs/Record-Pages liegen NICHT in der Quelle
- * (TabDefinition in Org = leer, gemessen 31.12.); der Record-Body faellt daher
- * auf das Classic-Layout zurueck — das ist das aus der Quelle gepflegte Layout.
- * records sind per Direkt-URL erreichbar.
+ * DOM-Befund 31.12. (ariaSnapshot, Viewport 1280x2400 — Skill 546):
+ * - Record-Pages dieser Objekte oeffnen AUF DEM DETAILS-TAB (anders als
+ *   Contact; tab "Details" [selected] gemessen) — openDetailsTab nicht noetig.
+ * - Feldzeilen sind listitems im tabpanel "Details": "Price 500,00 €",
+ *   "Qualification validity (months) 12" usw.
+ * - Related Lists liegen auf dem TAB "Related": Headings "Course dates (1)",
+ *   "Course trainers (1)", "Course device models (1)" (Prefix-Regex, Skill 4b2),
+ *   Zeilen als gridcell/rowheader mit Link auf den record.
+ * - Labels aus force-app/.../fields/*.field-meta.xml (gemessen): Trainer,
+ *   Minimum participants, Location type, Capacity, Date, Price.
+ *
+ * AC2-Status beim ersten Lauf (31.12.): DER ROT BEI ORG-LAYOUT-DRIFT —
+ * das Org-Layout "Course Date Layout" enthaelt Trainer__c und
+ * Min_Participants__c NICHT (retrieve+diff gemessen), obwohl die Branch-
+ * Version sie hat; FLS ausgeschlossen (SOQL als CLI-User liefert beide Felder).
+ * Defekt-Bug-Ticket folgt; der Spec-Assert bleibt am AC orientiert und wird
+ * gruen, sobald das Layout aus dem Branch in der Test-Org deployt ist.
  */
 
 /** House-Pattern (tests/e2e/org.ts): Daten per sf CLI resolve-n, nie Ids hardcoden. */
@@ -36,14 +47,16 @@ let productName: string;
 let dateDisplay: string[];
 
 /** Datums-Render folgt der Browser-Locale (Skill: M/D/YYYY vs DD.MM.YYYY). */
-function dateVariants(d: Date): string[] {
-  const dd = String(d.getDate()).padStart(2, '0');
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
-  const yyyy = d.getFullYear();
+function dateVariants(iso: string): string[] {
+  const d = new Date(iso);
+  const dd = String(d.getUTCDate()).padStart(2, '0');
+  const mm = String(d.getUTCMonth() + 1).padStart(2, '0');
+  const yyyy = d.getUTCFullYear();
   return [
-    `${mm}/${d.getDate()}/${yyyy}`,
-    `${d.getMonth() + 1}/${d.getDate()}/${yyyy}`,
+    `${mm}/${d.getUTCDate()}/${yyyy}`,
+    `${d.getUTCMonth() + 1}/${d.getUTCDate()}/${yyyy}`,
     `${dd}.${mm}.${yyyy}`,
+    iso,
   ];
 }
 
@@ -65,9 +78,16 @@ test.describe('SCRUM-574 Course catalogue (Tester-E2E)', () => {
 
     const d = sfQuery(`SELECT Id, Date__c FROM Course_Date__c WHERE Course__c = '${courseId}'`)[0];
     dateId = d.Id;
-    dateDisplay = dateVariants(new Date(d.Date__c));
-    trainerName = sfQuery(`SELECT Trainer__r.Name FROM Course_Trainer__c WHERE Course__c = '${courseId}'`)[0]['Trainer__r.Name'];
-    productName = sfQuery(`SELECT Product__r.Name FROM Course_Device_Model__c WHERE Course__c = '${courseId}'`)[0]['Product__r.Name'];
+    dateDisplay = dateVariants(d.Date__c);
+    // sf --json liefert Relationship-Felder NESTED ({Product__r:{Name}}) —
+    // flacher Key 'Product__r.Name' ist undefined (gemessen: TypeError Run 13:21).
+    const tr = sfQuery(`SELECT Trainer__r.Name FROM Course_Trainer__c WHERE Course__c = '${courseId}'`)[0];
+    trainerName = tr['Trainer__r.Name'] ?? tr.Trainer__r?.Name;
+    const pm = sfQuery(`SELECT Product__r.Name FROM Course_Device_Model__c WHERE Course__c = '${courseId}'`)[0];
+    productName = pm['Product__r.Name'] ?? pm.Product__r?.Name;
+    if (!trainerName || !productName) {
+      throw new Error(`Fixture-Namen nicht resolve-n: trainer=${trainerName} product=${productName}`);
+    }
   });
 
   test.use({ viewport: { width: 1280, height: 2400 } }); // Skill 546: Related-Listen rendern nur hoehe
@@ -75,16 +95,61 @@ test.describe('SCRUM-574 Course catalogue (Tester-E2E)', () => {
   test('[AC1] Kurs zeigt Preis, Gueltigkeit, Geraetemodelle und Trainer', async ({ page }) => {
     test.setTimeout(180000);
     await openRecordPage(page, `/lightning/r/Course__c/${courseId}/view`);
-    // LOCATORS PENDING PROBE — Skelett, wird nach DOM-Messung gefuellt
-    const body = await page.locator('body').ariaSnapshot();
-    expect(body, 'Kurs-Record-Page rendert nicht').toContain('Course');
+
+    // --- Details-Tab (oeffnet von selbst, gemessen): Feldzeilen als listitems ---
+    const details = page.getByRole('tabpanel', { name: 'Details' });
+    await expect(details, 'Details-Tabpanel nicht gerendert').toBeVisible({ timeout: 30000 });
+    // hasText matcht gegen textContent: zwischen benachbarten Elements gibt es
+    // dort KEIN Leerzeichen ('Price500,00 €') — verankerte Regexe mit \b
+    // deshalb gemessen falsche 0 Treffer (Run 13:19), unverankert korrekt.
+    const price = details.getByRole('listitem').filter({ hasText: /Price/ });
+    await expect(price, 'Feld Price fehlt auf dem Kurs-Layout').toHaveCount(1);
+    await expect(price.first(), 'Price-Wert 500 fehlt').toContainText(/500/);
+    const validity = details.getByRole('listitem').filter({ hasText: /Qualification validity \(months\)/ });
+    await expect(validity, 'Feld Qualification validity (months) fehlt').toHaveCount(1);
+    await expect(validity.first()).toContainText(/12/);
+    await expect(
+      details.getByRole('listitem').filter({ hasText: /Qualification never expires/ }),
+      'Feld Qualification never expires fehlt'
+    ).toHaveCount(1);
+
+    // --- Related-Tab: Geraetemodelle + freigegebene Trainer ---
+    const related = page.getByRole('tab', { name: 'Related' });
+    await related.click();
+    await page.waitForTimeout(4000); // Controls malen nach dem Tab-Wechsel (gemessen)
+    const snap = await page.locator('body').ariaSnapshot();
+    // Headings tragen den Count (Skill 4b2: Prefix-Regex, Zeile endet mit ":")
+    expect(snap).toMatch(/heading "Course device models \(\d+\)"/);
+    expect(snap).toMatch(/heading "Course trainers \(\d+\)"/);
+    expect(snap, `Device-Model-Zeile '${productName}' fehlt`).toContain(productName);
+    expect(snap, `Trainer-Zeile '${trainerName}' fehlt`).toContain(trainerName);
   });
 
   test('[AC2] Termin zeigt Ortstyp, Trainer, Kapazitaet, Mindestteilnehmer', async ({ page }) => {
     test.setTimeout(180000);
     await openRecordPage(page, `/lightning/r/Course_Date__c/${dateId}/view`);
-    // LOCATORS PENDING PROBE
-    const body = await page.locator('body').ariaSnapshot();
-    expect(body, 'Termin-Record-Page rendert nicht').toContain('Course Date');
+
+    const details = page.getByRole('tabpanel', { name: 'Details' });
+    await expect(details, 'Details-Tabpanel nicht gerendert').toBeVisible({ timeout: 30000 });
+    const item = (re: RegExp) => details.getByRole('listitem').filter({ hasText: re });
+
+    await expect(item(/Location type/), 'Feld Location type fehlt').toHaveCount(1);
+    await expect(item(/Location type/).first(), 'Ortstyp-Wert fehlt').toContainText(/Our premises|Customer site|Unternehmen|Kundenseite/i);
+    await expect(item(/Capacity/), 'Feld Capacity fehlt').toHaveCount(1);
+    await expect(item(/Capacity/).first(), 'Kapazitaet 10 fehlt').toContainText(/10/);
+    // ^-anchored Regexe matchen NICHT: textContent enthaelt vor dem sichtbaren
+    // Label vermutlich verborgenen Text (gemessen: /^Date\b/ -> 0 Treffer,
+    // /Date/ -> 1). Unverankert ueberall, wo das Label eindeutig ist.
+    await expect(item(/Date/), 'Feld Date fehlt').toHaveCount(1);
+    const dateLine = await item(/Date/).first().innerText();
+    expect(
+      dateDisplay.some((v) => dateLine.includes(v)),
+      `Termindatum fehlt (Zeile: '${dateLine}', erwartet eine Variante von ${dateDisplay.join(' | ')})`
+    ).toBe(true);
+    // AC2 verlangt Trainer + Mindestteilnehmerzahl auf dem Termin:
+    await expect(item(/Trainer/), 'Feld Trainer fehlt auf dem Termin-Layout').toHaveCount(1);
+    await expect(item(/Trainer/).first(), `Trainer-Wert '${trainerName}' fehlt`).toContainText(trainerName);
+    await expect(item(/Minimum participants/), 'Feld Minimum participants fehlt').toHaveCount(1);
+    await expect(item(/Minimum participants/).first(), 'Mindestteilnehmer 3 fehlt').toContainText(/3/);
   });
 });
