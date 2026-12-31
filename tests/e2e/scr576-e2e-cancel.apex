@@ -1,4 +1,4 @@
-// SCRUM-576 E2E-Cancel (Tester) — stoesst die Fee-Logik live an:
+// SCRUM-576 E2E-Cancel (Tester) -- stoesst die Fee-Logik live an:
 // 1. S1-S6 stornieren (Grund im selben Save wie Status=Cancelled)
 // 2. Policy Free_Threshold 10 -> 15 (AC2: wirkt nur auf kuenftige Stornos)
 // 3. S7 stornieren (N=12: alt free, jetzt half 200, Snapshot muss 15 sein)
@@ -10,9 +10,8 @@
 
 Map<String, Id> bookingBySzenario = new Map<String, Id>();
 Map<String, Id> dateBySzenario = new Map<String, Id>();
-for (Course_Date__c d : [SELECT Id, Date__c FROM Course_Date__c
-                         WHERE Course__c = (SELECT Id FROM Course__c
-                                            WHERE Title__c = 'TEST-SCRUM576 E2E Kurs')]) {
+Course__c kurs576 = [SELECT Id FROM Course__c WHERE Title__c = 'TEST-SCRUM576 E2E Kurs' LIMIT 1];
+for (Course_Date__c d : [SELECT Id, Date__c FROM Course_Date__c WHERE Course__c = :kurs576.Id]) {
     dateBySzenario.put(String.valueOf(d.Date__c), d.Id);
 }
 for (Booking__c b : [SELECT Id, Course_Date__c, Contact__r.LastName FROM Booking__c
@@ -108,9 +107,10 @@ for (Cancellation_Fee__c f : [SELECT Booking__r.Contact__r.LastName, Cancellatio
                                      Base_Price__c, Waived__c, Waiver_Reason__c,
                                      Waiver_Manager__c
                               FROM Cancellation_Fee__c
-                              WHERE Booking__r.Contact__r.LastName != null
-                                AND Booking__r.Contact__r.LastName.startsWith('Scr576')]) {
-    String s = f.Booking__r.Contact__r.LastName.substring(6);
+                              WHERE Course_Date__c IN :dateBySzenario.values()]) {
+    String ln = f.Booking__r.Contact__r.LastName;
+    if (ln == null || !ln.startsWith('Scr576')) continue;
+    String s = ln.substring(6);
     System.debug('FEE|' + s
         + '|' + f.Cancellation_Reason__c
         + '|' + f.Remaining_Working_Days__c
@@ -121,7 +121,7 @@ for (Cancellation_Fee__c f : [SELECT Booking__r.Contact__r.LastName, Cancellatio
         + '|' + f.Policy_Full_Percent__c
         + '|' + f.Base_Price__c
         + '|' + f.Waived__c
-        + '|' + (f.Waiver_Reason__c == null ? '' : f.Waiver_Reason__c.length())
+        + '|' + (f.Waiver_Reason__c == null ? '' : String.valueOf(f.Waiver_Reason__c.length()))
         + '|' + (f.Waiver_Manager__c == null ? '' : f.Waiver_Manager__c));
 }
 System.debug('DONE576');

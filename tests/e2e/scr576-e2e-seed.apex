@@ -1,4 +1,4 @@
-// SCRUM-576 E2E-Seed (Tester) — idempotent. 7 Szenarien mit per Python
+// SCRUM-576 E2E-Seed (Tester) -- idempotent. 7 Szenarien mit per Python
 // (unabhaengige Werktag-Rechnung, 31.12.2026) berechneten Termindaten.
 // Preis 400 EUR: free=0, half=200, full=400.
 // Feiertag H=2027-01-14 liegt nur im S4-Fenster (S4: N=9 statt 10 -> half).
@@ -23,7 +23,7 @@ if (c == null) {
 
 // Feiertag H (SCRUM-550 Objekt, CLI-User hat SCRUM550_Innendienst).
 Feiertag__c h = null;
-for (Feiertag__c cand : [SELECT Id FROM Feiertag__c WHERE Datum__c = Date.valueOf('2027-01-14')]) {
+for (Feiertag__c cand : [SELECT Id FROM Feiertag__c WHERE Datum__c = 2027-01-14]) {
     h = cand; break;
 }
 if (h == null) {

@@ -32,6 +32,37 @@
   ohne PS beide Objekte unsichtbar; Viewer: Betraege sichtbar, Policy_*/
   Waiver_Reason/Waiver_Manager NICHT, kein Create/Update; Management: alles.
 
+## Live-Lauf-Ergebnis 31.12. (Tester) — ALLE 7 SZENARIEN OK
+- S1 free: N=15, 0 EUR | S2 half: N=7, 200 EUR | S3 full: N=0, 400 EUR
+- S4 holiday: N=9 (10 Werktage minus Feiertag H=2027-01-14), 200 EUR half —
+  scharfer Nachweis der Feiertags-Ausschluss-Logik (ohne H waer N=10/free)
+- S5 Company: N=0, 0 EUR (nicht 400) | S6 Substitution: 0 EUR
+- S7 AC2: nach Policy 10->15 storniert, Snapshot freeTh=15, 200 EUR half
+  (alte Policy waer free/0); S1-S6 Snapshots bleiben 10, Betraege unveraendert;
+  Policy zurueck auf 10/3/50/100 (Read-back bestätigt)
+- AC3 Waiver: ohne Grund -> FIELD_CUSTOM_VALIDATION_EXCEPTION 'Waiver requires
+  a reason' (VR greift); mit Grund -> gespeichert, Waiver_Manager__c =
+  CLI-User 005WU000017tEKLYA2 (Autoset), Betrag bleibt 200 (nicht genullt)
+- Negativ-Zugriff SCRUM576_TesterAccessTest: 2/2 Pass. BEFUND:
+  Substitute_Booking__c (Lookup auf Booking__c) ist fuer einen Nutzer ohne
+  575-PS per describe UNSICHTBAR — Plattform-Verhalten fuer Lookups auf
+  inaccessible Objekte, KEIN PS-Defekt (PS-Eintrag org==branch per
+  Retrieve-Diff bestaetigt; Staff-Persona 575+576 sieht+editiert den Link).
+
+## Compile-/Tool-Pitfalls (diese Runde, gemessen)
+- RunSpecifiedTests-Deploy mit FEHLSCHLAGENDEM Test -> Rollback: Klasse
+  NICHT in Org (ApexClass []), trotzdem 'Passing 1 Failing 1' im Output.
+  Workflow: NoTestRun-Deploy (speichern) + separater sf apex run test.
+- Em-Dash im Apex-Docblock -> Compile-Fehler; ASCII-Scan vor Commit
+  (grep -nP '[^\x00-\x7F]') — auch in Fixture-.apex-Dateien.
+- '*/' innerhalb eines /** -Blocks (z.B. 'Policy_*/Waiver') schliesst den
+  Kommentar vorzeitig -> 'Unexpected token' auf das folgende Wort.
+- SOQL: keine Scalar-Subqueries im WHERE (Course__c = (SELECT...));
+  kein Date.valueOf() als WHERE-Wert (SOQL-Datumsliteral 2027-01-14 statt);
+  .startsWith() auf doppelte Relationship (Booking__r.Contact__r.LastName)
+  parst der Compiler nicht -> Filter in Apex verlagern.
+- Ternary mit Integer/String-Mix -> 'Incompatible types' (String.valueOf).
+
 ## Haus-Regeln (aus Design/Dev-Notizen, uebernommen)
 - MIXED_DML: Setup-DML und Non-Setup-DML duerfen IMMER nicht gemischt werden
   (beide Richtungen bewiesen) — Fixture-DML inside runAs oder @testSetup.
