@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>SCRUM-576: Buchungs-Staff + Account-Team (EIN Satz fuer beide, PO-Ruling 25224) - Fee-Records lesen, Betragsfelder Fee_Amount__c/Base_Price__c als Read-Eintraege (die Grenze "Trainer sehen keine Betraege" sitzt in der Zuweisungsliste: Trainer bekommen ueberhaupt keine Fee-PS). Policy-Snapshot- und Waiver-Felder bleiben Management-only. Object allowEdit=true, damit der Audit-Link Substitute_Booking__c (einziges editierbares Feld) gesetzt werden kann - alle übrigen Felder sind per FLS read-only und zusaetzlich per Trigger-Guard system-geschuetzt.</description>
+    <label>SCRUM576 Fee Viewer</label>
+    <objectPermissions>
+        <allowCreate>false</allowCreate>
+        <allowDelete>false</allowDelete>
+        <allowEdit>true</allowEdit>
+        <allowRead>true</allowRead>
+        <modifyAllRecords>false</modifyAllRecords>
+        <object>Cancellation_Fee__c</object>
+        <viewAllRecords>false</viewAllRecords>
+    </objectPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Cancellation_Fee__c.Fee_Amount__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Cancellation_Fee__c.Base_Price__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Cancellation_Fee__c.Remaining_Working_Days__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Cancellation_Fee__c.Cancellation_Reason__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Cancellation_Fee__c.Waived__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Cancellation_Fee__c.Calculated_At__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Cancellation_Fee__c.Substitute_Booking__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+</PermissionSet>
