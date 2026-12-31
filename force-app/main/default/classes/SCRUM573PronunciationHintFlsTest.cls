@@ -102,7 +102,8 @@ private class SCRUM573PronunciationHintFlsTest {
             Contact emptyHint = [
                 SELECT Pronunciation_Hint__c FROM Contact WHERE Id = :c.Id LIMIT 1
             ];
-            System.assertEquals('', emptyHint.Pronunciation_Hint__c);
+            // cleared text field comes back as null (measured), not ''
+            System.assertEquals(null, emptyHint.Pronunciation_Hint__c);
         }
     }
 }
