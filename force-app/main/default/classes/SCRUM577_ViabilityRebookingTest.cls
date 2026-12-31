@@ -777,4 +777,40 @@ private class SCRUM577_ViabilityRebookingTest {
         System.assertEquals(0, [SELECT COUNT() FROM Booking__c WHERE Course_Date__c = :vergangen.Id AND Rebooking_Of__c != null],
             'Past-Date: vergangener Termin wird nicht als Ziel benutzt');
     }
+
+    // ---- Scheduler-Routing (House-553-Muster: Scheduler startet den
+    // Batch ohne Fehler; untested-class-gate verlangt erreichbaren Pfad) ----
+
+    @isTest
+    static void testScheduler_routedToBatch() {
+        User owner = mkUser('ac1sch');
+        grantPs(owner, 'SCRUM574_Training_Management');
+        grantPs(owner, 'SCRUM577_Viability_Control');
+        User staff = mkUser('ac1schs');
+        grantPs(staff, 'SCRUM575_Booking_Staff');
+        Id contactId = kontakt().get(0).Id;
+        Date fenster = Date.today().addDays(CourseViabilityBatch.windowDays);
+
+        Course__c kurs = eigenerKurs(owner, 'ac1sch', null);
+        Course_Date__c termin = eigenerTermin(owner, kurs, fenster, 10, 5);
+        Datetime t0 = Datetime.now().addDays(-2);
+        System.runAs(staff) {
+            List<Booking__c> bookings = new List<Booking__c>();
+            for (Integer i = 0; i < 2; i++) {
+                bookings.add(mkBooking(termin.Id, contactId, t0.addMinutes(i)));
+            }
+            insert bookings;
+        }
+        Test.startTest();
+        new CourseViabilityScheduler().execute(null);
+        Test.stopTest();
+        // Effekt: Batch lief -> unterbesetzter Termin notiert + Marker true.
+        System.assertEquals(1, ViabilityNotifier.sentInTest.size(),
+            'Scheduler: Batch wurde routet, eine Notice fuer den Termin');
+        Course_Date__c nach = [SELECT Viability_Notified__c FROM Course_Date__c
+                               WHERE Id = :termin.Id];
+        System.assertEquals(true, nach.Viability_Notified__c,
+            'Scheduler: Batch hat den Marker gesetzt');
+    }
+
 }
