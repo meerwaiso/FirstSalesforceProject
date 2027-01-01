@@ -155,7 +155,11 @@ Scheduler-User **und devops-agent und Meerwais Osmani** (Haus-FLS-Gate: beide Nu
 | `Overdue__c` | Formula (Checkbox) | — | Formula: `AND(NOT(ISBLANK(Deadline_At__c)), Deadline_At__c < NOW(), NOT(ISPICKVAL(Status__c,"Entschieden")), NOT(ISPICKVAL(Status__c,"Storniert")))` |
 | `Is_Open__c` | Formula (Checkbox) | — | Formula: `AND(NOT(ISPICKVAL(Status__c,"Entschieden")), NOT(ISPICKVAL(Status__c,"Storniert")))` — Report-Gate (Haus 467/520/531: Boolean-Gate-Feld `equals True` statt Datumsfilter) |
 | `Reminder_Sent_At__c` | DateTime | — | **System** (Batch), „nie zweimal" |
-| `Waiting_Days__c` | Formula (Number) | — | Formula: `Notification_Date__c` → Tage seit Meldung für Sortierung „längste Wartende zuerst"; alternativ Report-Sortierung auf `Notification_Date__c` Asc (siehe Komponenten 7) |
+
+**Kein `Waiting_Days__c`-Feld:** „längste Wartende zuerst" ist genau die Sortierung auf
+`Notification_Date__c` **aufsteigend** (älteste Meldung = längste Wartezeit, PO-Assumption 2).
+Ein Tage-Zählfeld würde diese Sortierung nur nachbauen und einen zusätzlichen FLS-Eintrag
+kosten. Die Sortierung lebt im Report (Komponente 7), nicht im Datenmodell.
 
 Formula-Fields sind read-only ⇒ kein Schreibpfad, keine Edit-FLS nötig, nur Field-Read.
 Cross-Object-Formula auf einen Lookup ist Haus-Präzedenz (`Recall_Gefahr_Anzeige__c` aus 564
@@ -168,7 +172,7 @@ falsch bliebe.
 
 ## Komponenten
 
-1. **Objekt + Felder**: `objects/Device_Return__c/` (Object-Meta, 17 Feld-Dateien),
+1. **Objekt + Felder**: `objects/Device_Return__c/` (Object-Meta, 16 Feld-Dateien),
    `objects/Device_Return__c/validationRules/` (2 Rules, siehe 4).
 2. **Trigger + Handler**: `triggers/DeviceReturnTrigger.trigger` (before insert, before update,
    after insert, after update) → `classes/DeviceReturnHandler.cls`:
@@ -242,7 +246,7 @@ falsch bliebe.
 | `SCRUM587_Vertrieb_Read` | Vertrieb | nur Read auf `Device_Return__c`, **kein** viewAll/modifyAll; keine Edit-FLS (Zeile sichtbar via Share, Felder nur lesbar) |
 | `SCRUM587_Return_System` | Scheduler-User + **devops-agent UND Meerwais Osmani** | Edit-FLS auf `Reminder_Sent_At__c` (Batch-Kontext) + Read auf allen Feldern; kein Object-Edit für User-Pfade |
 
-**Jedes** der 17 neuen Felder muss in mindestens einer `fieldPermissions`-Liste stehen, außer den
+**Jedes** der 16 neuen Felder muss in mindestens einer `fieldPermissions`-Liste stehen, außer den
 Pflicht-Feldern (`Device__c`, `Account__c`, `Reason__c`, `Notification_Date__c`, `Status__c`) —
 siehe ADR-8 und die 550-Lehre (fehlender Lookup-Eintrag macht den Smoke-Job rot).
 
