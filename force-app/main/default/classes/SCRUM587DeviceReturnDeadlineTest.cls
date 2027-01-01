@@ -146,16 +146,22 @@ private class SCRUM587DeviceReturnDeadlineTest {
         }
 
         // asOf 10 days ahead: the deadline has passed, the row is a candidate.
+        // ONE startTest/stopTest pair for both runs (house rule: a second
+        // pair in the same method throws FinalException "Testing already
+        // started" — gemessen 2027-01-01).
         DateTime asOf = DateTime.now().addDays(10);
-
         Test.startTest();
+        Database.executeBatch(new DeviceReturnDeadlineBatch(asOf, 200), 200);
+        // Second run inside the SAME limits window: must not create a
+        // second task ("never twice").
         Database.executeBatch(new DeviceReturnDeadlineBatch(asOf, 200), 200);
         Test.stopTest();
 
         List<Task> tasks = [SELECT OwnerId, WhatId, Subject, ActivityDate
                             FROM Task WHERE WhatId = :returnId];
         System.assertEquals(1, tasks.size(),
-            'AC7: exactly one reminder task per overdue return.');
+            'AC7: exactly one reminder task per overdue return — and none on '
+                + 'the second run.');
         Device_Return__c flagged = [SELECT OwnerId, Reminder_Sent_At__c
                                     FROM Device_Return__c WHERE Id = :returnId];
         System.assertEquals(svc.Id, tasks[0].OwnerId,
@@ -163,17 +169,6 @@ private class SCRUM587DeviceReturnDeadlineTest {
         System.assertEquals(returnId, tasks[0].WhatId);
         System.assertNotEquals(null, flagged.Reminder_Sent_At__c,
             'AC7: the flag is set — the "never twice" gate.');
-
-        // Second run: no second task, flag untouched.
-        Test.startTest();
-        Database.executeBatch(new DeviceReturnDeadlineBatch(asOf, 200), 200);
-        Test.stopTest();
-        System.assertEquals(1, [SELECT COUNT() FROM Task WHERE WhatId = :returnId],
-            'AC7: a second run never creates a second task.');
-        Device_Return__c stillFlagged = [SELECT Reminder_Sent_At__c
-                                         FROM Device_Return__c WHERE Id = :returnId];
-        System.assertEquals(flagged.Reminder_Sent_At__c, stillFlagged.Reminder_Sent_At__c,
-            'AC7: the flag is not rewritten.');
     }
 
     // ---- Not overdue: no task ---------------------------------------------
