@@ -146,4 +146,48 @@ Filter.
 ### commits
 - b8a6917 Test-Skripte (prep/run/verify)
 - a5e0f37 Prep-Produkt-Seeding + Verify comprehensive
-- (naechster) Notizen-Nachtrag + Cleanup-Skript
+- e3d5163 Notizen-Nachtrag (Urteil ROT) + Cleanup-Skript
+
+## RE-TEST-NACHTRAG 01.01.2027 ~17:13 — URTEIL: GRÜN (SCRUM-585-Fix verifiziert)
+
+### Lauf (Fix-Head 05c1e6b, Prep 17:10, Runs 17:10:47 / 17:12:26)
+- Beide BatchApex-Jobs Completed, 0 Errors. Verify-Filter:
+  Contact__c != null (6 verwaiste Baseline-Zeilen ausgeschlossen).
+- AC1 PASS: 6 Attendance (Filter), Person/Kurs/Datum/Resultat getragen;
+  3 Kurse + 5 Termine REUSBIERT (Batch findet vorhandene per Title).
+- AC2 PASS: FEED_CLI 351 ueber beide Runs unveraendert; REM=false.
+- AC3 PASS (FIX VERIFIZIERT): jede Qual hat ihr EIGENES Modell —
+  Zeile 7 (scr582.b, Kurs C, VU 2027-12-31) = Modell Y (vorher null),
+  Zeile 8 (scr582.a, Kurs B, VU 2027-06-30) = Modell X (vorher null).
+  Overview: 'SCRUM582 Modell Y' head=1 TAUCHT AUF (vorher keine Zeile);
+  'SCRUM582 Modell X' head=1 korrekt gemessen an 580er-Semantik:
+  Key = Contact__c|Device_Model__c (QualificationOverviewController
+  Z.126), juengste Qual je Key zaehlt — scr582.a hat 2 gueltige X-Quals
+  (Zeilen 1+8), wird aber pro (Kontakt,Modell)-Key nur einmal gezaehlt;
+  scr582.b-X ist abgelaufen (Zeile 2). Headcount = distinct Keys, nicht
+  Quals.
+- AC4 PASS: Zeile-2-Qual (VU 2026-12-01) als Historie vorhanden
+  (Share+Owner), nicht aktiv gezaehlt; Gap-Flags unveraendert.
+- AC5 PASS: Run 2 — alle Zaehler identisch (ATT=6, QUAL=4, KURSE=3,
+  TERMINE=5, FEED=351), 0 neue Inserte.
+- Share-Form unveraendert zum Vor-Lauf (Owner/All-Materialisierung,
+  identisch 578/582 — Architect 25299 als Nicht-Defekt bestaetigt).
+
+### Cleanup 2 (scr582-cleanup2.apex)
+- Geloescht: 4 Quals (+Shares kaskadierend), 2 Produkte.
+- Bewusst BELASSEN (Guard-Schutz + Verwaisten-Lehre aus Lauf 1):
+  3 Kontakte (werden von Attendance-Zeilen referenziert — Kontakt-
+  Delete wuerde verwaiste Zeilen erzeugen), 3 Kurse + 5 Termine
+  (Restrict-Lookup), 6+6 Attendance-Zeilen (578-VR 'cannot be deleted
+  - correct them instead'). Prep dedupt per Name/Email — Wiederhol-
+  laeufe sind sauber.
+- Speicher-Wirkung: ~14 Saetze, vernachlaessigbar.
+
+### Urteil
+GRÜN — 582 zurueck an Testen-Sequence: Deployment (DevOps merged
+PR #325), dann PO-Abnahme. 585 schliesst nach 583-Präzedenz
+(Erledigt, Assignee tester-agent) — Fix laeuft mit dem 582-Buendel.
+
+### commits (Re-Test)
+- 51c5ee5 Verify: Verwaisten-Filter + Kurs-Titel im Qual-Output
+- (naechster) Re-Test-Nachtrag + Cleanup2
