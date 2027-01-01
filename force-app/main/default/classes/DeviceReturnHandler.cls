@@ -49,7 +49,8 @@ public with sharing class DeviceReturnHandler {
 
         // System timestamps on the status machine (only for records the
         // guard did not reject — addError records still carry field changes).
-        Set<Id> deviceIds = new Set<Id>();
+        Set<Id> decidedIds = new Set<Id>();
+        Set<Id> decidedDeviceIds = new Set<Id>();
         for (Device_Return__c r : newRecords) {
             Device_Return__c before = oldMap.get(r.Id);
             if (before == null || before.Status__c == r.Status__c) { continue; }
@@ -67,24 +68,27 @@ public with sharing class DeviceReturnHandler {
                 r.Decided_By__c = UserInfo.getUserId();
                 // Late flag: the formula value is not reliably populated in
                 // before context — recompute from the device's delivery date.
-                if (r.Device__c != null) { deviceIds.add(r.Device__c); }
+                decidedIds.add(r.Id);
+                if (r.Device__c != null) { decidedDeviceIds.add(r.Device__c); }
             }
         }
 
-        // Manager guard (AC5/AC6): one device query per event, no SOQL in loop.
-        if (!deviceIds.isEmpty()) {
+        // Manager guard (AC5/AC6): one device query per event, no SOQL in
+        // loop. BEFUND (gemessen 2027-01-01, Probe in ac5): a second loop
+        // that re-derives "was this an Entschieden transition?" by
+        // comparing statuses reads stale state and silently skips the
+        // guard — the first loop's `decidedIds` membership is the only
+        // reliable signal.
+        if (!decidedIds.isEmpty()) {
             Map<Id, Delivered_Device__c> deviceById = new Map<Id, Delivered_Device__c>();
             for (Delivered_Device__c d : [
-                SELECT Id, Delivery_Date__c FROM Delivered_Device__c WHERE Id IN :deviceIds
+                SELECT Id, Delivery_Date__c FROM Delivered_Device__c
+                WHERE Id IN :decidedDeviceIds
             ]) {
                 deviceById.put(d.Id, d);
             }
             for (Device_Return__c r : newRecords) {
-                Device_Return__c before = oldMap.get(r.Id);
-                if (before == null || before.Status__c != DeviceReturnGuard.ST_ENTSCHIEDEN
-                        || r.Status__c != DeviceReturnGuard.ST_ENTSCHIEDEN) {
-                    continue;
-                }
+                if (!decidedIds.contains(r.Id)) { continue; }
                 Boolean isLate = computeLate(r, deviceById.get(r.Device__c));
                 DeviceReturnApprovalGuard.assertManagerOnly(r, isLate);
             }
