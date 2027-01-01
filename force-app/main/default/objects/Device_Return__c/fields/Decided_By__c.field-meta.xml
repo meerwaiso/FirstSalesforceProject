@@ -4,6 +4,8 @@
     <label>Decided by</label>
     <description>SCRUM-587: system: UserInfo.getUserId() when the status changes to Entschieden.</description>
     <referenceTo>User</referenceTo>
+    <relationshipName>Entschieden_von</relationshipName>
+    <relationshipLabel>Entschieden von</relationshipLabel>
     <required>false</required>
     <type>Lookup</type>
 </CustomField>
