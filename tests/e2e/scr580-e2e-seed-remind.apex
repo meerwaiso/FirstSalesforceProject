@@ -94,8 +94,8 @@ if (!tKeys.contains(r1.Id + '|' + String.valueOf(Date.today().addDays(5))))
 if (!tKeys.contains(r1.Id + '|' + String.valueOf(Date.today().addDays(20))))
     neuT.add(new Course_Date__c(Course__c = r1.Id, Date__c = Date.today().addDays(20),
         Location_Type__c = 'Own_Premises', Capacity__c = 10, Trainer__c = cliUser));
-if (!tKeys.contains(r3.Id + '|' + String.valueOf(Date.today().addDays(5))))
-    neuT.add(new Course_Date__c(Course__c = r3.Id, Date__c = Date.today().addDays(5),
+if (!tKeys.contains(r3.Id + '|' + String.valueOf(Date.today().addDays(6))))
+    neuT.add(new Course_Date__c(Course__c = r3.Id, Date__c = Date.today().addDays(6),
         Location_Type__c = 'Own_Premises', Capacity__c = 10, Trainer__c = cliUser));
 if (!tKeys.contains(r4.Id + '|' + String.valueOf(Date.today().addDays(-40))))
     neuT.add(new Course_Date__c(Course__c = r4.Id, Date__c = Date.today().addDays(-40),
@@ -109,7 +109,7 @@ for (Course_Date__c cand : [SELECT Id, Date__c, Course__c FROM Course_Date__c
 }
 Id rT1 = tIds.get(r1.Id + '|' + String.valueOf(Date.today().addDays(5)));
 Id rT2 = tIds.get(r1.Id + '|' + String.valueOf(Date.today().addDays(20)));
-Id rT3 = tIds.get(r3.Id + '|' + String.valueOf(Date.today().addDays(5)));
+Id rT3 = tIds.get(r3.Id + '|' + String.valueOf(Date.today().addDays(6)));
 Id rT4 = tIds.get(r4.Id + '|' + String.valueOf(Date.today().addDays(-40)));
 System.debug('580_TERMINE|T1=' + rT1 + '|T2=' + rT2 + '|T3=' + rT3 + '|T4=' + rT4);
 
