@@ -163,16 +163,30 @@ test.describe('SCRUM-587 Device returns UI (Tester-E2E)', () => {
     const snapAll = String(await frame.locator('body').ariaSnapshot()).split('\n');
     console.log('OFFENE RET-LINES:\n' + snapAll.filter((l) => l.includes('RET-')).slice(0, 12).join('\n'));
     expect(total, 'Report Offene muss genau die 2 offenen Fixtures zeigen').toBe(2);
-    const i1 = rows.findIndex((r) => r.includes('RET-0001'));
-    const i2 = rows.findIndex((r) => r.includes('RET-0002'));
-    expect(i1, 'RET-0001 nicht im Report').toBeGreaterThanOrEqual(0);
-    expect(i2, 'RET-0002 nicht im Report').toBeGreaterThanOrEqual(0);
-    // Sortierung Notification_Date__c Asc:aeltere Meldung (RET-0001, 30.12.) zuerst.
-    expect(i1, 'Sortierung laengste Wartende zuerst: RET-0001 muss vor RET-0002 stehen')
+    // AutoNumber vergibt Nummern neu (Fixture-Loesche => RET-0013/14 statt
+    // RET-0001/02): Zeilen ueber Inhalt identifizieren, nicht ueber Name.
+    const dataRows = rows.filter((r) => /^- '?row "\d/.test(r.trim()));
+    expect(dataRows.length, 'Report muss 2 Datenzeilen haben').toBe(2);
+    const i1 = dataRows.findIndex((r) => /30\.12\.2026|12\/30\/2026/.test(r));
+    const i2 = dataRows.findIndex((r) => /31\.12\.2026|12\/31\/2026/.test(r));
+    expect(i1, 'Fixture Zeile 30.12.2026 nicht im Report').toBeGreaterThanOrEqual(0);
+    expect(i2, 'Fixture Zeile 31.12.2026 nicht im Report').toBeGreaterThanOrEqual(0);
+    // Sortierung Notification_Date__c Asc:aeltere Meldung (30.12.) zuerst.
+    expect(i1, 'Sortierung laengste Wartende zuerst: 30.12.-Zeile muss vor 31.12.-Zeile stehen')
       .toBeLessThan(i2);
-    const text = rows.join('\n');
-    expect(text, 'Spalte Notification date fehlt').toMatch(/Notification date/i);
-    expect(text, 'Stornierte Retoure darf nicht in Offene-Ruecksendungen stehen').not.toContain('RET-0003');
+    const text = dataRows.join('\n');
+    // Sort-Caption der Spalte (Haus 477/562: Caption traegt Richtung).
+    expect(rows.join('\n'), 'Sortier-Caption Notification date Ascending fehlt')
+      .toMatch(/Sorted by Notification date[^"]*(oldest-to-newest|Ascending)/i);
+    expect(text, 'Zeile 30.12: Grund/Status/Kennzeichen').toMatch(/Falsches Modell/);
+    expect(text).toMatch(/Angekuendigt/);
+    expect(text).toMatch(/Late: false/);
+    expect(text).toMatch(/Overdue: false/);
+    expect(text).toMatch(/Beschädigt|Beschaedigt/);
+    expect(text).toMatch(/Eingetroffen/);
+    expect(text).toMatch(/Late: true/);
+    expect(text).toMatch(/Overdue: true/);
+    expect(text, 'Stornierte Retoure darf nicht in Offene-Ruecksendungen stehen').not.toContain('Storniert');
   });
 
   test('[AC9b] Report nach Grund: Monatsgruppen mit Zaehlung', async ({ page }) => {
