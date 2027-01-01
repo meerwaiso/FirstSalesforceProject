@@ -74,9 +74,12 @@ private class SCRUM587DeviceReturnRoleTest {
         Account lateAcc = new Account(Name = 'SCRUM-587 Spaetkunde');
         insert lateAcc;
         lateAccountId = lateAcc.Id;
+        Product2 prod = new Product2(Name = 'SCRUM-587 Testprodukt Role');
+        insert prod;
         Delivered_Device__c lateDev = new Delivered_Device__c(
             Customer__c = lateAccountId,
             Delivery_Date__c = Date.today().addDays(-60),
+            Product__c = prod.Id,
             Serial_Number__c = 'S587-LATE'
         );
         insert lateDev;
@@ -89,6 +92,7 @@ private class SCRUM587DeviceReturnRoleTest {
         Delivered_Device__c normalDev = new Delivered_Device__c(
             Customer__c = normalAccountId,
             Delivery_Date__c = Date.today().addDays(-10),
+            Product__c = prod.Id,
             Serial_Number__c = 'S587-NORMAL'
         );
         insert normalDev;
@@ -101,6 +105,7 @@ private class SCRUM587DeviceReturnRoleTest {
         Delivered_Device__c faultDev = new Delivered_Device__c(
             Customer__c = normalAccountId,
             Delivery_Date__c = Date.today().addDays(-10),
+            Product__c = prod.Id,
             Serial_Number__c = 'S587-FAULT'
         );
         insert faultDev;
@@ -108,6 +113,7 @@ private class SCRUM587DeviceReturnRoleTest {
         Delivered_Device__c faultDev2 = new Delivered_Device__c(
             Customer__c = normalAccountId,
             Delivery_Date__c = Date.today().addDays(-10),
+            Product__c = prod.Id,
             Serial_Number__c = 'S587-FAULT2'
         );
         insert faultDev2;

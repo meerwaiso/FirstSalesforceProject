@@ -83,9 +83,13 @@ private class SCRUM587DeviceReturnFlsTest {
         insert foreign;
         foreignAccountId = foreign.Id;
 
+        Product2 prod = new Product2(Name = 'SCRUM-587 Testprodukt FLS');
+        insert prod;
+
         Delivered_Device__c dOwn = new Delivered_Device__c(
             Customer__c = ownAccountId,
             Delivery_Date__c = Date.today().addDays(-5),
+            Product__c = prod.Id,
             Serial_Number__c = 'S587-SALES-OWN');
         insert dOwn;
         ownDeviceId = dOwn.Id;
@@ -93,6 +97,7 @@ private class SCRUM587DeviceReturnFlsTest {
         Delivered_Device__c dForeign = new Delivered_Device__c(
             Customer__c = foreignAccountId,
             Delivery_Date__c = Date.today().addDays(-5),
+            Product__c = prod.Id,
             Serial_Number__c = 'S587-SALES-FOREIGN');
         insert dForeign;
         foreignDeviceId = dForeign.Id;

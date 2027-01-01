@@ -67,9 +67,14 @@ private class SCRUM587DeviceReturnCoreTest {
         insert a2;
         otherAccountId = a2.Id;
 
+        // Delivered_Device__c requires Product__c (SCRUM-564 guard).
+        Product2 prod = new Product2(Name = 'SCRUM-587 Testprodukt');
+        insert prod;
+
         Delivered_Device__c d = new Delivered_Device__c(
             Customer__c = accountId,
             Delivery_Date__c = Date.today().addDays(-10),
+            Product__c = prod.Id,
             Serial_Number__c = 'S587-DEV-A'
         );
         insert d;
@@ -78,6 +83,7 @@ private class SCRUM587DeviceReturnCoreTest {
         Delivered_Device__c d2 = new Delivered_Device__c(
             Customer__c = otherAccountId,
             Delivery_Date__c = Date.today().addDays(-10),
+            Product__c = prod.Id,
             Serial_Number__c = 'S587-DEV-B'
         );
         insert d2;
@@ -340,11 +346,14 @@ private class SCRUM587DeviceReturnCoreTest {
     @isTest
     static void bulk200() {
         User svc = [SELECT Id FROM User WHERE Id = :serviceUserId];
+        String prodName = 'SCRUM-587 Testprodukt';
+        Id prodId = [SELECT Id FROM Product2 WHERE Name = :prodName LIMIT 1].Id;
         List<Delivered_Device__c> devices = new List<Delivered_Device__c>();
         for (Integer i = 0; i < 200; i++) {
             devices.add(new Delivered_Device__c(
                 Customer__c = accountId,
                 Delivery_Date__c = Date.today().addDays(-5),
+                Product__c = prodId,
                 Serial_Number__c = 'S587-BULK-' + i
             ));
         }

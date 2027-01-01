@@ -63,9 +63,12 @@ private class SCRUM587DeviceReturnDeadlineTest {
         Account a = new Account(Name = 'SCRUM-587 Fristkunde');
         insert a;
         accountId = a.Id;
+        Product2 prod = new Product2(Name = 'SCRUM-587 Testprodukt Frist');
+        insert prod;
         Delivered_Device__c d = new Delivered_Device__c(
             Customer__c = accountId,
             Delivery_Date__c = Date.today().addDays(-5),
+            Product__c = prod.Id,
             Serial_Number__c = 'S587-FRIST'
         );
         insert d;
