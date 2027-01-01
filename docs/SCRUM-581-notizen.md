@@ -15,3 +15,14 @@
 - Dependencies (25279): 575, 576, 577, 578 alle gemergt und im Release-Buendel.
 - Scan-Lektion aus der 580-Runde ANGEWANDT: breiter Nicht-Latein-Scan (CJK, Kyrillisch, Griechisch, Arabisch, Hebräisch...) vor Commit/Posting — in 580 hatte ein CJK-only-Scan ein kyrillisches Wort im Goal-Abschnitt verpasst; zusaetzlich enthaelt der Developer-Kommentar 25274 ein CJK-Wort (nicht mein Kommentar, nicht editiert — Sinn klar). Regel: breiter Scan ueber alle Bodies/Docs.
 - Worktree: /home/fino/Desktop/SoftwareProjects/Salesforce/wt-581, Branch feature/SCRUM-581-monthly-training-report von origin/master 16dc515.
+## GEMESSE Deploy-Compiler-Fakten (SCRUM-581 Build-Runde, 1.1.2027)
+
+- **Capacity__c ist `double` (precision 3, scale 0)** — KEIN Integer (gemessen via sobject describe). Fill-Rate-Rechnung in Decimal.
+- **PermissionSet.DeveloperName ist in dieser Org NICHT SOQL-abfragbar** ("No such column 'DeveloperName' on entity 'PermissionSet'") — `PermissionSet.Name` funktioniert (PSA-Readback 368 Zeilen gemessen). Gate-Query: `PermissionSet.Name = 'SCRUM581_Management_Report'`.
+- **`SELECT COUNT() cnt` mit Alias bricht den Deploy-Compiler** ("Extra 'FROM', at 'cnt'") — COUNT ohne Alias verwenden.
+- **SUM-Query wird vom Compiler als `List<AggregateResult>` typisiert** — Direktzuweisung an Decimal illegal; Extraktion ueber `expr0` (feeAr[0].get('expr0')).
+- **GROUP BY + `WITH SYSTEM_MODE` wird vom Compiler nicht als statische SOQL erkannt** (Parse-Fehler GROUP/BY/WITH) — dynamic SOQL via `Database.query(String)` mit `WITH SYSTEM_MODE` im String funktioniert (580-Haus-Muster: String.valueOf(date) + Bind-Alternative).
+- **COUNT() mit SYSTEM_MODE ist skalar typisiert** (Integer) — Direktzuweisung an Integer ok.
+- **Ternary mit gemischten Typen** (z. B. `map.get(key) : 0` mit Decimal-Map) — expliziter Cast noetig ("Illegal assignment from Decimal to Integer").
+- **Required fieldPermissions verboten** (Status__c, Capacity__c, Date__c, Price__c) — Write-Gate blockt die PS ohne diese Einträge; sie sind immer sichtbar.
+- Bind-Ausdruck `:UserInfo.getUserId()` ungültig — lokale Variable zuerst verwenden.

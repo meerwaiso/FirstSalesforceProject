@@ -1,0 +1,125 @@
+<template>
+    <lightning-card title="Monatsreport Training" icon-name="standard:knowledge_article">
+        <div class="slds-p-around_medium">
+            <template lwc:if={isLoading}>
+                <div class="slds-text-align_center slds-p-around_medium">
+                    <lightning-spinner alternative-text="Laedt..." size="small"></lightning-spinner>
+                </div>
+            </template>
+            <template lwc:else>
+                <template lwc:if={hasAccess}>
+                    <div class="slds-grid slds-grid_vertical slds-gauge slds-p-bottom_small">
+                        <lightning-input
+                            type="month"
+                            label="Monat"
+                            value={yearMonth}
+                            onchange={handleChange}>
+                        </lightning-input>
+                    </div>
+                    <div class="slds-grid slds-wrap slds-gutter slds-p-bottom_medium">
+                        <div class="slds-col slds-size_1-of-2 slds-p-around_x-small">
+                            <div class="slds-box slds-theme_default slds-text-align_center">
+                                <p class="slds-text-heading_small">No-Shows</p>
+                                <p class="slds-text-heading_large">{noShowCount}</p>
+                            </div>
+                        </div>
+                        <div class="slds-col slds-size_1-of-2 slds-p-around_x-small">
+                            <div class="slds-box slds-theme_default slds-text-align_center">
+                                <p class="slds-text-heading_small">Trainings-Umsatz</p>
+                                <p class="slds-text-heading_large">{trainingRevenue} EUR</p>
+                            </div>
+                        </div>
+                        <div class="slds-col slds-size_1-of-2 slds-p-around_x-small">
+                            <div class="slds-box slds-theme_default slds-text-align_center">
+                                <p class="slds-text-heading_small">Stornogebuehren-Umsatz</p>
+                                <p class="slds-text-heading_large">{feeRevenue} EUR</p>
+                            </div>
+                        </div>
+                        <div class="slds-col slds-size_1-of-2 slds-p-around_x-small">
+                            <div class="slds-box slds-theme_default slds-text-align_center">
+                                <p class="slds-text-heading_small">Termine im Monat</p>
+                                <p class="slds-text-heading_large">{fillByDate.length}</p>
+                            </div>
+                        </div>
+                    </div>
+                    <h3 class="slds-text-heading_small slds-p-bottom_x-small">Fuellgrade pro Termin</h3>
+                    <table class="slds-table slds-table_bordered slds-table_cell-buffer">
+                        <thead>
+                            <tr>
+                                <th scope="col">Termin</th>
+                                <th scope="col">Kurs</th>
+                                <th scope="col">Kapazitaet</th>
+                                <th scope="col">Gebucht</th>
+                                <th scope="col">Fuellgrad</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <template for:each={fillByDate} for:item="row">
+                                <tr key={row.rowKey}>
+                                    <td>{row.dateLabel}</td>
+                                    <td>{row.courseTitle}</td>
+                                    <td>{row.capacity}</td>
+                                    <td>{row.booked}</td>
+                                    <td>{row.fillRate} %</td>
+                                </tr>
+                            </template>
+                        </tbody>
+                    </table>
+                    <template lwc:if={hasCourseRollup}>
+                        <h3 class="slds-text-heading_small slds-p-top_medium slds-p-bottom_x-small">Kurs-Rollup</h3>
+                        <table class="slds-table slds-table_bordered slds-table_cell-buffer">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Kurs</th>
+                                    <th scope="col">Kapazitaet</th>
+                                    <th scope="col">Gebucht</th>
+                                    <th scope="col">Fuellgrad</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <template for:each={fillByCourse} for:item="row">
+                                    <tr key={row.rowKey}>
+                                        <td>{row.courseTitle}</td>
+                                        <td>{row.capacityTotal}</td>
+                                        <td>{row.bookedTotal}</td>
+                                        <td>{row.fillRate} %</td>
+                                    </tr>
+                                </template>
+                            </tbody>
+                        </table>
+                    </template>
+                    <h3 class="slds-text-heading_small slds-p-top_medium slds-p-bottom_x-small">
+                        Kunden ohne qualifiziertes Personal (as of Monatsende)
+                    </h3>
+                    <table class="slds-table slds-table_bordered slds-table_cell-buffer">
+                        <thead>
+                            <tr>
+                                <th scope="col">Account</th>
+                                <th scope="col">Geraetemodell</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <template for:each={gapList} for:item="row">
+                                <tr key={row.rowKey}>
+                                    <td>{row.accountName}</td>
+                                    <td>{row.modelName}</td>
+                                </tr>
+                            </template>
+                            <template lwc:if={gapListEmpty}>
+                                <tr>
+                                    <td colspan="2">Keine Licken in diesem Monat.</td>
+                                </tr>
+                            </template>
+                        </tbody>
+                    </table>
+                </template>
+                <template lwc:else>
+                    <div class="slds-notify slds-notify_alert slds-theme_alert-texture slds-theme_info" role="alert">
+                        <span class="slds-assistive-text">info</span>
+                        <h2>{message}</h2>
+                    </div>
+                </template>
+            </template>
+        </div>
+    </lightning-card>
+</template>
