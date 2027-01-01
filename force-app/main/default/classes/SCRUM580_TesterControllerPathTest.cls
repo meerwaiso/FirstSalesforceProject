@@ -56,12 +56,13 @@ private class SCRUM580_TesterControllerPathTest {
         grantPs(viewer, 'SCRUM575_Booking_Viewer');
         User fremd = mkUser('x1');
 
-        Product2 modell = new Product2(Name = 'C580 Modell ' + DateTime.now().getTime());
-        insert modell;
-        Account konto = new Account(Name = 'C580 Pfad AG');
-        Contact person = new Contact(LastName = 'C580 Pfad');
-
+        // Haus-Pattern (gemessen an modelle/mkKurs): ALLE Non-Setup-DML
+        // inside runAs -- sonst MIXED_DML_OPERATION (PSA vor Product2).
         System.runAs(owner) {
+            Product2 modell = new Product2(Name = 'C580 Modell ' + DateTime.now().getTime());
+            insert modell;
+            Account konto = new Account(Name = 'C580 Pfad AG');
+            Contact person = new Contact(LastName = 'C580 Pfad');
             insert konto;
             person.AccountId = konto.Id;
             insert person;
