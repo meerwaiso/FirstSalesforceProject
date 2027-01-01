@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Arrival_Date__c</fullName>
+    <label>Arrival date</label>
+    <description>SCRUM-587: system: Date.today() when the status changes to Eingetroffen; read-only afterwards. Anchor of the 5-working-day SLA (Deadline_At__c).</description>
+    <required>false</required>
+    <type>Date</type>
+</CustomField>

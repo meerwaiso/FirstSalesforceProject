@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Decision__c</fullName>
+    <label>Decision</label>
+    <description>SCRUM-587: refund, replacement or rejection (step Entschieden). "Ablehnung" requires Decision_Reason__c (validation rule SCRUM587_Decision_Reason_Pflicht). Erstattung/Austausch on a late or customer-fault return: service manager only (PSA guard).</description>
+    <required>false</required>
+    <trackFeedHistory>false</trackFeedHistory>
+    <trackHistory>false</trackHistory>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>Erstattung</fullName>
+                <default>false</default>
+                <label>Erstattung</label>
+            </value>
+            <value>
+                <fullName>Austausch</fullName>
+                <default>false</default>
+                <label>Austausch</label>
+            </value>
+            <value>
+                <fullName>Ablehnung</fullName>
+                <default>false</default>
+                <label>Ablehnung</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

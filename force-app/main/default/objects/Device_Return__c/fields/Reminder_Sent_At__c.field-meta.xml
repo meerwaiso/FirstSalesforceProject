@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Reminder_Sent_At__c</fullName>
+    <label>Reminder sent at</label>
+    <description>SCRUM-587: system (DeviceReturnDeadlineBatch): exactly one reminder task per return, never a second — the flag is the "never twice" gate (house pattern Recall_Customer__c.Reminder_Sent_At__c).</description>
+    <required>false</required>
+    <type>DateTime</type>
+</CustomField>

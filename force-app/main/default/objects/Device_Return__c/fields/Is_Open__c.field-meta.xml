@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Is_Open__c</fullName>
+    <label>Open</label>
+    <description>SCRUM-587: true while the return is neither Entschieden nor Storniert. Report gate for SCRUM587_Offene_Ruecksendungen (filter "equals True", house 467/520/531) and candidate gate of the reminder batch.</description>
+    <formula>AND(NOT(ISPICKVAL(Status__c, "Entschieden")), NOT(ISPICKVAL(Status__c, "Storniert")))</formula>
+    <type>Checkbox</type>
+</CustomField>

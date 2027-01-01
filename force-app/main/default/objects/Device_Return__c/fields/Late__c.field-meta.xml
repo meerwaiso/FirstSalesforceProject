@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Late__c</fullName>
+    <label>Late</label>
+    <description>SCRUM-587: notified more than 30 days after delivery. Formula follows Device__r.Delivery_Date__c live (no snapshot: a corrected delivery date must not leave a stale flag). Late returns: refund/replacement by service manager only.</description>
+    <formula>AND(NOT(ISBLANK(Device__r.Delivery_Date__c)), Device__r.Delivery_Date__c + 30 &lt; Notification_Date__c)</formula>
+    <type>Checkbox</type>
+</CustomField>

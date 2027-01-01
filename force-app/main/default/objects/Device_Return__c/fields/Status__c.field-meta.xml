@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Status__c</fullName>
+    <label>Status</label>
+    <description>SCRUM-587: the return step (ADR-5). Angekuendigt -> Eingetroffen -> Pruefung -> Entschieden; Storniert only from Angekuendigt (cancel before arrival). Entschieden and Storniert are terminal. No skipping, no backward steps — enforced by DeviceReturnGuard.</description>
+    <required>true</required>
+    <trackFeedHistory>false</trackFeedHistory>
+    <trackHistory>false</trackHistory>
+    <type>Picklist</type>
+    <valueSet>
+        <restricted>true</restricted>
+        <valueSetDefinition>
+            <sorted>false</sorted>
+            <value>
+                <fullName>Angekuendigt</fullName>
+                <default>true</default>
+                <label>Angekuendigt</label>
+            </value>
+            <value>
+                <fullName>Eingetroffen</fullName>
+                <default>false</default>
+                <label>Eingetroffen</label>
+            </value>
+            <value>
+                <fullName>Pruefung</fullName>
+                <default>false</default>
+                <label>Pruefung</label>
+            </value>
+            <value>
+                <fullName>Entschieden</fullName>
+                <default>false</default>
+                <label>Entschieden</label>
+            </value>
+            <value>
+                <fullName>Storniert</fullName>
+                <default>false</default>
+                <label>Storniert</label>
+            </value>
+        </valueSetDefinition>
+    </valueSet>
+</CustomField>

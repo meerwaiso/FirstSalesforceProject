@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>SCRUM587_Reason_Detail_Pflicht</fullName>
+    <active>true</active>
+    <description>SCRUM-587 AC3: reason "Sonstiges" without a short explanation blocks saving.</description>
+    <errorConditionFormula>ISPICKVAL(Reason__c, "Sonstiges") &amp;&amp; BLANKVALUE(Reason_Detail__c, "") == ""</errorConditionFormula>
+    <errorMessage>Bitte eine kurze Erklärung für den Grund "Sonstiges" angeben.</errorMessage>
+</ValidationRule>

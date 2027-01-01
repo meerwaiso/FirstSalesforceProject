@@ -68,3 +68,15 @@ Hart erkämpfte Befunde, damit sie eine Verdichtung überlebt. Stand: 2027-01-01
   Kein Delivery-Date-Snapshot (würde bei korrigiertem Lieferdatum still falsch).
 - `Storniert` und `Entschieden` sind terminal, kein Reopen (widerspricht „can no longer be
   changed").
+
+## Developer-Befunde (SCRUM-587 Build)
+- Repo-Write-Guard verlangt `<defaultValue>false</defaultValue>` bei Checkbox-Feldern — ohne
+  ihn wird der Deploy blockiert (gemessen beim Schreiben von Customer_Fault__c). Formula-
+  Checkboxen (Late__c/Overdue__c/Is_Open__c) kommen ohne defaultValue durch.
+- Report-Typ-Referenz im Report bekommt `__c`-Suffix (Haus: `SCRUM550_Monatsreport_Servicestunden__c`),
+  der reportType-Dateiname hat keines.
+- Report-Sortierung = `<sortColumn>`/`<sortOrder>`, Feldtoken `Objekt__c$Feld` (Haus SCRUM537).
+- `RecallDeadlineService`: `isWorkingDay(Date)`, `deadlineFrom(DateTime anchor, Integer windowDays)`
+  -> DateTime 23:59 des n-ten Arbeitstags; Feiertags-Cache via `holidays()` (SYSTEM_MODE-SOQL).
+- 17 Felder gebaut (Design-Tabelle), Design-Kommentar nennt 16 — Tabelle ist maßgeblich.
+- Status Phase 1: Objekt + 17 Felder + 2 ValRules geschrieben; Deploy Phase 1 folgt.
