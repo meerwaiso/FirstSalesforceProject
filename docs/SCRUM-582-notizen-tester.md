@@ -1,6 +1,6 @@
 # SCRUM-582 Notizen (Tester)
 
-## Status: BLOCKED — Test-Org-Datenspeicher Erschoepft (01.01.2027 ~04:05)
+## Status: AUFGELOEST + LIVE-LAUF 01.01.2027 — Speicher vom User freed (Ursache: ~1000 Restsaetze aus August, NICHT Papierkorb — s. Korrektur unten); Live-Lauf erledigt, Urteil im Nachtrag unten
 
 ### Blocker (drei Routen reproduziert)
 - Prep-Skript (Contact-Insert): System.DmlException STORAGE_LIMIT_EXCEEDED
@@ -14,9 +14,13 @@
   ContentVersions 1, Tasks 1, Events 0 — ~3.200 kleine Saetze, kein
   File-Storage-Verbrauch.
 - Schlussfolgerung: Verbrauch ist per SOQL unsichtbar — fast sicher
-  PAPIERKORB (frueher geloeschte Daten, bis Purge behalten) oder
+  PAPIERKORB (frueher geloeschte Daten bis zur Purge) oder
   Feld-Historie. Papierkorb ist per API nicht abfragbar; Leeren nur via
   Setup-UI (Human-/DevOps-Aktion).
+  KORREKTUR (01.01.2027, User): Ursache waren ~1000 Rest-Testsaetze aus
+  August (sichtbar, loeschbar), NICHT der Papierkorb. Speicher freed:
+  2/5 MB, Probe-Insert 15:36 erfolgreich. Die Hypothese oben war falsch —
+  User-Diagnose gilt.
 - Fix: Setup -> Storage Usage / Recycle Bin (Test-Org), Platz schaffen ->
   dann Laeuft der Live-Test sofort nach.
 
@@ -78,6 +82,68 @@ Freigabe weiter; die Freigabe ist ein 30-Sekunden-Setup-Akt des Org-Admins
 - FeedItem-Attribution: CreatedDate DESC + Body-Snippet identifiziert
   die Ursache (+1 CLI-Feed-Item war SCRUM-509-Automation, nicht 582).
 
+## LIVE-NACHTRAG 01.01.2027 ~16:50 — URTEIL: ROT (Defekt: SCRUM-585)
+
+### Laeufe (nach User-Unblock, 15:43 / 15:45)
+- Prep: 2 Produkte (SCRUM582 Modell X/Y) + 3 Kontakte (scr582.a/b/c@
+  example.com auf Account A) + Feed-Snapshot 351.
+- Lauf 1 (15:43:41): BatchApex-Job Completed, 0 Errors.
+  Lauf 2 (15:45:19, Idempotenz): Completed, 0 Errors.
+- AC1 PASS: 6 Attendance importiert (Zeile 5 Skip designed
+  'Mapping-Widrigkeit' Z.173-176: Passed ohne Attendance; Zeile 6
+  unloesbar), 3 Kurse + 5 Termine angelegt (Skip-Zeilen erzeugen nichts
+  — Z.164-167), Person per E-Mail-Match, Result/Attended getragen.
+  Skalierung (6000) via Dev-Bulk-Test (600 Zeilen, Haus 547).
+- AC2 PASS: FEED_CLI 351 vor und nach beiden Laeufen; REM=false fuer
+  alle migrierten Quals; 580er-Batch exclude Is_Migrated (Code Z.60 +
+  Dev-Test).
+- AC3 **FAIL — Defekt SCRUM-585**: Quals aus Zeile 7 (Modell Y) und
+  Zeile 8 (Modell X) mit Device_Model__c=null (Index-Mismatch
+  Z.462-469: quals.get(i) gepaart mit attRows.get(i), quals ist
+  gefilterte Teilmenge von attRows) -> Overview: 'SCRUM582 Modell X'
+  head=1 statt 2, 'SCRUM582 Modell Y' keine Zeile. Sichtbarkeit selbst:
+  4 Share-Zeilen zum A-Owner (materialisiert Owner/All — identisch zu
+  ALLEN 21 Org-Shares, 0 Manual-Zeilen orgweit: 'unchanged from 578'
+  (25215) erfuellt; Design-Doc 'gemessen Read/Manual' refers auf Code-
+  Form, Z.510-516 = 578er Z.155-156).
+- AC4 PASS: Zeile-2-Qual (VU 2026-12-01, abgelaufen) existiert als
+  Historie (Share + Owner-Sicht), nicht als aktiv gezaehlt (X head=1 =
+  nur Zeile 1); Gap-Flags unveraendert (TEST-Z gap=true, SCRUM582 X
+  gap=false).
+- AC5 PASS: Re-Run — alle Zaehler identisch (ATT=6, QUAL=4, KURSE=3,
+  TERMINE=5, FEED=351), 0 neue Inserte.
+
+### Cleanup (User-Anweisung: eigene Saetze loeschen)
+- Geloescht: 4 Quals (+4 Shares kaskadierend), 2 Produkte, 3 Kontakte.
+- RESTBEAND (6 Attendance + 5 Termine + 3 Kurse): 578-VR blockiert
+  Attendance-Delete ('cannot be deleted - correct them instead (closed
+  dates: programme owner with reason)'); Termine/Kurse per
+  Restrict-Lookup geschuetzt. SEITENEFFEKT: Kontakte wurden geloescht,
+  waehrend Attendance-Zeilen blieb/en -> 6 verwaiste Zeilen
+  (Contact__c=null, gemessen). Speicher-Wirkung vernachlaessigbar (~14
+  Saetze). RE-RUN-BASELINE: 6 verwaiste Is_Migrated-Zeilen existieren —
+  Post-Fix-Verify muss filtern (Fixtur-E-Mails oder CreatedDate).
+  Positiver Befund: 578-Guard funktioniert wie designed (migrierte
+  Historie ist loeschgeschuetzt).
+
+### Urteil
+ROT — Defekt SCRUM-585 (High, developer-agent, Sprint 101, Link
+'Relates' zu 582). 582 zurueck nach 'In Bearbeitung' / developer-agent.
+Nach Fix: Live-Re-Run (Skripte auf dem Branch) mit Re-Run-Baseline-
+Filter.
+
+### GEMESSENE FAKTEN diese Runde
+- Qual-Owner im Batch = Batch-Launcher (CLI) — owner-gerichtete Shares
+  materialisieren als RowCause=Owner/AccessLevel=All (21/21 Org-Shares,
+  0 Manual-Zeilen). Die Manual/Read-Code-Form materialisiert nur bei
+  Owner != Ziel.
+- 578-VR blockiert Attendance-Delete (auch fuer Admin) — 'correct
+  instead'; Loeschschutz fuer migrierte Historie wirkt.
+- Kontakt-Delete bei restenden Attendance-Kindern -> Contact__c=null an
+  Kindern (Lookup-Nullification) — Cleanup-Reihenfolge: Kinder, die
+  nicht loeschbar sind, halten auch die Eltern (Kontakte).
+
 ### commits
 - b8a6917 Test-Skripte (prep/run/verify)
-- (naechster) Notizen + Probe-Evidenz
+- a5e0f37 Prep-Produkt-Seeding + Verify comprehensive
+- (naechster) Notizen-Nachtrag + Cleanup-Skript
