@@ -210,4 +210,80 @@ private class SCRUM587DeviceReturnDeadlineTest {
         System.assertEquals(0, [SELECT COUNT() FROM Task WHERE WhatId = :returnId],
             'A fresh return is not overdue — no task.');
     }
+
+    // ---- Review-Befund PR #327: Late__c / Overdue__c POSITIVE --------------
+    // The rules existed twice (formula + Apex copy in the handler) and only
+    // the Apex copy was covered — a broken formula would have left the
+    // suite green. These tests assert the formula values themselves.
+    @isTest
+    static void lateAndOverdueFlagsArePositive() {
+        seedFixtures(); // Fristkunde account + device delivered 5 days ago
+        User svc = userByTag('svc');
+        // Second device of the SAME customer, delivered 60 days ago.
+        Product2 prod = [SELECT Id FROM Product2
+                         WHERE Name = 'SCRUM-587 Testprodukt Frist' LIMIT 1];
+        Delivered_Device__c lateDev = new Delivered_Device__c(
+            Customer__c = accountId,
+            Delivery_Date__c = Date.today().addDays(-60),
+            Product__c = prod.Id,
+            Serial_Number__c = 'S587-LATE-FLAG'
+        );
+        insert lateDev;
+
+        Id normalReturnId;
+        Id lateReturnId;
+        System.runAs(svc) {
+            Device_Return__c normal = new Device_Return__c(
+                Device__c = deviceId, Account__c = accountId,
+                Reason__c = 'Falsches_Modell', Notification_Date__c = Date.today());
+            insert normal;
+            normalReturnId = normal.Id;
+            Device_Return__c late = new Device_Return__c(
+                Device__c = lateDev.Id, Account__c = accountId,
+                Reason__c = 'Falsches_Modell', Notification_Date__c = Date.today());
+            insert late;
+            lateReturnId = late.Id;
+            // Arrival -> deadline = today + 5 working days (future).
+            normal.Status__c = 'Eingetroffen';
+            update normal;
+        }
+
+        // Late flag: positive for the 60-day-old device, negative in window.
+        List<Device_Return__c> flags = [SELECT Id, Late__c, Overdue__c
+                                        FROM Device_Return__c
+                                        WHERE Id IN :new List<Id>{ normalReturnId, lateReturnId }];
+        Map<Id, Device_Return__c> byId = new Map<Id, Device_Return__c>(flags);
+        System.assertEquals(true, byId.get(lateReturnId).Late__c,
+            'Late__c POSITIVE: notification 60 days after delivery.');
+        System.assertEquals(false, byId.get(normalReturnId).Late__c,
+            'Late__c negative inside the 30-day window.');
+        System.assertEquals(false, byId.get(normalReturnId).Overdue__c,
+            'Overdue__c false while the deadline is in the future.');
+
+        // Overdue flag: push the deadline into the past -> POSITIVE.
+        System.runAs(svc) {
+            Device_Return__c normal = [SELECT Status__c, Deadline_At__c
+                                       FROM Device_Return__c WHERE Id = :normalReturnId];
+            normal.Deadline_At__c = DateTime.now().addDays(-1);
+            update normal; // Edit-FLS on Deadline_At__c (ADR-8, Entry PS)
+        }
+        System.assertEquals(true,
+            [SELECT Overdue__c FROM Device_Return__c WHERE Id = :normalReturnId].Overdue__c,
+            'Overdue__c POSITIVE: deadline passed, status not terminal.');
+
+        // Terminal state switches Overdue off (formula clause).
+        System.runAs(svc) {
+            Device_Return__c decided = [SELECT Status__c, Deadline_At__c
+                                        FROM Device_Return__c WHERE Id = :normalReturnId];
+            decided.Status__c = 'Pruefung';
+            update decided;
+            decided.Status__c = 'Entschieden';
+            decided.Decision__c = 'Ablehnung';
+            decided.Decision_Reason__c = 'Nicht erstattet nach Pruefung.';
+            update decided;
+        }
+        System.assertEquals(false,
+            [SELECT Overdue__c FROM Device_Return__c WHERE Id = :normalReturnId].Overdue__c,
+            'Overdue__c false once decided (terminal).');
+    }
 }

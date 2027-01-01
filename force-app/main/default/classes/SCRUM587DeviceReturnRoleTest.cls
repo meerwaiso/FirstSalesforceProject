@@ -73,6 +73,10 @@ private class SCRUM587DeviceReturnRoleTest {
     static void makeData() {
         baseSetup();
         User svc = mkUser('svc', false);
+        // Second service user — AC2 must hold ACROSS user boundaries
+        // (Review-Befund PR #327: the uniqueness guard ran with sharing on
+        // OWD Private, so user B never saw user A's open return).
+        User svc2 = mkUser('svc2', false);
         User mgr = mkUser('mgr', true);
         // SETUP DML ONLY — business seeds live in the test methods
         // (seedFixtures), house MIXED_DML rule 438/442/483.
@@ -263,5 +267,33 @@ private class SCRUM587DeviceReturnRoleTest {
         System.assertEquals(true, DeviceReturnApprovalGuard.isServiceleitung(mgr.Id),
             'Service manager holds the discriminator PS.');
         System.assertEquals(false, DeviceReturnApprovalGuard.isServiceleitung(null));
+    }
+
+    // ---- AC2 across user boundaries (Review-Befund PR #327) ----------------
+    @isTest
+    static void ac2_duplicateBlockedAcrossUsers() {
+        seedFixtures(); // business seeds — see makeData comment
+        User svc = userByTag('svc');
+        User svc2 = userByTag('svc2');
+
+        Device_Return__c first = mkReturn(normalDeviceId, normalAccountId);
+        System.runAs(svc) {
+            insert first; // owner = svc, open
+        }
+        // B creates a second open return for the SAME device. OWD Private:
+        // B cannot see A's record through sharing — the guard must still
+        // block (without-sharing guard + View-All on Service_Entry).
+        Device_Return__c second = mkReturn(normalDeviceId, normalAccountId);
+        Boolean blocked = false;
+        System.runAs(svc2) {
+            try {
+                insert second;
+            } catch (DmlException e) {
+                blocked = true;
+            }
+        }
+        System.assert(blocked,
+            'AC2: a second open return for the same device must be blocked '
+                + 'across user boundaries.');
     }
 }

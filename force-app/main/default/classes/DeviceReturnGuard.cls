@@ -15,10 +15,18 @@
  *
  * Errors go through addError (house rule: never System.assert in production).
  *
+ * Sharing: WITHOUT sharing (Review-Befund PR #327 / AC2). The uniqueness
+ * invariant "one open return per device" is a data-integrity rule and must
+ * see every open return — on OWD Private a with-sharing guard lets user B
+ * create a duplicate that user A already owns. FLS still applies and is
+ * satisfied: Device__c is required (FLS-exempt), Is_Open__c is readable in
+ * every granting PS. House pattern: RecallDeadlineService / SCRUM428
+ * (automation context).
+ *
  * @author developer-agent
  * @date 2027-01-01
  */
-public with sharing class DeviceReturnGuard {
+public without sharing class DeviceReturnGuard {
 
     public static final String ST_ANGEKUENDIGT = 'Angekuendigt';
     public static final String ST_EINGETROFFEN = 'Eingetroffen';

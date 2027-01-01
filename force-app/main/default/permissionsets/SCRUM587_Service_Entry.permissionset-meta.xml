@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- SCRUM-587 Customer returns. Service-Mitarbeiter: Create/Edit auf
      Device_Return__c (kein Delete — Stornieren ist der Weg raus).
+     viewAllRecords=true (Review-Befund PR #327, ADR-7 + PO-CRUD: der
+     Prozess laeuft teamuebergreifend — A meldet an, B prueft; ohne View-All
+     sieht B die Retoure von A unter OWD Private nicht).
      ADR-8/Haus 459/505/550: Trigger-/Service-DML laeuft im FLS-Modus des
      agierenden Users -> Edit-FLS auch auf den im User-Kontext
      system-geschriebenen Feldern (Arrival_Date__c, Deadline_At__c,
@@ -10,7 +13,7 @@
      User-Kontext (Abweichung vom Design-PS-Table, begruendet in der
      Ticket-Kommentar-Übergabe). -->
 <PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
-    <description>SCRUM-587: Service-Mitarbeiter. Create/Edit auf Device_Return__c bis zur Entscheidung, kein Delete. Edit-FLS inkl. system-geschriebener Felder (ADR-8).</description>
+    <description>SCRUM-587: Service-Mitarbeiter. Create/Edit auf Device_Return__c bis zur Entscheidung, kein Delete, View-All fuer den teamuebergreifenden Prozess (ADR-7). Edit-FLS inkl. system-geschriebener Felder (ADR-8).</description>
     <objectPermissions>
         <allowCreate>true</allowCreate>
         <allowDelete>false</allowDelete>
@@ -18,7 +21,7 @@
         <allowRead>true</allowRead>
         <modifyAllRecords>false</modifyAllRecords>
         <object>Device_Return__c</object>
-        <viewAllRecords>false</viewAllRecords>
+        <viewAllRecords>true</viewAllRecords>
     </objectPermissions>
     <objectPermissions>
         <allowCreate>false</allowCreate>
