@@ -34,13 +34,17 @@ public with sharing class DeviceReturnApprovalGuard {
     }
 
     /**
-     * Called from the handler when a return moves to Entschieden with
-     * Decision Erstattung or Austausch. Throws when the acting user is not
-     * a service manager and the return is late or customer-fault.
+     * Called from the handler when a return moves to Entschieden. Blocks
+     * Erstattung/Austausch by a non-manager when the return is late or
+     * customer-fault. Rejection (Ablehnung) is open to ANY service employee
+     * (AC5) — the decision type is part of the rule, not just the flags.
      */
     public static void assertManagerOnly(Device_Return__c record, Boolean isLate) {
+        if (record.Decision__c != 'Erstattung' && record.Decision__c != 'Austausch') {
+            return; // Ablehnung: any service employee may decide it
+        }
         if (!isLate && !record.Customer_Fault__c) {
-            return; // rejection and normal refund/replacement: any service employee
+            return; // not late, no fault: refund/replacement open to anyone
         }
         if (!isServiceleitung(UserInfo.getUserId())) {
             throw new SecurityException('SCRUM-587: Erstattung oder Austausch '
