@@ -11,10 +11,11 @@ System.debug('582_OV|status=' + ov.status);
 for (QualificationOverviewController.ModelRow m : ov.models) {
     System.debug('582_OV_MODELL|' + m.modelName + '|head=' + m.headcount + '|gap=' + m.gapFlag);
 }
-// Migrierte Attendance (AC1)
+// Migrierte Attendance (AC1) -- Verwaiste-Baseline-Filter (6 Zeilen
+// Contact__c=null aus dem Cleanup von Lauf 1, SCRUM-582 notizen).
 List<Course_Attendance__c> att = [SELECT Contact__r.Email, Course_Date__r.Date__c,
     Course_Date__r.Course__r.Title__c, Attended__c, Result__c
-    FROM Course_Attendance__c WHERE Is_Migrated__c = true
+    FROM Course_Attendance__c WHERE Is_Migrated__c = true AND Contact__c != null
     ORDER BY Course_Date__r.Date__c];
 System.debug('582_MIG_ATT|' + att.size());
 for (Course_Attendance__c x : att) {
@@ -22,9 +23,12 @@ for (Course_Attendance__c x : att) {
         + '|' + x.Course_Date__r.Course__r.Title__c + '|att=' + x.Attended__c
         + '|res=' + x.Result__c);
 }
-// Migrierte Qualifikationen (AC3/AC4) + Shares in 578er-Form
+// Migrierte Qualifikationen (AC3/AC4) + Shares in 578er-Form.
+// Kurs-Titel im Output: Zeile 1 (Kurs A) vs. Zeile 8 (Kurs B) haben
+// gleiche E-Mail + gleiches VU -- der Kurs unterscheidet sie.
 List<Qualification__c> mig = [SELECT Contact__r.Email, Device_Model__r.Name, Valid_Until__c,
-                              Expiration_Reminded__c, Employer_Account__c
+                              Expiration_Reminded__c, Employer_Account__c,
+                              Course__r.Title__c
                               FROM Qualification__c WHERE Is_Migrated__c = true];
 System.debug('582_MIG_QUAL|' + mig.size());
 for (Qualification__c q : mig) {
@@ -36,7 +40,8 @@ for (Qualification__c q : mig) {
     }
     String empA = (q.Employer_Account__c == a.Id) ? 'A' : String.valueOf(q.Employer_Account__c);
     String mdl = (q.Device_Model__r == null) ? '-' : q.Device_Model__r.Name;
-    System.debug('582_MIG_Q|' + q.Contact__r.Email + '|' + mdl + '|VU=' + q.Valid_Until__c
+    System.debug('582_MIG_Q|' + q.Contact__r.Email + '|' + mdl + '|KURS=' + q.Course__r.Title__c
+        + '|VU=' + q.Valid_Until__c
         + '|REM=' + q.Expiration_Reminded__c + '|EMP=' + empA + '|' + detail);
 }
 // Vom Batch angelegte Kurse/Termine
