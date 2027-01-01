@@ -467,6 +467,38 @@ private class SCRUM580_QualificationOverviewTest {
         }
     }
 
+    @isTest
+    static void testScheduler_execute() {
+        User besitzer = mkUser('s1b');
+        grantPs(besitzer, 'SCRUM574_Training_Management');
+        User owner = mkUser('s1o');
+        grantPs(owner, 'SCRUM574_Training_Management');
+        List<Product2> models = modelle(besitzer);
+        Course__c kurs = mkKurs(besitzer, 'scheduler', 12, false);
+        Account konto = new Account(Name = 'c580 Scheduler AG',
+            OwnerId = owner.Id);
+        Contact p1 = new Contact(LastName = 'c580 Scheduler');
+        QualificationExpirationNotifier.sentInTest.clear();
+        System.runAs(owner) {
+            insert konto;
+            p1.AccountId = konto.Id;
+            insert p1;
+            insert mkQual(p1.Id, kurs.Id, models.get(0).Id, konto.Id,
+                Date.today().addDays(-10),
+                Date.today().addMonths(1), false);
+            Test.startTest();
+            new QualificationExpirationScheduler().execute(null);
+            Test.stopTest();
+            System.assertEquals(1,
+                QualificationExpirationNotifier.sentInTest.size(),
+                'Scheduler: execute starts den Batch und feuert');
+        }
+        List<Qualification__c> marked = [
+            SELECT Expiration_Reminded__c FROM Qualification__c];
+        System.assertEquals(1, marked.size(),
+            'Scheduler: Zeile nach Versand markiert');
+    }
+
     // ---- AC4: Empfaenger = aktueller Kontoeigentumer ------------------
 
     @isTest
