@@ -46,19 +46,38 @@ for (QualificationOverviewController.ModelRow m : ovB.models) {
     System.debug('580_OV_B_MODell|' + m.modelName + '|head=' + m.headcount + '|gap=' + m.gapFlag);
 }
 
-// --- FLS-Pfade (Personas aus scr580-e2e-personas.apex) ---
-User neg = [SELECT Id FROM User WHERE LastName = 'Res580Tneg' LIMIT 1];
-User pvi = [SELECT Id FROM User WHERE LastName = 'Res580Tpvi' LIMIT 1];
-QualificationOverviewController.Overview ovNeg = null;
-QualificationOverviewController.Overview ovPvi = null;
-System.runAs(neg) {
-    ovNeg = QualificationOverviewController.getOverview(a.Id);
+// --- FLS-Pfade mit EXISTIREDENDEN Usern (License-Limit: keine neuen
+//     User moeglich -- LICENSE_LIMIT_EXCEEDED gemessen):
+//     Meerwais = Admin, NICHT A-Owner -> FLS-Pfad (qualReadable).
+//     scr527.mgrb = Platform-User ohne Qualification-PS ->
+//     Verweigerung-Pfad; die Account-Query (USER_MODE) kann bei
+//     Platform-Usern eine Exception ausloesen -- beide Outcomes =
+//     keine Datenpreisgabe. Teil-FLS-Spalten-Gates (Viewer sieht nur
+//     erlaubte Spalten) = Dev-Evidenz testFls_overviewAccess. ---
+User flsUser = [SELECT Id FROM User WHERE Id = '005WU000017tBhRYAU'];
+User negUser = [SELECT Id FROM User WHERE Username = 'scr527.mgrb@resourceful-bear-6f1u4j.com'];
+String flsOutcome = '-';
+System.runAs(flsUser) {
+    try {
+        QualificationOverviewController.Overview ovFls =
+            QualificationOverviewController.getOverview(a.Id);
+        flsOutcome = 'status=' + ovFls.status + '|Zeilen=' + ovFls.models.size();
+    } catch (Exception e) {
+        flsOutcome = 'EXCEPTION|' + e.getMessage().substring(0, Math.min(100, e.getMessage().length()));
+    }
 }
-System.runAs(pvi) {
-    ovPvi = QualificationOverviewController.getOverview(a.Id);
+System.debug('580_OV_FLS|' + flsOutcome);
+String negOutcome = '-';
+System.runAs(negUser) {
+    try {
+        QualificationOverviewController.Overview ovNeg =
+            QualificationOverviewController.getOverview(a.Id);
+        negOutcome = 'status=' + ovNeg.status;
+    } catch (Exception e) {
+        negOutcome = 'EXCEPTION|' + e.getMessage().substring(0, Math.min(100, e.getMessage().length()));
+    }
 }
-System.debug('580_OV_NEG|status=' + ovNeg.status);
-System.debug('580_OV_PVI|status=' + ovPvi.status + '|Zeilen=' + ovPvi.models.size());
+System.debug('580_OV_NEG|' + negOutcome);
 
 // --- Batch manuell ---
 Database.executeBatch(new QualificationExpirationBatch());
