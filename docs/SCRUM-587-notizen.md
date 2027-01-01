@@ -143,3 +143,36 @@ Hart erkämpfte Befunde, damit sie eine Verdichtung überlebt. Stand: 2027-01-01
   Run); AC8 = E2E Related-List DOM; AC9 = E2E Report-Render + SOQL-Abgleich.
   AC5/6/10 UI nicht moeglich (beide echte User halten alle 5 PS, kein drittes
   License) — rolespezifische Zeilen laufen als runAs-Evidenz.
+- Report-IDs NUR ueber Standard-SOQL (`SELECT Id FROM Report WHERE
+  DeveloperName LIKE ...`, Haus 562): Tooling-SOQL UND REST tooling/query
+  liefern beide INVALID_TYPE fuer 'Report' (zweifach gemessen 2027-01-01).
+  Offene_Ruecksendungen = 00OWU00000SVdY12AL, Nach_Grund = 00OWU00000SVdY22AL.
+- Report-Definitionen read-back (retrieve): Offene = Filter Is_Open__c equals 1,
+  sortColumn Notification_Date__c Asc, timeFrame bis 2099-12-31 (Design-Kern
+  erfuellt). Nach_Grund = groupings Month(Notification) + Reason; die zweite
+  Gruppierung traegt dateGranularity=Day auf einem Picklist-Feld — harmlos
+  (Feld ist kein Datum), nicht beanstandet.
+- OWD Device_Return__c: Source-object-meta sharingModel=Private (Design-Kern);
+  Org-Seite nicht per SOQL lesbar — Org-Read-back bleibt DevOps-Step.
+- Seed-Fakten (gemessen): DLV-0002 Lieferung 25.11.2026, DLV-0003 05.12.2026,
+  DLV-0004 26.11.2026; Fixture RET-0001 (open, late F), RET-0002 (open, late T,
+  ovd T), RET-0003 (Storniert, closed). Time.valueOf existiert NICHT in Apex —
+  Time.newInstance(h,m,s,0).
+
+## Tester — Ergebnis (2027-01-01, Finale Run)
+- E2E --all: **3/3 passed** (Run 23:14, Log .e2e-run/logs/...-231413.log),
+  Smoke 2/2 davor gruen. Cleanup gemessen: Device_Return__c = 0 nach Lauf.
+- AC8 Befund: Inline-Sektion der Account-Seite rendert die Spalten
+  Status/Notification date/Reason/Late/Action — die Overdue-Spalte fehlt dort,
+  obwohl das Org-Layout sie im relatedLists-Feldkopf fuehrt (Org-Read-back
+  identisch zum Repo). In der dedizierten Related-List-Ansicht
+  (/lightning/r/Account/<id>/related/Ruecksendungen__r/view) stehen alle
+  Spalten inkl. Overdue. Spec massgeblich die View-Ansicht; Inline-Sektion
+  nur Schritt + Late. Befund an DevOps/PO gemeldet (Spaltenlimit der
+  Inline-Sektion ist Platform-Verhalten, kein Repo-Fehler).
+- AC9a Befund: AutoNumber vergibt nach Fixture-Loeschung keine Nummern neu
+  (RET-0013/14 statt RET-0001/02) — Specs duerfen Fixture-Namen nicht
+  hardcoden, Zeilen ueber Inhalt identifizieren. Sort-Caption im Report-Grid:
+  "Sorted by Notification date, oldest-to-newest Ascending" = AC9-Sortierung.
+- Related-List-Heading-Label ist "Ruecksendungen (N)" (Objekt-Label-Plural,
+  kleines r) — Regex case-insensitive, sonst 0 Treffer (kostete einen Lauf).
