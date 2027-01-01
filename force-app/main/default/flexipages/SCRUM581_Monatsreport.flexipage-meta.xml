@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<FlexiPage xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>SCRUM-581: AppPage fuer den Monatsreport Training (monthlyTrainingReport-LWC: Fill Rate, No-Show, Umsaetze, Gap-Liste). Platzierung (Tab/App) = Release-Org-Step via Setup-UI.</description>
+    <flexiPageRegions>
+        <itemInstances>
+            <componentInstance>
+                <componentName>monthlyTrainingReport</componentName>
+                <identifier>monthlyTrainingReport</identifier>
+            </componentInstance>
+        </itemInstances>
+        <name>main</name>
+        <type>Region</type>
+    </flexiPageRegions>
+    <masterLabel>SCRUM-581 Monatsreport Training</masterLabel>
+    <template>
+        <name>flexipage:defaultAppHomeTemplate</name>
+    </template>
+    <type>AppPage</type>
+</FlexiPage>

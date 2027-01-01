@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<LightningComponentBundle xmlns="http://soap.sforce.com/2006/04/metadata">
+    <apiVersion>62.0</apiVersion>
+    <isExposed>true</isExposed>
+    <masterLabel>Monatsreport Training</masterLabel>
+    <description>SCRUM-581: Monatsdashboard fuer die Geschaeftsleitung (Fuellgrade, No-Shows, Umsaetze getrennt, Gap-Liste). Zugriffs-Gate (PS-Mitgliedschaft SCRUM581_Management_Report) sitzt im Controller.</description>
+    <targets>
+        <target>lightning__AppPage</target>
+    </targets>
+</LightningComponentBundle>
