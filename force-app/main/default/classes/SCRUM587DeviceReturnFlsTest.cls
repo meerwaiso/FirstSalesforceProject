@@ -73,7 +73,11 @@ private class SCRUM587DeviceReturnFlsTest {
 
         User none = mkUser('none'); // KEIN 587-PS — Negativ-Fall
         noneUserId = none.Id;
+        // SETUP DML ONLY — business seeds + the two returns live in the
+        // test methods (seedFixtures), house MIXED_DML rule 438/442/483.
+    }
 
+    private static void seedFixtures() {
         // Own account: owned BY the sales user (O-3). Foreign account:
         // owned by the running user — the sales user must see nothing.
         Account own = new Account(Name = 'SCRUM-587 Vertriebskunde', OwnerId = salesUserId);
@@ -116,6 +120,7 @@ private class SCRUM587DeviceReturnFlsTest {
     // ---- AC10: sales sees own-account returns, read-only -------------------
     @isTest
     static void ac10_salesSeesOwnAccountReturnsReadOnly() {
+        seedFixtures(); // business seeds — see makeData comment
         User sales = [SELECT Id FROM User WHERE Id = :salesUserId];
         Integer ownRows;
         Boolean objectAccessible;
@@ -143,6 +148,7 @@ private class SCRUM587DeviceReturnFlsTest {
     // ---- AC10/negative: foreign account stays invisible --------------------
     @isTest
     static void ac10_salesOfOtherAccountSeesNothing() {
+        seedFixtures(); // business seeds — see makeData comment
         User sales = [SELECT Id FROM User WHERE Id = :salesUserId];
         Integer foreignRows;
         System.runAs(sales) {
@@ -157,6 +163,7 @@ private class SCRUM587DeviceReturnFlsTest {
     // ---- Negative: without any PS the object is inaccessible ---------------
     @isTest
     static void negative_noPsInaccessible() {
+        seedFixtures(); // business seeds — see makeData comment
         User none = [SELECT Id FROM User WHERE Id = :noneUserId];
         Boolean objectAccessible;
         Boolean statusReadable;
@@ -175,6 +182,7 @@ private class SCRUM587DeviceReturnFlsTest {
     // ---- Service entry can edit, sales cannot (field-level contrast) -------
     @isTest
     static void serviceEntryVsSalesEditContrast() {
+        seedFixtures(); // business seeds — see makeData comment
         User svc = [SELECT Id FROM User WHERE Id = :svcUserId];
         User sales = [SELECT Id FROM User WHERE Id = :salesUserId];
         Boolean svcDecisionUpdatable;

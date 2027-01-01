@@ -59,7 +59,11 @@ private class SCRUM587DeviceReturnDeadlineTest {
         insert new PermissionSetAssignment(
             AssigneeId = svc.Id, PermissionSetId = lookupPs('SCRUM587_Return_Read'));
         serviceUserId = svc.Id;
+        // SETUP DML ONLY — business seeds live in the test methods
+        // (seedFixtures), house MIXED_DML rule 438/442/483.
+    }
 
+    private static void seedFixtures() {
         Account a = new Account(Name = 'SCRUM-587 Fristkunde');
         insert a;
         accountId = a.Id;
@@ -78,6 +82,7 @@ private class SCRUM587DeviceReturnDeadlineTest {
     // ---- Fixed-date unit: Monday + 5 working days, no holiday -------------
     @isTest
     static void deadlineFiveWorkingDaysNoHoliday() {
+        seedFixtures(); // business seeds — see makeData comment
         // Precondition: no holiday inside the window — otherwise the org
         // data, not the code, moves the deadline. Feiertag__c measured 0
         // records (2027-01-01, Architect); fail loudly if that changed.
@@ -102,6 +107,7 @@ private class SCRUM587DeviceReturnDeadlineTest {
     // ---- O-1 fixture: a holiday shifts the deadline -----------------------
     @isTest
     static void deadlineHolidayShiftsDeadline() {
+        seedFixtures(); // business seeds — see makeData comment
         insert new Feiertag__c(
             Datum__c = Date.newInstance(2027, 1, 5),
             Bezeichnung__c = 'Test-Feiertag SCRUM-587'
@@ -116,6 +122,7 @@ private class SCRUM587DeviceReturnDeadlineTest {
     // ---- AC7: exactly one task, owner = record owner, never twice ---------
     @isTest
     static void ac7_oneReminderTaskNeverTwice() {
+        seedFixtures(); // business seeds — see makeData comment
         User svc = [SELECT Id FROM User WHERE Id = :serviceUserId];
         Id returnId;
         System.runAs(svc) {
@@ -165,6 +172,7 @@ private class SCRUM587DeviceReturnDeadlineTest {
     // ---- Not overdue: no task ---------------------------------------------
     @isTest
     static void ac7_notOverdueNoTask() {
+        seedFixtures(); // business seeds — see makeData comment
         User svc = [SELECT Id FROM User WHERE Id = :serviceUserId];
         Id returnId;
         System.runAs(svc) {

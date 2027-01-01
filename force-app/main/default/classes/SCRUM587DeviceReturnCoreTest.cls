@@ -57,9 +57,15 @@ private class SCRUM587DeviceReturnCoreTest {
         assign('SCRUM587_Return_Read', svc.Id);
         assign('SCRUM587_Service_Entry', svc.Id);
         serviceUserId = svc.Id;
+        // SETUP DML ONLY — business seeds live in the test methods
+        // (seedFixtures): @TestSetup is a separate transaction, and mixing
+        // setup DML (PSA) with non-setup DML (Account) in one transaction
+        // trips MIXED_DML_OPERATION (measured 2027-01-01, house 438/442/483).
+    }
 
-        // Business seeds (non-setup DML, system context — no setup DML after
-        // this point inside the test methods; MIXED_DML house rule).
+    private static void seedFixtures() {
+        // Business seeds (non-setup DML, system context — the test methods
+        // contain NO setup DML, so no mixed transaction).
         Account a = new Account(Name = 'SCRUM-587 Kunde A');
         insert a;
         accountId = a.Id;
@@ -102,6 +108,7 @@ private class SCRUM587DeviceReturnCoreTest {
     // ---- AC1: recording creates the return in status Angekuendigt ---------
     @isTest
     static void ac1_recordDefaultsAndSnapshot() {
+        seedFixtures(); // business seeds — see makeData comment
         User svc = [SELECT Id FROM User WHERE Id = :serviceUserId];
         Device_Return__c inserted;
         System.runAs(svc) {
@@ -122,6 +129,7 @@ private class SCRUM587DeviceReturnCoreTest {
     // ---- AC2: only devices of this customer; one open return per device ---
     @isTest
     static void ac2_foreignDeviceRejected() {
+        seedFixtures(); // business seeds — see makeData comment
         User svc = [SELECT Id FROM User WHERE Id = :serviceUserId];
         System.runAs(svc) {
             try {
@@ -137,6 +145,7 @@ private class SCRUM587DeviceReturnCoreTest {
 
     @isTest
     static void ac2_secondOpenReturnRejected() {
+        seedFixtures(); // business seeds — see makeData comment
         User svc = [SELECT Id FROM User WHERE Id = :serviceUserId];
         System.runAs(svc) {
             insert mkReturn(deviceId, accountId, null);
@@ -153,6 +162,7 @@ private class SCRUM587DeviceReturnCoreTest {
     // ---- AC3: reason "other" needs explanation; rejection needs reason ----
     @isTest
     static void ac3_otherReasonNeedsDetail() {
+        seedFixtures(); // business seeds — see makeData comment
         User svc = [SELECT Id FROM User WHERE Id = :serviceUserId];
         System.runAs(svc) {
             try {
@@ -174,6 +184,7 @@ private class SCRUM587DeviceReturnCoreTest {
 
     @isTest
     static void ac3_rejectionNeedsWrittenReason() {
+        seedFixtures(); // business seeds — see makeData comment
         User svc = [SELECT Id FROM User WHERE Id = :serviceUserId];
         System.runAs(svc) {
             Device_Return__c r = mkReturn(deviceId, accountId, null);
@@ -205,6 +216,7 @@ private class SCRUM587DeviceReturnCoreTest {
     // ---- AC3: steps cannot be skipped; cancel only before arrival ---------
     @isTest
     static void ac3_noSkippingSteps() {
+        seedFixtures(); // business seeds — see makeData comment
         User svc = [SELECT Id FROM User WHERE Id = :serviceUserId];
         System.runAs(svc) {
             Device_Return__c r = mkReturn(deviceId, accountId, null);
@@ -239,6 +251,7 @@ private class SCRUM587DeviceReturnCoreTest {
 
     @isTest
     static void ac3_cancelOnlyBeforeArrival() {
+        seedFixtures(); // business seeds — see makeData comment
         User svc = [SELECT Id FROM User WHERE Id = :serviceUserId];
         System.runAs(svc) {
             // Cancel from Angekuendigt: allowed.
@@ -269,6 +282,7 @@ private class SCRUM587DeviceReturnCoreTest {
     // ---- AC3: a decided return can no longer be changed -------------------
     @isTest
     static void ac3_decidedReturnLocked() {
+        seedFixtures(); // business seeds — see makeData comment
         User svc = [SELECT Id FROM User WHERE Id = :serviceUserId];
         System.runAs(svc) {
             Device_Return__c r = mkReturn(deviceId, accountId, null);
@@ -309,6 +323,7 @@ private class SCRUM587DeviceReturnCoreTest {
     // ---- AC1: insert with a non-default status is rejected ----------------
     @isTest
     static void ac1_insertWithAdvancedStatusRejected() {
+        seedFixtures(); // business seeds — see makeData comment
         User svc = [SELECT Id FROM User WHERE Id = :serviceUserId];
         System.runAs(svc) {
             Device_Return__c r = mkReturn(deviceId, accountId, null);
@@ -325,6 +340,7 @@ private class SCRUM587DeviceReturnCoreTest {
     // ---- Arrival stamps the SLA fields ------------------------------------
     @isTest
     static void arrivalSetsDateAndDeadline() {
+        seedFixtures(); // business seeds — see makeData comment
         User svc = [SELECT Id FROM User WHERE Id = :serviceUserId];
         System.runAs(svc) {
             Device_Return__c r = mkReturn(deviceId, accountId, null);
@@ -345,6 +361,7 @@ private class SCRUM587DeviceReturnCoreTest {
     // ---- Bulkification: 200 returns in one event ---------------------------
     @isTest
     static void bulk200() {
+        seedFixtures(); // business seeds — see makeData comment
         User svc = [SELECT Id FROM User WHERE Id = :serviceUserId];
         String prodName = 'SCRUM-587 Testprodukt';
         Id prodId = [SELECT Id FROM Product2 WHERE Name = :prodName LIMIT 1].Id;

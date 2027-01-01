@@ -69,7 +69,11 @@ private class SCRUM587DeviceReturnRoleTest {
         svcUserId = svc.Id;
         User mgr = mkUser('mgr', true);
         mgrUserId = mgr.Id;
+        // SETUP DML ONLY — business seeds live in the test methods
+        // (seedFixtures), house MIXED_DML rule 438/442/483.
+    }
 
+    private static void seedFixtures() {
         // Late account: device delivered 60 days ago, notified today.
         Account lateAcc = new Account(Name = 'SCRUM-587 Spaetkunde');
         insert lateAcc;
@@ -145,6 +149,7 @@ private class SCRUM587DeviceReturnRoleTest {
     // ---- AC5: late return — refund/replacement manager-only ----------------
     @isTest
     static void ac5_lateRefundManagerOnly() {
+        seedFixtures(); // business seeds — see makeData comment
         User svc = [SELECT Id FROM User WHERE Id = :svcUserId];
         User mgr = [SELECT Id FROM User WHERE Id = :mgrUserId];
 
@@ -189,6 +194,7 @@ private class SCRUM587DeviceReturnRoleTest {
     // ---- AC5: non-late return — refund by any service employee -------------
     @isTest
     static void ac5_normalRefundAnyEmployee() {
+        seedFixtures(); // business seeds — see makeData comment
         User svc = [SELECT Id FROM User WHERE Id = :svcUserId];
         System.runAs(svc) {
             Device_Return__c r = mkReturn(normalDeviceId, normalAccountId);
@@ -207,6 +213,7 @@ private class SCRUM587DeviceReturnRoleTest {
     // ---- AC6: customer-fault damage — same manager-only rule ---------------
     @isTest
     static void ac6_customerFaultManagerOnly() {
+        seedFixtures(); // business seeds — see makeData comment
         User svc = [SELECT Id FROM User WHERE Id = :svcUserId];
         User mgr = [SELECT Id FROM User WHERE Id = :mgrUserId];
 
@@ -242,6 +249,7 @@ private class SCRUM587DeviceReturnRoleTest {
     // ---- PSA guard unit: isServiceleitung ----------------------------------
     @isTest
     static void psaGuardUnit() {
+        seedFixtures(); // business seeds — see makeData comment
         User svc = [SELECT Id FROM User WHERE Id = :svcUserId];
         User mgr = [SELECT Id FROM User WHERE Id = :mgrUserId];
         System.assertEquals(false, DeviceReturnApprovalGuard.isServiceleitung(svc.Id),
