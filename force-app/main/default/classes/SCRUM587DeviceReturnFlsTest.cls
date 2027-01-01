@@ -18,9 +18,6 @@
 private class SCRUM587DeviceReturnFlsTest {
 
     private static Profile stdProfile;
-    private static Id svcUserId;
-    private static Id salesUserId;
-    private static Id noneUserId;
     private static Id ownAccountId;
     private static Id foreignAccountId;
     private static Id ownDeviceId;
@@ -28,6 +25,15 @@ private class SCRUM587DeviceReturnFlsTest {
 
     private static void baseSetup() {
         stdProfile = [SELECT Id FROM Profile WHERE Name = 'Standard User' LIMIT 1];
+    }
+
+    /** Fixture user by tag — @TestSetup statics do NOT survive into the
+     *  test method (measured 2027-01-01), so re-query by LastName. */
+    private static User userByTag(String tag) {
+        String ln = 'SCRUM-587 ' + tag;
+        List<User> found = [SELECT Id FROM User WHERE LastName = :ln LIMIT 1];
+        System.assert(!found.isEmpty(), 'fixture user missing: ' + ln);
+        return found[0];
     }
 
     private static User mkUser(String n) {
@@ -64,15 +70,12 @@ private class SCRUM587DeviceReturnFlsTest {
         User svc = mkUser('svc');
         assign('SCRUM587_Return_Read', svc.Id);
         assign('SCRUM587_Service_Entry', svc.Id);
-        svcUserId = svc.Id;
 
         User sales = mkUser('sales');
         assign('SCRUM587_Return_Read', sales.Id);
         assign('SCRUM587_Vertrieb_Read', sales.Id);
-        salesUserId = sales.Id;
 
         User none = mkUser('none'); // KEIN 587-PS — Negativ-Fall
-        noneUserId = none.Id;
         // SETUP DML ONLY — business seeds + the two returns live in the
         // test methods (seedFixtures), house MIXED_DML rule 438/442/483.
     }
@@ -80,7 +83,7 @@ private class SCRUM587DeviceReturnFlsTest {
     private static void seedFixtures() {
         // Own account: owned BY the sales user (O-3). Foreign account:
         // owned by the running user — the sales user must see nothing.
-        Account own = new Account(Name = 'SCRUM-587 Vertriebskunde', OwnerId = salesUserId);
+        Account own = new Account(Name = 'SCRUM-587 Vertriebskunde', OwnerId = userByTag('sales').Id);
         insert own;
         ownAccountId = own.Id;
         Account foreign = new Account(Name = 'SCRUM-587 Fremdkunde');
@@ -106,7 +109,7 @@ private class SCRUM587DeviceReturnFlsTest {
         insert dForeign;
         foreignDeviceId = dForeign.Id;
 
-        User svcRec = [SELECT Id FROM User WHERE Id = :svcUserId];
+        User svcRec = userByTag('svc');
         System.runAs(svcRec) {
             insert new Device_Return__c(
                 Device__c = ownDeviceId, Account__c = ownAccountId,
@@ -121,7 +124,7 @@ private class SCRUM587DeviceReturnFlsTest {
     @isTest
     static void ac10_salesSeesOwnAccountReturnsReadOnly() {
         seedFixtures(); // business seeds — see makeData comment
-        User sales = [SELECT Id FROM User WHERE Id = :salesUserId];
+        User sales = userByTag('sales');
         Integer ownRows;
         Boolean objectAccessible;
         Boolean lateReadable;
@@ -149,7 +152,7 @@ private class SCRUM587DeviceReturnFlsTest {
     @isTest
     static void ac10_salesOfOtherAccountSeesNothing() {
         seedFixtures(); // business seeds — see makeData comment
-        User sales = [SELECT Id FROM User WHERE Id = :salesUserId];
+        User sales = userByTag('sales');
         Integer foreignRows;
         System.runAs(sales) {
             foreignRows = [SELECT COUNT() FROM Device_Return__c
@@ -164,7 +167,7 @@ private class SCRUM587DeviceReturnFlsTest {
     @isTest
     static void negative_noPsInaccessible() {
         seedFixtures(); // business seeds — see makeData comment
-        User none = [SELECT Id FROM User WHERE Id = :noneUserId];
+        User none = userByTag('none');
         Boolean objectAccessible;
         Boolean statusReadable;
         System.runAs(none) {
@@ -183,8 +186,8 @@ private class SCRUM587DeviceReturnFlsTest {
     @isTest
     static void serviceEntryVsSalesEditContrast() {
         seedFixtures(); // business seeds — see makeData comment
-        User svc = [SELECT Id FROM User WHERE Id = :svcUserId];
-        User sales = [SELECT Id FROM User WHERE Id = :salesUserId];
+        User svc = userByTag('svc');
+        User sales = userByTag('sales');
         Boolean svcDecisionUpdatable;
         Boolean salesDecisionUpdatable;
         System.runAs(svc) {

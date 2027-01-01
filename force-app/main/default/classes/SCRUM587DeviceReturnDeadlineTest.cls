@@ -19,12 +19,20 @@
 private class SCRUM587DeviceReturnDeadlineTest {
 
     private static Profile stdProfile;
-    private static Id serviceUserId;
     private static Id accountId;
     private static Id deviceId;
 
     private static void baseSetup() {
         stdProfile = [SELECT Id FROM Profile WHERE Name = 'Standard User' LIMIT 1];
+    }
+
+    /** Fixture user by tag — @TestSetup statics do NOT survive into the
+     *  test method (measured 2027-01-01), so re-query by LastName. */
+    private static User userByTag(String tag) {
+        String ln = 'SCRUM-587 ' + tag;
+        List<User> found = [SELECT Id FROM User WHERE LastName = :ln LIMIT 1];
+        System.assert(!found.isEmpty(), 'fixture user missing: ' + ln);
+        return found[0];
     }
 
     private static User mkUser(String n) {
@@ -58,7 +66,6 @@ private class SCRUM587DeviceReturnDeadlineTest {
             AssigneeId = svc.Id, PermissionSetId = lookupPs('SCRUM587_Service_Entry'));
         insert new PermissionSetAssignment(
             AssigneeId = svc.Id, PermissionSetId = lookupPs('SCRUM587_Return_Read'));
-        serviceUserId = svc.Id;
         // SETUP DML ONLY — business seeds live in the test methods
         // (seedFixtures), house MIXED_DML rule 438/442/483.
     }
@@ -123,7 +130,7 @@ private class SCRUM587DeviceReturnDeadlineTest {
     @isTest
     static void ac7_oneReminderTaskNeverTwice() {
         seedFixtures(); // business seeds — see makeData comment
-        User svc = [SELECT Id FROM User WHERE Id = :serviceUserId];
+        User svc = userByTag('svc');
         Id returnId;
         System.runAs(svc) {
             Device_Return__c r = new Device_Return__c(
@@ -173,7 +180,7 @@ private class SCRUM587DeviceReturnDeadlineTest {
     @isTest
     static void ac7_notOverdueNoTask() {
         seedFixtures(); // business seeds — see makeData comment
-        User svc = [SELECT Id FROM User WHERE Id = :serviceUserId];
+        User svc = userByTag('svc');
         Id returnId;
         System.runAs(svc) {
             Device_Return__c r = new Device_Return__c(

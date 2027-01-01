@@ -12,7 +12,6 @@
 private class SCRUM587DeviceReturnCoreTest {
 
     private static Profile stdProfile;
-    private static Id serviceUserId;
     private static Id accountId;
     private static Id deviceId;
     private static Id otherAccountId;
@@ -20,6 +19,15 @@ private class SCRUM587DeviceReturnCoreTest {
 
     private static void baseSetup() {
         stdProfile = [SELECT Id FROM Profile WHERE Name = 'Standard User' LIMIT 1];
+    }
+
+    /** Fixture user by tag — @TestSetup statics do NOT survive into the
+     *  test method (measured 2027-01-01), so re-query by LastName. */
+    private static User userByTag(String tag) {
+        String ln = 'SCRUM-587 ' + tag;
+        List<User> found = [SELECT Id FROM User WHERE LastName = :ln LIMIT 1];
+        System.assert(!found.isEmpty(), 'fixture user missing: ' + ln);
+        return found[0];
     }
 
     private static User mkUser(String n) {
@@ -56,11 +64,10 @@ private class SCRUM587DeviceReturnCoreTest {
         User svc = mkUser('svc');
         assign('SCRUM587_Return_Read', svc.Id);
         assign('SCRUM587_Service_Entry', svc.Id);
-        serviceUserId = svc.Id;
-        // SETUP DML ONLY — business seeds live in the test methods
-        // (seedFixtures): @TestSetup is a separate transaction, and mixing
-        // setup DML (PSA) with non-setup DML (Account) in one transaction
-        // trips MIXED_DML_OPERATION (measured 2027-01-01, house 438/442/483).
+        // BEFUND (gemessen 2027-01-01, Probe zzDebug): @TestSetup-Records
+        // überleben in die Testmethode, aber STATIC-Variablen NICHT (pro
+        // Phase neue Klasseninstanz). Fixture-User werden deshalb in der
+        // Methode per LastName neu queried (userByTag), nicht über static.
     }
 
     private static void seedFixtures() {
@@ -109,7 +116,7 @@ private class SCRUM587DeviceReturnCoreTest {
     @isTest
     static void ac1_recordDefaultsAndSnapshot() {
         seedFixtures(); // business seeds — see makeData comment
-        User svc = [SELECT Id FROM User WHERE Id = :serviceUserId];
+        User svc = userByTag('svc');
         Device_Return__c inserted;
         System.runAs(svc) {
             Device_Return__c r = mkReturn(deviceId, accountId, null);
@@ -130,7 +137,7 @@ private class SCRUM587DeviceReturnCoreTest {
     @isTest
     static void ac2_foreignDeviceRejected() {
         seedFixtures(); // business seeds — see makeData comment
-        User svc = [SELECT Id FROM User WHERE Id = :serviceUserId];
+        User svc = userByTag('svc');
         System.runAs(svc) {
             try {
                 // Device of customer B, but account A is set (account context).
@@ -146,7 +153,7 @@ private class SCRUM587DeviceReturnCoreTest {
     @isTest
     static void ac2_secondOpenReturnRejected() {
         seedFixtures(); // business seeds — see makeData comment
-        User svc = [SELECT Id FROM User WHERE Id = :serviceUserId];
+        User svc = userByTag('svc');
         System.runAs(svc) {
             insert mkReturn(deviceId, accountId, null);
             try {
@@ -163,7 +170,7 @@ private class SCRUM587DeviceReturnCoreTest {
     @isTest
     static void ac3_otherReasonNeedsDetail() {
         seedFixtures(); // business seeds — see makeData comment
-        User svc = [SELECT Id FROM User WHERE Id = :serviceUserId];
+        User svc = userByTag('svc');
         System.runAs(svc) {
             try {
                 Device_Return__c r = mkReturn(deviceId, accountId, null);
@@ -185,7 +192,7 @@ private class SCRUM587DeviceReturnCoreTest {
     @isTest
     static void ac3_rejectionNeedsWrittenReason() {
         seedFixtures(); // business seeds — see makeData comment
-        User svc = [SELECT Id FROM User WHERE Id = :serviceUserId];
+        User svc = userByTag('svc');
         System.runAs(svc) {
             Device_Return__c r = mkReturn(deviceId, accountId, null);
             insert r;
@@ -217,7 +224,7 @@ private class SCRUM587DeviceReturnCoreTest {
     @isTest
     static void ac3_noSkippingSteps() {
         seedFixtures(); // business seeds — see makeData comment
-        User svc = [SELECT Id FROM User WHERE Id = :serviceUserId];
+        User svc = userByTag('svc');
         System.runAs(svc) {
             Device_Return__c r = mkReturn(deviceId, accountId, null);
             insert r;
@@ -252,7 +259,7 @@ private class SCRUM587DeviceReturnCoreTest {
     @isTest
     static void ac3_cancelOnlyBeforeArrival() {
         seedFixtures(); // business seeds — see makeData comment
-        User svc = [SELECT Id FROM User WHERE Id = :serviceUserId];
+        User svc = userByTag('svc');
         System.runAs(svc) {
             // Cancel from Angekuendigt: allowed.
             Device_Return__c r1 = mkReturn(deviceId, accountId, null);
@@ -283,7 +290,7 @@ private class SCRUM587DeviceReturnCoreTest {
     @isTest
     static void ac3_decidedReturnLocked() {
         seedFixtures(); // business seeds — see makeData comment
-        User svc = [SELECT Id FROM User WHERE Id = :serviceUserId];
+        User svc = userByTag('svc');
         System.runAs(svc) {
             Device_Return__c r = mkReturn(deviceId, accountId, null);
             insert r;
@@ -324,7 +331,7 @@ private class SCRUM587DeviceReturnCoreTest {
     @isTest
     static void ac1_insertWithAdvancedStatusRejected() {
         seedFixtures(); // business seeds — see makeData comment
-        User svc = [SELECT Id FROM User WHERE Id = :serviceUserId];
+        User svc = userByTag('svc');
         System.runAs(svc) {
             Device_Return__c r = mkReturn(deviceId, accountId, null);
             r.Status__c = 'Eingetroffen';
@@ -341,7 +348,7 @@ private class SCRUM587DeviceReturnCoreTest {
     @isTest
     static void arrivalSetsDateAndDeadline() {
         seedFixtures(); // business seeds — see makeData comment
-        User svc = [SELECT Id FROM User WHERE Id = :serviceUserId];
+        User svc = userByTag('svc');
         System.runAs(svc) {
             Device_Return__c r = mkReturn(deviceId, accountId, null);
             insert r;
@@ -362,7 +369,7 @@ private class SCRUM587DeviceReturnCoreTest {
     @isTest
     static void bulk200() {
         seedFixtures(); // business seeds — see makeData comment
-        User svc = [SELECT Id FROM User WHERE Id = :serviceUserId];
+        User svc = userByTag('svc');
         String prodName = 'SCRUM-587 Testprodukt';
         Id prodId = [SELECT Id FROM Product2 WHERE Name = :prodName LIMIT 1].Id;
         List<Delivered_Device__c> devices = new List<Delivered_Device__c>();

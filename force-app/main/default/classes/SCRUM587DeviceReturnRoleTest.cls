@@ -16,8 +16,6 @@
 private class SCRUM587DeviceReturnRoleTest {
 
     private static Profile stdProfile;
-    private static Id svcUserId;    // service employee, NO Serviceleitung
-    private static Id mgrUserId;    // service manager, WITH Serviceleitung
     private static Id lateAccountId;
     private static Id lateDeviceId;
     private static Id normalAccountId;
@@ -27,6 +25,15 @@ private class SCRUM587DeviceReturnRoleTest {
 
     private static void baseSetup() {
         stdProfile = [SELECT Id FROM Profile WHERE Name = 'Standard User' LIMIT 1];
+    }
+
+    /** Fixture user by tag — @TestSetup statics do NOT survive into the
+     *  test method (measured 2027-01-01), so re-query by LastName. */
+    private static User userByTag(String tag) {
+        String ln = 'SCRUM-587 ' + tag;
+        List<User> found = [SELECT Id FROM User WHERE LastName = :ln LIMIT 1];
+        System.assert(!found.isEmpty(), 'fixture user missing: ' + ln);
+        return found[0];
     }
 
     private static User mkUser(String n, Boolean manager) {
@@ -66,9 +73,7 @@ private class SCRUM587DeviceReturnRoleTest {
     static void makeData() {
         baseSetup();
         User svc = mkUser('svc', false);
-        svcUserId = svc.Id;
         User mgr = mkUser('mgr', true);
-        mgrUserId = mgr.Id;
         // SETUP DML ONLY — business seeds live in the test methods
         // (seedFixtures), house MIXED_DML rule 438/442/483.
     }
@@ -150,8 +155,8 @@ private class SCRUM587DeviceReturnRoleTest {
     @isTest
     static void ac5_lateRefundManagerOnly() {
         seedFixtures(); // business seeds — see makeData comment
-        User svc = [SELECT Id FROM User WHERE Id = :svcUserId];
-        User mgr = [SELECT Id FROM User WHERE Id = :mgrUserId];
+        User svc = userByTag('svc');
+        User mgr = userByTag('mgr');
 
         // Service employee (no Serviceleitung): must be blocked.
         System.runAs(svc) {
@@ -195,7 +200,7 @@ private class SCRUM587DeviceReturnRoleTest {
     @isTest
     static void ac5_normalRefundAnyEmployee() {
         seedFixtures(); // business seeds — see makeData comment
-        User svc = [SELECT Id FROM User WHERE Id = :svcUserId];
+        User svc = userByTag('svc');
         System.runAs(svc) {
             Device_Return__c r = mkReturn(normalDeviceId, normalAccountId);
             insert r;
@@ -214,8 +219,8 @@ private class SCRUM587DeviceReturnRoleTest {
     @isTest
     static void ac6_customerFaultManagerOnly() {
         seedFixtures(); // business seeds — see makeData comment
-        User svc = [SELECT Id FROM User WHERE Id = :svcUserId];
-        User mgr = [SELECT Id FROM User WHERE Id = :mgrUserId];
+        User svc = userByTag('svc');
+        User mgr = userByTag('mgr');
 
         System.runAs(svc) {
             Device_Return__c r = mkReturn(faultDeviceId, normalAccountId);
@@ -250,8 +255,8 @@ private class SCRUM587DeviceReturnRoleTest {
     @isTest
     static void psaGuardUnit() {
         seedFixtures(); // business seeds — see makeData comment
-        User svc = [SELECT Id FROM User WHERE Id = :svcUserId];
-        User mgr = [SELECT Id FROM User WHERE Id = :mgrUserId];
+        User svc = userByTag('svc');
+        User mgr = userByTag('mgr');
         System.assertEquals(false, DeviceReturnApprovalGuard.isServiceleitung(svc.Id),
             'Service employee does not hold the discriminator PS.');
         System.assertEquals(true, DeviceReturnApprovalGuard.isServiceleitung(mgr.Id),
