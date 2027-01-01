@@ -106,8 +106,10 @@ public with sharing class QualificationOverviewController {
                 fld.get('Valid_From__c').getDescribe().isAccessible();
             Boolean untilVisible =
                 fld.get('Valid_Until__c').getDescribe().isAccessible();
-            // Daten im SYSTEM_MODE (umgeht Private OWD) - Scoping über
-            // das Contact-Feld (Source of Truth), EIN Query.
+            // Daten im SYSTEM_MODE (umgeht Private OWD und die
+            // User-FLS des anfragenden Owners - das Gate sitzt oben im
+            // Controller; Scoping über das Contact-Feld (Source of
+            // Truth), EIN Query.
             List<Qualification__c> rows = [
                 SELECT Id, Contact__c, Contact__r.Name, Device_Model__c,
                        Device_Model__r.Name, Valid_From__c, Valid_Until__c,

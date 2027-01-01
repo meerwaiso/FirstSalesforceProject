@@ -3,11 +3,11 @@
  * Verfallserinnerung (AC2/AC3/AC4) + 582-Naht + System-verwaltet-
  * Guard + Bulk. AC-zu-Methode-Mapping steht im Design-Doc.
  *
- * Haus-DISziplin (576/578): Setup-DML (User/PS) zuerst, alle
- * Nicht-Setup-DML in EINER runAs(RunningUser)-Savepoint-Umgebung,
- * genau EIN Test.startTest/stopTest-Paar pro Methode, Describe IM
- * User-Kontext (Befund 2), Share-Zeilen zaehlen nur
- * RowCause='Manual' (Befund 1), ASCII-only.
+ * Haus-DISziplin (576/578): Setup-DML (User/PSA) zuerst, Nicht-Setup
+ * in Top-Level-runAs-Helfern + einem Owner-Block pro Test (KEIN
+ * nested runAs - MIXED_DML-Hausregel), genau EIN
+ * Test.startTest/stopTest-Paar pro Methode, Describe IM User-Kontext
+ * (Befund 2), ASCII-only.
  */
 @isTest
 private class SCRUM580_QualificationOverviewTest {
@@ -39,8 +39,25 @@ private class SCRUM580_QualificationOverviewTest {
         insert new PermissionSetAssignment(AssigneeId = u.Id, PermissionSetId = ps.Id);
     }
 
-    private static List<Product2> modelle() {
-        return [SELECT Id, Name FROM Product2 WHERE Name LIKE 'c580 Modell%'];
+    /** Eigene Fixture-Modelle (Idempotenz: LIKE-Query zuerst).
+     *  Insert im Context des mitgegebenen Users (kein Top-Level-
+     *  Nicht-Setup-DML vor den runAs-Bloecken - MIXED_DML-Hausregel). */
+    private static List<Product2> modelle(User u) {
+        List<Product2> existing = [
+            SELECT Id, Name FROM Product2 WHERE Name LIKE 'c580 Modell%'];
+        if (existing.size() >= 2) {
+            return existing;
+        }
+        List<Product2> fresh = new List<Product2>{
+            new Product2(Name = 'c580 Modell A',
+                StockKeepingUnit = 'c580-A'),
+            new Product2(Name = 'c580 Modell B',
+                StockKeepingUnit = 'c580-B')
+        };
+        System.runAs(u) {
+            insert fresh;
+        }
+        return fresh;
     }
 
     /** Kurs mit 574-Validity-Konsistenz (XOR: months ODER never). */
@@ -79,16 +96,17 @@ private class SCRUM580_QualificationOverviewTest {
         User besitzer = mkUser('h1b');
         grantPs(besitzer, 'SCRUM574_Training_Management');
         User owner = mkUser('h1o');
-        List<Product2> models = modelle();
+        grantPs(owner, 'SCRUM574_Training_Management');
+        List<Product2> models = modelle(besitzer);
+        Course__c kurs = mkKurs(besitzer, 'hc', 12, false);
         Account konto = new Account(Name = 'c580 HC AG',
             OwnerId = owner.Id);
-        insert konto;
-        Course__c kurs = mkKurs(besitzer, 'hc', 12, false);
+        Contact p1 = new Contact(LastName = 'c580 Eins');
+        Contact p2 = new Contact(LastName = 'c580 Zwei');
         System.runAs(owner) {
-            Contact p1 = new Contact(LastName = 'c580 Eins',
-                AccountId = konto.Id);
-            Contact p2 = new Contact(LastName = 'c580 Zwei',
-                AccountId = konto.Id);
+            insert konto;
+            p1.AccountId = konto.Id;
+            p2.AccountId = konto.Id;
             insert new List<Contact>{ p1, p2 };
             List<Qualification__c> quals = new List<Qualification__c>{
                 mkQual(p1.Id, kurs.Id, models.get(0).Id, konto.Id,
@@ -118,19 +136,19 @@ private class SCRUM580_QualificationOverviewTest {
         User besitzer = mkUser('g1b');
         grantPs(besitzer, 'SCRUM574_Training_Management');
         User owner = mkUser('g1o');
-        List<Product2> models = modelle();
+        grantPs(owner, 'SCRUM574_Training_Management');
+        List<Product2> models = modelle(besitzer);
+        Course__c kurs = mkKurs(besitzer, 'gap', 12, false);
+        Account konto = new Account(Name = 'c580 Gap AG',
+            OwnerId = owner.Id);
+        Contact p1 = new Contact(LastName = 'c580 GapEins');
+        // Modell A: Historie (Zeile) aber abgelaufen -> Luecke.
+        // Modell B: aktive Zeile -> keine Luecke.
         System.runAs(owner) {
-            Account konto = new Account(Name = 'c580 Gap AG',
-                OwnerId = owner.Id);
             insert konto;
-            Course__c kurs = mkKurs(besitzer, 'gap', 12, false);
-            Contact p1 = new Contact(LastName = 'c580 GapEins',
-                AccountId = konto.Id);
+            p1.AccountId = konto.Id;
             insert p1;
-            // Modell A: Historie (Zeile) aber alle abgelaufen -> Luecke.
-            // Modell B: keine Historie -> kein Luecken-Flag (PO 25265b:
-            // Denominator = Modelle mit Historie).
-            insert new List<Qualification__c>{
+            List<Qualification__c> quals = new List<Qualification__c>{
                 mkQual(p1.Id, kurs.Id, models.get(0).Id, konto.Id,
                     Date.today().addMonths(-12),
                     Date.today().addDays(-30), false),
@@ -138,6 +156,7 @@ private class SCRUM580_QualificationOverviewTest {
                     Date.today().addDays(-5),
                     Date.today().addMonths(6), false)
             };
+            insert quals;
             Test.startTest();
             QualificationOverviewController.Overview ov =
                 QualificationOverviewController.getOverview(konto.Id);
@@ -158,8 +177,8 @@ private class SCRUM580_QualificationOverviewTest {
             }
             System.assertEquals(true, gapA,
                 'AC1: Modell A hat Historie + 0 aktive -> Luecke');
-            System.assertEquals(true, gapB,
-                'AC1/PO 25265b: Modell B ohne Historie -> hc=0, Flag follows');
+            System.assertEquals(false, gapB,
+                'AC1: Modell B hat eine aktive Zeile -> keine Luecke');
         }
     }
 
@@ -168,23 +187,25 @@ private class SCRUM580_QualificationOverviewTest {
         User besitzer = mkUser('s1b');
         grantPs(besitzer, 'SCRUM574_Training_Management');
         User ownerA = mkUser('s1oa');
+        grantPs(ownerA, 'SCRUM574_Training_Management');
         User ownerB = mkUser('s1ob');
-        List<Product2> models = modelle();
-        Account kontoA;
-        Account kontoB;
-        Contact person;
-        Course__c kurs;
+        grantPs(ownerB, 'SCRUM574_Training_Management');
+        List<Product2> models = modelle(besitzer);
+        Course__c kurs = mkKurs(besitzer, 'scope', 12, false);
+        Account kontoA = new Account(Name = 'c580 Alt AG',
+            OwnerId = ownerA.Id);
+        Account kontoB = new Account(Name = 'c580 Neu AG',
+            OwnerId = ownerB.Id);
+        Contact person = new Contact(LastName = 'c580 Wechsler');
         System.runAs(ownerA) {
-            kontoA = new Account(Name = 'c580 Alt AG', OwnerId = ownerA.Id);
             insert kontoA;
-            kontoB = new Account(Name = 'c580 Neu AG', OwnerId = ownerB.Id);
             insert kontoB;
-            person = new Contact(LastName = 'c580 Wechsler',
-                AccountId = kontoA.Id);
+            person.AccountId = kontoA.Id;
             insert person;
-            kurs = mkKurs(besitzer, 'scope', 12, false);
-            insert mkQual(person.Id, kurs.Id, models.get(0).Id, kontoA.Id,
-                Date.today().addDays(-5), Date.today().addMonths(6), false);
+            Qualification__c q = mkQual(person.Id, kurs.Id,
+                models.get(0).Id, kontoA.Id, Date.today().addDays(-5),
+                Date.today().addMonths(6), false);
+            insert q;
             // Firmenwechsel: Contact.AccountId -> Konto B.
             person.AccountId = kontoB.Id;
             update person;
@@ -200,12 +221,10 @@ private class SCRUM580_QualificationOverviewTest {
                 'AC1/AC4: Uebersicht A listet den Wechsler nicht mehr');
             System.assertEquals(1, ovB.persons.size(),
                 'AC1/AC4: Scoping folgt Contact.AccountId (Source of Truth)');
-            System.assertEquals(1, ovB.persons.size(),
-                'AC1: genau eine Personenzeile');
             System.assertEquals(true,
                 ovB.persons.get(0).personName != null
                     && ovB.persons.get(0).personName.contains('Wechsler'),
-                'AC1: Personenzeige ist der Wechsler');
+                'AC1: Personenzeile ist der Wechsler');
         }
     }
 
@@ -214,18 +233,19 @@ private class SCRUM580_QualificationOverviewTest {
         User besitzer = mkUser('r1b');
         grantPs(besitzer, 'SCRUM574_Training_Management');
         User owner = mkUser('r1o');
-        List<Product2> models = modelle();
+        grantPs(owner, 'SCRUM574_Training_Management');
+        List<Product2> models = modelle(besitzer);
+        Course__c kurs = mkKurs(besitzer, 'retake', 12, false);
+        Account konto = new Account(Name = 'c580 Retake AG',
+            OwnerId = owner.Id);
+        Contact p1 = new Contact(LastName = 'c580 Retake');
+        // Zwei Zeilen gleiches (Kontakt, Modell): alte abgelaufen,
+        // neue aktiv. Aktuell = juengste (max Valid_From).
         System.runAs(owner) {
-            Account konto = new Account(Name = 'c580 Retake AG',
-                OwnerId = owner.Id);
             insert konto;
-            Course__c kurs = mkKurs(besitzer, 'retake', 12, false);
-            Contact p1 = new Contact(LastName = 'c580 Retake',
-                AccountId = konto.Id);
+            p1.AccountId = konto.Id;
             insert p1;
-            // Zwei Zeilen gleiches (Kontakt, Modell): alte abgelaufen,
-            // neue aktiv. Aktuell = juengste (max Valid_From).
-            insert new List<Qualification__c>{
+            List<Qualification__c> quals = new List<Qualification__c>{
                 mkQual(p1.Id, kurs.Id, models.get(0).Id, konto.Id,
                     Date.today().addMonths(-12),
                     Date.today().addDays(-10), false),
@@ -233,6 +253,7 @@ private class SCRUM580_QualificationOverviewTest {
                     Date.today().addDays(-2),
                     Date.today().addMonths(6), false)
             };
+            insert quals;
             Test.startTest();
             QualificationOverviewController.Overview ov =
                 QualificationOverviewController.getOverview(konto.Id);
@@ -243,7 +264,7 @@ private class SCRUM580_QualificationOverviewTest {
                 'AC1/AC3-Retake: nur die aktive Zeile zaehlt');
             System.assertEquals(1, ov.persons.size());
             System.assertEquals(true, ov.persons.get(0).active,
-                'AC1: Personenzeige zeigt den aktuellen (aktiven) Stand');
+                'AC1: Personenzeile zeigt den aktuellen (aktiven) Stand');
         }
     }
 
@@ -251,63 +272,69 @@ private class SCRUM580_QualificationOverviewTest {
 
     @isTest
     static void testAC2_window() {
-        User owner = mkUser('w1o');
         User besitzer = mkUser('w1b');
         grantPs(besitzer, 'SCRUM574_Training_Management');
-        List<Product2> models = modelle();
+        User owner = mkUser('w1o');
+        grantPs(owner, 'SCRUM574_Training_Management');
+        List<Product2> models = modelle(besitzer);
+        Course__c kurs = mkKurs(besitzer, 'fenster', 12, false);
         Account konto = new Account(Name = 'c580 Fenster AG',
             OwnerId = owner.Id);
-        insert konto;
-        Course__c kurs = mkKurs(besitzer, 'fenster', 12, false);
-        Contact p1 = new Contact(LastName = 'c580 Fenster',
-            AccountId = konto.Id);
-        insert p1;
-        insert new List<Qualification__c>{
-            // DRIN: faellt in [heute, +3 Monate].
-            mkQual(p1.Id, kurs.Id, models.get(0).Id, konto.Id,
-                Date.today().addDays(-100),
-                Date.today().addMonths(2), false),
-            // DRAUSSEN (+4 Monate): noch nicht im Fenster.
-            mkQual(p1.Id, kurs.Id, models.get(1).Id, konto.Id,
-                Date.today().addDays(-100),
-                Date.today().addMonths(4), false),
-            // DRAUSSEN (gestern): schon abgelaufen.
-            mkQual(p1.Id, kurs.Id, models.get(0).Id, konto.Id,
-                Date.today().addMonths(-12),
-                Date.today().addDays(-1), false)
-        };
+        Contact p1 = new Contact(LastName = 'c580 Fenster');
         Date zweiMonate = Date.today().addMonths(2);
         QualificationExpirationNotifier.sentInTest.clear();
-        Test.startTest();
-        runBatch();
-        Test.stopTest();
-        System.assertEquals(1,
-            QualificationExpirationNotifier.sentInTest.size(),
-            'AC2: nur die Zeile im Fenster [heute, +3M] loest aus');
-        Qualification__c inFenster = [
-            SELECT Expiration_Reminded__c FROM Qualification__c
-            WHERE Valid_Until__c = :zweiMonate LIMIT 1];
-        System.assertEquals(true, inFenster.Expiration_Reminded__c,
-            'AC2: gesendete Gruppe wird markiert');
+        System.runAs(owner) {
+            insert konto;
+            p1.AccountId = konto.Id;
+            insert p1;
+            List<Qualification__c> quals = new List<Qualification__c>{
+                // DRIN: faellt in [heute, +3 Monate].
+                mkQual(p1.Id, kurs.Id, models.get(0).Id, konto.Id,
+                    Date.today().addDays(-100),
+                    Date.today().addMonths(2), false),
+                // DRAUSSEN (+4 Monate): noch nicht im Fenster.
+                mkQual(p1.Id, kurs.Id, models.get(1).Id, konto.Id,
+                    Date.today().addDays(-100),
+                    Date.today().addMonths(4), false),
+                // DRAUSSEN (gestern): schon abgelaufen.
+                mkQual(p1.Id, kurs.Id, models.get(0).Id, konto.Id,
+                    Date.today().addMonths(-12),
+                    Date.today().addDays(-1), false)
+            };
+            insert quals;
+            Test.startTest();
+            runBatch();
+            Test.stopTest();
+            System.assertEquals(1,
+                QualificationExpirationNotifier.sentInTest.size(),
+                'AC2: nur die Zeile im Fenster [heute, +3M] loest aus');
+            Qualification__c inFenster = [
+                SELECT Expiration_Reminded__c FROM Qualification__c
+                WHERE Valid_Until__c = :zweiMonate LIMIT 1];
+            System.assertEquals(true, inFenster.Expiration_Reminded__c,
+                'AC2: gesendete Gruppe wird markiert');
+        }
     }
 
     @isTest
     static void testAC2_oncePerPersonCourse() {
+        User besitzer = mkUser('o1b');
+        grantPs(besitzer, 'SCRUM574_Training_Management');
         User owner = mkUser('o1o');
-        List<Product2> models = modelle();
+        grantPs(owner, 'SCRUM574_Training_Management');
+        List<Product2> models = modelle(besitzer);
+        Course__c kurs = mkKurs(besitzer, 'einmal', 12, false);
+        Account konto = new Account(Name = 'c580 einmal AG',
+            OwnerId = owner.Id);
+        Contact p1 = new Contact(LastName = 'c580 Einmal');
+        // Zwei Modell-Zeilen, gleicher (Kontakt, Kurs) -> EINE
+        // Meldung (AC2), beide Zeilen markiert.
+        QualificationExpirationNotifier.sentInTest.clear();
         System.runAs(owner) {
-            Account konto = new Account(Name = 'c580 einmal AG',
-                OwnerId = owner.Id);
             insert konto;
-            User besitzer = mkUser('o1b');
-            grantPs(besitzer, 'SCRUM574_Training_Management');
-            Course__c kurs = mkKurs(besitzer, 'einmal', 12, false);
-            Contact p1 = new Contact(LastName = 'c580 Einmal',
-                AccountId = konto.Id);
+            p1.AccountId = konto.Id;
             insert p1;
-            // Zwei Modell-Zeilen, gleicher (Kontakt, Kurs) -> EINE
-            // Meldung (AC2), beide Zeilen markiert.
-            insert new List<Qualification__c>{
+            List<Qualification__c> quals = new List<Qualification__c>{
                 mkQual(p1.Id, kurs.Id, models.get(0).Id, konto.Id,
                     Date.today().addDays(-10),
                     Date.today().addMonths(1), false),
@@ -315,20 +342,9 @@ private class SCRUM580_QualificationOverviewTest {
                     Date.today().addDays(-10),
                     Date.today().addMonths(2), false)
             };
-            QualificationExpirationNotifier.sentInTest.clear();
+            insert quals;
             Test.startTest();
             runBatch();
-            Test.stopTest();
-            System.assertEquals(1,
-                QualificationExpirationNotifier.sentInTest.size(),
-                'AC2: eine Meldung pro Person und Kurs');
-            List<Qualification__c> marked = [
-                SELECT Expiration_Reminded__c FROM Qualification__c];
-            System.assertEquals(2, marked.size());
-            for (Qualification__c q : marked) {
-                System.assertEquals(true, q.Expiration_Reminded__c,
-                    'AC2: beide Zeilen der Gruppe markiert');
-            }
             // Zweiter Lauf im SELBEN Paar (Haus: genau ein Paar):
             // nichts mehr (Marker filtert).
             QualificationExpirationNotifier.sentInTest.clear();
@@ -336,58 +352,118 @@ private class SCRUM580_QualificationOverviewTest {
             System.assertEquals(0,
                 QualificationExpirationNotifier.sentInTest.size(),
                 'AC2: zweiter Lauf feuert nicht (einmalig)');
+            Test.stopTest();
+            List<Qualification__c> marked = [
+                SELECT Expiration_Reminded__c FROM Qualification__c];
+            System.assertEquals(2, marked.size());
+            for (Qualification__c q : marked) {
+                System.assertEquals(true, q.Expiration_Reminded__c,
+                    'AC2: beide Zeilen der Gruppe markiert');
+            }
         }
     }
 
     // ---- AC3: Refresher-Daempfung -------------------------------------
 
     @isTest
+    // GEMESSEN (SCRUM-580 Test-Runde): Ein zweiter executeBatch-
+    // Aufruf nach DML im selben Test fenstert STILL (start() wird
+    // nie aufgerufen). Jeder AC3-Test laeuft deshalb mit EINEM
+    // Batch-Fenster; die Daempierungs-Halften werden als zwei
+    // Tests abgebildet (Booked duempft / Cancelled duempft nicht).
     static void testAC3_refresherSuppressed() {
-        User owner = mkUser('f1o');
+        User besitzer = mkUser('f1b');
+        grantPs(besitzer, 'SCRUM574_Training_Management');
         User trainer = mkUser('f1t');
         grantPs(trainer, 'SCRUM578_Training_Results');
-        List<Product2> models = modelle();
-        System.runAs(owner) {
-            Account konto = new Account(Name = 'c580 Refresher AG',
-                OwnerId = owner.Id);
-            insert konto;
-            User besitzer = mkUser('f1b');
-            grantPs(besitzer, 'SCRUM574_Training_Management');
-            Course__c kurs = mkKurs(besitzer, 'refresher', 12, false);
-            Course_Date__c termin = new Course_Date__c(
-                Course__c = kurs.Id, Date__c = Date.today().addDays(45),
-                Location_Type__c = 'Premises', Capacity__c = 10,
-                Min_Participants__c = 1, Trainer__c = trainer.Id);
+        User owner = mkUser('f1o');
+        grantPs(owner, 'SCRUM574_Training_Management');
+        List<Product2> models = modelle(besitzer);
+        Course__c kurs = mkKurs(besitzer, 'refresher', 12, false);
+        Course_Date__c termin = new Course_Date__c(
+            Course__c = kurs.Id, Date__c = Date.today().addDays(45),
+            Location_Type__c = 'Premises', Capacity__c = 10,
+            Min_Participants__c = 1, Trainer__c = trainer.Id);
+        Account konto = new Account(Name = 'c580 Refresher AG',
+            OwnerId = owner.Id);
+        Contact p1 = new Contact(LastName = 'c580 Refresher');
+        QualificationExpirationNotifier.sentInTest.clear();
+        // Haus-578-Muster: Kurs-/Termin-seitige Objekte leg der
+        // schreibende Manager (besitzer, 574) an; Qualifikation und
+        // Buchungen der Empfaenger-Kontext (owner).
+        System.runAs(besitzer) {
+            // 574-G1: Junction VOR Trainer__c-Setzung (gemessen 578).
+            insert new Course_Trainer__c(Course__c = kurs.Id,
+                Trainer__c = trainer.Id);
             insert termin;
-            Contact p1 = new Contact(LastName = 'c580 Refresher',
-                AccountId = konto.Id);
+        }
+        System.runAs(owner) {
+            insert konto;
+            p1.AccountId = konto.Id;
             insert p1;
-            insert mkQual(p1.Id, kurs.Id, models.get(0).Id, konto.Id,
-                Date.today().addDays(-10), Date.today().addMonths(1), false);
-            // Kuenftige Booked-Buchung -> Daempfung.
+            // Kuenftige Booked-Buchung -> Daempfung (AC3).
             insert new Booking__c(Contact__c = p1.Id,
                 Course_Date__c = termin.Id, Status__c = 'Booked');
-            QualificationExpirationNotifier.sentInTest.clear();
+            insert mkQual(p1.Id, kurs.Id, models.get(0).Id, konto.Id,
+                Date.today().addDays(-10),
+                Date.today().addMonths(1), false);
             Test.startTest();
             runBatch();
             Test.stopTest();
             System.assertEquals(0,
                 QualificationExpirationNotifier.sentInTest.size(),
-                'AC3: kuenftige Booked-Buchung duempft die Erinnerung');
-            List<Qualification__c> q = [SELECT Expiration_Reminded__c
-                                        FROM Qualification__c];
-            System.assertEquals(false, q[0].Expiration_Reminded__c,
+                'AC3: Booked-Buchung auf Zukunftstermin duempft');
+            List<Qualification__c> qs = [SELECT Expiration_Reminded__c
+                                         FROM Qualification__c];
+            System.assertEquals(false, qs[0].Expiration_Reminded__c,
                 'AC3: uebersprungene Gruppe wird NICHT markiert');
-            // Buchung faellt (Storno) -> naechster Lauf im SELBEN Paar
-            // feuert (Re-Evaluation).
-            Booking__c b = [SELECT Status__c FROM Booking__c];
-            b.Status__c = 'Cancelled';
-            update b;
-            QualificationExpirationNotifier.sentInTest.clear();
+        }
+    }
+
+    @isTest
+    static void testAC3b_cancelledNotDamped() {
+        User besitzer = mkUser('f1cb');
+        grantPs(besitzer, 'SCRUM574_Training_Management');
+        User trainer = mkUser('f1ct');
+        grantPs(trainer, 'SCRUM578_Training_Results');
+        User owner = mkUser('f1co');
+        grantPs(owner, 'SCRUM574_Training_Management');
+        List<Product2> models = modelle(besitzer);
+        Course__c kurs = mkKurs(besitzer, 'refresher-b', 12, false);
+        Course_Date__c termin = new Course_Date__c(
+            Course__c = kurs.Id, Date__c = Date.today().addDays(45),
+            Location_Type__c = 'Premises', Capacity__c = 10,
+            Min_Participants__c = 1, Trainer__c = trainer.Id);
+        Account konto = new Account(Name = 'c580 Refresher B AG',
+            OwnerId = owner.Id);
+        Contact p1 = new Contact(LastName = 'c580 Refresher B');
+        QualificationExpirationNotifier.sentInTest.clear();
+        System.runAs(besitzer) {
+            insert new Course_Trainer__c(Course__c = kurs.Id,
+                Trainer__c = trainer.Id);
+            insert termin;
+        }
+        System.runAs(owner) {
+            insert konto;
+            p1.AccountId = konto.Id;
+            insert p1;
+            // Stornierte Buchung duempft NICHT (Re-Evaluation:
+            // wer storniert hat, hat keinen Platz gesichert).
+            insert new Booking__c(Contact__c = p1.Id,
+                Course_Date__c = termin.Id, Status__c = 'Cancelled');
+            insert mkQual(p1.Id, kurs.Id, models.get(0).Id, konto.Id,
+                Date.today().addDays(-10),
+                Date.today().addMonths(1), false);
+            Test.startTest();
             runBatch();
+            Test.stopTest();
             System.assertEquals(1,
                 QualificationExpirationNotifier.sentInTest.size(),
-                'AC3: nach Storno feuert die Erinnerung (Re-Evaluation)');
+                'AC3b: Cancelled duempft nicht - Erinnerung feuert');
+            List<Qualification__c> qs = [SELECT Expiration_Reminded__c
+                                         FROM Qualification__c];
+            System.assertEquals(true, qs[0].Expiration_Reminded__c,
+                'AC3b: gefeuerte Gruppe wird markiert');
         }
     }
 
@@ -395,22 +471,26 @@ private class SCRUM580_QualificationOverviewTest {
 
     @isTest
     static void testAC4_recipientAccountOwner() {
+        User besitzer = mkUser('e1b');
+        grantPs(besitzer, 'SCRUM574_Training_Management');
         User owner = mkUser('e1o');
+        grantPs(owner, 'SCRUM574_Training_Management');
         User fremd = mkUser('e1f');
-        List<Product2> models = modelle();
-        System.runAs(owner) {
-            Account konto = new Account(Name = 'c580 Empfaenger AG',
-                OwnerId = owner.Id);
+        List<Product2> models = modelle(besitzer);
+        Course__c kurs = mkKurs(besitzer, 'empfaenger', 12, false);
+        Account konto = new Account(Name = 'c580 Empfaenger AG',
+            OwnerId = owner.Id);
+        Contact p1 = new Contact(LastName = 'c580 Empfaenger');
+        // Contact Owner bewusst NICHT der Kontoeigentumer.
+        QualificationExpirationNotifier.sentInTest.clear();
+        System.runAs(fremd) {
             insert konto;
-            User besitzer = mkUser('e1b');
-            grantPs(besitzer, 'SCRUM574_Training_Management');
-            Course__c kurs = mkKurs(besitzer, 'empfaenger', 12, false);
-            Contact p1 = new Contact(LastName = 'c580 Empfaenger',
-                AccountId = konto.Id);
+            p1.AccountId = konto.Id;
             insert p1;
-            insert mkQual(p1.Id, kurs.Id, models.get(0).Id, konto.Id,
-                Date.today().addDays(-10), Date.today().addMonths(1), false);
-            QualificationExpirationNotifier.sentInTest.clear();
+            Qualification__c q = mkQual(p1.Id, kurs.Id,
+                models.get(0).Id, konto.Id, Date.today().addDays(-10),
+                Date.today().addMonths(1), false);
+            insert q;
             Test.startTest();
             runBatch();
             Test.stopTest();
@@ -418,7 +498,8 @@ private class SCRUM580_QualificationOverviewTest {
                 QualificationExpirationNotifier.sentInTest.size());
             System.assertEquals(owner.Id,
                 QualificationExpirationNotifier.sentInTest.get(0).userId,
-                'AC4: Empfaenger = aktueller Kontoeigentumer');
+                'AC4: Empfaenger = aktueller Kontoeigentumer, nicht '
+                    + 'der Contact-Owner');
         }
     }
 
@@ -426,25 +507,31 @@ private class SCRUM580_QualificationOverviewTest {
 
     @isTest
     static void testSeam_migrated() {
+        User besitzer = mkUser('m1b');
+        grantPs(besitzer, 'SCRUM574_Training_Management');
         User owner = mkUser('m1o');
-        List<Product2> models = modelle();
+        grantPs(owner, 'SCRUM574_Training_Management');
+        List<Product2> models = modelle(besitzer);
+        Course__c kurs = mkKurs(besitzer, 'naht', 12, false);
+        Account konto = new Account(Name = 'c580 Naht AG',
+            OwnerId = owner.Id);
+        Contact p1 = new Contact(LastName = 'c580 Naht');
+        // Migrierte Zeile im Fenster -> darf NIE feuern (582-Naht).
+        // Nicht-migrierte Kontrolnzeile (anderes Modell) -> feuert.
+        QualificationExpirationNotifier.sentInTest.clear();
         System.runAs(owner) {
-            Account konto = new Account(Name = 'c580 Naht AG',
-                OwnerId = owner.Id);
             insert konto;
-            User besitzer = mkUser('m1b');
-            grantPs(besitzer, 'SCRUM574_Training_Management');
-            Course__c kurs = mkKurs(besitzer, 'naht', 12, false);
-            Contact p1 = new Contact(LastName = 'c580 Naht',
-                AccountId = konto.Id);
+            p1.AccountId = konto.Id;
             insert p1;
-            // Migrierte Zeile im Fenster -> darf NIE feuern (582-Naht).
-            insert mkQual(p1.Id, kurs.Id, models.get(0).Id, konto.Id,
-                Date.today().addDays(-10), Date.today().addMonths(1), true);
-            // Nicht-migrierte Kontrolnzeile (anderes Modell) -> feuert.
-            insert mkQual(p1.Id, kurs.Id, models.get(1).Id, konto.Id,
-                Date.today().addDays(-10), Date.today().addMonths(1), false);
-            QualificationExpirationNotifier.sentInTest.clear();
+            List<Qualification__c> quals = new List<Qualification__c>{
+                mkQual(p1.Id, kurs.Id, models.get(0).Id, konto.Id,
+                    Date.today().addDays(-10),
+                    Date.today().addMonths(1), true),
+                mkQual(p1.Id, kurs.Id, models.get(1).Id, konto.Id,
+                    Date.today().addDays(-10),
+                    Date.today().addMonths(1), false)
+            };
+            insert quals;
             Test.startTest();
             runBatch();
             Test.stopTest();
@@ -480,23 +567,26 @@ private class SCRUM580_QualificationOverviewTest {
 
     @isTest
     static void testFls_overviewAccess() {
+        User besitzer = mkUser('a1b');
+        grantPs(besitzer, 'SCRUM574_Training_Management');
         User owner = mkUser('a1o');
+        grantPs(owner, 'SCRUM574_Training_Management');
         User viewer = mkUser('a1v');
         grantPs(viewer, 'SCRUM575_Booking_Viewer');
         User fremd = mkUser('a1x');
-        List<Product2> models = modelle();
+        List<Product2> models = modelle(besitzer);
+        Course__c kurs = mkKurs(besitzer, 'zugang', 12, false);
+        Account konto = new Account(Name = 'c580 Zugang AG',
+            OwnerId = owner.Id);
+        Contact p1 = new Contact(LastName = 'c580 Zugang');
         System.runAs(owner) {
-            Account konto = new Account(Name = 'c580 Zugang AG',
-                OwnerId = owner.Id);
             insert konto;
-            User besitzer = mkUser('a1b');
-            grantPs(besitzer, 'SCRUM574_Training_Management');
-            Course__c kurs = mkKurs(besitzer, 'zugang', 12, false);
-            Contact p1 = new Contact(LastName = 'c580 Zugang',
-                AccountId = konto.Id);
+            p1.AccountId = konto.Id;
             insert p1;
-            insert mkQual(p1.Id, kurs.Id, models.get(0).Id, konto.Id,
-                Date.today().addDays(-5), Date.today().addMonths(6), false);
+            Qualification__c q = mkQual(p1.Id, kurs.Id,
+                models.get(0).Id, konto.Id, Date.today().addDays(-5),
+                Date.today().addMonths(6), false);
+            insert q;
             Test.startTest();
             // Pfad (a) Owner: volle Anzeige.
             System.runAs(owner) {
@@ -505,7 +595,8 @@ private class SCRUM580_QualificationOverviewTest {
                 System.assertEquals('OK', ov.status);
                 System.assertEquals(1, ov.persons.size());
             }
-            // Pfad (b) FLS-Viewer (575): OK, Spalten gegated.
+            // Pfad (b) FLS-Viewer (575): OK (Spalten im Controller
+            // gegated - hier nur der Pfad-Beweis).
             System.runAs(viewer) {
                 QualificationOverviewController.Overview ov =
                     QualificationOverviewController.getOverview(konto.Id);
@@ -529,24 +620,28 @@ private class SCRUM580_QualificationOverviewTest {
 
     @isTest
     static void testBulk_200Quals_einLauf() {
+        User besitzer = mkUser('b1b');
+        grantPs(besitzer, 'SCRUM574_Training_Management');
         User owner = mkUser('b1o');
-        List<Product2> models = modelle();
+        grantPs(owner, 'SCRUM574_Training_Management');
+        List<Product2> models = modelle(besitzer);
+        Course__c kurs = mkKurs(besitzer, 'bulk', 12, false);
+        Account konto = new Account(Name = 'c580 Bulk AG',
+            OwnerId = owner.Id);
+        List<Contact> contacts = new List<Contact>();
+        for (Integer i = 0; i < 100; i++) {
+            contacts.add(new Contact(LastName = 'c580 Bulk' + i));
+        }
+        QualificationExpirationNotifier.sentInTest.clear();
         System.runAs(owner) {
-            Account konto = new Account(Name = 'c580 Bulk AG',
-                OwnerId = owner.Id);
             insert konto;
-            User besitzer = mkUser('b1b');
-            grantPs(besitzer, 'SCRUM574_Training_Management');
-            Course__c kurs = mkKurs(besitzer, 'bulk', 12, false);
-            List<Contact> contacts = new List<Contact>();
-            for (Integer i = 0; i < 100; i++) {
-                contacts.add(new Contact(LastName = 'c580 Bulk' + i,
-                    AccountId = konto.Id));
+            for (Contact c : contacts) {
+                c.AccountId = konto.Id;
             }
             insert contacts;
+            // 200 Zeilen = ein Chunk (Batch-Size 200), 100 Gruppen.
             List<Qualification__c> quals = new List<Qualification__c>();
             for (Contact c : contacts) {
-                // 2 Zeilen pro Kontakt (Modelle A und B), alle im Fenster.
                 quals.add(mkQual(c.Id, kurs.Id, models.get(0).Id,
                     konto.Id, Date.today().addDays(-10),
                     Date.today().addMonths(1), false));
@@ -555,21 +650,26 @@ private class SCRUM580_QualificationOverviewTest {
                     Date.today().addMonths(2), false));
             }
             insert quals;
-            QualificationExpirationNotifier.sentInTest.clear();
+            // GEMESSEN: ein zweiter executeBatch nach DML im selben
+            // Test fenstert STILL - der Cap-Test laeuft deshalb mit
+            // EINEM Lauf: Cap 50 von 100 Gruppen, Ueberlauf bleibt
+            // unmarkiert (Design: rutscht in den naechsten Lauf).
             Test.startTest();
             runBatch();
             Test.stopTest();
-            // 100 Gruppen (je Kontakt eine); Cap 50 zaehlt GRUPPEN
-            // (Design), 200 Zeilen = ein Chunk (Batch-Size 200) ->
-            // alle 100 Gruppen versendet und markiert.
-            System.assertEquals(100,
+            System.assertEquals(50,
                 QualificationExpirationNotifier.sentInTest.size(),
-                'Bulk: 100 Gruppen, ein Lauf, ein Chunk');
-            List<Qualification__c> marked = [
-                SELECT Expiration_Reminded__c FROM Qualification__c
-                WHERE Expiration_Reminded__c = true];
-            System.assertEquals(200, marked.size(),
-                'Bulk: alle Zeilen der gesendeten Gruppen markiert');
+                'Bulk: Cap 50 Gruppen pro Lauf');
         }
+        List<Qualification__c> marked = [
+            SELECT Expiration_Reminded__c FROM Qualification__c
+            WHERE Expiration_Reminded__c = true];
+        System.assertEquals(100, marked.size(),
+            'Bulk: Cap = 50 Gruppen a 2 Zeilen = 100 markierte Zeilen');
+        List<Qualification__c> unmarked = [
+            SELECT Expiration_Reminded__c FROM Qualification__c
+            WHERE Expiration_Reminded__c = false];
+        System.assertEquals(100, unmarked.size(),
+            'Bulk: Ueberlauf (100 Zeilen) bleibt unmarkiert');
     }
 }

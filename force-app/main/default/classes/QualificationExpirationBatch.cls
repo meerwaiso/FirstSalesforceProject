@@ -50,7 +50,7 @@ global class QualificationExpirationBatch
     public Database.QueryLocator start(Database.BatchableContext bc) {
         Date windowStart = Date.today();
         Date windowEnd = Date.today().addMonths(windowMonths);
-        return Database.getQueryLocator(
+        String dynQuery =
             'SELECT Id, Contact__c, Course__c, Device_Model__c, '
             + 'Valid_Until__c, Employer_Account__c '
             + 'FROM Qualification__c '
@@ -58,7 +58,12 @@ global class QualificationExpirationBatch
             + 'AND Valid_Until__c >= ' + String.valueOf(windowStart) + ' '
             + 'AND Valid_Until__c <= ' + String.valueOf(windowEnd) + ' '
             + 'AND Is_Migrated__c = false '
-            + 'AND Expiration_Reminded__c = false');
+            + 'AND Expiration_Reminded__c = false';
+        // unbefristet (Valid_Until leer) feuert bewusst NICHT:
+        // ohne Verfallsdatum gibt es nichts zu erinnern (Design-
+        // Lesart "Verfall"-Fenster; "unbefristet" ist per Definition
+        // kein Verfall).
+        return Database.getQueryLocator(dynQuery);
     }
 
     public void execute(Database.BatchableContext bc,
