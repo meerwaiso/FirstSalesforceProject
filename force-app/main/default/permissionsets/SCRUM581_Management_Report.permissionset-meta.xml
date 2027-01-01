@@ -91,4 +91,8 @@
         <field>Qualification__c.Valid_Until__c</field>
         <readable>true</readable>
     </fieldPermissions>
+    <tabSettings>
+        <tab>SCRUM581_Monatsreport</tab>
+        <visibility>Visible</visibility>
+    </tabSettings>
 </PermissionSet>
