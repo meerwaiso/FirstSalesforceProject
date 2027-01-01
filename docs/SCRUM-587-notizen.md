@@ -70,15 +70,49 @@ Hart erkämpfte Befunde, damit sie eine Verdichtung überlebt. Stand: 2027-01-01
   changed").
 
 ## Developer-Befunde (SCRUM-587 Build)
-- Repo-Write-Guard verlangt `<defaultValue>false</defaultValue>` bei Checkbox-Feldern — ohne
-  ihn wird der Deploy blockiert (gemessen beim Schreiben von Customer_Fault__c). Formula-
-  Checkboxen (Late__c/Overdue__c/Is_Open__c) kommen ohne defaultValue durch.
-- Report-Typ-Referenz im Report bekommt `__c`-Suffix (Haus: `SCRUM550_Monatsreport_Servicestunden__c`),
-  der reportType-Dateiname hat keines.
-- Report-Sortierung = `<sortColumn>`/`<sortOrder>`, Feldtoken `Objekt__c$Feld` (Haus SCRUM537).
-- `RecallDeadlineService`: `isWorkingDay(Date)`, `deadlineFrom(DateTime anchor, Integer windowDays)`
-  -> DateTime 23:59 des n-ten Arbeitstags; Feiertags-Cache via `holidays()` (SYSTEM_MODE-SOQL).
-- 17 Felder gebaut (Design-Tabelle), Design-Kommentar nennt 16 — Tabelle ist maßgeblich.
+- **@TestSetup-Statics überleben NICHT in die Testmethode** (gemessen 2027-01-01 mit
+  Assert-Probe: `svcUserId=null` obwohl makeData den User insertete und das Record
+  überlebt: `users=2`). Fixture-User deshalb in der Methode per LastName neu queryen
+  (`userByTag`). Die Haus-Formel „User+PSA in @testSetup" braucht also Re-Query, nicht
+  static carry-over.
+- Business-Seeds (Account/Device) gehören NICHT in @TestSetup: Setup-DML (PSA) +
+  Non-Setup-DML (Account) in einer Transaktion → MIXED_DML_OPERATION (gemessen).
+  Seeds in die Testmethode (`seedFixtures()`), dort gibt es keine Setup-DML.
+- `Delivered_Device__c` verlangt `Product__c` (564-Guard „Product is required") —
+  Device-Fixtures brauchen einen Product2.
+- PS: `modifyAllRecords=true` erzwingt `allowDelete=true` (Deploy-Fehler wörtlich:
+  „depends on permission(s): Delete"). PO-CRUD sagt „kein Delete" → Serviceleitung
+  bekommt viewAll=true, modifyAll=false. Folge im PS-Kommentar dokumentiert.
+- Unbehandelte Exception im Trigger (SecurityException) kommt als DmlException-wrapper
+  an; der Inner-Text steckt in der CAUSE-Kette, nicht nur in getMessage().
+- `Test.startTest/stopTest` nur EIN Paar pro Methode (zweites Paar → FinalException
+  „Testing already started", erneut gemessen). Beide Batch-Läufe des „nie zweimal"-Tests
+  in EIN Paar.
+- Batch-QueryLocator muss JEDES Feld selecten, das processChunk anfasst (`Name` für die
+  Task-Description — SObjectException ohne es).
+- `assertManagerOnly` muss den ENTSCHEIDUNGS-TYP prüfen: späte Ablehnung ist für jeden
+  Service-Mitarbeiter offen (AC5). Erste Fassung blockierte sie — der Test fing es.
 - Text-Felder brauchen `<length>255</length>` (Deploy-Fehler „length must be specified"),
-  Lookup-Felder immer `<referenceTo>` — auch User-Lookups (gemessen Phase-1-Dry-Run).
-- Status Phase 1: Objekt + 17 Felder + 2 ValRules geschrieben; Deploy Phase 1 folgt.
+  Lookup-Felder immer `<referenceTo>` + `<relationshipName>` — auch User-Lookups.
+- Repo-Write-Guard verlangt `<defaultValue>false</defaultValue>` bei Checkbox-Feldern;
+  Formula-Checkboxen kommen ohne defaultValue durch.
+- Report-Typ-Referenz im Report bekommt `__c`-Suffix, der reportType-Dateiname nicht.
+  Report-Sortierung = `<sortColumn>`/`<sortOrder>`, Feldtoken `Objekt__c$Feld`.
+- `RecallDeadlineService`: `isWorkingDay(Date)`, `deadlineFrom(DateTime, Integer)` →
+  23:59 des n-ten Arbeitstags; Feiertags-Cache via `holidays()`.
+- 17 Felder gebaut (Design-Tabelle), Design-Kommentar nennt 16 — Tabelle maßgeblich.
+
+## Stand (2027-01-01, Developer)
+- Deployed in Test-Org: Objekt+17 Felder+2 ValRules, 7 Apex-Klassen+Trigger, 5 PS,
+  Tab+Layout, Related List in allen 4 Account-Layouts, Report-Typ+2 Reports.
+- Tests: Org-Run „Tests Ran 27, Pass Rate 100%" (Core/Role/Deadline/Fls; Finale
+  Deadline-Rerun nach Scheduler-Test: 5/5).
+  Coverage-Vollsuite: Guard 93%, ApprovalGuard 100%, Batch 97%, DeadlineService 100%,
+  Scheduler 100%, Sharing 100%, Trigger 100%, Handler 95%.
+- PS-Zuweisung: 10/10 (5 PS × devops-agent + Meerwais Osmani), per PSA-Query read-back;
+  `scripts/fls-check.sh Device_Return__c Decision__c` → „Sichtbar für devops-agent".
+- Org-Step erledigt: `System.schedule('SCRUM-587 DeviceReturnDeadline', '0 0 7 * * ?',
+  new DeviceReturnDeadlineScheduler())` — Read-back: 2 Jobs um 07:00 (564 + 587),
+  State WAITING. Prod-Org: @devops-agent beim Release.
+- Offene Org-Steps (Design, für DevOps/PO): OWD-Read-back Private, Lightning-Platzierung
+  Related List, Report-Ordner-Sharing.
