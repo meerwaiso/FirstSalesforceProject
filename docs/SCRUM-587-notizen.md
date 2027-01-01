@@ -128,3 +128,18 @@ Hart erkämpfte Befunde, damit sie eine Verdichtung überlebt. Stand: 2027-01-01
 - Neue Tests: `ac2_duplicateBlockedAcrossUsers` (svc vs. svc2),
   `lateAndOverdueFlagsArePositive` (Late positiv, Overdue positiv, terminal
   negativ). Org-Run: Tests Ran 30, Pass Rate 100%, Coverage unverändert ≥93%.
+
+## Tester (SCRUM-587 Testlauf, 2027-01-01)
+- Eigener Apex-Run (RunSpecifiedTests, 4 Klassen): **30/30 Pass, 100 %**,
+  testRunId `707WU00001eIF4q`, 22:05 UTC, Org Test-Org (devops-agent@cline.test).
+  Beleg-Datei: Repo-Root../scratch-587-apex.json (untracked, nicht committen).
+- Dummy-Assert-Suche in den 4 Klassen: kein `assert(true)`-MusterTreffer
+  (grep), Assert-Dichte: Core 35 / Deadline 19 / FLS 11 / Role 12.
+- E2E-Pattern-Haus: Seed via tests/e2e/scr587-e2e-seed.apex (sf apex run --file),
+  Report-UI-Pattern nach SCRUM-434 (iframe lightningReportApp, Tabelle lesen,
+  SOQL-Ground-Truth), Record-Seite nach SCRUM-576 (openRecordPage, Viewport
+  1280x2400, Related-Lists auf Tab "Related").
+- AC-Zuordnung Test-Evidenz: AC1-7,10 = Apex (Core/Role/Deadline/Fls, eigener
+  Run); AC8 = E2E Related-List DOM; AC9 = E2E Report-Render + SOQL-Abgleich.
+  AC5/6/10 UI nicht moeglich (beide echte User halten alle 5 PS, kein drittes
+  License) — rolespezifische Zeilen laufen als runAs-Evidenz.
