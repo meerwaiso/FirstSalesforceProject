@@ -127,12 +127,28 @@ test.describe('SCRUM-587 Device returns UI (Tester-E2E)', () => {
       body.split('\n').findIndex((l) => /r(?:ü|ue)cksendung/i.test(l)));
     const sectionText = section.slice(0, 60).join('\n');
     console.log('SECTION:\n' + sectionText);
-    expect(sectionText, 'RET-0001 fehlt in der Related List').toContain('RET-0001');
-    expect(sectionText, 'RET-0002 fehlt in der Related List').toContain('RET-0002');
-    expect(sectionText, 'RET-0003 (fremder Kunde) darf nicht auf dieser Account-Seite stehen').not.toContain('RET-0003');
-    // Schritt-Sichtbarkeit (Picklist-Labels ohne Umlaut, gemessen im Feld-Meta).
-    expect(sectionText, 'Status Angekuendigt nicht sichtbar').toContain('Angekuendigt');
-    expect(sectionText, 'Status Eingetroffen nicht sichtbar').toContain('Eingetroffen');
+    // Zeilen der Related List (row-Zeilen des Grids): Header + 2 Fixtures.
+    const rowLines = sectionText.split('\n').filter((l) => /^- '?row "/.test(l.trim()));
+    console.log('ROWLINES:\n' + rowLines.join('\n'));
+    expect(rowLines.length, 'Related List muss Header + 2 Fixtures-Zeilen haben').toBe(3);
+    // Schritt + Kennzeichen pro Fixture-Zeile (Late als Checkbox-Text 'True/False Late').
+    expect(rowLines[1], 'Zeile RET-0001: Schritt/Falsches Modell/late=false').toMatch(/Angekuendigt/);
+    expect(rowLines[1]).toMatch(/Falsches Modell/);
+    expect(rowLines[1]).toMatch(/30\.12\.2026|12\/30\/2026/);
+    expect(rowLines[1]).toMatch(/False Late/);
+    expect(rowLines[2], 'Zeile RET-0002: Schritt/Beschaedigt/late=true').toMatch(/Eingetroffen/);
+    expect(rowLines[2]).toMatch(/Beschädigt|Beschaedigt/);
+    expect(rowLines[2]).toMatch(/31\.12\.2026|12\/31\/2026/);
+    expect(rowLines[2]).toMatch(/True Late/);
+    // Overdue-Kennzeichen (AC8): die Inline-Sektion rendert die Spalte nicht
+    // (gemessen 2027-01-01) — massgeblich ist die dedizierte Related-List-Ansicht.
+    await page.goto(`/lightning/r/Account/${acc.Id}/related/Ruecksendungen__r/view`, {
+      waitUntil: 'domcontentloaded', timeout: 60000,
+    });
+    await page.waitForTimeout(5000);
+    const relHeadings = (await page.ariaSnapshot()).split('\n').filter((l) => /columnheader|columnheader "/.test(l));
+    console.log('RELHEADERS:\n' + relHeadings.join('\n'));
+    expect(relHeadings.join('\n'), 'Overdue-Spalte fehlt in der Related-List-Ansicht (AC8)').toMatch(/Overdue/i);
   });
 
   test('[AC9a] Report Offene Ruecksendungen: 2 Zeilen, laengste Wartende zuerst', async ({ page }) => {
@@ -143,6 +159,9 @@ test.describe('SCRUM-587 Device returns UI (Tester-E2E)', () => {
     const frame = await reportFrame(page);
     const { rows, total } = await stableReportRead(frame);
     console.log(`OFFENE total=${total} rows=${rows.length}`);
+    console.log('OFFENE ROWS:\n' + rows.join('\n'));
+    const snapAll = String(await frame.locator('body').ariaSnapshot()).split('\n');
+    console.log('OFFENE RET-LINES:\n' + snapAll.filter((l) => l.includes('RET-')).slice(0, 12).join('\n'));
     expect(total, 'Report Offene muss genau die 2 offenen Fixtures zeigen').toBe(2);
     const i1 = rows.findIndex((r) => r.includes('RET-0001'));
     const i2 = rows.findIndex((r) => r.includes('RET-0002'));
