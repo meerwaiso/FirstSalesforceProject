@@ -40,7 +40,7 @@ public without sharing class DeviceReturnDeadlineBatch
 
     public Database.QueryLocator start(Database.BatchableContext ctx) {
         return Database.getQueryLocator([
-            SELECT Id, OwnerId, Status__c, Deadline_At__c, Reminder_Sent_At__c
+            SELECT Id, Name, OwnerId, Status__c, Deadline_At__c, Reminder_Sent_At__c
             FROM Device_Return__c
             WHERE Is_Open__c = true
               AND Deadline_At__c != null

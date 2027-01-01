@@ -168,8 +168,8 @@ private class SCRUM587DeviceReturnRoleTest {
             try {
                 update r;
                 System.assert(false, 'AC5: late refund without PS must fail.');
-            } catch (Exception e) {
-                System.assert(blockedByManagerRule(e),
+            } catch (SecurityException e) {
+                System.assert(e.getMessage().contains('Serviceleitung'),
                     'AC5: manager-rule message expected, got: ' + e.getMessage());
             }
             // Rejection: any service employee.
@@ -232,8 +232,8 @@ private class SCRUM587DeviceReturnRoleTest {
             try {
                 update r;
                 System.assert(false, 'AC6: fault refund without PS must fail.');
-            } catch (Exception e) {
-                System.assert(blockedByManagerRule(e),
+            } catch (SecurityException e) {
+                System.assert(e.getMessage().contains('Serviceleitung'),
                     'AC6: manager-rule message expected, got: ' + e.getMessage());
             }
         }
