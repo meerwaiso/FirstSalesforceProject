@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-587 AC9: monatliche Zaehlung der Ruecksendungen nach Grund.
+     Shape Haus SCRUM550_Monatsreport_Servicestunden: zwei flache
+     groupingsDown, Datumsgruppierung mit dateGranularity=Month;
+     Groupierungsfelder NICHT in <columns> (467/520/550). Zählung =
+     Record-Anzahl (Summary zeigt Counts). timeFrameFilter INTERVAL_CUSTOM
+     2000-2099 (Haus 572). Report-Ordner-Sharing -> Org-Step. -->
+<Report xmlns="http://soap.sforce.com/2006/04/metadata">
+    <columns>
+        <field>Device_Return__c$Name</field>
+    </columns>
+    <description>SCRUM-587 AC9: monatliche Zählung der Geräterücksendungen nach Grund (Gruppierung Monat + Grund, Record-Anzahl je Gruppe).</description>
+    <format>Summary</format>
+    <groupingsDown>
+        <dateGranularity>Month</dateGranularity>
+        <field>Device_Return__c$Notification_Date__c</field>
+        <sortOrder>Asc</sortOrder>
+    </groupingsDown>
+    <groupingsDown>
+        <field>Device_Return__c$Reason__c</field>
+        <sortOrder>Asc</sortOrder>
+    </groupingsDown>
+    <name>SCRUM587_Ruecksendungen_nach_Grund</name>
+    <reportType>SCRUM587_Geraeteruecksendungen__c</reportType>
+    <scope>organization</scope>
+    <showDetails>false</showDetails>
+    <showGrandTotal>true</showGrandTotal>
+    <showSubTotals>true</showSubTotals>
+    <timeFrameFilter>
+        <dateColumn>Device_Return__c$Notification_Date__c</dateColumn>
+        <endDate>2099-12-31</endDate>
+        <interval>INTERVAL_CUSTOM</interval>
+        <startDate>2000-01-01</startDate>
+    </timeFrameFilter>
+</Report>

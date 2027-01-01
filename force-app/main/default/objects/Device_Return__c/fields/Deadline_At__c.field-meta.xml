@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Deadline_At__c</fullName>
+    <label>Deadline</label>
+    <description>SCRUM-587: system: 5 working days (Mon-Fr minus Feiertag__c, via RecallDeadlineService) after Arrival_Date__c, end of day 23:59. Basis of Overdue__c and of the reminder batch.</description>
+    <required>false</required>
+    <type>DateTime</type>
+</CustomField>

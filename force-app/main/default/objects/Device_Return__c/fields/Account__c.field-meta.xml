@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Account__c</fullName>
+    <label>Customer</label>
+    <description>SCRUM-587: the customer this return belongs to. System-written at insert from Device__r.Customer__c (before-insert trigger), immutable afterwards. Drives the sales read-shares (ADR-7) and the account related list (customer page).</description>
+    <referenceTo>Account</referenceTo>
+    <relationshipLabel>Rücksendungen</relationshipLabel>
+    <relationshipName>Ruecksendungen</relationshipName>
+    <required>true</required>
+    <deleteConstraint>Restrict</deleteConstraint>
+    <type>Lookup</type>
+</CustomField>

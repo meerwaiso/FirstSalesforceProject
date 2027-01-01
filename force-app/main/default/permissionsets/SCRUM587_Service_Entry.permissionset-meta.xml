@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-587 Customer returns. Service-Mitarbeiter: Create/Edit auf
+     Device_Return__c (kein Delete — Stornieren ist der Weg raus).
+     viewAllRecords=true (Review-Befund PR #327, ADR-7 + PO-CRUD: der
+     Prozess laeuft teamuebergreifend — A meldet an, B prueft; ohne View-All
+     sieht B die Retoure von A unter OWD Private nicht).
+     ADR-8/Haus 459/505/550: Trigger-/Service-DML laeuft im FLS-Modus des
+     agierenden Users -> Edit-FLS auch auf den im User-Kontext
+     system-geschriebenen Feldern (Arrival_Date__c, Deadline_At__c,
+     Decided_At__c, Decided_By__c). Required-Felder (Device__c, Account__c,
+     Reason__c, Notification_Date__c, Status__c) sind plattformbedingt ohne
+     Eintrag. Delivered_Device__c-Read: Guard-SOQL + Device-Picker laufen im
+     User-Kontext (Abweichung vom Design-PS-Table, begruendet in der
+     Ticket-Kommentar-Übergabe). -->
+<PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
+    <description>SCRUM-587: Service-Mitarbeiter. Create/Edit auf Device_Return__c bis zur Entscheidung, kein Delete, View-All fuer den teamuebergreifenden Prozess (ADR-7). Edit-FLS inkl. system-geschriebener Felder (ADR-8).</description>
+    <objectPermissions>
+        <allowCreate>true</allowCreate>
+        <allowDelete>false</allowDelete>
+        <allowEdit>true</allowEdit>
+        <allowRead>true</allowRead>
+        <modifyAllRecords>false</modifyAllRecords>
+        <object>Device_Return__c</object>
+        <viewAllRecords>true</viewAllRecords>
+    </objectPermissions>
+    <objectPermissions>
+        <allowCreate>false</allowCreate>
+        <allowDelete>false</allowDelete>
+        <allowEdit>false</allowEdit>
+        <allowRead>true</allowRead>
+        <modifyAllRecords>false</modifyAllRecords>
+        <object>Delivered_Device__c</object>
+        <viewAllRecords>false</viewAllRecords>
+    </objectPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Device_Return__c.Reason_Detail__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Device_Return__c.Arrival_Date__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Device_Return__c.Customer_Fault__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Device_Return__c.Decision__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Device_Return__c.Decision_Reason__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Device_Return__c.Decided_At__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Device_Return__c.Decided_By__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Device_Return__c.Deadline_At__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Device_Return__c.Late__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Device_Return__c.Overdue__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>false</editable>
+        <field>Device_Return__c.Is_Open__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <fieldPermissions>
+        <editable>true</editable>
+        <field>Device_Return__c.Reminder_Sent_At__c</field>
+        <readable>true</readable>
+    </fieldPermissions>
+    <hasActivationRequired>false</hasActivationRequired>
+    <label>SCRUM587 Service Entry</label>
+</PermissionSet>

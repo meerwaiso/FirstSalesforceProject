@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Overdue__c</fullName>
+    <label>Overdue</label>
+    <description>SCRUM-587: deadline passed without a decision and the return is neither Entschieden nor Storniert. Report gate for the reminder batch and the customer page flag.</description>
+    <formula>AND(NOT(ISBLANK(Deadline_At__c)), Deadline_At__c &lt; NOW(), NOT(ISPICKVAL(Status__c, "Entschieden")), NOT(ISPICKVAL(Status__c, "Storniert")))</formula>
+    <type>Checkbox</type>
+</CustomField>

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ValidationRule xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>SCRUM587_Decision_Reason_Pflicht</fullName>
+    <active>true</active>
+    <description>SCRUM-587 AC3: a rejection without a written reason blocks saving — customers ask for it.</description>
+    <errorConditionFormula>ISPICKVAL(Decision__c, "Ablehnung") &amp;&amp; BLANKVALUE(Decision_Reason__c, "") == ""</errorConditionFormula>
+    <errorMessage>Bitte einen schriftlichen Grund für die Ablehnung angeben.</errorMessage>
+</ValidationRule>

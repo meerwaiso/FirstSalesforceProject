@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
+    <fullName>Customer_Fault__c</fullName>
+    <defaultValue>false</defaultValue>
+    <label>Damage by customer's own fault</label>
+    <description>SCRUM-587: noted during inspection (step Pruefung). Triggers the manager-only rule for refund/replacement like a late notification (AC6).</description>
+    <trackFeedHistory>false</trackFeedHistory>
+    <trackHistory>false</trackHistory>
+    <type>Checkbox</type>
+</CustomField>
