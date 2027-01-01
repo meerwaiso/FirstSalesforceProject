@@ -1,16 +1,23 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- SCRUM-587 Customer returns. Serviceleitung wie Service_Entry PLUS
-     viewAll/modifyAll (Manager-Uebersicht) UND der Rollen-Diskriminator fuer
-     die Manager-Only-Regel: Erstattung/Austausch bei spaeter Ruecksendung
-     oder Kundenverschulden nur mit diesem PS (PSA-Guard, ADR-6). -->
+     viewAll (Manager-Uebersicht) UND der Rollen-Diskriminator fuer die
+     Manager-Only-Regel: Erstattung/Austausch bei spaeter Ruecksendung
+     oder Kundenverschulden nur mit diesem PS (PSA-Guard, ADR-6).
+     BEFUND (Deploy, gemessen): modifyAllRecords=true zwingt
+     allowDelete=true ("depends on permission(s): Delete") — PO-CRUD sagt
+     "kein Delete", deshalb modifyAll=false, viewAll=true. Folge:
+     Serviceleitung edited Retouren, die ihr gehoeren; fremde Retouren
+     sehen alle (viewAll), editiert sie nur per kuenftiger Sharing-Rule.
+     In Test-Org/Prod-Realbetrieb: Manager entscheiden ihre eigenen
+     Retouren oder sind Owner. -->
 <PermissionSet xmlns="http://soap.sforce.com/2006/04/metadata">
-    <description>SCRUM-587: Serviceleitung. Wie Service_Entry, plus viewAll/modifyAllRecords. Gleichzeitiger Rollen-Diskriminator fuer die Manager-Only-Regel (PSA-Guard DeviceReturnApprovalGuard).</description>
+    <description>SCRUM-587: Serviceleitung. Wie Service_Entry, plus viewAllRecords (modifyAll bewusst weg: Platform erzwingt Delete dazu, PO sagt kein Delete). Rollen-Diskriminator fuer die Manager-Only-Regel (PSA-Guard).</description>
     <objectPermissions>
         <allowCreate>true</allowCreate>
         <allowDelete>false</allowDelete>
         <allowEdit>true</allowEdit>
         <allowRead>true</allowRead>
-        <modifyAllRecords>true</modifyAllRecords>
+        <modifyAllRecords>false</modifyAllRecords>
         <object>Device_Return__c</object>
         <viewAllRecords>true</viewAllRecords>
     </objectPermissions>
