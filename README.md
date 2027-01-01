@@ -36,6 +36,39 @@ Was in der Prod-Org angekommen ist — neueste Auslieferung oben.
 
 <!-- Neue Eintraege hier oben einfuegen, direkt unter dieser Zeile. -->
 
+## 01.01.2027 — Buendel-Release: Kunden-Trainingsverwaltung (SCRUM-574 bis SCRUM-578, SCRUM-580, SCRUM-581, SCRUM-582) + Bestellnummern-Pflicht (SCRUM-571, SCRUM-572) + Aussprache-Hinweis (SCRUM-573) + Trigger-CPU-Fix (SCRUM-570)
+
+**Was sich aendert (je Ticket)**
+- **SCRUM-570 (nur Performance):** Trigger-Kette bei Duplikatpruefung optimiert — der 2001er-Bulk-Insert sprengt das CPU-Limit nicht mehr; keine Nutzer-Aenderung.
+- **SCRUM-571 Bestellnummern-Pflicht:** Kunde kann als „Bestellnummer Pflicht" gekennzeichnet werden; bei solchen Kunden wird die Kunden-Bestellnummer auf der Chance (Won) Pflicht, mit Status-Anzeige. Report „Chancen Bestellnummer fehlt" (Sales) listet offene Chancen ohne Bestellnummer.
+- **SCRUM-572 (Bugfix):** derselbe Report verbirgt keine offenen Chancen mehr mit CloseDate ausserhalb des aktuellen Quarter-Defaults (expliziter Zeitfilter 2000–2099).
+- **SCRUM-573 Aussprache-Hinweis:** Kontakt hat ein optionales Feld „Aussprache-Hinweis" (sichtbar/bearbeitbar nur mit Permission Set).
+- **SCRUM-574 Kurskatalog:** neue Objekte Kurs, Kurstermin, Kurs-Trainer, Kurs-Geraetemodell mit Kapazitaets-/Mindestteilnehmer-/Gueltigkeits-Validierungen; Tabs Kurs und Kurstermin.
+- **SCRUM-575 Buchungen:** Buchung von Kursplaetzen mit FIFO-Warteliste und automatischer Platz-Nachrueckung bei Storno; Benachrichtigung an Buchende und Kontoeigentuemer.
+- **SCRUM-576 Stornogebuehren:** konfigurierbare Gebuehren-Policy (Stufen Free/Half/Full in Arbeitstagen), Gebuehren-Snapshot je Storno, Manager-Waiver mit Pflicht-Grund.
+- **SCRUM-577 Viabilitaet:** nachtlicher Check (05:00) — unterschreitet ein Kurstermin das Minimum, wird der Kontoeigentuemer benachrichtigt; nach Storno kann umbucht werden (Rebooking).
+- **SCRUM-578 Teilnahmemeldung:** Teilnahme je Kurstermin (angetreten/Ergebnis/Korrektur mit Grund) und Qualifikationsverwaltung je Kontakt+Geraetemodell mit Gueltigkeit; nachtlicher Abgleich (05:30) haelt die Sicht-Shares beim Kontoeigentumer-Wechsel aktuell (inkl. SCRUM-584-Fix: Same-Account-Owner-Wechsel folgt jetzt ebenfalls).
+- **SCRUM-580 Qualifikations-Uebersicht:** neue Uebersicht pro Account (LWC auf der Account-Seite) plus nachtlicher Ablauf-Erinnerung (05:15) an den Kontoeigentumer, wenn Qualifikationen in 3 Monaten ablaufen.
+- **SCRUM-581 Monatsreport:** Tab „Monatsreport" (LWC) fuer die Geschaeftsfuehrung: Fill Rate je Termin/Kurs, No-Show-Zaehler, Trainings-Umsatz getrennt von Gebuehren, Gap-Liste.
+- **SCRUM-582 Historien-Migration:** Batch + Fixture-StaticResources fuer den Import historischer Kurs-Teilnahmen (~6000 Zeilen); reminders/notifications fuer alte Termine unterdrueckt, Re-Run idempotent.
+
+**Wo man es sieht**
+- Neue Tabs: Kurs, Kurstermin, Buchung, Stornogebuehr, Teilnahme, Qualifikation, Training Fee Policy, Monatsreport.
+- Account-Seite: Qualifikations-Uebersicht (580); Kontakt-Seite: Aussprache-Hinweis (573); Chance: Bestellnummer-Felder (571).
+- Reports im Ordner „Sales": Chancen_Bestellnummer_Fehlt (571/572).
+- Geplante Jobs in Prod als WAITING verifiziert: 05:00 Viabilitaet (577), 05:15 Ablauf-Erinnerung (580), 05:30 Employer-Change-Abgleich (578/584).
+- Permission Sets: 11 neue (SCRUM571_Bestellnummer, SCRUM573_PronunciationHint, SCRUM574_Training_Management/Viewer, SCRUM575_Booking_Staff/Viewer, SCRUM576_Fee_Management/Viewer, SCRUM577_Viability_Control, SCRUM578_Training_Results, SCRUM581_Management_Report) + geaendertes Agent_Field_Access — alle an beide Prod-Nutzer zugewiesen (Read-back 22/22).
+
+**Was bewusst fehlt**
+- Der echte 582-Migrationslauf (6000 Zeilen) ist NICHT Teil dieses Deploys: die StaticResources im Buendel sind Fixtures; der Prod-Lauf braucht echte Daten + Storage-Headroom-Check (Tester-Befund 01.01.) und folgt als separater Release-Org-Step.
+- Lightning-Platzierung (App-Navigation) der neuen Objekte: Tabs sind deployt, die Platzierung in der App folgt dem Haus-Muster (nicht in Source Control).
+
+**Belege**
+- Validierung 0Afg500000IFfGbCAL: Succeeded, Tests 198/198 (30 Klassen, RunSpecifiedTests), 0 Fehler; Quick Deploy: Succeeded, 261/261 Komponenten; Read-back: 47 ApexClass + 8 ApexTrigger body-identisch zum Repo (Commit 296e644).
+- Lauf 1 (0Afg500000IFeE5CAL) failed NUR wegen 75%-Coverage-Regel fuer CustomerDuplicateService (570-Delta, 37,3 % durch Buendel-Tests) — behoben durch Erweiterung der Testliste um die 497/520/523/529/539/547/VisitInfo-Regressionklassen; keine Komponenten- oder Test-Fehler in beiden Laeufen.
+- Bundel-Basis: Commit 296e644 (Tag release/2027-01-01-buendel), Manifest release-2027-01-01-buendel.xml (173 Member, alle source-backed).
+- Drift-Gate-Nachtlauf 01.01. (Run 53117535451) war rot wegen SCRUM417OpenOpportunityHistoryTest.purePredicate_pastMonth_openAtMonthEnd — Kalender-Bug im Alt-Test (hart auf „Januar = vergangener Monat" verankert), 0 Komponenten-Fehler; unabhaengig von diesem Buendel, User hat den Release freigegeben.
+
 ## 27.12.2026 — Buendel-Release: Product Recall, Einsatzplanung fuer Servicetechniker, Ersatzteilverwaltung (SCRUM-564, SCRUM-565, SCRUM-566) + Layout-/Related-List-Fixes (SCRUM-567, SCRUM-568) + Duplikatregeln-Testfix (SCRUM-569)
 
 **Was sich aendert (je Ticket)**
