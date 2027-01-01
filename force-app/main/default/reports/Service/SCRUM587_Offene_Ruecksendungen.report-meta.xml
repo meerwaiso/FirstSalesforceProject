@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SCRUM-587 AC9: Uebersicht aller OFFENEN Ruecksendungen fuer die
+     Serviceleitung, "laengste Wartende zuerst" = aufsteigende Sortierung
+     auf Notification_Date__c (aelteste Meldung = laengste Wartezeit,
+     PO-Assumption 2 — ein Zaehldatum wuerde sie nur nachbauen, deshalb
+     kein Waiting_Days-Feld, Design-Kommentar 005f02a).
+     Gate: Is_Open__c equals True (Haus 467/520/531). timeFrameFilter
+     INTERVAL_CUSTOM 2000-2099, sonst verblindet die Org das Current-FQ-
+     Fenster und blendet Zeilen stumm aus (Haus 572). Report-Ordner-Sharing
+     ist KEIN Source-Artefakt (394) -> Org-Step @devops-agent. -->
+<Report xmlns="http://soap.sforce.com/2006/04/metadata">
+    <columns>
+        <field>Device_Return__c$Name</field>
+    </columns>
+    <columns>
+        <field>Device_Return__c$Account__c.Name</field>
+    </columns>
+    <columns>
+        <field>Device_Return__c$Device__c.Serial_Number__c</field>
+    </columns>
+    <columns>
+        <field>Device_Return__c$Reason__c</field>
+    </columns>
+    <columns>
+        <field>Device_Return__c$Notification_Date__c</field>
+    </columns>
+    <columns>
+        <field>Device_Return__c$Status__c</field>
+    </columns>
+    <columns>
+        <field>Device_Return__c$Late__c</field>
+    </columns>
+    <columns>
+        <field>Device_Return__c$Overdue__c</field>
+    </columns>
+    <description>SCRUM-587 AC9: alle offenen Geräterücksendungen, längste Wartende zuerst (Sortierung Notification_Date__c aufsteigend = PO-Assumption 2: Wartedauer = Tage seit Meldung).</description>
+    <filter>
+        <criteriaItems>
+            <column>Device_Return__c$Is_Open__c</column>
+            <columnToColumn>false</columnToColumn>
+            <isUnlocked>false</isUnlocked>
+            <operator>equals</operator>
+            <value>True</value>
+        </criteriaItems>
+        <language>en_US</language>
+    </filter>
+    <format>Tabular</format>
+    <name>SCRUM587_Offene_Ruecksendungen</name>
+    <reportType>SCRUM587_Geraeteruecksendungen__c</reportType>
+    <scope>organization</scope>
+    <showDetails>true</showDetails>
+    <showGrandTotal>false</showGrandTotal>
+    <showSubTotals>false</showSubTotals>
+    <sortColumn>Device_Return__c$Notification_Date__c</sortColumn>
+    <sortOrder>Asc</sortOrder>
+    <timeFrameFilter>
+        <dateColumn>Device_Return__c$Notification_Date__c</dateColumn>
+        <endDate>2099-12-31</endDate>
+        <interval>INTERVAL_CUSTOM</interval>
+        <startDate>2000-01-01</startDate>
+    </timeFrameFilter>
+</Report>
