@@ -80,8 +80,15 @@ test.describe('SCRUM-587 Device returns UI (Tester-E2E)', () => {
   test.beforeAll(() => {
     const acc = sfQuery(`SELECT Id FROM Account WHERE Name = '${ACC_NAME}'`);
     if (!acc.length) throw new Error(`Account-Fixture '${ACC_NAME}' fehlt — Seed ausfuehren.`);
-    const rets = sfQuery(
-      `SELECT Name, Status__c, Late__c, Overdue__c, Is_Open__c FROM Device_Return__c WHERE Account__r.Name = '${ACC_NAME}' OR Account__r.Name = 'Kunde E566E2E'`);
+    const q = `SELECT Name, Status__c, Late__c, Overdue__c, Is_Open__c FROM Device_Return__c WHERE Account__r.Name = '${ACC_NAME}' OR Account__r.Name = 'Kunde E566E2E'`;
+    let rets = sfQuery(q);
+    if (rets.length !== 3) {
+      // Self-Heal: Seed ist idempotent (loescht zuerst, insert danach).
+      execSync('sf apex run --target-org Test-Org --file tests/e2e/scr587-e2e-seed.apex', {
+        encoding: 'utf-8', stdio: ['pipe', 'pipe', 'pipe'],
+      });
+      rets = sfQuery(q);
+    }
     if (rets.length !== 3) throw new Error(`Fixture-Retouren unvollständig: ${rets.length} von 3 — Seed ausfuehren.`);
   });
 
@@ -105,7 +112,10 @@ test.describe('SCRUM-587 Device returns UI (Tester-E2E)', () => {
     await page.waitForTimeout(4000);
 
     // Heading mit Count (Prefix-Regex, Skill 4b2: exakter Match feuert nie).
-    const heading = page.getByRole('heading', { name: /R(?:ü|ue)cksendung/ }).first();
+    // Case-insensitive: das Label lautet "Geräterücksendungen" (kleines r).
+    const allHeadings = (await page.ariaSnapshot()).split('\n').filter((l) => /heading "/.test(l));
+    console.log('HEADINGS:\n' + allHeadings.join('\n'));
+    const heading = page.getByRole('heading', { name: /r(?:ü|ue)cksendung/i }).first();
     await expect(heading, 'Related-List "Geräterücksendungen" fehlt auf der Account-Seite')
       .toBeVisible({ timeout: 30000 });
     const headText = await heading.ariaSnapshot();
@@ -114,7 +124,7 @@ test.describe('SCRUM-587 Device returns UI (Tester-E2E)', () => {
     // Zeilen der Related List: beide offenen Retouren des Kunden, Storno-Fremdkunde nicht.
     const body = await page.ariaSnapshot();
     const section = body.split('\n').slice(
-      body.split('\n').findIndex((l) => /R(?:ü|ue)cksendung/.test(l)));
+      body.split('\n').findIndex((l) => /r(?:ü|ue)cksendung/i.test(l)));
     const sectionText = section.slice(0, 60).join('\n');
     console.log('SECTION:\n' + sectionText);
     expect(sectionText, 'RET-0001 fehlt in der Related List').toContain('RET-0001');
