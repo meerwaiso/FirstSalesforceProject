@@ -147,8 +147,8 @@ private class SCRUM587DeviceReturnRoleTest {
         );
     }
 
-    private static Boolean blockedByManagerRule(Exception e) {
-        return e.getMessage().contains('Serviceleitung');
+    private static Boolean blockedByManagerRule(String msg) {
+        return msg != null && msg.contains('Serviceleitung');
     }
 
     // ---- AC5: late return — refund/replacement manager-only ----------------
@@ -165,15 +165,21 @@ private class SCRUM587DeviceReturnRoleTest {
             toPruefung(svc.Id, r);
             r.Status__c = 'Entschieden';
             r.Decision__c = 'Erstattung';
+            String blockedMsg = '';
             try {
                 update r;
                 System.assert(false, 'AC5: late refund without PS must fail.');
             } catch (Exception e) {
-                // The thrown SecurityException surfaces as a DmlException
-                // wrapping the trigger exception (gemessen) — message check.
-                System.assert(blockedByManagerRule(e),
-                    'AC5: manager-rule message expected, got: ' + e.getMessage());
+                // The thrown SecurityException surfaces wrapped in a
+                // DmlException (gemessen); the inner text can live in the
+                // cause chain, not only in getMessage().
+                blockedMsg = e.getMessage();
+                for (Throwable c = e.getCause(); c != null; c = c.getCause()) {
+                    blockedMsg += ' | ' + c.getMessage();
+                }
             }
+            System.assert(blockedByManagerRule(blockedMsg),
+                'AC5: manager-rule message expected, got: ' + blockedMsg);
             // Rejection: any service employee.
             r.Decision__c = 'Ablehnung';
             r.Decision_Reason__c = 'Nicht erstattet nach Pruefung.';
@@ -231,13 +237,18 @@ private class SCRUM587DeviceReturnRoleTest {
             r.Customer_Fault__c = true; // noted during inspection
             r.Status__c = 'Entschieden';
             r.Decision__c = 'Erstattung';
+            String blockedMsg = '';
             try {
                 update r;
                 System.assert(false, 'AC6: fault refund without PS must fail.');
             } catch (Exception e) {
-                System.assert(blockedByManagerRule(e),
-                    'AC6: manager-rule message expected, got: ' + e.getMessage());
+                blockedMsg = e.getMessage();
+                for (Throwable c = e.getCause(); c != null; c = c.getCause()) {
+                    blockedMsg += ' | ' + c.getMessage();
+                }
             }
+            System.assert(blockedByManagerRule(blockedMsg),
+                'AC6: manager-rule message expected, got: ' + blockedMsg);
         }
 
         System.runAs(mgr) {
