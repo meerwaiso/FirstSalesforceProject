@@ -139,19 +139,20 @@ public with sharing class TrainingReportController {
                 WITH SYSTEM_MODE];
             Map<Id, Integer> bookedByDate = new Map<Id, Integer>();
             // --- Query 2: Buchungs-Aggregat pro Termin (Booked).
-            // (Gemessen: dieser Deploy-Compiler parst GROUP BY mit
-            // WITH SYSTEM_MODE nicht als SOQL - dynamic QueryLocator
-            // mit SYSTEM_MODE-Filter umgeht das; COUNT ohne Alias,
-            // Alias-Version 'cnt' bricht den Parser.)
-            String bookedDyn = 'SELECT Course_Date__c, COUNT() '
+            // GEMESSE Org-Fakten (SCRUM-581): statische SOQL mit
+            // GROUP BY + WITH SYSTEM_MODE parst dieser Compiler
+            // NICHT; dynamische SOQL akzeptiert kein WITH SYSTEM_MODE.
+            // Booking__c-OWD ist ReadWrite (gemessen) - User-Mode
+            // liefert fuer jeden User mit Objekt-Zugriff (das Gate
+            // sichert ihn) dieselben Zeilen wie System-Mode.
+            String bookedDyn = 'SELECT Course_Date__c, COUNT(Id) '
                 + 'FROM Booking__c '
                 + 'WHERE Status__c = \'Booked\' '
                 + 'AND Course_Date__r.Date__c >= '
                 + String.valueOf(monthStart) + ' '
                 + 'AND Course_Date__r.Date__c <= '
                 + String.valueOf(monthEnd) + ' '
-                + 'GROUP BY Course_Date__c '
-                + 'WITH SYSTEM_MODE';
+                + 'GROUP BY Course_Date__c';
             for (AggregateResult ar : Database.query(bookedDyn)) {
                 bookedByDate.put(
                     (Id) ar.get('Course_Date__c'),

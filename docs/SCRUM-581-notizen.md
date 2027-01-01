@@ -26,3 +26,27 @@
 - **Ternary mit gemischten Typen** (z. B. `map.get(key) : 0` mit Decimal-Map) — expliziter Cast noetig ("Illegal assignment from Decimal to Integer").
 - **Required fieldPermissions verboten** (Status__c, Capacity__c, Date__c, Price__c) — Write-Gate blockt die PS ohne diese Einträge; sie sind immer sichtbar.
 - Bind-Ausdruck `:UserInfo.getUserId()` ungültig — lokale Variable zuerst verwenden.
+
+## Zweite Mess-Runde (Test-Suite, 1.1.2027) — CRITICAL FAKTEN
+
+- **SYSTEM_MODE unter runAs im TEST-KONTEXT**: bei Private OWD (Qualification__c) sieht eine
+  SYSTEM_MODE-Query unter runAs(U) nur Zeilen, die U ueber normales Sharing sieht — der
+  Fixture-Creator muss der Controller-User sein (580-Haus-Form: Fixture IM runAs-Block des
+  Controllers). Gemessen: Fixture unter runAs(running) + Controller unter runAs(mgmt) ->
+  0 Zeilen; Fixture unter runAs(mgmt) -> 3 Zeilen, Gap-Logik gruen. In der PRODUKTIONS-RUNTIME
+  umgeht SYSTEM_MODE die Sharing (580 live verifiziert) — der Befund ist test-kontext-only.
+- **Dynamische SOQL**: `COUNT()` ist zur Laufzeit ungültig ("unexpected token: 'COUNT()'") —
+  `COUNT(Id)` verwenden. `WITH SYSTEM_MODE` wird von Database.query abgelehnt
+  ("unexpected token: 'WITH'"). Booking-OWD ReadWrite -> User-Mode aquivalent zum System-Mode.
+- **Statische SOQL mit GROUP BY + WITH SYSTEM_MODE parst dieser Org-Compiler NICHT**
+  (Probe Tmp581G: 14 Parse-Fehler) — auch ohne Alias.
+- **PermissionSet.DeveloperName nicht SOQL-abfragbar** in dieser Org — PermissionSet.Name.
+- **Capacity__c ist double** (precision 3, scale 0) — Fill-Rate in Decimal.
+- **Cancellation_Fee__c**: Booking__c required; ValRule SCRUM576_Waiver_Reason_Rule:
+  Waived__c=true erfordert Waiver_Reason__c (Test-Fixtur muss Grund setzen).
+- **Apex-Sprachfakten**: `end` reserviert; Date.toStartMonth() existiert NICHT;
+  `:UserInfo.getUserId()` kein gueltiger Bind (lokale Variable); Integer-Literal 0 an Decimal
+  nur als Decimal.valueOf(0); Ternary mit gemischten Typen braucht expliziten Cast.
+- **LWC**: Index-Keys (for:index) verboten (LWC1065) — feldbasierte rowKeys via JS-Anreicherung.
+- **PS-Description max 255** ("data value too large").
+- **Finale Suite: 8/8 Pass, TrainingReportController 92 % Coverage.**
