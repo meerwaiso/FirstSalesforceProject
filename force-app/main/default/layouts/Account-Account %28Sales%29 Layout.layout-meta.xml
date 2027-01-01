@@ -476,6 +476,15 @@
         <fields>PARTNER.ROLE</fields>
         <relatedList>RelatedPartnerList</relatedList>
     </relatedLists>
+    <!-- SCRUM-587: Kundenseite — Retouren dieses Kunden (AC8). -->
+    <relatedLists>
+        <fields>Status__c</fields>
+        <fields>Notification_Date__c</fields>
+        <fields>Reason__c</fields>
+        <fields>Late__c</fields>
+        <fields>Overdue__c</fields>
+        <relatedList>Device_Return__c.Account__c</relatedList>
+    </relatedLists>
     <relatedObjects>ParentId</relatedObjects>
     <runAssignmentRulesDefault>false</runAssignmentRulesDefault>
     <showEmailCheckbox>true</showEmailCheckbox>
