@@ -46,38 +46,11 @@ for (QualificationOverviewController.ModelRow m : ovB.models) {
     System.debug('580_OV_B_MODell|' + m.modelName + '|head=' + m.headcount + '|gap=' + m.gapFlag);
 }
 
-// --- FLS-Pfade mit EXISTIREDENDEN Usern (License-Limit: keine neuen
-//     User moeglich -- LICENSE_LIMIT_EXCEEDED gemessen):
-//     Meerwais = Admin, NICHT A-Owner -> FLS-Pfad (qualReadable).
-//     scr527.mgrb = Platform-User ohne Qualification-PS ->
-//     Verweigerung-Pfad; die Account-Query (USER_MODE) kann bei
-//     Platform-Usern eine Exception ausloesen -- beide Outcomes =
-//     keine Datenpreisgabe. Teil-FLS-Spalten-Gates (Viewer sieht nur
-//     erlaubte Spalten) = Dev-Evidenz testFls_overviewAccess. ---
-User flsUser = [SELECT Id FROM User WHERE Id = '005WU000017tBhRYAU'];
-User negUser = [SELECT Id FROM User WHERE Username = 'scr527.mgrb@resourceful-bear-6f1u4j.com'];
-String flsOutcome = '-';
-System.runAs(flsUser) {
-    try {
-        QualificationOverviewController.Overview ovFls =
-            QualificationOverviewController.getOverview(a.Id);
-        flsOutcome = 'status=' + ovFls.status + '|Zeilen=' + ovFls.models.size();
-    } catch (Exception e) {
-        flsOutcome = 'EXCEPTION|' + e.getMessage().substring(0, Math.min(100, e.getMessage().length()));
-    }
-}
-System.debug('580_OV_FLS|' + flsOutcome);
-String negOutcome = '-';
-System.runAs(negUser) {
-    try {
-        QualificationOverviewController.Overview ovNeg =
-            QualificationOverviewController.getOverview(a.Id);
-        negOutcome = 'status=' + ovNeg.status;
-    } catch (Exception e) {
-        negOutcome = 'EXCEPTION|' + e.getMessage().substring(0, Math.min(100, e.getMessage().length()));
-    }
-}
-System.debug('580_OV_NEG|' + negOutcome);
+// --- FLS-/Verweigerungs-Pfade: runAs ist nur im Test-Kontext moeglich
+//     (TypeException in Anonymous gemessen) -- abgedeckt durch die
+//     Tester-Testklasse SCRUM580_TesterControllerPathTest (Owner-/
+//     FLS-/Verweigerungs-Pfad). Hier nur der Owner-Pfad (Lauf als
+//     CLI-User = A-Owner). ---
 
 // --- Batch manuell ---
 Database.executeBatch(new QualificationExpirationBatch());
