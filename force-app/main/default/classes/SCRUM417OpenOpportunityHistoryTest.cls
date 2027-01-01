@@ -190,31 +190,39 @@ private class SCRUM417OpenOpportunityHistoryTest {
      */
     @isTest
     static void purePredicate_pastMonth_openAtMonthEnd() {
-        Integer y = Date.today().year();
-        Date janEnd = OpenOpportunityHistoryRebuilder.monthEnd(y, 1);
+        // SCRUM-586: der "vergangene Monat" wird aus dem Laufdatum abgeleitet
+        // (letzter Tag des Vormonats) statt hart auf Januar des laufenden
+        // Jahres verankert. AsOf-Tag minus Tagesnummer = Vormonat-Ende fuer
+        // JEDES Datum garantiert in der Vergangenheit (1. Jan -> 31. Dez des
+        // Vorjahres; 31. Mar -> 28. Feb). Vor dem Fix: im Januar ist janEnd
+        // der AKTUELLE Monat -> falscher Produktions-Zweig -> Assert-Fail
+        // (Drift-Gate-Run 53117535451).
         Date asOf = Date.today();
+        Date pastEnd = asOf.addDays(-asOf.day());
 
-        // Jetzt offen → war Ende Jan offen (vorausgesetzt: CreatedDate <= janEnd).
+        // Jetzt offen -> war Ende Vormonat offen.
         System.assert(
-            OpenOpportunityHistoryRebuilder.isCountedInMonth(false, FUTURE_CLOSE, janEnd, asOf),
-            'Jahr-Monat: Chance, die jetzt offen ist, war Ende Jan offen');
+            OpenOpportunityHistoryRebuilder.isCountedInMonth(false, FUTURE_CLOSE, pastEnd, asOf),
+            'Vormonat: Chance, die jetzt offen ist, war Ende Vormonat offen');
 
-        // Im (fiktiven) Februar nach Jan-Ende geschlossen → war Ende Jan offen.
-        Date afterJan = janEnd.addDays(1);
+        // Erst nach dem Vormonat-Ende geschlossen -> war Ende Vormonat offen.
+        Date afterPast = pastEnd.addDays(1);
         System.assert(
-            OpenOpportunityHistoryRebuilder.isCountedInMonth(true, afterJan, janEnd, asOf),
-            'Jahr-Monat: erst Ende Januar/Anfang Februar geschlossen → zählt noch in Jan');
+            OpenOpportunityHistoryRebuilder.isCountedInMonth(true, afterPast, pastEnd, asOf),
+            'Vormonat: erst nach Vormonat-Ende geschlossen -> zaehlt noch in Vormonat');
 
-        // Geschlossen, aber ohne Schluss-Datum (CloseDate = null) → war Ende Jan
-        // nachweisbar nicht geschlossen → zählt in Jan (Design §Zähl-Predicate).
+        // Geschlossen, aber ohne Schluss-Datum (CloseDate = null) -> war Ende
+        // Vormonat nachweisbar nicht geschlossen -> zaehlt in Vormonat
+        // (Design Zähl-Predicate).
         System.assert(
-            OpenOpportunityHistoryRebuilder.isCountedInMonth(true, null, janEnd, asOf),
-            'Jahr-Monat: geschlossene Chance ohne CloseDate (null) → zählt in Jan');
+            OpenOpportunityHistoryRebuilder.isCountedInMonth(true, null, pastEnd, asOf),
+            'Vormonat: geschlossene Chance ohne CloseDate (null) -> zaehlt in Vormonat');
 
-        // Erst im Januar selbst geschlossen → nicht offen am Jan-Ende.
-        Date midJan = Date.newInstance(y, 1, 15);
-        System.assert(!OpenOpportunityHistoryRebuilder.isCountedInMonth(true, midJan, janEnd, asOf),
-            'Jahr-Monat: im Januar selbst geschlossen → zählt NICHT in Jan');
+        // Erst im Vormonat selbst geschlossen -> nicht offen am Vormonat-Ende.
+        // (-14 Tage: im kuerzesten Monat (28 Tage) bleibt das im Vormonat.)
+        Date midPast = pastEnd.addDays(-14);
+        System.assert(!OpenOpportunityHistoryRebuilder.isCountedInMonth(true, midPast, pastEnd, asOf),
+            'Vormonat: im Vormonat selbst geschlossen -> zaehlt NICHT in Vormonat');
     }
 
     /**
