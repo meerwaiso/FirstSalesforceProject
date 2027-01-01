@@ -109,6 +109,20 @@ private class SCRUM587DeviceReturnDeadlineTest {
             '5 working days after Mon 2027-01-04 = Mon 2027-01-11.');
         System.assertEquals(23, deadline.hour());
         System.assertEquals(59, deadline.minute());
+        // Null anchor: no deadline (coverage of the null branch).
+        System.assertEquals(null, DeviceReturnDeadlineService.deadlineFromArrival(null),
+            'No arrival date -> no deadline.');
+    }
+
+    // ---- Scheduler class: starts the batch (covers the Schedulable) --------
+    @isTest
+    static void schedulerStartsBatch() {
+        Test.startTest();
+        new DeviceReturnDeadlineScheduler().execute(null);
+        Test.stopTest();
+        // Fixture state: no overdue candidate -> no task; the class ran.
+        System.assertEquals(0, [SELECT COUNT() FROM Task],
+            'The scheduler ran; with no candidates it created nothing.');
     }
 
     // ---- O-1 fixture: a holiday shifts the deadline -----------------------
