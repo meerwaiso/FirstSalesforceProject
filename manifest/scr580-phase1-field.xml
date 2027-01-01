@@ -6,6 +6,7 @@
     </types>
     <types>
         <members>SCRUM574_Training_Management</members>
+        <members>Agent_Field_Access</members>
         <name>PermissionSet</name>
     </types>
     <version>62.0</version>
