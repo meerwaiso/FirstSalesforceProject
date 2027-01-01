@@ -407,8 +407,11 @@ global class HistoricalParticipationMigration
         cntAttendance += okCount;
         // 7) Qualifikationen fuer Passed+Attended-Zeilen.
         List<Qualification__c> quals = new List<Qualification__c>();
-        List<Course_Attendance__c> qualAtts =
-            new List<Course_Attendance__c>();
+        // SCRUM-585: Quellzeilen-Index je Qual mitfuehren - 'quals'
+        // ist eine GEFILTERTE Teilmenge von 'attRows' (nur
+        // Passed+Attended), die Indizes laufen sonst auseinander,
+        // sobald eine Nicht-Qual-Zeile davor steht.
+        List<Integer> qualSrcIdx = new List<Integer>();
         for (Integer i = 0; i < attRows.size(); i++) {
             CsvRow r = attRows.get(i);
             Course_Attendance__c a = atts.get(i);
@@ -429,7 +432,7 @@ global class HistoricalParticipationMigration
                 Valid_Until__c = r.validUntil,
                 Is_Migrated__c = true);
             quals.add(q);
-            qualAtts.add(a);
+            qualSrcIdx.add(i);
         }
         if (quals.isEmpty()) {
             return;
@@ -461,7 +464,8 @@ global class HistoricalParticipationMigration
             }
         }
         for (Integer i = 0; i < quals.size(); i++) {
-            CsvRow r = attRows.get(i);
+            // SCRUM-585:QUELLZEILE ueber qualSrcIdx - nicht i.
+            CsvRow r = attRows.get(qualSrcIdx.get(i));
             if (String.isNotBlank(r.deviceModel)
                     && modelByName.containsKey(r.deviceModel)) {
                 quals.get(i).Device_Model__c

@@ -394,6 +394,83 @@ private class SCRUM582_HistoricalMigrationTest {
             'Bulk: CPU-Limit weit unterschritten');
     }
 
+    // ---- SCRUM-585: Modell-Mapping folgt der QUELLZEILE --------
+    //
+    // Falsifizierung zum Index-Mismatch: 'quals' ist eine
+    // GEFILTERTE Teilmenge von 'attRows'. Vor dem Fix bekam die
+    // Qual von Zeile 7/8 das Modell von Zeile 3/4 (null) - die
+    // Nicht-Qual-Zeilen stehen VOR den Qual-Zeilen und haben kein
+    // Modell. Die Fixtur deckt genau diese Reihenfolge ab.
+
+    @isTest
+    static void testSCRUM585_modelMappingFollowsSourceRow() {
+        User running = mkUser('r10');
+        Fixture fx;
+        System.runAs(running) {
+            fx = seedFixture(running);
+        }
+        HistoricalParticipationMigration batch = newBatch();
+        batch.start(null);
+        batch.execute(null, new List<sObject>());
+        System.assertEquals(4, batch.cntQuals,
+            '585: 4 Qualifikationen (Zeilen 1, 2, 7, 8)');
+        List<Qualification__c> qs = [
+            SELECT Id, Device_Model__r.Name, Contact__r.Email,
+                   Course__r.Title__c,
+                   Attendance__r.Course_Date__r.Date__c
+            FROM Qualification__c
+            WHERE Is_Migrated__c = true
+            AND Contact__r.Email IN :fixtureEmails()];
+        System.assertEquals(4, qs.size(),
+            '585: 4 migrierte Qualifikationen');
+        Map<String, String> modelByEmailDate =
+            new Map<String, String>();
+        for (Qualification__c q : qs) {
+            // (Gemessen: Date + String anhaengt ' 00:00:00' an -
+            // ISO-Schitt vor dem ersten Leerzeichen.)
+            String dateIso = String.valueOf(
+                q.Attendance__r.Course_Date__r.Date__c);
+            if (dateIso != null && dateIso.contains(' ')) {
+                dateIso = dateIso.substring(0,
+                    dateIso.indexOf(' '));
+            }
+            modelByEmailDate.put(
+                q.Contact__r.Email + '|' + q.Course__r.Title__c
+                    + '|' + dateIso,
+                q.Device_Model__r != null
+                    ? q.Device_Model__r.Name : null);
+        }
+        // Zeile 1: (a, Kurs A, 2026-11-05) -> Modell X
+        System.assertEquals('SCRUM582 Modell X',
+            modelByEmailDate.get(
+                'scr582.a@example.com|SCRUM582 Fixtur Kurs A'
+                    + '|2026-11-05'),
+            '585: Zeile 1 behaelt ihr eigenes Modell');
+        // Zeile 2: (b, Kurs A, 2026-11-05) -> Modell X
+        System.assertEquals('SCRUM582 Modell X',
+            modelByEmailDate.get(
+                'scr582.b@example.com|SCRUM582 Fixtur Kurs A'
+                    + '|2026-11-05'),
+            '585: Zeile 2 behaelt ihr eigenes Modell');
+        // Zeile 7: (b, Kurs C, 2026-12-03) -> Modell Y - VOR ihr
+        // steht Zeile 3 (Failed, OHNE Modell): der Index-Mismatch
+        // des alten Codes lieferte hier null.
+        System.assertEquals('SCRUM582 Modell Y',
+            modelByEmailDate.get(
+                'scr582.b@example.com|SCRUM582 Fixtur Kurs C'
+                    + '|2026-12-03'),
+            '585: Zeile 7 behaelt ihr eigenes Modell (Falsifizierung '
+                + 'zum Index-Mismatch - Nicht-Qual-Zeile davor)');
+        // Zeile 8: (a, Kurs B, 2026-12-10) -> Modell X - VOR ihr
+        // steht Zeile 4 (nein, OHNE Modell).
+        System.assertEquals('SCRUM582 Modell X',
+            modelByEmailDate.get(
+                'scr582.a@example.com|SCRUM582 Fixtur Kurs B'
+                    + '|2026-12-10'),
+            '585: Zeile 8 behaelt ihr eigenes Modell (Falsifizierung '
+                + 'zum Index-Mismatch)');
+    }
+
     // ---- Guard-systemWrite-Escape ----------------------------------
 
     @isTest

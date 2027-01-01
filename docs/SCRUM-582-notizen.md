@@ -57,3 +57,23 @@ Gemessene Befunde aus dem 582-Build (alle verifiziert gegen Test-Org):
    Human-Format nicht verfügbar.
 10. **Ergebnis: 9/9 Pass, Batch-Coverage 92 %** (uncovered: Fehlerzweige
     wie Share-Insert-Catch und CPU-Grenzen).
+
+
+## SCRUM-585 Fix-Runde Developer (2027-01-01)
+
+- **Fix:** `quals` ist eine gefilterte Teilmenge von `attRows` — der
+  Modell-Mapping-Loop paarte `quals.get(i)` mit `attRows.get(i)` und
+  lief ueber jede Nicht-Qual-Zeile auseinander (Index-Mismatch, 585).
+  Fix: paralleles `List<Integer> qualSrcIdx` fuehrt die Quellzeile je
+  Qual; der Mapping-Loop liest `attRows.get(qualSrcIdx.get(i))`.
+  Toter `qualAtts`-Block mit entfernt.
+- **Falsifizierungs-Test** (Tester-Vorgabe): `testSCRUM585_modelMappingFollowsSourceRow`
+  — Fixtur hat Nicht-Qual-Zeilen (Zeile 3 Failed ohne Modell, Zeile 4
+  nein/Failed) VOR den Qual-Zeilen 7/8; assertet, dass jede Qual ihr EIGENES
+  Modell bekommt. Suite jetzt 10/10.
+- **Gemessen: `Date + String`-Konkatenation haengt ` 00:00:00` an** —
+  ein Schluessel aus `... + '|' + someDate` laeuft auf `2026-11-05`
+  vs `2026-11-05 00:00:00` auseinander. ISO-Schitt vor dem ersten
+  Leerzeichen.
+- **Test-Daten sind roll-back** — eine Org-SOQL nach einem Testlauf
+  sieht die Testzeilen nicht (leere Liste ist erwartbar, kein Befund).
