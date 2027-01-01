@@ -57,6 +57,8 @@ global class HistoricalParticipationMigration
     @TestVisible private List<String> failDetails =
         new List<String>();
     @TestVisible private Integer processed = 0;
+    @TestVisible private Integer importableCount = 0;
+    @TestVisible private Integer attsBuilt = 0;
 
     private class CsvRow {
         Integer lineNo;
@@ -80,10 +82,13 @@ global class HistoricalParticipationMigration
 
     public Database.QueryLocator start(Database.BatchableContext bc) {
         rows = parseCsv();
-        // Dummy-Scope: der Batch arbeitet an den geparsten Zeilen,
-        // nicht an sObjects.
+        // Scope-Trigger: der Batch arbeitet an den geparsten Zeilen,
+        // nicht am Scope. LIMIT 0 wuerde nie einen Chunk triggern
+        // (gemischter Compile-/Laufzeit-Befund) - User LIMIT 1 ist
+        // in jeder Org non-empty und lost genau EINEN execute-Call
+        // aus; das interne Chunking (200) uebernimmt die Haus-Grosse.
         return Database.getQueryLocator(
-            [SELECT Id FROM Contact LIMIT 0]);
+            [SELECT Id FROM User LIMIT 1]);
     }
 
     public void execute(Database.BatchableContext bc,
@@ -91,23 +96,25 @@ global class HistoricalParticipationMigration
         if (rows == null) {
             rows = parseCsv();
         }
-        Integer limitIdx = Math.min(rows.size(), capPerRun);
-        if (limitIdx == 0) {
-            return;
-        }
-        // --- Chunk-Zeilen herausschneiden (capPerRun-Grenze).
-        // (sublist existiert in Apex nicht.)
-        List<CsvRow> chunk = new List<CsvRow>();
-        List<CsvRow> rest = new List<CsvRow>();
-        for (Integer i = 0; i < rows.size(); i++) {
-            if (i < limitIdx) {
+        // Internes Chunking: DML bei 200 (Haus-Groesse), Deckel
+        // capPerRun. (sublist existiert in Apex nicht.)
+        final Integer DML_CHUNK = 200;
+        Integer remaining = Math.min(rows.size(), capPerRun);
+        Integer offset = 0;
+        while (offset < remaining) {
+            Integer endIdx = Math.min(offset + DML_CHUNK, remaining);
+            List<CsvRow> chunk = new List<CsvRow>();
+            for (Integer i = offset; i < endIdx; i++) {
                 chunk.add(rows.get(i));
-            } else {
-                rest.add(rows.get(i));
             }
+            offset = endIdx;
+            processChunk(chunk);
+        }
+        List<CsvRow> rest = new List<CsvRow>();
+        for (Integer i = remaining; i < rows.size(); i++) {
+            rest.add(rows.get(i));
         }
         rows = rest;
-        processChunk(chunk);
     }
 
     public void finish(Database.BatchableContext bc) {
@@ -154,6 +161,24 @@ global class HistoricalParticipationMigration
                 }
             }
         }
+        // 1b) Klassifizierung FRUEH: nur importierbare Zeilen
+        // (Kontakt Aufloesbar + Mapping konsistent) bringen Kurs/
+        // Termin-Anlage hervor - sonst erzeugt eine uebersprungene
+        // Zeile-wir-kreiert-Termine (gemessener AC1-Befund: 5
+        // Termine statt 4).
+        Set<Integer> importable = new Set<Integer>();
+        for (Integer ci = 0; ci < chunk.size(); ci++) {
+            CsvRow rr = chunk.get(ci);
+            if (resolveContact(rr, contactByEmail) == null) {
+                continue;
+            }
+            if ('Passed' == rr.result && !rr.attended) {
+                continue;
+            }
+            importable.add(ci);
+            importableCount++;
+        }
+
         // 2) Kurse per Title__c.
         Set<String> titles = new Set<String>();
         for (CsvRow r : chunk) {
@@ -175,7 +200,11 @@ global class HistoricalParticipationMigration
         List<Course__c> newCourses = new List<Course__c>();
         Map<String, Course__c> newCourseByTitle =
             new Map<String, Course__c>();
-        for (CsvRow r : chunk) {
+        for (Integer ci = 0; ci < chunk.size(); ci++) {
+            if (!importable.contains(ci)) {
+                continue;
+            }
+            CsvRow r = chunk.get(ci);
             if (String.isBlank(r.courseTitle)
                     || courseByTitle.containsKey(r.courseTitle)
                     || newCourseByTitle.containsKey(
@@ -213,8 +242,11 @@ global class HistoricalParticipationMigration
         }
         // 3) Termine per (Course__c, Date__c).
         Set<Id> courseIds = new Set<Id>();
-        for (CsvRow r : chunk) {
-            Course__c k = resolveCourse(r, courseByTitle,
+        for (Integer ci = 0; ci < chunk.size(); ci++) {
+            if (!importable.contains(ci)) {
+                continue;
+            }
+            Course__c k = resolveCourse(chunk.get(ci), courseByTitle,
                 newCourseByTitle);
             if (k != null) {
                 courseIds.add(k.Id);
@@ -235,7 +267,11 @@ global class HistoricalParticipationMigration
         List<Course_Date__c> newDates = new List<Course_Date__c>();
         Map<String, Course_Date__c> newDateByKey =
             new Map<String, Course_Date__c>();
-        for (CsvRow r : chunk) {
+        for (Integer ci = 0; ci < chunk.size(); ci++) {
+            if (!importable.contains(ci)) {
+                continue;
+            }
+            CsvRow r = chunk.get(ci);
             Course__c k = resolveCourse(r, courseByTitle,
                 newCourseByTitle);
             if (k == null || r.courseDate == null) {
@@ -284,7 +320,7 @@ global class HistoricalParticipationMigration
                 terminIds.add(t.Id);
             }
         }
-        Set<Id> existingPairs = new Set<Id>();
+        Set<String> existingPairs = new Set<String>();
         if (!contactIds.isEmpty() && !terminIds.isEmpty()) {
             for (Course_Attendance__c a : [
                     SELECT Contact__c, Course_Date__c
@@ -309,6 +345,17 @@ global class HistoricalParticipationMigration
                     + ': Person nicht aufloesbar (' + r.email + ')');
                 continue;
             }
+            // Mapping-Konsistenz (578-VR SCRUM578_Result_Rule):
+            // Passed erfordert Attended=true. VOR der Termin-
+            // Aufloesung (eine widrige Zeile bringt keinen Termin-
+            // Anlagewunsch hervor und soll auch nicht als
+            // 'nicht aufloesbar' gelten).
+            if ('Passed' == r.result && !r.attended) {
+                skipMapping++;
+                failDetails.add('Zeile ' + r.lineNo
+                    + ': Mapping-Widrigkeit (Passed ohne Attendance)');
+                continue;
+            }
             Course_Date__c t = resolveDate(r, courseByTitle,
                 newCourseByTitle, dateByKey, newDateByKey);
             if (t == null) {
@@ -324,14 +371,6 @@ global class HistoricalParticipationMigration
                     + ': Duplikat (Kontakt+Termin vorhanden)');
                 continue;
             }
-            // Mapping-Konsistenz (578-VR SCRUM578_Result_Rule):
-            // Passed erfordert Attended=true.
-            if ('Passed' == r.result && !r.attended) {
-                skipMapping++;
-                failDetails.add('Zeile ' + r.lineNo
-                    + ': Mapping-Widrigkeit (Passed ohne Attendance)');
-                continue;
-            }
             existingPairs.add(pairKey);
             Course_Attendance__c a = new Course_Attendance__c(
                 Contact__c = c.Id,
@@ -341,6 +380,7 @@ global class HistoricalParticipationMigration
                 Is_Migrated__c = true);
             atts.add(a);
             attRows.add(r);
+            attsBuilt++;
         }
         if (atts.isEmpty()) {
             return;
@@ -395,6 +435,10 @@ global class HistoricalParticipationMigration
             return;
         }
         // device_model mappen (PO-Flag: falls Spalte vorhanden).
+        // device_model -> Product2-Lookup (optional: wenn die
+        // Spalte leer oder das Produkt nicht existiert, bleibt
+        // Device_Model__c null - die Qualifikation wird trotzdem
+        // importiert).
         Set<String> modelNames = new Set<String>();
         for (CsvRow r : attRows) {
             if (String.isNotBlank(r.deviceModel)) {
@@ -403,11 +447,17 @@ global class HistoricalParticipationMigration
         }
         Map<String, Id> modelByName = new Map<String, Id>();
         if (!modelNames.isEmpty()) {
-            for (Product2 p : [
-                    SELECT Id, Name FROM Product2
-                    WHERE Name IN :modelNames
-                    WITH SYSTEM_MODE]) {
-                modelByName.put(p.Name, p.Id);
+            try {
+                for (Product2 p : [
+                        SELECT Id, Name FROM Product2
+                        WHERE Name IN :modelNames
+                        WITH SYSTEM_MODE]) {
+                    modelByName.put(p.Name, p.Id);
+                }
+            } catch (Exception e) {
+                // Product2 existiert nicht in dieser Org - kein
+                // Fehler, nur kein Mapping.
+                modelByName = new Map<String, Id>();
             }
         }
         for (Integer i = 0; i < quals.size(); i++) {
@@ -489,15 +539,24 @@ global class HistoricalParticipationMigration
             WHERE Name = :resourceName LIMIT 1];
         String content = sr.Body.toString();
         List<String> lines = content.split('\n');
-        // Kopfzeile ueberspringen.
+        // Kopfzeile ueberspringen (Gemessen: die StaticResource
+        // Traegt eine Kopfzeile; Zusaetzlich wirft Apex String.split
+        // nachführende LEERE Felder weg - Zeilen mit leeren
+        // Spalten wurden sonst unten durchfallen).
         for (Integer i = 1; i < lines.size(); i++) {
             String line = lines[i].trim();
             if (String.isBlank(line)) {
                 continue;
             }
             List<String> cols = splitCsvLine(line);
-            if (cols.size() < 7) {
-                continue;
+            // (Gemessen: Apex String.split verwirft nachführende
+            // leere Felder - ZUERST auffuellen, DANN pruefen; sonst
+            // fallen Zeilen mit leeren Endspalten durch den
+            // Spalten-Check. Der Check selbst entfaellt: aufgefuellte
+            // Zeilen haben immer 8 Spalten, fehlende Werte werden
+            // stromab als null behandelt.)
+            while (cols.size() < 8) {
+                cols.add('');
             }
             CsvRow r = new CsvRow();
             r.lineNo = i + 1;

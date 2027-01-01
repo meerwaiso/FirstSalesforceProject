@@ -17,3 +17,43 @@
 - Booking-Frage: AC1 verlangt Person/Kurs/Datum/Resultat (Teilnahme-Zeile trägt alles); der Scope nennt kein Booking; Fill Rate für migrierte Historie wäre semantisch leer (Kapazität nicht im Scope). Default: KEINE Booking-Zeilen — PO-Flag. Der 25287.1-Vermerk „und 575 bookings" ist als Seam-Verfügbarkeit gelesen.
 - Worktree: /home/fino/Desktop/SoftwareProjects/Salesforce/wt-582, Branch feature/SCRUM-582-historical-migration von origin/master df86e80.
 - Scan-Disziplin aus 580/581: breiter Nicht-Latein-Scan (CJK, Kyrillisch, Griechisch, Arabisch, Hebräisch, Thai, Devanagari) vor Commit/Posting; im Design-Doc dieser Runde wurde ein CJK-Wort aus drei Zeichen (Bedeutung: „betrifft nicht") beim Schreiben erwischt und vor dem Commit ersetzt — Regel bestätigt: IMMER scanen, auch Repo-Docs.
+
+## Build-Runde Developer (2027-01-01)
+
+Gemessene Befunde aus dem 582-Build (alle verifiziert gegen Test-Org):
+
+1. **Apex String.split verwirft nachführende leere Felder** — eine CSV-Zeile
+   mit leeren Endspalten (`...,Failed,,,`) kommt mit 5 statt 8 Spalten aus
+   dem Split und fällt durch jeden Spaltenanzahl-Check. Fix: ZUERST auf
+   8 Spalten auffüllen, DANN parsen (der Check entfällt — aufgefüllte
+   Zeilen haben immer 8, fehlende Werte werden stromab als null behandelt).
+2. **Course__c hat kein Description-Feld und das Standard-Name-Feld ist
+   nicht writeable (Autonummer)** — ein Migrations-Marker („migrated
+   SCRUM-582") ist ohne neues Feld nicht setzbar. ABWEICHUNG vom Design:
+   der Marker entfällt; migrierte Kurse sind an Results_Closed-Terminen
+   plus Is_Migrated-Zeilen identifizierbar.
+3. **StaticResource-SOQL: das Feld heißt `Name`, nicht `DeveloperName`**
+   („No such column 'DeveloperName' on StaticResource").
+4. **Scope-Trigger: `LIMIT 0` triggert nie einen execute-Call** — der
+   Batch nutzt `[SELECT Id FROM User LIMIT 1]` (in jeder Org non-empty,
+   genau ein execute-Call); das interne Chunking (DML bei 200) übernimmt
+   die Haus-Grosse.
+5. **Product2-Modell-Mapping braucht gesate Produkt-Rekorder** — ohne
+   Product2 mit passendem Namen bleibt Device_Model__c null und die
+   580er-Overview findet kein Modell (Fixtur seedet „SCRUM582 Modell
+   X/Y" im runAs-Block, 580-Haus-Muster).
+6. **runAs verlangt ein User-OBJEKT** (nicht eine Id-Liste: „runAs
+   requires a single argument of type 'User'"); `end` ist ein
+   reservierter Identifikator.
+7. **Apex-Objekte sind per Value übergeben** — Fixture-Seeding mit
+   Out-Param-Zuweisung lässt die Aufrufer-Variablen null (NPE); das
+   Seeding gibt einen Holder zurück.
+8. **Test-Org-Overlay**: SOQL in Tests muss auf die eigene Fixtur
+   eingegrenzt werden (Kurstitel etc.) — sonst zieht sie Zeilen
+   fremder Testläufe mit (gemessen: failedAtt 2 statt 1).
+9. **Diagnose-Technik für Batch-Verluste**: Zähler (importableCount,
+   attsBuilt) + Parse-Protokoll in eine @TestVisible-List, die per
+   Assert-Message lesbar gemacht wird — System.debug ist im
+   Human-Format nicht verfügbar.
+10. **Ergebnis: 9/9 Pass, Batch-Coverage 92 %** (uncovered: Fehlerzweige
+    wie Share-Insert-Catch und CPU-Grenzen).
