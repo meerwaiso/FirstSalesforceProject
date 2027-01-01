@@ -79,4 +79,6 @@ Hart erkämpfte Befunde, damit sie eine Verdichtung überlebt. Stand: 2027-01-01
 - `RecallDeadlineService`: `isWorkingDay(Date)`, `deadlineFrom(DateTime anchor, Integer windowDays)`
   -> DateTime 23:59 des n-ten Arbeitstags; Feiertags-Cache via `holidays()` (SYSTEM_MODE-SOQL).
 - 17 Felder gebaut (Design-Tabelle), Design-Kommentar nennt 16 — Tabelle ist maßgeblich.
+- Text-Felder brauchen `<length>255</length>` (Deploy-Fehler „length must be specified"),
+  Lookup-Felder immer `<referenceTo>` — auch User-Lookups (gemessen Phase-1-Dry-Run).
 - Status Phase 1: Objekt + 17 Felder + 2 ValRules geschrieben; Deploy Phase 1 folgt.

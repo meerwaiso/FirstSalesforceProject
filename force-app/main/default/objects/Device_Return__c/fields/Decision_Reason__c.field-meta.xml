@@ -2,6 +2,7 @@
 <CustomField xmlns="http://soap.sforce.com/2006/04/metadata">
     <fullName>Decision_Reason__c</fullName>
     <label>Decision reason</label>
+    <length>255</length>
     <description>SCRUM-587: written reason, required when Decision__c = "Ablehnung" (validation rule SCRUM587_Decision_Reason_Pflicht) — customers ask for it.</description>
     <required>false</required>
     <trackFeedHistory>false</trackFeedHistory>
