@@ -116,3 +116,15 @@ Hart erkämpfte Befunde, damit sie eine Verdichtung überlebt. Stand: 2027-01-01
   State WAITING. Prod-Org: @devops-agent beim Release.
 - Offene Org-Steps (Design, für DevOps/PO): OWD-Read-back Private, Lightning-Platzierung
   Related List, Report-Ordner-Sharing.
+
+## Review-Fixes (PR #327 abgelehnt, 2027-01-01)
+- AC2 über Benutzergrenzen: `DeviceReturnGuard` → `without sharing` — die
+  Eindeutigkeits-Invariante muss JEDE offene Rücksendung sehen (OWD Private).
+  FLS bleibt wirksam und ist erfüllt (Device__c required/FLS-exempt, Is_Open__c
+  in allen PS readable). `Delivered_Device__c` OWD = ReadWrite (object-meta
+  gemessen) → die Device-Query im with-sharing Handler ist unproblematisch.
+- `SCRUM587_Service_Entry`: viewAllRecords=true (ADR-7 / PO-CRUD: Prozess
+  teamübergreifend — A meldet an, B prüft).
+- Neue Tests: `ac2_duplicateBlockedAcrossUsers` (svc vs. svc2),
+  `lateAndOverdueFlagsArePositive` (Late positiv, Overdue positiv, terminal
+  negativ). Org-Run: Tests Ran 30, Pass Rate 100%, Coverage unverändert ≥93%.
